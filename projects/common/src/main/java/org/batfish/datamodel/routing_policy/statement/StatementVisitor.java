@@ -14,6 +14,8 @@ public interface StatementVisitor<T, U> {
 
   T visitPrependAsPath(PrependAsPath prependAsPath, U arg);
 
+  T visitRemovePrivateAsNumbers(RemovePrivateAsNumbers removePrivateAsNumbers, U arg);
+
   T visitExcludeAsPath(ExcludeAsPath excludeAsPath, U arg);
 
   T visitRemoveTunnelEncapsulationAttribute(
