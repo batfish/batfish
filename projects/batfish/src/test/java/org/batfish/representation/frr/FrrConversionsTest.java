@@ -16,7 +16,6 @@ import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.ALWAYS;
 import static org.batfish.datamodel.matchers.BgpRouteMatchers.hasCommunities;
 import static org.batfish.datamodel.routing_policy.Common.SUMMARY_ONLY_SUPPRESSION_POLICY_NAME;
 import static org.batfish.datamodel.routing_policy.statement.Statements.ExitAccept;
-import static org.batfish.datamodel.routing_policy.statement.Statements.RemovePrivateAs;
 import static org.batfish.representation.frr.FrrConfiguration.LOOPBACK_INTERFACE_NAME;
 import static org.batfish.representation.frr.FrrConversions.DEFAULT_MAX_MED;
 import static org.batfish.representation.frr.FrrConversions.REJECT_DEFAULT_ROUTE;
@@ -43,6 +42,7 @@ import static org.batfish.representation.frr.FrrConversions.suppressSummarizedPr
 import static org.batfish.representation.frr.FrrConversions.toAsPathAccessList;
 import static org.batfish.representation.frr.FrrConversions.toBgpProcess;
 import static org.batfish.representation.frr.FrrConversions.toOspfProcess;
+import static org.batfish.representation.frr.FrrConversions.toRemovePrivateAsStatement;
 import static org.batfish.representation.frr.FrrConversions.toRouteFilterLine;
 import static org.batfish.representation.frr.FrrConversions.toRouteFilterList;
 import static org.batfish.representation.frr.FrrConversions.toRouteTarget;
@@ -124,10 +124,12 @@ import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
+import org.batfish.datamodel.routing_policy.expr.MatchBgpSessionType;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
 import org.batfish.datamodel.routing_policy.statement.If;
+import org.batfish.datamodel.routing_policy.statement.RemovePrivateAsNumbers;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
 import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOspfMetricType;
@@ -781,7 +783,8 @@ final class FrrConversionsTest {
               .get(generatedBgpPeerExportPolicyName("vrf", neighbor.getName()))
               .getStatements()
               .stream()
-              .noneMatch(s -> s.equals(RemovePrivateAs.toStaticStatement())));
+              .noneMatch(
+                  s -> s.equals(toRemovePrivateAsStatement(RemovePrivateAsMode.BASIC).get())));
     }
     {
       // remove private as is set
@@ -809,64 +812,34 @@ final class FrrConversionsTest {
               .get(generatedBgpPeerExportPolicyName("vrf", neighbor.getName()))
               .getStatements()
               .stream()
-              .anyMatch(s -> s.equals(RemovePrivateAs.toStaticStatement())));
+              .anyMatch(
+                  s -> s.equals(toRemovePrivateAsStatement(RemovePrivateAsMode.BASIC).get())));
     }
   }
 
   @Test
-  void testGenerateBgpCommonPeerConfig_removePrivateAsReplaceAs() {
-    Ip peerIp = Ip.parse("10.0.0.2");
-    BgpIpNeighbor neighbor = new BgpIpNeighbor("BgpNeighbor", peerIp);
-    neighbor.setRemoteAs(RemoteAs.internal());
-    BgpNeighborIpv4UnicastAddressFamily ipv4UnicastAddressFamily =
-        new BgpNeighborIpv4UnicastAddressFamily();
-    BgpVrf bgpVrf = new BgpVrf("vrf");
-    bgpVrf
-        .getOrCreateIpv4Unicast()
-        .getNeighbors()
-        .put(neighbor.getName(), ipv4UnicastAddressFamily);
+  void testToRemovePrivateAsStatement() {
+    assertThat(toRemovePrivateAsStatement(RemovePrivateAsMode.NONE), equalTo(Optional.empty()));
+    assertThat(
+        toRemovePrivateAsStatement(RemovePrivateAsMode.BASIC),
+        equalTo(Optional.of(ebgpOnly(new RemovePrivateAsNumbers(true, false, true)))));
+    assertThat(
+        toRemovePrivateAsStatement(RemovePrivateAsMode.ALL),
+        equalTo(Optional.of(ebgpOnly(new RemovePrivateAsNumbers(false, false, true)))));
+    assertThat(
+        toRemovePrivateAsStatement(RemovePrivateAsMode.REPLACE_AS),
+        equalTo(Optional.of(ebgpOnly(new RemovePrivateAsNumbers(true, true, true)))));
+    assertThat(
+        toRemovePrivateAsStatement(RemovePrivateAsMode.ALL_REPLACE_AS),
+        equalTo(Optional.of(ebgpOnly(new RemovePrivateAsNumbers(false, true, true)))));
+  }
 
-    org.batfish.datamodel.BgpProcess newProc =
-        org.batfish.datamodel.BgpProcess.testBgpProcess(Ip.parse("10.0.0.1"));
-
-    // FRR replaces private ASes with the local AS in these modes, which keeps the path length.
-    // That is not modeled, so the path is left alone rather than shortened.
-    for (RemovePrivateAsMode mode :
-        ImmutableList.of(RemovePrivateAsMode.REPLACE_AS, RemovePrivateAsMode.ALL_REPLACE_AS)) {
-      ipv4UnicastAddressFamily.setRemovePrivateAsMode(mode);
-
-      Configuration viConfig =
-          _nf.configurationBuilder()
-              .setConfigurationFormat(ConfigurationFormat.CUMULUS_CONCATENATED)
-              .build();
-      Warnings w = new Warnings(true, true, true);
-
-      generateBgpCommonPeerConfig(
-          viConfig,
-          _vc,
-          _frr,
-          neighbor,
-          10000L,
-          bgpVrf,
-          newProc,
-          BgpActivePeerConfig.builder().setPeerAddress(peerIp),
-          w);
-
-      assertTrue(
-          viConfig
-              .getRoutingPolicies()
-              .get(generatedBgpPeerExportPolicyName("vrf", neighbor.getName()))
-              .getStatements()
-              .stream()
-              .noneMatch(s -> s.equals(RemovePrivateAs.toStaticStatement())));
-      assertThat(
-          w,
-          hasRedFlags(
-              contains(
-                  hasText(
-                      "neighbor BgpNeighbor: remove-private-AS replace-AS is not yet modeled"
-                          + " (private ASes will be left in exported AS paths)"))));
-    }
+  private static Statement ebgpOnly(Statement statement) {
+    return new If(
+        "remove-private-AS applies only to eBGP peers",
+        new MatchBgpSessionType(MatchBgpSessionType.Type.EBGP),
+        ImmutableList.of(statement),
+        ImmutableList.of());
   }
 
   @Test

@@ -23,7 +23,6 @@ import static org.batfish.datamodel.routing_policy.Common.DEFAULT_UNDERSCORE_REP
 import static org.batfish.datamodel.routing_policy.Common.generateSuppressionPolicy;
 import static org.batfish.datamodel.routing_policy.Common.initDenyAllBgpRedistributionPolicy;
 import static org.batfish.datamodel.routing_policy.communities.CommunitySetExprs.toMatchExpr;
-import static org.batfish.datamodel.routing_policy.statement.Statements.RemovePrivateAs;
 import static org.batfish.representation.frr.BgpProcess.BGP_UNNUMBERED_IP;
 import static org.batfish.representation.frr.FrrConfiguration.LINK_LOCAL_ADDRESS;
 import static org.batfish.representation.frr.FrrConfiguration.LOOPBACK_INTERFACE_NAME;
@@ -126,12 +125,14 @@ import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
+import org.batfish.datamodel.routing_policy.expr.MatchBgpSessionType;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
 import org.batfish.datamodel.routing_policy.statement.If;
+import org.batfish.datamodel.routing_policy.statement.RemovePrivateAsNumbers;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
 import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
@@ -688,7 +689,7 @@ public final class FrrConversions {
     assert neighbor.getRemoteAs() != null; // precondition
 
     RoutingPolicy exportRoutingPolicy =
-        computeBgpNeighborExportRoutingPolicy(c, neighbor, bgpVrf, localAs, w);
+        computeBgpNeighborExportRoutingPolicy(c, neighbor, bgpVrf, localAs);
     @Nullable
     RoutingPolicy importRoutingPolicy = computeBgpNeighborImportRoutingPolicy(c, neighbor, bgpVrf);
 
@@ -807,8 +808,35 @@ public final class FrrConversions {
         c, vc, frr, neighbor, localAs, bgpVrf, newProc, peerConfigBuilder, w);
   }
 
+  /**
+   * Converts a neighbor's {@code remove-private-AS} mode, following FRR's {@code
+   * bgp_peer_remove_private_as}: it acts only on eBGP peers, without {@code all} it acts only when
+   * every ASN in the path is private, {@code replace-AS} substitutes the local AS instead of
+   * removing, and the peer's own ASN is always kept.
+   */
+  @VisibleForTesting
+  static @Nonnull Optional<Statement> toRemovePrivateAsStatement(RemovePrivateAsMode mode) {
+    RemovePrivateAsNumbers removePrivateAs =
+        switch (mode) {
+          case NONE -> null;
+          case BASIC -> new RemovePrivateAsNumbers(true, false, true);
+          case ALL -> new RemovePrivateAsNumbers(false, false, true);
+          case REPLACE_AS -> new RemovePrivateAsNumbers(true, true, true);
+          case ALL_REPLACE_AS -> new RemovePrivateAsNumbers(false, true, true);
+        };
+    if (removePrivateAs == null) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        new If(
+            "remove-private-AS applies only to eBGP peers",
+            new MatchBgpSessionType(MatchBgpSessionType.Type.EBGP),
+            ImmutableList.of(removePrivateAs),
+            ImmutableList.of()));
+  }
+
   private static @Nonnull RoutingPolicy computeBgpNeighborExportRoutingPolicy(
-      Configuration c, BgpNeighbor neighbor, BgpVrf bgpVrf, @Nullable Long localAs, Warnings w) {
+      Configuration c, BgpNeighbor neighbor, BgpVrf bgpVrf, @Nullable Long localAs) {
     String vrfName = bgpVrf.getVrfName();
 
     RoutingPolicy.Builder peerExportPolicy =
@@ -834,18 +862,9 @@ public final class FrrConversions {
     }
 
     // remove private as if set
-    // TODO(handle different types of RemovePrivateAs)
-    RemovePrivateAsMode removePrivateAsMode = ipv4u == null ? null : ipv4u.getRemovePrivateAsMode();
-    if (removePrivateAsMode == RemovePrivateAsMode.REPLACE_AS
-        || removePrivateAsMode == RemovePrivateAsMode.ALL_REPLACE_AS) {
-      // FRR replaces each private AS with the local AS, which keeps the AS path length. Removing
-      // them instead would export a shorter path than the device does, so leave the path alone.
-      w.redFlagf(
-          "neighbor %s: remove-private-AS replace-AS is not yet modeled"
-              + " (private ASes will be left in exported AS paths)",
-          neighbor.getName());
-    } else if (removePrivateAsMode != null && removePrivateAsMode != RemovePrivateAsMode.NONE) {
-      peerExportPolicy.addStatement(RemovePrivateAs.toStaticStatement());
+    if (ipv4u != null && ipv4u.getRemovePrivateAsMode() != null) {
+      toRemovePrivateAsStatement(ipv4u.getRemovePrivateAsMode())
+          .ifPresent(peerExportPolicy::addStatement);
     }
 
     BooleanExpr peerExportConditions = computePeerExportConditions(neighbor, bgpVrf, c);
