@@ -394,6 +394,7 @@ import org.batfish.grammar.cisco_xr.CiscoXrParser.Aspsee_neighbor_isContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Aspsee_originates_fromContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Aspsee_passes_throughContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Aspsee_unique_lengthContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.Bestpath_med_confed_rb_stanzaContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Bgp_address_familyContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Bgp_asnContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Bgp_confederation_rb_stanzaContext;
@@ -3116,6 +3117,11 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
   public void exitAlways_compare_med_rb_stanza(Always_compare_med_rb_stanzaContext ctx) {
     BgpProcess proc = currentVrf().getBgpProcess();
     proc.setAlwaysCompareMed(true);
+  }
+
+  @Override
+  public void exitBestpath_med_confed_rb_stanza(Bestpath_med_confed_rb_stanzaContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedConfed(true);
   }
 
   @Override

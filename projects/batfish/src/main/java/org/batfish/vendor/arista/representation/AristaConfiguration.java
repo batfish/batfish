@@ -146,6 +146,7 @@ import org.batfish.datamodel.VrfLeakConfig;
 import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.AclLineMatchExprs;
 import org.batfish.datamodel.bgp.BgpConfederation;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.isis.IsisInterfaceLevelSettings;
 import org.batfish.datamodel.isis.IsisInterfaceMode;
 import org.batfish.datamodel.isis.IsisInterfaceSettings;
@@ -831,6 +832,13 @@ public final class AristaConfiguration extends VendorConfiguration {
       tieBreaker = BgpTieBreaker.CLUSTER_LIST_LENGTH;
     }
     newBgpProcess.setTieBreaker(tieBreaker);
+    if (firstNonNull(bgpVrf.getAlwaysCompareMed(), Boolean.FALSE)) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.ALWAYS);
+    } else if (firstNonNull(bgpVrf.getBestpathMedConfed(), Boolean.FALSE)) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION);
+    } else {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS);
+    }
 
     // Client-to-client reflection is on by default.
     newBgpProcess.setClientToClientReflection(

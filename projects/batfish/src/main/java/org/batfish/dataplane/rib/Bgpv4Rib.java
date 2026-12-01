@@ -3,6 +3,7 @@ package org.batfish.dataplane.rib;
 import static org.batfish.datamodel.ResolutionRestriction.alwaysTrue;
 import static org.batfish.datamodel.bgp.NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP;
 
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Multimaps;
 import com.google.common.collect.SortedSetMultimap;
@@ -33,6 +34,7 @@ import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.ResolutionRestriction;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.NextHopIpTieBreaker;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
@@ -212,12 +214,38 @@ public final class Bgpv4Rib extends BgpRib<Bgpv4Route> {
    *     main RIB. If no direct LPM routes for a next-hop IP are matched by this predicate, routes
    *     with that next hop IP are considered unresolvable.
    */
+  /** Constructs a RIB with {@link MedComparisonScope#NEIGHBOR_AS}. */
+  @VisibleForTesting
+  Bgpv4Rib(
+      @Nullable GenericRibReadOnly<AnnotatedRoute<AbstractRoute>> mainRib,
+      BgpTieBreaker tieBreaker,
+      @Nullable Integer maxPaths,
+      @Nullable MultipathEquivalentAsPathMatchMode multipathEquivalentAsPathMatchMode,
+      boolean clusterListAsIgpCost,
+      LocalOriginationTypeTieBreaker localOriginationTypeTieBreaker,
+      NextHopIpTieBreaker networkNextHopIpTieBreaker,
+      NextHopIpTieBreaker redistributeNextHopIpTieBreaker,
+      ResolutionRestriction<AnnotatedRoute<AbstractRoute>> nextHopIpResolverRestriction) {
+    this(
+        mainRib,
+        tieBreaker,
+        maxPaths,
+        multipathEquivalentAsPathMatchMode,
+        clusterListAsIgpCost,
+        MedComparisonScope.NEIGHBOR_AS,
+        localOriginationTypeTieBreaker,
+        networkNextHopIpTieBreaker,
+        redistributeNextHopIpTieBreaker,
+        nextHopIpResolverRestriction);
+  }
+
   public Bgpv4Rib(
       @Nullable GenericRibReadOnly<AnnotatedRoute<AbstractRoute>> mainRib,
       BgpTieBreaker tieBreaker,
       @Nullable Integer maxPaths,
       @Nullable MultipathEquivalentAsPathMatchMode multipathEquivalentAsPathMatchMode,
       boolean clusterListAsIgpCost,
+      MedComparisonScope medComparisonScope,
       LocalOriginationTypeTieBreaker localOriginationTypeTieBreaker,
       NextHopIpTieBreaker networkNextHopIpTieBreaker,
       NextHopIpTieBreaker redistributeNextHopIpTieBreaker,
@@ -229,6 +257,7 @@ public final class Bgpv4Rib extends BgpRib<Bgpv4Route> {
         multipathEquivalentAsPathMatchMode,
         true,
         clusterListAsIgpCost,
+        medComparisonScope,
         localOriginationTypeTieBreaker);
     _resolvabilityEnforcer = new ResolvabilityEnforcer();
     _localRouteComparators =

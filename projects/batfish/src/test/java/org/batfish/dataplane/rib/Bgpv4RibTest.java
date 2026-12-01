@@ -34,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.batfish.datamodel.AbstractRoute;
 import org.batfish.datamodel.AnnotatedRoute;
 import org.batfish.datamodel.AsPath;
@@ -51,6 +52,7 @@ import org.batfish.datamodel.ResolutionRestriction;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.StaticRoute;
 import org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.NextHopIpTieBreaker;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
@@ -364,6 +366,101 @@ class Bgpv4RibTest {
 
     assertThat(_multiPathRib.getUnannotatedRoutes(), contains(best));
     assertThat(_multiPathRib.getBestPathRoutes(), contains(best));
+  }
+
+  /** Asserts that {@code best} is the best path when the two routes are merged in either order. */
+  private static void assertBestPath(
+      Supplier<Bgpv4Rib> ribSupplier, Bgpv4Route best, Bgpv4Route other) {
+    // Distinct senders, so neither route replaces the other as a newer advertisement.
+    assertThat(best.getReceivedFrom(), not(equalTo(other.getReceivedFrom())));
+    Bgpv4Rib rib = ribSupplier.get();
+    rib.mergeRoute(best);
+    rib.mergeRoute(other);
+    assertThat(rib.getBestPathRoutes(), contains(best));
+
+    rib = ribSupplier.get();
+    rib.mergeRoute(other);
+    rib.mergeRoute(best);
+    assertThat(rib.getBestPathRoutes(), contains(best));
+  }
+
+  private static Bgpv4Rib bestPathRib(MedComparisonScope medComparisonScope) {
+    return new Bgpv4Rib(
+        null,
+        BgpTieBreaker.ROUTER_ID,
+        1,
+        null,
+        false,
+        medComparisonScope,
+        LocalOriginationTypeTieBreaker.NO_PREFERENCE,
+        NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+        NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+        ResolutionRestriction.alwaysTrue());
+  }
+
+  @Test
+  void testMedPreferenceBeforeEIbgpProtocol() {
+    // Same neighboring AS: the MED is compared before eBGP is preferred over iBGP.
+    Bgpv4Route ibgpLowerMed = _rb.setProtocol(RoutingProtocol.IBGP).setMetric(10).build();
+    Bgpv4Route ebgpHigherMed =
+        _rb.setProtocol(RoutingProtocol.BGP)
+            .setMetric(100)
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("2.2.2.2")))
+            .build();
+    assertBestPath(() -> bestPathRib(MedComparisonScope.NEIGHBOR_AS), ibgpLowerMed, ebgpHigherMed);
+  }
+
+  @Test
+  void testMedNotComparedAcrossNeighborAs() {
+    // Different neighboring ASes: the MED is skipped, so the lower originator IP wins.
+    Bgpv4Route higherMedLowerId =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(1L, 2L))
+            .setMetric(100)
+            .setOriginatorIp(Ip.parse("1.1.0.1"))
+            .build();
+    Bgpv4Route lowerMedHigherId =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(3L, 2L))
+            .setMetric(10)
+            .setOriginatorIp(Ip.parse("1.1.1.1"))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("2.2.2.2")))
+            .build();
+    assertBestPath(
+        () -> bestPathRib(MedComparisonScope.NEIGHBOR_AS), higherMedLowerId, lowerMedHigherId);
+  }
+
+  @Test
+  void testMedNotComparedAcrossNeighborAsEbgpPreferred() {
+    // Different neighboring ASes: the MED is skipped, so eBGP is preferred over iBGP.
+    Bgpv4Route ebgpHigherMed =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(1L))
+            .setProtocol(RoutingProtocol.BGP)
+            .setMetric(100)
+            .build();
+    Bgpv4Route ibgpLowerMed =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(3L))
+            .setProtocol(RoutingProtocol.IBGP)
+            .setMetric(10)
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("2.2.2.2")))
+            .build();
+    assertBestPath(() -> bestPathRib(MedComparisonScope.NEIGHBOR_AS), ebgpHigherMed, ibgpLowerMed);
+  }
+
+  @Test
+  void testAlwaysCompareMed() {
+    // always-compare-med: the MED is compared across neighboring ASes.
+    Bgpv4Route lowerMedHigherId =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(3L, 2L))
+            .setMetric(10)
+            .setOriginatorIp(Ip.parse("1.1.1.1"))
+            .build();
+    Bgpv4Route higherMedLowerId =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(1L, 2L))
+            .setMetric(100)
+            .setOriginatorIp(Ip.parse("1.1.0.1"))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("2.2.2.2")))
+            .build();
+    assertBestPath(
+        () -> bestPathRib(MedComparisonScope.ALWAYS), lowerMedHigherId, higherMedLowerId);
   }
 
   @Test

@@ -154,7 +154,17 @@ allowas_in_bgp_tail
 
 always_compare_med_rb_stanza
 :
-   BGP ALWAYS_COMPARE_MED NEWLINE
+   BGP
+   (
+      ALWAYS_COMPARE_MED
+      | BESTPATH MED ALWAYS
+   ) NEWLINE
+;
+
+bestpath_med_confed_rb_stanza
+:
+   // Trailing missing-as-worst is not modeled.
+   BGP BESTPATH MED CONFED null_rest_of_line
 ;
 
 as_override_bgp_tail
@@ -430,6 +440,7 @@ vrf_block_rb_stanza
       | aggregate_address_rb_stanza
       | always_compare_med_rb_stanza
       | as_path_multipath_relax_rb_stanza
+      | bestpath_med_confed_rb_stanza
       | bgp_listen_range_rb_stanza
       | bgp_tail
       | neighbor_block_rb_stanza
@@ -786,6 +797,7 @@ router_bgp_stanza_tail
    | aggregate_address_rb_stanza
    | always_compare_med_rb_stanza
    | as_path_multipath_relax_rb_stanza
+   | bestpath_med_confed_rb_stanza
    | bgp_confederation_rb_stanza
    | bgp_listen_range_rb_stanza
    | bgp_maxas_limit_rb_stanza

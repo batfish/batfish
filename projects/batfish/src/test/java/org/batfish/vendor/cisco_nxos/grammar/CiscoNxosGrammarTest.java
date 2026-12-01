@@ -277,6 +277,7 @@ import org.batfish.datamodel.bgp.EvpnAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
 import org.batfish.datamodel.bgp.Layer3VniConfig;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
@@ -550,6 +551,32 @@ final class CiscoNxosGrammarTest {
         Arrays.stream(configurationNames).map(s -> TESTCONFIGS_PREFIX + s).toArray(String[]::new);
     Batfish batfish = BatfishTestUtils.getBatfishForTextConfigs(_folder, names);
     return batfish;
+  }
+
+  @Test
+  void testBgpBestpathMedConfedConversion() throws IOException {
+    assertThat(
+        parseConfig("nxos_bgp_med_confed").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+  }
+
+  @Test
+  void testBgpAlwaysCompareMed() throws IOException {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_bgp_always_compare_med");
+    assertTrue(
+        vc.getBgpGlobalConfiguration()
+            .getVrfs()
+            .get(DEFAULT_VRF_NAME)
+            .getBestpathAlwaysCompareMed());
+    assertThat(
+        parseConfig("nxos_bgp_always_compare_med")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        parseConfig("nxos_bgp").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) throws IOException {

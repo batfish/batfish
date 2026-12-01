@@ -71145,12 +71145,6 @@
             },
             {
               "Comment" : "This feature is not currently supported",
-              "Line" : 53,
-              "Parser_Context" : "[b_always_compare_med b_common b_vrf a_bgp s_net_add statement cumulus_nclu_configuration]",
-              "Text" : "always-compare-med"
-            },
-            {
-              "Comment" : "This feature is not currently supported",
               "Line" : 62,
               "Parser_Context" : "[a_dot1x s_net_add statement cumulus_nclu_configuration]",
               "Text" : "dot1x eap-reauth-period 0"

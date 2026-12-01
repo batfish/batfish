@@ -1,6 +1,7 @@
 package org.batfish.dataplane.rib;
 
 import static org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker.NO_PREFERENCE;
+import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
@@ -25,7 +26,7 @@ final class EvpnMasterRibTest {
   @Test
   void testRdIndependence() {
     EvpnMasterRib<EvpnType5Route> rib =
-        new EvpnMasterRib<>(BgpTieBreaker.ROUTER_ID, null, false, NO_PREFERENCE);
+        new EvpnMasterRib<>(BgpTieBreaker.ROUTER_ID, null, false, NEIGHBOR_AS, NO_PREFERENCE);
     EvpnType5Route.Builder rb =
         EvpnType5Route.builder()
             .setNetwork(Prefix.ZERO)
@@ -57,7 +58,7 @@ final class EvpnMasterRibTest {
   @Test
   void testMergeAndRemove() {
     EvpnMasterRib<EvpnType5Route> rib =
-        new EvpnMasterRib<>(BgpTieBreaker.ROUTER_ID, null, false, NO_PREFERENCE);
+        new EvpnMasterRib<>(BgpTieBreaker.ROUTER_ID, null, false, NEIGHBOR_AS, NO_PREFERENCE);
     EvpnType5Route route =
         EvpnType5Route.builder()
             .setNetwork(Prefix.ZERO)

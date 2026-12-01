@@ -483,6 +483,7 @@ import org.batfish.grammar.cisco.CiscoParser.As_path_multipath_relax_rb_stanzaCo
 import org.batfish.grammar.cisco.CiscoParser.Bgp_address_familyContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_asnContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_compare_routerid_rb_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_med_confed_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_conf_identifier_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_conf_peers_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_enforce_first_as_rb_stanzaContext;
@@ -4622,6 +4623,11 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitBgp_bp_compare_routerid_rb_stanza(Bgp_bp_compare_routerid_rb_stanzaContext ctx) {
     currentVrf().getBgpProcess().setTieBreaker(BgpTieBreaker.ROUTER_ID);
+  }
+
+  @Override
+  public void exitBgp_bp_med_confed_rb_stanza(Bgp_bp_med_confed_rb_stanzaContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedConfed(true);
   }
 
   @Override

@@ -173,6 +173,7 @@ import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.AclTracer;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.matchers.EigrpInterfaceSettingsMatchers;
 import org.batfish.datamodel.matchers.IpAccessListMatchers;
@@ -256,6 +257,33 @@ final class CiscoAsaGrammarTest {
         .setIcmpType(icmpType)
         .setIcmpCode(0)
         .build();
+  }
+
+  @Test
+  void testBgpBestpathMedConfed() throws IOException {
+    AsaConfiguration vc = parseVendorConfig("asa-bgp-med-confed");
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getBestpathMedConfed());
+    assertThat(
+        parseConfig("asa-bgp-med-confed").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+  }
+
+  @Test
+  void testBgpAlwaysCompareMed() throws IOException {
+    AsaConfiguration vc = parseVendorConfig("asa-bgp-always-compare-med");
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getAlwaysCompareMed());
+    assertThat(
+        parseConfig("asa-bgp-always-compare-med")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        parseConfig("bgp-network-statements")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
   }
 
   private AsaConfiguration parseVendorConfig(String hostname) {

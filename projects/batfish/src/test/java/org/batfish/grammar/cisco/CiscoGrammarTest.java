@@ -371,6 +371,7 @@ import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.BgpConfederation;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
@@ -5432,6 +5433,34 @@ final class CiscoGrammarTest {
 
     /* Parser should not crash, and configuration with hostname from file should be generated */
     assertThat(configurations, hasKey(hostname));
+  }
+
+  @Test
+  void testBgpBestpathMedConfed() throws IOException {
+    CiscoConfiguration vc = parseCiscoConfig("ios-bgp-med-confed", ConfigurationFormat.CISCO_IOS);
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getBestpathMedConfed());
+    assertThat(
+        parseConfig("ios-bgp-med-confed").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+  }
+
+  @Test
+  void testBgpAlwaysCompareMed() throws IOException {
+    CiscoConfiguration vc =
+        parseCiscoConfig("ios-bgp-always-compare-med", ConfigurationFormat.CISCO_IOS);
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getAlwaysCompareMed());
+    assertThat(
+        parseConfig("ios-bgp-always-compare-med")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        parseConfig("ios-bgp-enforce-first-as-default")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
   }
 
   private Configuration parseConfig(String hostname) throws IOException {

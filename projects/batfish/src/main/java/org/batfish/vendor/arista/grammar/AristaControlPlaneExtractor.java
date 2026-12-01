@@ -494,6 +494,8 @@ import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbib_missing_policyCon
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbib_next_hop_unchangedContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibbp_tie_breakContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibbpa_multipath_relaxContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibbpm_confedContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibbpm_missing_as_worstContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibconf_identifierContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibconf_peersContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibd_ipv4u_enabledContext;
@@ -529,6 +531,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_advertise_in
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_allowas_inContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_always_compare_medContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_bpa_multipath_relaxContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_bpm_confedContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_bpt_cluster_list_lengthContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_bpt_router_idContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_client_to_clientContext;
@@ -2708,6 +2711,16 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   }
 
   @Override
+  public void exitEos_rbibbpm_confed(Eos_rbibbpm_confedContext ctx) {
+    _currentAristaBgpVrf.setBestpathMedConfed(true);
+  }
+
+  @Override
+  public void exitEos_rbibbpm_missing_as_worst(Eos_rbibbpm_missing_as_worstContext ctx) {
+    todo(ctx);
+  }
+
+  @Override
   public void exitEos_rbibbp_tie_break(Eos_rbibbp_tie_breakContext ctx) {
     if (ctx.ROUTER_ID() != null) {
       _currentAristaBgpVrf.setBestpathTieBreaker(AristaBgpBestpathTieBreaker.ROUTER_ID);
@@ -3138,6 +3151,11 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   @Override
   public void exitEos_rbino_bgp_bpa_multipath_relax(Eos_rbino_bgp_bpa_multipath_relaxContext ctx) {
     _currentAristaBgpVrf.setBestpathAsPathMultipathRelax(false);
+  }
+
+  @Override
+  public void exitEos_rbino_bgp_bpm_confed(Eos_rbino_bgp_bpm_confedContext ctx) {
+    _currentAristaBgpVrf.setBestpathMedConfed(false);
   }
 
   @Override

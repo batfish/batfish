@@ -239,6 +239,7 @@ import org.batfish.datamodel.TraceElement;
 import org.batfish.datamodel.Vrf;
 import org.batfish.datamodel.acl.AclTracer;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.collections.InsertOrderedMap;
 import org.batfish.datamodel.collections.NodeInterfacePair;
 import org.batfish.datamodel.ipsec.IpsecTopology;
@@ -1390,6 +1391,7 @@ final class PaloAltoGrammarTest {
     assertThat(c, hasVrf("BGP", hasBgpProcess(any(BgpProcess.class))));
     BgpProcess proc = c.getVrfs().get("BGP").getBgpProcess();
     assertThat(proc, hasRouterId(Ip.parse("1.2.3.4")));
+    assertThat(proc.getMedComparisonScope(), equalTo(MedComparisonScope.ALWAYS));
     assertThat(proc.getActiveNeighbors().keySet(), contains(Ip.parse("5.4.3.2")));
     BgpActivePeerConfig peer = proc.getActiveNeighbors().get(Ip.parse("5.4.3.2"));
     assertThat(peer.getDescription(), equalTo("PEER"));

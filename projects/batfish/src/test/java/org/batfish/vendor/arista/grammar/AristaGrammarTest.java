@@ -213,6 +213,7 @@ import org.batfish.datamodel.bgp.EvpnAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
 import org.batfish.datamodel.bgp.Layer3VniConfig;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
@@ -480,12 +481,27 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testBgpAlwaysCompareMedConversion() {
+    Configuration c = parseConfig("arista_bgp_always_compare_med");
+    assertThat(
+        c.getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        c.getVrfs().get("VRF2").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+    assertThat(
+        c.getVrfs().get("VRF3").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
+  }
+
+  @Test
   void testTopLevelBgpExtraction() {
     AristaConfiguration config = parseVendorConfig("arista_bgp");
     // Basic VRF config
     {
       AristaBgpVrf defaultVrf = config.getAristaBgp().getDefaultVrf();
       assertThat(defaultVrf.getAdvertiseInactive(), equalTo(Boolean.TRUE));
+      assertThat(defaultVrf.getAlwaysCompareMed(), equalTo(Boolean.TRUE));
       assertTrue(defaultVrf.getShutdown());
       assertThat(defaultVrf.getRouterId(), equalTo(Ip.parse("1.2.3.4")));
       assertThat(defaultVrf.getKeepAliveTimer(), equalTo(3));
@@ -3536,6 +3552,8 @@ class AristaGrammarTest {
     // Test relies on route-maps configured as the last line of specific address families.
     assertThat(c.getAristaBgp().getPeerGroups().keySet(), containsInAnyOrder("SOME_GROUP"));
     AristaBgpVrf defaultVrf = c.getAristaBgp().getDefaultVrf();
+    assertThat(defaultVrf.getAlwaysCompareMed(), equalTo(false));
+    assertThat(defaultVrf.getBestpathMedConfed(), equalTo(false));
     Ip neighborIp = Ip.parse("192.0.2.7");
     assertThat(defaultVrf.getV4neighbors().keySet(), contains(neighborIp));
     {

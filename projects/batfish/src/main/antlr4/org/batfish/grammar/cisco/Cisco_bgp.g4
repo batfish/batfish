@@ -209,11 +209,15 @@ bgp_bestpath_rb_stanza
   BESTPATH
   (
     bgp_bp_compare_routerid_rb_stanza
+  | bgp_bp_med_confed_rb_stanza
   | bgp_bp_rb_stanza_null
   )
 ;
 
 bgp_bp_compare_routerid_rb_stanza: COMPARE_ROUTERID NEWLINE;
+
+// Trailing missing-as-worst is not modeled.
+bgp_bp_med_confed_rb_stanza: MED CONFED null_rest_of_line;
 
 bgp_bp_rb_stanza_null: null_rest_of_line;
 

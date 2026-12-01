@@ -1,5 +1,9 @@
 package org.batfish.dataplane.rib;
 
+import static org.batfish.datamodel.bgp.MedComparisonScope.ALWAYS;
+import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS;
+import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION;
+import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.aMapWithSize;
 import static org.hamcrest.Matchers.contains;
@@ -7,7 +11,9 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
@@ -17,6 +23,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 import org.batfish.datamodel.AsPath;
+import org.batfish.datamodel.AsSet;
 import org.batfish.datamodel.BgpTieBreaker;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Ip;
@@ -31,6 +38,7 @@ import org.batfish.datamodel.ReceivedFromSelf;
 import org.batfish.datamodel.ResolutionRestriction;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.NextHopIpTieBreaker;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
@@ -343,6 +351,60 @@ class BgpRibTest {
       assertThat(delta.getBestPathDelta(), equalTo(expected));
       assertThat(delta.getMultipathDelta(), equalTo(expected));
     }
+  }
+
+  @Test
+  void testShouldCompareMed() {
+    AsPath empty = AsPath.empty();
+    AsPath as1 = AsPath.ofSingletonAsSets(1L, 2L);
+    AsPath as1Other = AsPath.ofSingletonAsSets(1L, 3L, 4L);
+    AsPath as5 = AsPath.ofSingletonAsSets(5L, 2L);
+    AsPath confedThenAs1 = AsPath.ofAsSets(AsSet.confed(65001L), AsSet.of(1L), AsSet.of(2L));
+    AsPath confedOnly = AsPath.ofAsSets(AsSet.confed(65001L));
+    AsPath otherConfedOnly = AsPath.ofAsSets(AsSet.confed(65002L));
+    AsPath asSetFirst = AsPath.ofAsSets(AsSet.of(1L, 5L), AsSet.of(2L));
+
+    AsPath subAs1ThenAs1 = AsPath.ofAsSets(AsSet.confed(65001L), AsSet.of(1L));
+    AsPath subAs1ThenAs5 = AsPath.ofAsSets(AsSet.confed(65001L), AsSet.of(5L));
+    AsPath subAs2ThenAs5 = AsPath.ofAsSets(AsSet.confed(65002L), AsSet.of(5L));
+
+    for (MedComparisonScope scope :
+        new MedComparisonScope[] {
+          NEIGHBOR_AS, NEIGHBOR_AS_OR_CONFEDERATION, NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS
+        }) {
+      assertTrue(BgpRib.shouldCompareMed(scope, as1, as1Other));
+      assertFalse(BgpRib.shouldCompareMed(scope, as1, as5));
+      // Confederation segments are skipped
+      assertTrue(BgpRib.shouldCompareMed(scope, confedThenAs1, as1));
+      // Routes originated within the local AS
+      assertTrue(BgpRib.shouldCompareMed(scope, empty, empty));
+      assertFalse(BgpRib.shouldCompareMed(scope, empty, as1));
+      assertFalse(BgpRib.shouldCompareMed(scope, confedOnly, as1));
+      // A leading AS_SET has no single neighboring AS
+      assertFalse(BgpRib.shouldCompareMed(scope, asSetFirst, asSetFirst));
+      assertFalse(BgpRib.shouldCompareMed(scope, asSetFirst, as1));
+      assertFalse(BgpRib.shouldCompareMed(scope, subAs1ThenAs1, subAs2ThenAs5));
+    }
+
+    // Paths with no AS outside the local confederation
+    assertFalse(BgpRib.shouldCompareMed(NEIGHBOR_AS, confedOnly, otherConfedOnly));
+    assertFalse(BgpRib.shouldCompareMed(NEIGHBOR_AS, empty, confedOnly));
+    assertTrue(BgpRib.shouldCompareMed(NEIGHBOR_AS_OR_CONFEDERATION, confedOnly, otherConfedOnly));
+    assertTrue(BgpRib.shouldCompareMed(NEIGHBOR_AS_OR_CONFEDERATION, empty, confedOnly));
+    assertTrue(
+        BgpRib.shouldCompareMed(
+            NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS, confedOnly, otherConfedOnly));
+
+    // Paths that begin with the same confederation sub-AS, but have different neighboring ASes
+    assertFalse(BgpRib.shouldCompareMed(NEIGHBOR_AS, subAs1ThenAs1, subAs1ThenAs5));
+    assertFalse(
+        BgpRib.shouldCompareMed(NEIGHBOR_AS_OR_CONFEDERATION, subAs1ThenAs1, subAs1ThenAs5));
+    assertTrue(
+        BgpRib.shouldCompareMed(
+            NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS, subAs1ThenAs1, subAs1ThenAs5));
+
+    assertTrue(BgpRib.shouldCompareMed(ALWAYS, as1, as5));
+    assertTrue(BgpRib.shouldCompareMed(ALWAYS, asSetFirst, empty));
   }
 
   @Test

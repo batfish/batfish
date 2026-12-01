@@ -86,6 +86,7 @@ import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.FalseExpr;
 import org.batfish.datamodel.acl.MatchHeaderSpace;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.flow.TransformationStep.TransformationType;
 import org.batfish.datamodel.ospf.OspfInterfaceSettings;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
@@ -1302,6 +1303,8 @@ public class F5BigipConfiguration extends VendorConfiguration {
 
     // TODO: verify correct method of determining whether two AS-paths are equivalent
     newProc.setMultipathEquivalentAsPathMatchMode(MultipathEquivalentAsPathMatchMode.EXACT_PATH);
+    newProc.setMedComparisonScope(
+        proc.getAlwaysCompareMed() ? MedComparisonScope.ALWAYS : MedComparisonScope.NEIGHBOR_AS);
 
     // Global confederation config
     BgpConfederation confederation = proc.getConfederation();

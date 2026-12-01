@@ -125,6 +125,8 @@ COMMUNITY
 
 COMMUNITY_LIST: 'community-list';
 
+CONFED: 'confed';
+
 CONFEDERATION: 'confederation';
 
 CONNECT: 'connect';
@@ -318,6 +320,8 @@ MAX_MED: 'max-med';
 
 MAX_METRIC: 'max-metric';
 
+MED: 'med';
+
 MESSAGE_DIGEST: 'message-digest';
 
 MESSAGE_DIGEST_KEY: 'message-digest-key';
@@ -326,6 +330,8 @@ MD5
 :
   'md5' -> pushMode(M_Remark)
 ;
+
+MISSING_AS_WORST: 'missing-as-worst';
 
 MULTIPATH_RELAX: 'multipath-relax';
 

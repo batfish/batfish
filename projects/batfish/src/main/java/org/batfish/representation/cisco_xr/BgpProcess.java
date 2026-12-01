@@ -28,6 +28,7 @@ public class BgpProcess implements Serializable {
   private Set<BgpPeerGroup> _allPeerGroups;
 
   private boolean _alwaysCompareMed;
+  private boolean _bestpathMedConfed;
 
   private boolean _asPathMultipathRelax;
 
@@ -165,6 +166,10 @@ public class BgpProcess implements Serializable {
     return _alwaysCompareMed;
   }
 
+  public boolean getBestpathMedConfed() {
+    return _bestpathMedConfed;
+  }
+
   public boolean getAsPathMultipathRelax() {
     return _asPathMultipathRelax;
   }
@@ -247,6 +252,10 @@ public class BgpProcess implements Serializable {
 
   public void setAlwaysCompareMed(boolean b) {
     _alwaysCompareMed = b;
+  }
+
+  public void setBestpathMedConfed(boolean bestpathMedConfed) {
+    _bestpathMedConfed = bestpathMedConfed;
   }
 
   public void setAsPathMultipathRelax(boolean asPathMultipathRelax) {

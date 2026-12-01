@@ -225,6 +225,7 @@ import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.ospf.OspfMetricType;
@@ -361,6 +362,27 @@ final class XrGrammarTest {
     String[] names =
         Arrays.stream(configurationNames).map(s -> TESTCONFIGS_PREFIX + s).toArray(String[]::new);
     return BatfishTestUtils.parseTextConfigs(_folder, names);
+  }
+
+  @Test
+  void testBgpBestpathMedConfed() {
+    CiscoXrConfiguration vc = parseVendorConfig("xr-bgp-med-confed");
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getBestpathMedConfed());
+    assertThat(
+        parseConfig("xr-bgp-med-confed").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+  }
+
+  @Test
+  void testBgpAlwaysCompareMed() {
+    CiscoXrConfiguration vc = parseVendorConfig("xr-bgp-always-compare-med");
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getAlwaysCompareMed());
+    assertThat(
+        parseConfig("xr-bgp-always-compare-med")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) {
