@@ -15,6 +15,7 @@ import com.google.common.collect.Comparators;
 import com.google.common.collect.ImmutableSet;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -42,6 +43,7 @@ import org.batfish.datamodel.ReceivedFromInterface;
 import org.batfish.datamodel.ReceivedFromIp;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.route.nh.NextHop;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
@@ -101,6 +103,9 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
   /** For FRR, Cluster List Length is used as an IGP metric. */
   protected boolean _clusterListAsIgpCost;
 
+  /** Which pairs of paths to compare the MEDs of. */
+  private final @Nonnull MedComparisonScope _medComparisonScope;
+
   /**
    * Tie-breaking mode for local routes. Only relevant on devices that use an independent network
    * policy.
@@ -114,11 +119,13 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
       @Nullable MultipathEquivalentAsPathMatchMode multipathEquivalentAsPathMatchMode,
       boolean withBackups,
       boolean clusterListAsIgpCost,
+      MedComparisonScope medComparisonScope,
       LocalOriginationTypeTieBreaker localOriginationTypeTieBreaker) {
     super(withBackups);
     _mainRib = mainRib;
     _tieBreaker = tieBreaker;
     _clusterListAsIgpCost = clusterListAsIgpCost;
+    _medComparisonScope = medComparisonScope;
     checkArgument(maxPaths == null || maxPaths > 0, "Invalid max-paths value %s", maxPaths);
     if (maxPaths != null && maxPaths > 1) {
       /*
@@ -201,25 +208,34 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
       return result;
     }
 
+    /*
+     * Prefer lower Multi-Exit Discriminator (MED), compared only between the paths that
+     * _medComparisonScope covers (RFC 4271, section 9.1.2.2, step c).
+     *
+     * This deliberately models non-deterministic MED, pending deterministic MED
+     * (https://github.com/batfish/batfish/issues/10535). Because the MED is compared only for some
+     * pairs, this comparison is not transitive, and RibTree#mergeRoute compares a new path with
+     * just one of the paths it holds. So with three or more paths from two or more neighboring
+     * ASes, the selected path, and with multipath the set of paths kept, can depend on arrival
+     * order. For example, with PATH_LENGTH multipath, A (AS 1, MED 10) ties B (AS 2, MED 0) and
+     * D (AS 1, MED 5) ties B, but D beats A. Devices without deterministic MED can oscillate in
+     * such networks (RFC 3345). Batfish does not re-compare backup paths, so it can instead
+     * converge on a best path that a backup beats (https://github.com/batfish/batfish/issues/10544).
+     *
+     * TODO: other MED rules are not supported:
+     *    - deterministic MED: the default on Junos and NX-OS and with FRR `frr defaults
+     *      datacenter`; `bgp deterministic-med` elsewhere
+     *    - `bgp bestpath med missing-as-worst` changes missing MED values from 0 to MAX_INT
+     */
+    result = Long.compare(lhs.getMetric(), rhs.getMetric());
+    if (result != 0 && shouldCompareMed(_medComparisonScope, lhs.getAsPath(), rhs.getAsPath())) {
+      return -result;
+    }
+
     // Prefer eBGP over iBGP (higher is better)
     result = Integer.compare(getTypeCost(lhs.getProtocol()), getTypeCost(rhs.getProtocol()));
     if (result != 0) {
       return result;
-    }
-
-    /*
-     * Prefer lower Multi-Exit Discriminator (MED)
-     * TODO: better support for MED rules
-     * Most rules are currently not supported:
-     *    - normally this comparison is done only if the first AS is the same in both AS Paths
-     *    - `always-compare-med` -- overrides above
-     *    - there are additional confederation rules
-     *    - On Juniper `path-selection cisco-nondeterministic` changes behavior
-     *    - On Cisco `bgp bestpath med missing-as-worst` changes missing MED values from 0 to MAX_INT
-     */
-    result = Long.compare(lhs.getMetric(), rhs.getMetric());
-    if (result != 0) {
-      return -result;
     }
 
     // Prefer next hop IPs with the lowest IGP metric (lower is better)
@@ -653,6 +669,57 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
   /** Returns {@code true} iff this RIB is configured to be a BGP multipath RIB. */
   public boolean isMultipath() {
     return _maxPaths == null || _maxPaths > 1;
+  }
+
+  /**
+   * Returns whether best-path selection compares the MEDs of paths with the given AS paths. The
+   * neighboring AS of a path is its leftmost AS outside any confederation segment; a path whose
+   * leftmost such segment is an AS_SET has no single neighboring AS.
+   */
+  @VisibleForTesting
+  static boolean shouldCompareMed(MedComparisonScope scope, AsPath lhs, AsPath rhs) {
+    if (scope == MedComparisonScope.ALWAYS) {
+      return true;
+    }
+    if (scope == MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS
+        && haveSameFirstConfederationSubAs(lhs, rhs)) {
+      return true;
+    }
+    AsSet lhsFirst = firstNonConfederationAsSet(lhs);
+    AsSet rhsFirst = firstNonConfederationAsSet(rhs);
+    if (lhsFirst != null && rhsFirst != null) {
+      return lhsFirst.size() == 1 && lhsFirst.equals(rhsFirst);
+    }
+    if (lhsFirst != null || rhsFirst != null) {
+      return false;
+    }
+    // Neither path has an AS outside the local confederation.
+    return switch (scope) {
+      case NONEMPTY_NEIGHBOR_AS -> false;
+      case NEIGHBOR_AS -> lhs.getAsSets().isEmpty() && rhs.getAsSets().isEmpty();
+      case NEIGHBOR_AS_OR_CONFEDERATION, NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS, ALWAYS -> true;
+    };
+  }
+
+  private static boolean haveSameFirstConfederationSubAs(AsPath lhs, AsPath rhs) {
+    List<AsSet> lhsAsSets = lhs.getAsSets();
+    List<AsSet> rhsAsSets = rhs.getAsSets();
+    if (lhsAsSets.isEmpty() || rhsAsSets.isEmpty()) {
+      return false;
+    }
+    AsSet lhsFirst = lhsAsSets.get(0);
+    return lhsFirst.isConfederationAsSet()
+        && lhsFirst.size() == 1
+        && lhsFirst.equals(rhsAsSets.get(0));
+  }
+
+  private static @Nullable AsSet firstNonConfederationAsSet(AsPath asPath) {
+    for (AsSet asSet : asPath.getAsSets()) {
+      if (!asSet.isConfederationAsSet()) {
+        return asSet;
+      }
+    }
+    return null;
   }
 
   /** Establish total ordering: Prefer BGP aggregate routes */

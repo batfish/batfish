@@ -462,6 +462,9 @@ import org.batfish.grammar.cisco_asa.AsaParser.Asa_twice_nat_dynamicContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Asa_twice_nat_staticContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Bgp_address_familyContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Bgp_asnContext;
+import org.batfish.grammar.cisco_asa.AsaParser.Bgp_bpa_confedContext;
+import org.batfish.grammar.cisco_asa.AsaParser.Bgp_bpa_multipath_relaxContext;
+import org.batfish.grammar.cisco_asa.AsaParser.Bgp_bpm_missing_as_worstContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Bgp_conf_identifier_rb_stanzaContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Bgp_conf_peers_rb_stanzaContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Bgp_enforce_first_as_stanzaContext;
@@ -3841,6 +3844,21 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
   public void exitAlways_compare_med_rb_stanza(Always_compare_med_rb_stanzaContext ctx) {
     BgpProcess proc = currentVrf().getBgpProcess();
     proc.setAlwaysCompareMed(true);
+  }
+
+  @Override
+  public void exitBgp_bpa_confed(Bgp_bpa_confedContext ctx) {
+    todo(ctx);
+  }
+
+  @Override
+  public void exitBgp_bpa_multipath_relax(Bgp_bpa_multipath_relaxContext ctx) {
+    currentVrf().getBgpProcess().setAsPathMultipathRelax(true);
+  }
+
+  @Override
+  public void exitBgp_bpm_missing_as_worst(Bgp_bpm_missing_as_worstContext ctx) {
+    todo(ctx);
   }
 
   @Override
