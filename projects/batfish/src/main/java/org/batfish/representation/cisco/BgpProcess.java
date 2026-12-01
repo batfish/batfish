@@ -27,7 +27,9 @@ public class BgpProcess implements Serializable {
 
   private Set<BgpPeerGroup> _allPeerGroups;
 
-  private boolean _alwaysCompareMed;
+  private @Nullable Boolean _alwaysCompareMed;
+  private @Nullable Boolean _bestpathMedConfed;
+  private @Nullable Boolean _bestpathMedMissingAsWorst;
 
   private boolean _asPathMultipathRelax;
 
@@ -164,8 +166,22 @@ public class BgpProcess implements Serializable {
     return _allPeerGroups;
   }
 
-  public boolean getAlwaysCompareMed() {
+  /**
+   * {@code bgp always-compare-med} or {@code bgp bestpath med always}, or {@code null} if not
+   * configured.
+   */
+  public @Nullable Boolean getAlwaysCompareMed() {
     return _alwaysCompareMed;
+  }
+
+  /** {@code bgp bestpath med confed}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathMedConfed() {
+    return _bestpathMedConfed;
+  }
+
+  /** {@code bgp bestpath med missing-as-worst}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathMedMissingAsWorst() {
+    return _bestpathMedMissingAsWorst;
   }
 
   public boolean getAsPathMultipathRelax() {
@@ -272,8 +288,16 @@ public class BgpProcess implements Serializable {
     return _tieBreaker;
   }
 
-  public void setAlwaysCompareMed(boolean b) {
-    _alwaysCompareMed = b;
+  public void setAlwaysCompareMed(@Nullable Boolean alwaysCompareMed) {
+    _alwaysCompareMed = alwaysCompareMed;
+  }
+
+  public void setBestpathMedConfed(@Nullable Boolean bestpathMedConfed) {
+    _bestpathMedConfed = bestpathMedConfed;
+  }
+
+  public void setBestpathMedMissingAsWorst(@Nullable Boolean bestpathMedMissingAsWorst) {
+    _bestpathMedMissingAsWorst = bestpathMedMissingAsWorst;
   }
 
   public void setAsPathMultipathRelax(boolean asPathMultipathRelax) {

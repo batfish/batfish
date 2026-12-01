@@ -141,6 +141,7 @@ import org.batfish.datamodel.bgp.BgpConfederation;
 import org.batfish.datamodel.bgp.EvpnAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Layer3VniConfig;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.SessionVrfScope.SpecificVrf;
 import org.batfish.datamodel.bgp.community.Community;
@@ -510,6 +511,11 @@ public final class JuniperConfiguration extends VendorConfiguration {
             .setEbgpAdminCost(bgpAdmin)
             .setIbgpAdminCost(bgpAdmin)
             .build();
+    // Junos compares the MEDs of paths with no AS outside the confederation by default.
+    proc.setMedComparisonScope(
+        routingInstance.getBgpAlwaysCompareMed()
+            ? MedComparisonScope.ALWAYS
+            : MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION);
     if (routingInstance.getBgpCompareClusterLengthBeforeOriginatorId()) {
       proc.setTieBreaker(BgpTieBreaker.CLUSTER_LIST_LENGTH);
     } else if (routingInstance.getBgpExternalRouterId()) {

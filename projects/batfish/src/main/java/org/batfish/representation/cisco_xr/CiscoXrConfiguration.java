@@ -127,6 +127,7 @@ import org.batfish.datamodel.SwitchportMode;
 import org.batfish.datamodel.TunnelConfiguration;
 import org.batfish.datamodel.bgp.AddressFamilyCapabilities;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.eigrp.ClassicMetric;
 import org.batfish.datamodel.eigrp.EigrpInterfaceSettings;
 import org.batfish.datamodel.eigrp.EigrpMetric;
@@ -785,6 +786,11 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
     org.batfish.datamodel.BgpProcess newBgpProcess =
         bgpProcessBuilder().setRouterId(bgpRouterId).build();
     newBgpProcess.setClusterListAsIbgpCost(true);
+    // IOS-XR does not compare the MED of paths with an empty AS path by default.
+    newBgpProcess.setMedComparisonScope(
+        firstNonNull(proc.getAlwaysCompareMed(), false)
+            ? MedComparisonScope.ALWAYS
+            : MedComparisonScope.NONEMPTY_NEIGHBOR_AS);
     BgpTieBreaker tieBreaker = proc.getTieBreaker();
     if (tieBreaker != null) {
       newBgpProcess.setTieBreaker(tieBreaker);

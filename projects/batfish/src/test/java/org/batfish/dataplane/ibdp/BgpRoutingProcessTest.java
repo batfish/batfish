@@ -94,6 +94,7 @@ import org.batfish.datamodel.bgp.BgpTopology.EdgeId;
 import org.batfish.datamodel.bgp.EvpnAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.VniConfig;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
@@ -114,6 +115,7 @@ import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
 import org.batfish.datamodel.routing_policy.statement.Statements;
 import org.batfish.datamodel.vxlan.Layer2Vni;
+import org.batfish.dataplane.rib.Bgpv4Rib;
 import org.batfish.dataplane.rib.Rib;
 import org.batfish.dataplane.rib.RibDelta;
 import org.batfish.dataplane.rib.RouteAdvertisement;
@@ -204,6 +206,37 @@ class BgpRoutingProcessTest {
         .setCommunities(ImmutableSortedSet.of())
         .setClusterList(ImmutableSortedSet.of())
         .build();
+  }
+
+  @Test
+  void testMedComparisonScopeReachesRibs() {
+    _bgpProcess.setMedComparisonScope(MedComparisonScope.ALWAYS);
+    BgpRoutingProcess proc =
+        new BgpRoutingProcess(
+            _bgpProcess, _c, DEFAULT_VRF_NAME, new Rib(), BgpTopology.EMPTY, new PrefixTracer());
+    // Different neighboring ASes; the lower MED and the lower originator IP disagree.
+    Bgpv4Route.Builder rb =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("10.0.0.0/8"))
+            .setProtocol(RoutingProtocol.BGP)
+            .setOriginType(OriginType.IGP);
+    Bgpv4Route lowerMed =
+        rb.setAsPath(AsPath.ofSingletonAsSets(1L))
+            .setMetric(10)
+            .setOriginatorIp(Ip.parse("2.2.2.2"))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("2.2.2.2")))
+            .build();
+    Bgpv4Route lowerOriginator =
+        rb.setAsPath(AsPath.ofSingletonAsSets(2L))
+            .setMetric(100)
+            .setOriginatorIp(Ip.parse("1.1.1.1"))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("1.1.1.1")))
+            .build();
+    for (Bgpv4Rib rib : ImmutableList.of(proc._bgpv4Rib, proc._ebgpv4Rib)) {
+      rib.mergeRoute(lowerOriginator);
+      rib.mergeRoute(lowerMed);
+      assertThat(rib.getBestPathRoutes(), contains(lowerMed));
+    }
   }
 
   @Test

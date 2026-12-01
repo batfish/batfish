@@ -209,13 +209,30 @@ bgp_bestpath_rb_stanza
   BESTPATH
   (
     bgp_bp_compare_routerid_rb_stanza
+  | bgp_bp_med_rb_stanza
   | bgp_bp_rb_stanza_null
   )
 ;
 
 bgp_bp_compare_routerid_rb_stanza: COMPARE_ROUTERID NEWLINE;
 
-bgp_bp_rb_stanza_null: null_rest_of_line;
+bgp_bp_med_rb_stanza
+:
+  MED
+  (
+    bgp_bpm_always
+  | bgp_bpm_confed
+  | bgp_bpm_missing_as_worst
+  )
+;
+
+bgp_bpm_always: ALWAYS NEWLINE;
+
+bgp_bpm_confed: CONFED missing_as_worst = MISSING_AS_WORST? NEWLINE;
+
+bgp_bpm_missing_as_worst: MISSING_AS_WORST NEWLINE;
+
+bgp_bp_rb_stanza_null: ~( COMPARE_ROUTERID | MED | NEWLINE ) null_rest_of_line;
 
 bgp_confederation_rb_stanza
 :
@@ -591,10 +608,32 @@ no_bgp_bgp_tail
 :
   BGP
   (
-    no_bgp_default_bgp_tail
+    no_bgp_always_compare_med_bgp_tail
+  | no_bgp_bestpath_bgp_tail
+  | no_bgp_default_bgp_tail
   | no_bgp_fast_external_fallover_bgp_tail_null
   )
 ;
+
+no_bgp_always_compare_med_bgp_tail: ALWAYS_COMPARE_MED NEWLINE;
+
+no_bgp_bestpath_bgp_tail: BESTPATH no_bgp_bp_med_bgp_tail;
+
+no_bgp_bp_med_bgp_tail
+:
+  MED
+  (
+    no_bgp_bpm_always
+  | no_bgp_bpm_confed
+  | no_bgp_bpm_missing_as_worst
+  )
+;
+
+no_bgp_bpm_always: ALWAYS NEWLINE;
+
+no_bgp_bpm_confed: CONFED missing_as_worst = MISSING_AS_WORST? NEWLINE;
+
+no_bgp_bpm_missing_as_worst: MISSING_AS_WORST NEWLINE;
 
 no_bgp_default_bgp_tail
 :
