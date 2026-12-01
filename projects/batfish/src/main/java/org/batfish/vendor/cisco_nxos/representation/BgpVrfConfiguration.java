@@ -9,6 +9,7 @@ import java.util.Map;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
+import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.Prefix6;
 import org.batfish.vendor.cisco_nxos.representation.BgpVrfAddressFamilyConfiguration.Type;
@@ -179,6 +180,22 @@ public final class BgpVrfConfiguration implements Serializable {
     _localAs = localAs;
   }
 
+  public @Nullable Long getConfederationIdentifier() {
+    return _confederationIdentifier;
+  }
+
+  public void setConfederationIdentifier(@Nullable Long confederationIdentifier) {
+    _confederationIdentifier = confederationIdentifier;
+  }
+
+  public @Nullable LongSpace getConfederationPeers() {
+    return _confederationPeers;
+  }
+
+  public void setConfederationPeers(@Nullable LongSpace confederationPeers) {
+    _confederationPeers = confederationPeers;
+  }
+
   public @Nullable Ip getClusterId() {
     return _clusterId;
   }
@@ -220,6 +237,8 @@ public final class BgpVrfConfiguration implements Serializable {
   private boolean _bestpathMedMissingAsWorst;
   private boolean _bestpathMedNonDeterministic;
   private @Nullable Ip _clusterId;
+  private @Nullable Long _confederationIdentifier;
+  private @Nullable LongSpace _confederationPeers;
   private @Nullable Long _localAs;
   private boolean _logNeighborChanges;
   private @Nullable Integer _maxAsLimit;

@@ -4276,12 +4276,14 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
 
   @Override
   public void exitRb_confederation_identifier(Rb_confederation_identifierContext ctx) {
-    todo(ctx);
+    _currentBgpVrfConfiguration.setConfederationIdentifier(toLong(ctx.asn));
   }
 
   @Override
   public void exitRb_confederation_peers(Rb_confederation_peersContext ctx) {
-    todo(ctx);
+    LongSpace.Builder peers = LongSpace.builder();
+    ctx.asns.forEach(asn -> peers.including(toLong(asn)));
+    _currentBgpVrfConfiguration.setConfederationPeers(peers.build());
   }
 
   @Override

@@ -838,12 +838,12 @@ public final class AristaConfiguration extends VendorConfiguration {
 
     // If confederations are present, convert
     if (bgpVrf.getConfederationIdentifier() != null) {
-      LongSpace peers =
-          firstNonNull(
-              bgpVrf.getConfederationPeers(),
-              LongSpace.of(firstNonNull(bgpVrf.getLocalAs(), bgpGlobal.getAsn())));
+      // The members are the confederation peers and this router's own member AS.
+      LongSpace members =
+          firstNonNull(bgpVrf.getConfederationPeers(), LongSpace.EMPTY)
+              .union(LongSpace.of(firstNonNull(bgpVrf.getLocalAs(), bgpGlobal.getAsn())));
       newBgpProcess.setConfederation(
-          new BgpConfederation(bgpVrf.getConfederationIdentifier(), peers));
+          new BgpConfederation(bgpVrf.getConfederationIdentifier(), members));
     }
 
     // Process vrf-level address family configuration, such as export policy.

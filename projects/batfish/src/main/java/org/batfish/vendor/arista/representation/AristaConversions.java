@@ -487,6 +487,7 @@ final class AristaConversions {
     } else {
       newNeighborBuilder.setLocalAs(bgpConfig.getAsn());
     }
+    newNeighborBuilder.setConfederation(vrfConfig.getConfederationIdentifier());
 
     if (neighbor instanceof AristaBgpInterfaceNeighbor) {
       newNeighborBuilder.setLocalIp(ARISTA_BGP_UNNUMBERED_IP);
