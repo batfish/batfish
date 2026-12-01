@@ -902,7 +902,7 @@ public class CumulusNcluConfigurationBuilder extends CumulusNcluParserBaseListen
 
   @Override
   public void exitB_always_compare_med(B_always_compare_medContext ctx) {
-    todo(ctx);
+    _currentBgpVrf.setAlwaysCompareMed(true);
   }
 
   @Override

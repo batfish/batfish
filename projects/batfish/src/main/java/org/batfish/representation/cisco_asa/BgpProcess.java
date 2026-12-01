@@ -29,9 +29,13 @@ public class BgpProcess implements Serializable {
 
   private Set<BgpPeerGroup> _allPeerGroups;
 
-  private boolean _alwaysCompareMed;
+  private @Nullable Boolean _alwaysCompareMed;
 
-  private boolean _asPathMultipathRelax;
+  private @Nullable Boolean _asPathMultipathRelax;
+
+  private @Nullable Boolean _bestpathAsPathConfed;
+
+  private @Nullable Boolean _bestpathMedMissingAsWorst;
 
   private Ip _clusterId;
   private @Nullable Long _confederation;
@@ -165,12 +169,24 @@ public class BgpProcess implements Serializable {
     return _allPeerGroups;
   }
 
-  public boolean getAlwaysCompareMed() {
+  /** {@code bgp always-compare-med}, or {@code null} if not configured. */
+  public @Nullable Boolean getAlwaysCompareMed() {
     return _alwaysCompareMed;
   }
 
-  public boolean getAsPathMultipathRelax() {
+  /** {@code bgp bestpath as-path multipath-relax}, or {@code null} if not configured. */
+  public @Nullable Boolean getAsPathMultipathRelax() {
     return _asPathMultipathRelax;
+  }
+
+  /** {@code bgp bestpath as-path confed}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathAsPathConfed() {
+    return _bestpathAsPathConfed;
+  }
+
+  /** {@code bgp bestpath med missing-as-worst}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathMedMissingAsWorst() {
+    return _bestpathMedMissingAsWorst;
   }
 
   public Ip getClusterId() {
@@ -265,12 +281,20 @@ public class BgpProcess implements Serializable {
     return _tieBreaker;
   }
 
-  public void setAlwaysCompareMed(boolean b) {
-    _alwaysCompareMed = b;
+  public void setAlwaysCompareMed(@Nullable Boolean alwaysCompareMed) {
+    _alwaysCompareMed = alwaysCompareMed;
   }
 
-  public void setAsPathMultipathRelax(boolean asPathMultipathRelax) {
+  public void setAsPathMultipathRelax(@Nullable Boolean asPathMultipathRelax) {
     _asPathMultipathRelax = asPathMultipathRelax;
+  }
+
+  public void setBestpathAsPathConfed(@Nullable Boolean bestpathAsPathConfed) {
+    _bestpathAsPathConfed = bestpathAsPathConfed;
+  }
+
+  public void setBestpathMedMissingAsWorst(@Nullable Boolean bestpathMedMissingAsWorst) {
+    _bestpathMedMissingAsWorst = bestpathMedMissingAsWorst;
   }
 
   public void setClusterId(Ip clusterId) {

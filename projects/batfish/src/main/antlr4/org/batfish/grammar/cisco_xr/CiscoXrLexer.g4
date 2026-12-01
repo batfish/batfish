@@ -3305,6 +3305,8 @@ MINPOLL: 'minpoll';
 
 MIRROR: 'mirror';
 
+MISSING_AS_WORST: 'missing-as-worst';
+
 MISMATCH: 'mismatch';
 
 MLAG: 'mlag';

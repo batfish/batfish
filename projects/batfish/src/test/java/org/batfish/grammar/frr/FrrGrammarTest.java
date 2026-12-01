@@ -647,6 +647,34 @@ class FrrGrammarTest {
   @Test
   void testBgpAlwaysCompareMed() {
     parse("router bgp 1\n bgp always-compare-med\n");
+    assertTrue(_frr.getBgpProcess().getDefaultVrf().getAlwaysCompareMed());
+  }
+
+  @Test
+  void testBgpBestpathMedConfed() {
+    parseLines("router bgp 1", " bgp bestpath med confed");
+    assertThat(_warnings.getParseWarnings(), empty());
+  }
+
+  @Test
+  void testBgpBestpathMedMissingAsWorstConfed() {
+    parseLines("router bgp 1", " bgp bestpath med missing-as-worst confed");
+    assertThat(
+        _warnings.getParseWarnings(), contains(hasText(equalTo("med missing-as-worst confed"))));
+  }
+
+  @Test
+  void testBgpBestpathMedConfedMissingAsWorst() {
+    // The order FRR's running-config prints.
+    parseLines("router bgp 1", " bgp bestpath med confed missing-as-worst");
+    assertThat(
+        _warnings.getParseWarnings(), contains(hasText(equalTo("med confed missing-as-worst"))));
+  }
+
+  @Test
+  void testBgpBestpathMedMissingAsWorst() {
+    parseLines("router bgp 1", " bgp bestpath med missing-as-worst");
+    assertThat(_warnings.getParseWarnings(), contains(hasText(equalTo("med missing-as-worst"))));
   }
 
   @Test

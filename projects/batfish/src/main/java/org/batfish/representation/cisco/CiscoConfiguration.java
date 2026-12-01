@@ -143,6 +143,7 @@ import org.batfish.datamodel.acl.TrueExpr;
 import org.batfish.datamodel.bgp.AddressFamilyCapabilities;
 import org.batfish.datamodel.bgp.BgpConfederation;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.Community;
 import org.batfish.datamodel.eigrp.ClassicMetric;
 import org.batfish.datamodel.eigrp.EigrpInterfaceSettings;
@@ -1054,6 +1055,13 @@ public final class CiscoConfiguration extends VendorConfiguration {
         // TODO: customizable admin distances
         bgpProcessBuilder().setRouterId(bgpRouterId).build();
     newBgpProcess.setClusterListAsIbgpCost(true);
+    if (proc.getAlwaysCompareMed()) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.ALWAYS);
+    } else if (proc.getBestpathMedConfed()) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION);
+    } else {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS);
+    }
     BgpTieBreaker tieBreaker = proc.getTieBreaker();
     if (tieBreaker != null) {
       newBgpProcess.setTieBreaker(tieBreaker);

@@ -4257,6 +4257,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     } else if (ctx.MED() != null && ctx.CONFED() != null) {
       _currentBgpVrfConfiguration.setBestpathMedConfed(true);
     } else if (ctx.MED() != null && ctx.MISSING_AS_WORST() != null) {
+      todo(ctx);
       _currentBgpVrfConfiguration.setBestpathMedMissingAsWorst(true);
     } else if (ctx.MED() != null && ctx.NON_DETERMINISTIC() != null) {
       _currentBgpVrfConfiguration.setBestpathMedNonDeterministic(true);

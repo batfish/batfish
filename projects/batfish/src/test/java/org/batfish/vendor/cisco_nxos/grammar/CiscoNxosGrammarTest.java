@@ -5,6 +5,7 @@ import static com.google.common.collect.Maps.immutableEntry;
 import static com.google.common.collect.MoreCollectors.onlyElement;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.batfish.common.matchers.ParseWarningMatchers.hasComment;
+import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.common.matchers.WarningMatchers.hasText;
 import static org.batfish.common.matchers.WarningsMatchers.hasParseWarning;
 import static org.batfish.common.matchers.WarningsMatchers.hasParseWarnings;
@@ -278,6 +279,7 @@ import org.batfish.datamodel.bgp.EvpnAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
 import org.batfish.datamodel.bgp.Layer3VniConfig;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
@@ -590,6 +592,44 @@ final class CiscoNxosGrammarTest {
     assertThat(
         c.getVrfs().get("v2").getBgpProcess().getConfederation(),
         equalTo(new BgpConfederation(64530L, LongSpace.of(65001L))));
+  }
+
+  @Test
+  void testBgpBestpathMedConfedConversion() throws IOException {
+    assertThat(
+        parseConfig("nxos_bgp_med_confed").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+  }
+
+  @Test
+  void testBgpAlwaysCompareMed() throws IOException {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_bgp_always_compare_med");
+    assertTrue(
+        vc.getBgpGlobalConfiguration()
+            .getVrfs()
+            .get(DEFAULT_VRF_NAME)
+            .getBestpathAlwaysCompareMed());
+    assertThat(
+        parseConfig("nxos_bgp_always_compare_med")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        parseConfig("nxos_bgp").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
+  }
+
+  @Test
+  void testBgpMedComparisonScopePrecedence() throws IOException {
+    // always-compare-med wins over bestpath med confed.
+    assertThat(
+        parseConfig("nxos_bgp_med_scope").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        parseVendorConfig("nxos_bgp_med_scope").getWarnings().getParseWarnings(),
+        contains(
+            allOf(isTodo(), ParseWarningMatchers.hasText(containsString("missing-as-worst")))));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) throws IOException {
