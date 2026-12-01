@@ -437,7 +437,7 @@ rb_confederation_identifier
 
 rb_confederation_peers
 :
-  PEERS asns += bgp_asn NEWLINE asns += bgp_asn+ NEWLINE
+  PEERS asns += bgp_asn+ NEWLINE
 ;
 
 rb_enforce_first_as

@@ -4150,7 +4150,16 @@ class AristaGrammarTest {
     {
       BgpConfederation confederation = c.getDefaultVrf().getBgpProcess().getConfederation();
       assertThat(confederation.getId(), equalTo(1111L));
-      assertThat(confederation.getMembers().enumerate(), equalTo(ImmutableSet.of(3L, 4L, 5L, 6L)));
+      // The members include this router's own member AS.
+      assertThat(
+          confederation.getMembers().enumerate(), equalTo(ImmutableSet.of(1L, 3L, 4L, 5L, 6L)));
+      assertThat(
+          c.getDefaultVrf()
+              .getBgpProcess()
+              .getActiveNeighbors()
+              .get(Ip.parse("10.0.0.2"))
+              .getConfederationAsn(),
+          equalTo(1111L));
     }
     {
       BgpConfederation confederation = c.getVrfs().get("vrf2").getBgpProcess().getConfederation();
@@ -4158,7 +4167,15 @@ class AristaGrammarTest {
       assertThat(confederation.getId(), equalTo((22L << 16) + 22));
       assertThat(
           confederation.getMembers().enumerate(),
-          containsInAnyOrder((1L << 16) + 1, (1L << 16) + 2, (3L << 16) + 3, 44L));
+          containsInAnyOrder(1L, (1L << 16) + 1, (1L << 16) + 2, (3L << 16) + 3, 44L));
+      assertThat(
+          c.getVrfs()
+              .get("vrf2")
+              .getBgpProcess()
+              .getActiveNeighbors()
+              .get(Ip.parse("10.0.0.6"))
+              .getConfederationAsn(),
+          equalTo((22L << 16) + 22));
     }
   }
 
