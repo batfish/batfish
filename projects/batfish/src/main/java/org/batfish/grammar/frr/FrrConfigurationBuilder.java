@@ -198,6 +198,7 @@ import org.batfish.grammar.frr.FrrParser.S_routemapContext;
 import org.batfish.grammar.frr.FrrParser.S_router_bgpContext;
 import org.batfish.grammar.frr.FrrParser.S_router_ospfContext;
 import org.batfish.grammar.frr.FrrParser.S_vrfContext;
+import org.batfish.grammar.frr.FrrParser.Sf_versionContext;
 import org.batfish.grammar.frr.FrrParser.Si_descriptionContext;
 import org.batfish.grammar.frr.FrrParser.Si_shutdownContext;
 import org.batfish.grammar.frr.FrrParser.Siip_addressContext;
@@ -948,6 +949,11 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
   @Override
   public void exitFrr_configuration(Frr_configurationContext ctx) {
     _frr.setInterfaceInitOrder(Lists.reverse(ImmutableList.copyOf(_reverseInterfaceInitOrder)));
+  }
+
+  @Override
+  public void exitSf_version(Sf_versionContext ctx) {
+    _frr.setVersion(ctx.REMARK_TEXT() == null ? null : ctx.REMARK_TEXT().getText());
   }
 
   @Override

@@ -51,6 +51,8 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -1548,6 +1550,30 @@ public final class FrrConversions {
     return bgpVrf.getClusterId() != null ? bgpVrf.getClusterId().asLong() : routerId.asLong();
   }
 
+  private static final Pattern FRR_VERSION = Pattern.compile("^(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
+
+  /**
+   * Whether this FRR version advertises a loopback with its configured {@code ip ospf cost}.
+   *
+   * <p>A loopback's cost defaults to 0. Before 8.5.2, FRR also advertised 0 when a cost was
+   * configured (https://github.com/FRRouting/frr/issues/2922). FRRouting/frr#13485 changed that in
+   * 9.0, backported to 8.5.2. An unparseable or missing version gets the old behavior.
+   */
+  @VisibleForTesting
+  static boolean advertisesConfiguredLoopbackCost(@Nullable String version) {
+    if (version == null) {
+      return false;
+    }
+    Matcher m = FRR_VERSION.matcher(version);
+    if (!m.find()) {
+      return false;
+    }
+    int major = Integer.parseInt(m.group(1));
+    int minor = Integer.parseInt(m.group(2));
+    int patch = m.group(3) == null ? 0 : Integer.parseInt(m.group(3));
+    return major > 8 || (major == 8 && (minor > 5 || (minor == 5 && patch >= 2)));
+  }
+
   @VisibleForTesting
   static void addOspfInterfaces(
       FrrVendorConfiguration vc,
@@ -1563,9 +1589,8 @@ public final class FrrConversions {
 
       OspfInterface ospfInterface = ospfOpt.get();
       @Nullable Integer ospfCost = ospfInterface.getCost();
-      if (iface.getInterfaceType() == InterfaceType.LOOPBACK) {
-        // FRR does not include loopback cost, even if explicitly configured, in the LSA.
-        // See: https://github.com/FRRouting/frr/issues/2922
+      if (iface.getInterfaceType() == InterfaceType.LOOPBACK
+          && (ospfCost == null || !advertisesConfiguredLoopbackCost(frr.getVersion()))) {
         ospfCost = 0;
       }
       iface.setOspfSettings(

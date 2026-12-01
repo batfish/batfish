@@ -22,6 +22,7 @@ import static org.batfish.representation.frr.FrrConversions.DEFAULT_MAX_MED;
 import static org.batfish.representation.frr.FrrConversions.REJECT_DEFAULT_ROUTE;
 import static org.batfish.representation.frr.FrrConversions.addBgpNeighbor;
 import static org.batfish.representation.frr.FrrConversions.addOspfInterfaces;
+import static org.batfish.representation.frr.FrrConversions.advertisesConfiguredLoopbackCost;
 import static org.batfish.representation.frr.FrrConversions.computeBgpNeighborImportRoutingPolicy;
 import static org.batfish.representation.frr.FrrConversions.computeLocalIpForBgpNeighbor;
 import static org.batfish.representation.frr.FrrConversions.computeMatchSuppressedSummaryOnlyPolicyName;
@@ -1454,12 +1455,11 @@ final class FrrConversionsTest {
     assertThat(viIface.getOspfCost(), equalTo(100));
   }
 
-  /** Test that loopback cost is ignored, even if configured, and forced to 0. */
-  @Test
-  void testAddOspfInterfaces_LoopbackCost() {
+  private @Nullable Integer loopbackOspfCost(@Nullable String version, @Nullable Integer cost) {
+    _frr.setVersion(version);
     OspfInterface ospf = _frr.getOrCreateInterface("lo").getOrCreateOspf();
     ospf.setOspfArea(0L);
-    ospf.setCost(100);
+    ospf.setCost(cost);
 
     Vrf vrf = new Vrf(DEFAULT_VRF_NAME);
     org.batfish.datamodel.Interface viIface =
@@ -1472,7 +1472,38 @@ final class FrrConversionsTest {
         ImmutableMap.of(viIface.getName(), viIface);
 
     addOspfInterfaces(_vc, _frr, ifaceMap, "1", new Warnings());
-    assertThat(viIface.getOspfCost(), equalTo(0));
+    return viIface.getOspfCost();
+  }
+
+  /** Before 8.5.2, FRR advertises a loopback with cost 0, even if a cost is configured. */
+  @Test
+  void testAddOspfInterfaces_LoopbackCost_old() {
+    assertThat(loopbackOspfCost("8.5.1", 100), equalTo(0));
+    assertThat(loopbackOspfCost("4.0+cl3u8", 100), equalTo(0));
+    assertThat(loopbackOspfCost(null, 100), equalTo(0));
+  }
+
+  /** Since 8.5.2, FRR advertises a loopback with its configured cost, or 0 if none. */
+  @Test
+  void testAddOspfInterfaces_LoopbackCost_new() {
+    assertThat(loopbackOspfCost("8.5.2", 100), equalTo(100));
+    assertThat(loopbackOspfCost("10.7.1_git", 100), equalTo(100));
+    assertThat(loopbackOspfCost("10.7.1_git", null), equalTo(0));
+  }
+
+  @Test
+  void testAdvertisesConfiguredLoopbackCost() {
+    assertFalse(advertisesConfiguredLoopbackCost(null));
+    assertFalse(advertisesConfiguredLoopbackCost(""));
+    assertFalse(advertisesConfiguredLoopbackCost("sV4@%)!@#$%^&**()_+|"));
+    assertFalse(advertisesConfiguredLoopbackCost("4.0+cl3u8"));
+    assertFalse(advertisesConfiguredLoopbackCost("8.4"));
+    assertFalse(advertisesConfiguredLoopbackCost("8.5"));
+    assertFalse(advertisesConfiguredLoopbackCost("8.5.1"));
+    assertTrue(advertisesConfiguredLoopbackCost("8.5.2"));
+    assertTrue(advertisesConfiguredLoopbackCost("8.6"));
+    assertTrue(advertisesConfiguredLoopbackCost("9.0"));
+    assertTrue(advertisesConfiguredLoopbackCost("10.7.1_git"));
   }
 
   @Test

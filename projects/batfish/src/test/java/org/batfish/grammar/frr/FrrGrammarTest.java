@@ -2167,8 +2167,20 @@ class FrrGrammarTest {
 
   @Test
   void testFrrVersion() {
+    parse("frr version 10.7.1_git\n");
+    assertThat(_frr.getVersion(), equalTo("10.7.1_git"));
+  }
+
+  @Test
+  void testFrrVersion_empty() {
     parse("frr version\n");
+    assertNull(_frr.getVersion());
+  }
+
+  @Test
+  void testFrrVersion_arbitraryText() {
     parse("frr version sV4@%)!@#$%^&**()_+|\n");
+    assertThat(_frr.getVersion(), equalTo("sV4@%)!@#$%^&**()_+|"));
   }
 
   @Test
