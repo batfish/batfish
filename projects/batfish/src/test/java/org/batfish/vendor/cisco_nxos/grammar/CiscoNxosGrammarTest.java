@@ -273,6 +273,7 @@ import org.batfish.datamodel.acl.AclLineMatchExprs;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
+import org.batfish.datamodel.bgp.BgpConfederation;
 import org.batfish.datamodel.bgp.EvpnAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
@@ -550,6 +551,25 @@ final class CiscoNxosGrammarTest {
         Arrays.stream(configurationNames).map(s -> TESTCONFIGS_PREFIX + s).toArray(String[]::new);
     Batfish batfish = BatfishTestUtils.getBatfishForTextConfigs(_folder, names);
     return batfish;
+  }
+
+  @Test
+  void testBgpConfederationExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_bgp_confederation");
+    BgpVrfConfiguration vrf = vc.getBgpGlobalConfiguration().getVrfs().get(DEFAULT_VRF_NAME);
+    assertThat(vrf.getConfederationIdentifier(), equalTo(64510L));
+    assertThat(vrf.getConfederationPeers(), equalTo(LongSpace.of(Range.closed(65002L, 65003L))));
+  }
+
+  @Test
+  void testBgpConfederationConversion() throws IOException {
+    BgpProcess proc = parseConfig("nxos_bgp_confederation").getDefaultVrf().getBgpProcess();
+    assertThat(
+        proc.getConfederation(),
+        equalTo(new BgpConfederation(64510L, LongSpace.of(Range.closed(65001L, 65003L)))));
+    assertThat(
+        proc.getActiveNeighbors().get(Ip.parse("10.0.85.1")).getConfederationAsn(),
+        equalTo(64510L));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) throws IOException {

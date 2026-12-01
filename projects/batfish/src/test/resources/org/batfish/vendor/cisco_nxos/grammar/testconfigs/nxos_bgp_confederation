@@ -1,0 +1,20 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_bgp_confederation
+!
+feature bgp
+!
+interface Ethernet1/1
+  no switchport
+  ip address 10.0.85.0/31
+  no shutdown
+!
+router bgp 65001
+  router-id 10.255.0.8
+  confederation identifier 64510
+  confederation peers 65002 65003
+  address-family ipv4 unicast
+  neighbor 10.0.85.1
+    remote-as 65002
+    address-family ipv4 unicast
+!

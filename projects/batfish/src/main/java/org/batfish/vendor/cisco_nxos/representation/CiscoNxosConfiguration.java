@@ -112,6 +112,7 @@ import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.LineAction;
+import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.MacAddress;
 import org.batfish.datamodel.Names;
 import org.batfish.datamodel.OriginType;
@@ -128,6 +129,7 @@ import org.batfish.datamodel.TraceElement;
 import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.AclLineMatchExprs;
 import org.batfish.datamodel.acl.PermittedByAcl;
+import org.batfish.datamodel.bgp.BgpConfederation;
 import org.batfish.datamodel.bgp.community.Community;
 import org.batfish.datamodel.eigrp.ClassicMetric;
 import org.batfish.datamodel.eigrp.EigrpInterfaceSettings;
@@ -602,6 +604,16 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
             .setLocalAdminCost(localAdmin)
             .setClientToClientReflection(clientToClientReflection)
             .build();
+    Long confederationId = nxBgpVrf.getConfederationIdentifier();
+    if (confederationId != null) {
+      // The members are the confederation peers and this router's own member AS.
+      long localAs = firstNonNull(nxBgpVrf.getLocalAs(), _bgpGlobalConfiguration.getLocalAs());
+      newBgpProcess.setConfederation(
+          new BgpConfederation(
+              confederationId,
+              firstNonNull(nxBgpVrf.getConfederationPeers(), LongSpace.EMPTY)
+                  .union(LongSpace.of(localAs))));
+    }
     newBgpProcess.setClusterListAsIbgpCost(true);
     if (nxBgpVrf.getBestpathCompareRouterId()) {
       newBgpProcess.setTieBreaker(BgpTieBreaker.ROUTER_ID);
