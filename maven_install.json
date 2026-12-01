@@ -26,7 +26,7 @@
     "com.google.guava:guava-bom": 1511137836,
     "com.google.guava:guava-testlib": 1046858140,
     "com.google.j2objc:j2objc-annotations": 2003271689,
-    "com.google.re2j:re2j": 1525409503,
+    "com.google.re2j:re2j": -282044960,
     "com.ibm.icu:icu4j": 1685361909,
     "com.puppycrawl.tools:checkstyle": -481550574,
     "commons-beanutils:commons-beanutils": 332733947,
@@ -132,8 +132,8 @@
     "com.google.guava:listenablefuture": 1079558157,
     "com.google.j2objc:j2objc-annotations": -1008747351,
     "com.google.j2objc:j2objc-annotations:jar:sources": -1518668002,
-    "com.google.re2j:re2j": -1688126233,
-    "com.google.re2j:re2j:jar:sources": 485338798,
+    "com.google.re2j:re2j": 1949024085,
+    "com.google.re2j:re2j:jar:sources": 2073315336,
     "com.ibm.icu:icu4j": -1667183492,
     "com.ibm.icu:icu4j:jar:sources": 1011748514,
     "com.puppycrawl.tools:checkstyle": -2097126044,
@@ -538,10 +538,10 @@
     },
     "com.google.re2j:re2j": {
       "shasums": {
-        "jar": "7b52c72156dd7f98b3237a5b35c1d34fba381b21048c89208913ad80a45dfbd7",
-        "sources": "4378db846db2d91c8028fe32efcb183a1f1b4157339d0a3b4c46b2c6b0655d7c"
+        "jar": "9ec75b9e5997f2bcd2b522fa2be7e646bbc840265f0685fdc804d47773cac681",
+        "sources": "3cdb89eebdfbb13260f2140aeddb36b9c0189bfebf40378d630d66599e46edfa"
       },
-      "version": "1.8"
+      "version": "1.9"
     },
     "com.ibm.icu:icu4j": {
       "shasums": {
@@ -1295,6 +1295,9 @@
       "com.google.guava:guava",
       "com.google.j2objc:j2objc-annotations",
       "junit:junit",
+      "org.jspecify:jspecify"
+    ],
+    "com.google.re2j:re2j": [
       "org.jspecify:jspecify"
     ],
     "com.puppycrawl.tools:checkstyle": [
