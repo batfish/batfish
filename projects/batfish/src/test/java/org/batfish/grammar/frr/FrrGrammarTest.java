@@ -2167,8 +2167,20 @@ class FrrGrammarTest {
 
   @Test
   void testFrrVersion() {
+    parse("frr version 10.7.1_git\n");
+    assertThat(_frr.getVersion(), equalTo("10.7.1_git"));
+  }
+
+  @Test
+  void testFrrVersion_empty() {
     parse("frr version\n");
+    assertNull(_frr.getVersion());
+  }
+
+  @Test
+  void testFrrVersion_arbitraryText() {
     parse("frr version sV4@%)!@#$%^&**()_+|\n");
+    assertThat(_frr.getVersion(), equalTo("sV4@%)!@#$%^&**()_+|"));
   }
 
   @Test
@@ -2567,6 +2579,28 @@ class FrrGrammarTest {
     assertThat(area5, notNullValue());
     assertThat(area5.getRanges(), hasKeys(prefix));
     assertThat(area5.getRange(prefix).getCost(), nullValue());
+  }
+
+  private static Integer convertedLoopbackOspfCost(String version) {
+    parseLines(
+        "frr version " + version,
+        "interface lo",
+        " ip address 10.255.0.1/32",
+        " ip ospf area 0",
+        " ip ospf cost 3",
+        "router ospf");
+    Configuration c = _config.toVendorIndependentConfigurations().get(0);
+    return c.getAllInterfaces().get("lo").getOspfCost();
+  }
+
+  @Test
+  void testOspfLoopbackCostConversion_configuredCostAdvertised() {
+    assertThat(convertedLoopbackOspfCost("10.7.1"), equalTo(3));
+  }
+
+  @Test
+  void testOspfLoopbackCostConversion_configuredCostIgnored() {
+    assertThat(convertedLoopbackOspfCost("4.0+cl3u8"), equalTo(0));
   }
 
   @Test
