@@ -154,7 +154,32 @@ allowas_in_bgp_tail
 
 always_compare_med_rb_stanza
 :
-   BGP ALWAYS_COMPARE_MED NEWLINE
+   NO? BGP ALWAYS_COMPARE_MED NEWLINE
+;
+
+bestpath_med_rb_stanza
+:
+   NO? BGP BESTPATH MED
+   (
+      bgp_bpm_always
+      | bgp_bpm_confed
+      | bgp_bpm_missing_as_worst
+   )
+;
+
+bgp_bpm_always
+:
+   ALWAYS NEWLINE
+;
+
+bgp_bpm_confed
+:
+   CONFED NEWLINE
+;
+
+bgp_bpm_missing_as_worst
+:
+   MISSING_AS_WORST NEWLINE
 ;
 
 as_override_bgp_tail
@@ -430,6 +455,7 @@ vrf_block_rb_stanza
       | aggregate_address_rb_stanza
       | always_compare_med_rb_stanza
       | as_path_multipath_relax_rb_stanza
+      | bestpath_med_rb_stanza
       | bgp_listen_range_rb_stanza
       | bgp_tail
       | neighbor_block_rb_stanza
@@ -545,11 +571,7 @@ null_bgp_tail
             ATTRIBUTE_DOWNLOAD
             |
             (
-               BESTPATH
-               (
-                  AS_PATH CONFED
-                  | MED
-               )
+               BESTPATH AS_PATH CONFED
             )
             | CLIENT_TO_CLIENT
             | DAMPENING
@@ -786,6 +808,7 @@ router_bgp_stanza_tail
    | aggregate_address_rb_stanza
    | always_compare_med_rb_stanza
    | as_path_multipath_relax_rb_stanza
+   | bestpath_med_rb_stanza
    | bgp_confederation_rb_stanza
    | bgp_listen_range_rb_stanza
    | bgp_maxas_limit_rb_stanza

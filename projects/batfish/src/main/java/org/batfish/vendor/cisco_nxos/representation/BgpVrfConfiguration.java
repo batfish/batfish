@@ -116,11 +116,12 @@ public final class BgpVrfConfiguration implements Serializable {
     return _passiveNeighbors6;
   }
 
-  public boolean getBestpathAlwaysCompareMed() {
+  /** {@code bestpath always-compare-med}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathAlwaysCompareMed() {
     return _bestpathAlwaysCompareMed;
   }
 
-  public void setBestpathAlwaysCompareMed(boolean bestpathAlwaysCompareMed) {
+  public void setBestpathAlwaysCompareMed(@Nullable Boolean bestpathAlwaysCompareMed) {
     _bestpathAlwaysCompareMed = bestpathAlwaysCompareMed;
   }
 
@@ -148,19 +149,21 @@ public final class BgpVrfConfiguration implements Serializable {
     _bestpathCostCommunityIgnore = bestpathCostCommunityIgnore;
   }
 
-  public boolean getBestpathMedConfed() {
+  /** {@code bestpath med confed}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathMedConfed() {
     return _bestpathMedConfed;
   }
 
-  public void setBestpathMedConfed(boolean bestpathMedConfed) {
+  public void setBestpathMedConfed(@Nullable Boolean bestpathMedConfed) {
     _bestpathMedConfed = bestpathMedConfed;
   }
 
-  public boolean getBestpathMedMissingAsWorst() {
+  /** {@code bestpath med missing-as-worst}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathMedMissingAsWorst() {
     return _bestpathMedMissingAsWorst;
   }
 
-  public void setBestpathMedMissingAsWorst(boolean bestpathMedMissingAsWorst) {
+  public void setBestpathMedMissingAsWorst(@Nullable Boolean bestpathMedMissingAsWorst) {
     _bestpathMedMissingAsWorst = bestpathMedMissingAsWorst;
   }
 
@@ -229,12 +232,12 @@ public final class BgpVrfConfiguration implements Serializable {
   }
 
   private final Map<Type, BgpVrfAddressFamilyConfiguration> _addressFamilies;
-  private boolean _bestpathAlwaysCompareMed;
+  private @Nullable Boolean _bestpathAlwaysCompareMed;
   private boolean _bestpathAsPathMultipathRelax;
   private boolean _bestpathCompareRouterId;
   private boolean _bestpathCostCommunityIgnore;
-  private boolean _bestpathMedConfed;
-  private boolean _bestpathMedMissingAsWorst;
+  private @Nullable Boolean _bestpathMedConfed;
+  private @Nullable Boolean _bestpathMedMissingAsWorst;
   private boolean _bestpathMedNonDeterministic;
   private @Nullable Ip _clusterId;
   private @Nullable Long _confederationIdentifier;

@@ -141,6 +141,7 @@ import org.batfish.representation.frr.BgpNeighborSourceInterface;
 import org.batfish.representation.frr.BgpNetwork;
 import org.batfish.representation.frr.BgpPeerGroupNeighbor;
 import org.batfish.representation.frr.BgpRedistributionPolicy;
+import org.batfish.representation.frr.BgpVrf;
 import org.batfish.representation.frr.BgpVrfAddressFamilyAggregateNetworkConfiguration;
 import org.batfish.representation.frr.FrrConfiguration;
 import org.batfish.representation.frr.FrrInterface;
@@ -647,6 +648,60 @@ class FrrGrammarTest {
   @Test
   void testBgpAlwaysCompareMed() {
     parse("router bgp 1\n bgp always-compare-med\n");
+    assertThat(_frr.getBgpProcess().getDefaultVrf().getAlwaysCompareMed(), equalTo(true));
+  }
+
+  @Test
+  void testBgpBestpathMedConfed() {
+    parseLines("router bgp 1", " bgp bestpath med confed");
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    assertThat(vrf.getBestpathMedConfed(), equalTo(true));
+    assertThat(vrf.getBestpathMedMissingAsWorst(), nullValue());
+    assertThat(vrf.getAlwaysCompareMed(), nullValue());
+    assertThat(_warnings.getParseWarnings(), empty());
+  }
+
+  @Test
+  void testBgpBestpathMedMissingAsWorstConfed() {
+    parseLines("router bgp 1", " bgp bestpath med missing-as-worst confed");
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    assertThat(vrf.getBestpathMedConfed(), equalTo(true));
+    assertThat(vrf.getBestpathMedMissingAsWorst(), equalTo(true));
+    assertThat(
+        _warnings.getParseWarnings(), contains(hasText(equalTo("med missing-as-worst confed"))));
+  }
+
+  @Test
+  void testBgpBestpathMedConfedMissingAsWorst() {
+    // The order FRR's running-config prints.
+    parseLines("router bgp 1", " bgp bestpath med confed missing-as-worst");
+    assertThat(
+        _warnings.getParseWarnings(), contains(hasText(equalTo("med confed missing-as-worst"))));
+  }
+
+  @Test
+  void testBgpBestpathMedMissingAsWorst() {
+    parseLines("router bgp 1", " bgp bestpath med missing-as-worst");
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    assertThat(vrf.getBestpathMedConfed(), nullValue());
+    assertThat(vrf.getBestpathMedMissingAsWorst(), equalTo(true));
+    assertThat(_warnings.getParseWarnings(), contains(hasText(equalTo("med missing-as-worst"))));
+  }
+
+  @Test
+  void testBgpBestpathMedNo() {
+    parseLines(
+        "router bgp 1",
+        " bgp always-compare-med",
+        " bgp bestpath med confed missing-as-worst",
+        " no bgp always-compare-med",
+        " no bgp bestpath med confed",
+        " bgp bestpath med confed",
+        " no bgp bestpath med missing-as-worst confed");
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    assertThat(vrf.getAlwaysCompareMed(), equalTo(false));
+    assertThat(vrf.getBestpathMedConfed(), equalTo(false));
+    assertThat(vrf.getBestpathMedMissingAsWorst(), equalTo(false));
   }
 
   @Test

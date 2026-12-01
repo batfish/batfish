@@ -110,6 +110,7 @@ import org.batfish.grammar.frr.FrrParser.Pl6_line_actionContext;
 import org.batfish.grammar.frr.FrrParser.Pl_line_actionContext;
 import org.batfish.grammar.frr.FrrParser.Prefix6Context;
 import org.batfish.grammar.frr.FrrParser.PrefixContext;
+import org.batfish.grammar.frr.FrrParser.Rb_always_compare_medContext;
 import org.batfish.grammar.frr.FrrParser.Rb_neighborContext;
 import org.batfish.grammar.frr.FrrParser.Rb_networkContext;
 import org.batfish.grammar.frr.FrrParser.Rb_redistributeContext;
@@ -142,6 +143,7 @@ import org.batfish.grammar.frr.FrrParser.Rbb_cluster_idContext;
 import org.batfish.grammar.frr.FrrParser.Rbb_confederationContext;
 import org.batfish.grammar.frr.FrrParser.Rbb_router_idContext;
 import org.batfish.grammar.frr.FrrParser.Rbbb_aspath_multipath_relaxContext;
+import org.batfish.grammar.frr.FrrParser.Rbbb_medContext;
 import org.batfish.grammar.frr.FrrParser.Rbbl_limitContext;
 import org.batfish.grammar.frr.FrrParser.Rbbl_rangeContext;
 import org.batfish.grammar.frr.FrrParser.Rbbmm_administrativeContext;
@@ -150,6 +152,8 @@ import org.batfish.grammar.frr.FrrParser.Rbn_ip6Context;
 import org.batfish.grammar.frr.FrrParser.Rbn_ipContext;
 import org.batfish.grammar.frr.FrrParser.Rbn_nameContext;
 import org.batfish.grammar.frr.FrrParser.Rbn_peer_group_declContext;
+import org.batfish.grammar.frr.FrrParser.Rbnob_always_compare_medContext;
+import org.batfish.grammar.frr.FrrParser.Rbnobb_medContext;
 import org.batfish.grammar.frr.FrrParser.Rbnobd_ipv4_unicastContext;
 import org.batfish.grammar.frr.FrrParser.Rbnp_descriptionContext;
 import org.batfish.grammar.frr.FrrParser.Rbnp_ebgp_multihopContext;
@@ -524,6 +528,38 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
   @Override
   public void exitRbaf_l2vpn_evpn(Rbaf_l2vpn_evpnContext ctx) {
     _currentBgpL2vpnEvpnAddressFamily = null;
+  }
+
+  @Override
+  public void exitRb_always_compare_med(Rb_always_compare_medContext ctx) {
+    _currentBgpVrf.setAlwaysCompareMed(true);
+  }
+
+  @Override
+  public void exitRbbb_med(Rbbb_medContext ctx) {
+    if (ctx.confed != null) {
+      // Does not change FRR's MED comparison; see FrrConversions#toBgpProcess.
+      _currentBgpVrf.setBestpathMedConfed(true);
+    }
+    if (ctx.missing_as_worst != null) {
+      _currentBgpVrf.setBestpathMedMissingAsWorst(true);
+      todo(ctx);
+    }
+  }
+
+  @Override
+  public void exitRbnob_always_compare_med(Rbnob_always_compare_medContext ctx) {
+    _currentBgpVrf.setAlwaysCompareMed(false);
+  }
+
+  @Override
+  public void exitRbnobb_med(Rbnobb_medContext ctx) {
+    if (ctx.confed != null) {
+      _currentBgpVrf.setBestpathMedConfed(false);
+    }
+    if (ctx.missing_as_worst != null) {
+      _currentBgpVrf.setBestpathMedMissingAsWorst(false);
+    }
   }
 
   @Override

@@ -610,6 +610,7 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_n_remove_private
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_n_shutdownContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_n_update_sourceContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_neighborContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bestpathContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_enforce_first_asContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_neighborContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_router_idContext;
@@ -4257,11 +4258,24 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     } else if (ctx.MED() != null && ctx.CONFED() != null) {
       _currentBgpVrfConfiguration.setBestpathMedConfed(true);
     } else if (ctx.MED() != null && ctx.MISSING_AS_WORST() != null) {
+      todo(ctx);
       _currentBgpVrfConfiguration.setBestpathMedMissingAsWorst(true);
     } else if (ctx.MED() != null && ctx.NON_DETERMINISTIC() != null) {
       _currentBgpVrfConfiguration.setBestpathMedNonDeterministic(true);
     } else {
       warn(ctx, "Unsupported BGP bestpath configuration");
+    }
+  }
+
+  @Override
+  public void exitRb_no_bestpath(Rb_no_bestpathContext ctx) {
+    if (ctx.ALWAYS_COMPARE_MED() != null) {
+      _currentBgpVrfConfiguration.setBestpathAlwaysCompareMed(false);
+    } else if (ctx.CONFED() != null) {
+      _currentBgpVrfConfiguration.setBestpathMedConfed(false);
+    } else {
+      assert ctx.MISSING_AS_WORST() != null;
+      _currentBgpVrfConfiguration.setBestpathMedMissingAsWorst(false);
     }
   }
 

@@ -19,6 +19,7 @@ import org.batfish.datamodel.ResolutionRestriction;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.StaticRoute;
 import org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.NextHopIpTieBreaker;
 import org.batfish.dataplane.rib.RibDelta.Builder;
 import org.batfish.dataplane.rib.RouteAdvertisement.Reason;
@@ -173,6 +174,7 @@ class RibDeltaTest {
             null,
             MultipathEquivalentAsPathMatchMode.EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -232,6 +234,7 @@ class RibDeltaTest {
             null,
             MultipathEquivalentAsPathMatchMode.EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,

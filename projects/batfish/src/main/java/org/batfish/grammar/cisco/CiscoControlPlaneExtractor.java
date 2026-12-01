@@ -483,6 +483,9 @@ import org.batfish.grammar.cisco.CiscoParser.As_path_multipath_relax_rb_stanzaCo
 import org.batfish.grammar.cisco.CiscoParser.Bgp_address_familyContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_asnContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_compare_routerid_rb_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_alwaysContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_confedContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_missing_as_worstContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_conf_identifier_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_conf_peers_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_enforce_first_as_rb_stanzaContext;
@@ -764,6 +767,10 @@ import org.batfish.grammar.cisco.CiscoParser.Net_is_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Network6_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Network_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Next_hop_self_bgp_tailContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_always_compare_med_bgp_tailContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_alwaysContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_confedContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_missing_as_worstContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_enforce_first_as_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.No_ip_prefix_list_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.No_ip_sla_entryContext;
@@ -3252,6 +3259,24 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitRouter_bgp_stanza(Router_bgp_stanzaContext ctx) {
     popPeer();
+    // `bgp always-compare-med` and `bgp bestpath med` are router configuration commands, so they
+    // apply to the VRF address families too.
+    BgpProcess routerProc = _configuration.getDefaultVrf().getBgpProcess();
+    for (Vrf vrf : _configuration.getVrfs().values()) {
+      BgpProcess proc = vrf.getBgpProcess();
+      if (proc == null || proc == routerProc) {
+        continue;
+      }
+      if (proc.getAlwaysCompareMed() == null) {
+        proc.setAlwaysCompareMed(routerProc.getAlwaysCompareMed());
+      }
+      if (proc.getBestpathMedConfed() == null) {
+        proc.setBestpathMedConfed(routerProc.getBestpathMedConfed());
+      }
+      if (proc.getBestpathMedMissingAsWorst() == null) {
+        proc.setBestpathMedMissingAsWorst(routerProc.getBestpathMedMissingAsWorst());
+      }
+    }
   }
 
   @Override
@@ -4622,6 +4647,50 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitBgp_bp_compare_routerid_rb_stanza(Bgp_bp_compare_routerid_rb_stanzaContext ctx) {
     currentVrf().getBgpProcess().setTieBreaker(BgpTieBreaker.ROUTER_ID);
+  }
+
+  @Override
+  public void exitBgp_bpm_always(Bgp_bpm_alwaysContext ctx) {
+    currentVrf().getBgpProcess().setAlwaysCompareMed(true);
+  }
+
+  @Override
+  public void exitBgp_bpm_confed(Bgp_bpm_confedContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedConfed(true);
+    if (ctx.missing_as_worst != null) {
+      currentVrf().getBgpProcess().setBestpathMedMissingAsWorst(true);
+      todo(ctx);
+    }
+  }
+
+  @Override
+  public void exitBgp_bpm_missing_as_worst(Bgp_bpm_missing_as_worstContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedMissingAsWorst(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitNo_bgp_always_compare_med_bgp_tail(
+      No_bgp_always_compare_med_bgp_tailContext ctx) {
+    currentVrf().getBgpProcess().setAlwaysCompareMed(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bpm_always(No_bgp_bpm_alwaysContext ctx) {
+    currentVrf().getBgpProcess().setAlwaysCompareMed(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bpm_confed(No_bgp_bpm_confedContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedConfed(false);
+    if (ctx.missing_as_worst != null) {
+      currentVrf().getBgpProcess().setBestpathMedMissingAsWorst(false);
+    }
+  }
+
+  @Override
+  public void exitNo_bgp_bpm_missing_as_worst(No_bgp_bpm_missing_as_worstContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedMissingAsWorst(false);
   }
 
   @Override
