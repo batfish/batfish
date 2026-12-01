@@ -38,8 +38,8 @@
     "jakarta.annotation:jakarta.annotation-api": -1862893936,
     "jakarta.ws.rs:jakarta.ws.rs-api": -620470552,
     "jakarta.xml.bind:jakarta.xml.bind-api": 952929903,
-    "net.sourceforge.pmd:pmd-cli": 878684998,
-    "net.sourceforge.pmd:pmd-java": 1782318402,
+    "net.sourceforge.pmd:pmd-cli": 460764,
+    "net.sourceforge.pmd:pmd-java": 904094168,
     "org.antlr:antlr4": -343190787,
     "org.antlr:antlr4-runtime": -1029114455,
     "org.apache.commons:commons-collections4": -664587860,
@@ -105,6 +105,8 @@
     "com.github.ben-manes.caffeine:caffeine:jar:sources": -1862682179,
     "com.github.oowekyala.ooxml:nice-xml-messages": -1242718147,
     "com.github.oowekyala.ooxml:nice-xml-messages:jar:sources": 923999346,
+    "com.github.oowekyala:fx-live-templates": 1231756373,
+    "com.github.oowekyala:fx-live-templates:jar:sources": 224365420,
     "com.google.auto.service:auto-service": 509197148,
     "com.google.auto.service:auto-service-annotations": 262983930,
     "com.google.auto.service:auto-service-annotations:jar:sources": -1392999316,
@@ -182,14 +184,14 @@
     "net.bytebuddy:byte-buddy:jar:sources": -962903092,
     "net.sf.saxon:Saxon-HE": 1404898280,
     "net.sf.saxon:Saxon-HE:jar:sources": 37033699,
-    "net.sourceforge.pmd:pmd-cli": 1594999088,
-    "net.sourceforge.pmd:pmd-cli:jar:sources": -963041679,
-    "net.sourceforge.pmd:pmd-core": 472873196,
-    "net.sourceforge.pmd:pmd-core:jar:sources": 1453561464,
-    "net.sourceforge.pmd:pmd-designer": 906775713,
-    "net.sourceforge.pmd:pmd-designer:jar:sources": 433837014,
-    "net.sourceforge.pmd:pmd-java": 1822046199,
-    "net.sourceforge.pmd:pmd-java:jar:sources": 612367937,
+    "net.sourceforge.pmd:pmd-cli": -842738210,
+    "net.sourceforge.pmd:pmd-cli:jar:sources": -1817805273,
+    "net.sourceforge.pmd:pmd-core": -1170294076,
+    "net.sourceforge.pmd:pmd-core:jar:sources": 1672007085,
+    "net.sourceforge.pmd:pmd-designer": 527042474,
+    "net.sourceforge.pmd:pmd-designer:jar:sources": 100365926,
+    "net.sourceforge.pmd:pmd-java": 1674301904,
+    "net.sourceforge.pmd:pmd-java:jar:sources": 185489022,
     "org.antlr:antlr4-runtime": 460090011,
     "org.antlr:antlr4-runtime:jar:sources": 298890060,
     "org.antlr:antlr4:jar:complete": -609884220,
@@ -222,6 +224,16 @@
     "org.commonmark:commonmark-ext-gfm-tables": 906481356,
     "org.commonmark:commonmark-ext-gfm-tables:jar:sources": 1402309037,
     "org.commonmark:commonmark:jar:sources": 134511725,
+    "org.controlsfx:controlsfx": -1965073142,
+    "org.controlsfx:controlsfx:jar:sources": 331188195,
+    "org.fxmisc.flowless:flowless": 2068278927,
+    "org.fxmisc.flowless:flowless:jar:sources": -737512446,
+    "org.fxmisc.richtext:richtextfx": 903825858,
+    "org.fxmisc.richtext:richtextfx:jar:sources": 166194309,
+    "org.fxmisc.undo:undofx": 2114818982,
+    "org.fxmisc.undo:undofx:jar:sources": -1008956684,
+    "org.fxmisc.wellbehaved:wellbehavedfx": 514420011,
+    "org.fxmisc.wellbehaved:wellbehavedfx:jar:sources": 280348289,
     "org.glassfish.grizzly:grizzly-framework": -880099071,
     "org.glassfish.grizzly:grizzly-framework:jar:sources": -1312844390,
     "org.glassfish.grizzly:grizzly-http": -1102587462,
@@ -298,6 +310,12 @@
     "org.junit.platform:junit-platform-launcher:jar:sources": 1409824250,
     "org.junit.platform:junit-platform-reporting": 1588112906,
     "org.junit.platform:junit-platform-reporting:jar:sources": 1717223596,
+    "org.kordamp.ikonli:ikonli-core": -1687905939,
+    "org.kordamp.ikonli:ikonli-core:jar:sources": -594447596,
+    "org.kordamp.ikonli:ikonli-fontawesome5-pack": 152113135,
+    "org.kordamp.ikonli:ikonli-fontawesome5-pack:jar:sources": -411788578,
+    "org.kordamp.ikonli:ikonli-javafx": 1336582908,
+    "org.kordamp.ikonli:ikonli-javafx:jar:sources": 84770589,
     "org.mockito:mockito-core": 869067950,
     "org.mockito:mockito-core:jar:sources": 1615162356,
     "org.mockito:mockito-inline": 1807482826,
@@ -310,6 +328,8 @@
     "org.ow2.asm:asm:jar:sources": 1699695656,
     "org.pcollections:pcollections": -311488717,
     "org.pcollections:pcollections:jar:sources": 238016638,
+    "org.reactfx:reactfx": -2017968311,
+    "org.reactfx:reactfx:jar:sources": 415991121,
     "org.reflections:reflections": -260522401,
     "org.reflections:reflections:jar:sources": -1998345296,
     "org.skyscreamer:jsonassert": -852848867,
@@ -436,6 +456,13 @@
         "sources": "a431c48e6db151a535e73a0d06a8f7e8d65b6f7d26dac40c6a2841b039d06438"
       },
       "version": "3.1"
+    },
+    "com.github.oowekyala:fx-live-templates": {
+      "shasums": {
+        "jar": "d54061073e4e99ee8a5296e52b469d0f5c4dd5b52d55cd36e278177a7b04bd7a",
+        "sources": "2de41361808fdf3bdba659e63e6ac9e8b35f6850bf03ab3f4cb31f6d392818c2"
+      },
+      "version": "1.0"
     },
     "com.google.auto.service:auto-service": {
       "shasums": {
@@ -711,31 +738,31 @@
     },
     "net.sourceforge.pmd:pmd-cli": {
       "shasums": {
-        "jar": "e9f2e3cb9f1acc61b6d403b96449f2f24773bf02de54921aea8158ac887f0c04",
-        "sources": "4a002712d9dba9d21b39e7bbe0fe689b9d3e048f92b612f2995e42daf5ef8cf9"
+        "jar": "bd965f95f43813adcdf302f9f211a7877ff02853366389bbc420fb582e268fc3",
+        "sources": "22a0b728eb24f451717597d396f254750006ff01654778e3a03c49d095eb878f"
       },
-      "version": "7.29.0"
+      "version": "7.30.0"
     },
     "net.sourceforge.pmd:pmd-core": {
       "shasums": {
-        "jar": "f73a3236b8d312eb90fdc3c5ef33252f873bc152f1a764e64736dfb726d62962",
-        "sources": "dc789e1ad76b2857d56a6d3dfa49c0a2e9c496326844e3beb77fe488f67d38e3"
+        "jar": "73ed5784d49506129741c00985c118c3c9ea962362d4648a9f5aff402e1afd8d",
+        "sources": "158a3c7716c00bce3d6fed8f9314aa2670d0ae2cf8d0121304f587897efa705e"
       },
-      "version": "7.29.0"
+      "version": "7.30.0"
     },
     "net.sourceforge.pmd:pmd-designer": {
       "shasums": {
-        "jar": "4a0e0569413ab62f1c6feef6a6243dcbbeb9f095fd4a990b528d4acfb90641b4",
-        "sources": "f0b7b168ae4acbc816b4ffe886740f1e9c0f38686739c68dedbfd4fe6630f4ed"
+        "jar": "e2138e04d3adf8ff4c410ad3b461f5046464840b27ea7569ea2ff73f3c78a084",
+        "sources": "743205af5c69480fa5bee2956557ac61a735dfc686a8c94268303caa7bd3fcaa"
       },
-      "version": "7.19.3"
+      "version": "7.30.0"
     },
     "net.sourceforge.pmd:pmd-java": {
       "shasums": {
-        "jar": "d4299d5b5f951f4812657a26f95790b77dbb6c84a80c8ae04e0c87db5fde2966",
-        "sources": "f3d3d7100193cce695a94d2e920b4ddb58733756d37f8c9cac540e04d3d61034"
+        "jar": "0668fe216ababa2f2484805275f87bff032de8b2ad61de7c9cdec9e1a117ce6a",
+        "sources": "e28ae5ae0d09552aeb8efb6f1cb5bd4f8e28e4cbeaa2205eeab562b3e19ffa4f"
       },
-      "version": "7.29.0"
+      "version": "7.30.0"
     },
     "org.antlr:antlr4": {
       "shasums": {
@@ -848,6 +875,41 @@
         "sources": "4e08e7742edd4785abdba2e7a81ef668d186ebeb1d7d53c47fc89f4565bf3133"
       },
       "version": "0.29.0"
+    },
+    "org.controlsfx:controlsfx": {
+      "shasums": {
+        "jar": "94b98cc00b40b647f1d768af9fade53e6a544322ad09b430f1061d1bd8e9e469",
+        "sources": "b71261d6176971def61e433a6ff69e1bd91fd6374702dd8f71e0b2f02e006a9f"
+      },
+      "version": "11.2.6"
+    },
+    "org.fxmisc.flowless:flowless": {
+      "shasums": {
+        "jar": "500758ee5e1ed4df72cde9393fec9e232e36b5a7c3f28044aab3dc388fbd6c0f",
+        "sources": "11213420aafd9aec14ca8089551a8a08e5ed7b1238093178eabedfb1b32a5234"
+      },
+      "version": "0.6"
+    },
+    "org.fxmisc.richtext:richtextfx": {
+      "shasums": {
+        "jar": "ef1fe64486f43f0731af1902bf7c00ab7ceacee24f2afe21fe348d72a8d2be3e",
+        "sources": "6e1c8dd567ade7828f5aa79c497b23e1f0fc62d0bcd059c2ae6265271de68170"
+      },
+      "version": "0.9.3"
+    },
+    "org.fxmisc.undo:undofx": {
+      "shasums": {
+        "jar": "e6395ea14dd522ebe22554b1e4fe6697e61fdda3cacfcedb1755930f80f1ba37",
+        "sources": "7faccc6a480c30c28c58bc2adf4f62b8904ebfa2e2b04adc16a6349e7bf5daab"
+      },
+      "version": "2.1.0"
+    },
+    "org.fxmisc.wellbehaved:wellbehavedfx": {
+      "shasums": {
+        "jar": "e291005a8e3233b036450d126cbcd270d5b452397719949519c33c8ba09e257c",
+        "sources": "45dda07cb1572e06adebe116670aaccfb2cb7a81bdde23b3ad0a0551aa2db116"
+      },
+      "version": "0.3.3"
     },
     "org.glassfish.grizzly:grizzly-framework": {
       "shasums": {
@@ -1115,6 +1177,27 @@
       },
       "version": "6.1.3"
     },
+    "org.kordamp.ikonli:ikonli-core": {
+      "shasums": {
+        "jar": "290da3a9921b5b99eb98b6ba9979046b18f6b1a9271a4f327dea7f0f7c853f0a",
+        "sources": "d5f76317a0380a7ea8a55933ae03f445449ec220d712e1675150d1aed526400c"
+      },
+      "version": "2.4.0"
+    },
+    "org.kordamp.ikonli:ikonli-fontawesome5-pack": {
+      "shasums": {
+        "jar": "0e2c24653145d4cbe30cb6ec04c09d9b1cda3a532f7e56029cf9036ead656474",
+        "sources": "bd75a63fb3803b8f93d0fdb2ecb4f0603b80b01180d6ed6056d99f9abcad9e59"
+      },
+      "version": "2.4.0"
+    },
+    "org.kordamp.ikonli:ikonli-javafx": {
+      "shasums": {
+        "jar": "a8497e654f68405d8871cb26823317ecea5b6431e3a2c103f5fc9e802ab65655",
+        "sources": "04b76a6340a73b690eb93f738b0b5299fea8b1d8f974533a0cc0c907106b8d8b"
+      },
+      "version": "2.4.0"
+    },
     "org.mockito:mockito-core": {
       "shasums": {
         "jar": "46a226f2a021720a8fef4cf72e2a2b4029303f6306797443b1c028951305514c",
@@ -1156,6 +1239,13 @@
         "sources": "e4d1bb8918e1fb9e18a28716745cbfeba71f2d9c48d362fda9f72d46b8a6dd2c"
       },
       "version": "4.0.2"
+    },
+    "org.reactfx:reactfx": {
+      "shasums": {
+        "jar": "bb1fc209cd9c057b17a48033d3794f937ba7a566b3c08b2db8887772769fdd67",
+        "sources": "5178109669b26406141b0c8e0e0875dd42dcb0eb863e6443ad0fd01852e43fe1"
+      },
+      "version": "2.0-M5"
     },
     "org.reflections:reflections": {
       "shasums": {
@@ -1258,6 +1348,9 @@
       "com.google.errorprone:error_prone_annotations",
       "org.jspecify:jspecify"
     ],
+    "com.github.oowekyala:fx-live-templates": [
+      "org.reactfx:reactfx"
+    ],
     "com.google.auto.service:auto-service": [
       "com.google.auto.service:auto-service-annotations",
       "com.google.auto:auto-common",
@@ -1338,6 +1431,16 @@
       "org.slf4j:jul-to-slf4j",
       "org.slf4j:slf4j-api"
     ],
+    "net.sourceforge.pmd:pmd-designer": [
+      "com.github.oowekyala:fx-live-templates",
+      "net.sourceforge.pmd:pmd-core",
+      "org.apache.commons:commons-lang3",
+      "org.checkerframework:checker-qual",
+      "org.controlsfx:controlsfx",
+      "org.fxmisc.richtext:richtextfx",
+      "org.kordamp.ikonli:ikonli-fontawesome5-pack",
+      "org.kordamp.ikonli:ikonli-javafx"
+    ],
     "net.sourceforge.pmd:pmd-java": [
       "net.sf.saxon:Saxon-HE",
       "net.sourceforge.pmd:pmd-core",
@@ -1370,6 +1473,18 @@
     ],
     "org.commonmark:commonmark-ext-gfm-tables": [
       "org.commonmark:commonmark"
+    ],
+    "org.fxmisc.flowless:flowless": [
+      "org.reactfx:reactfx"
+    ],
+    "org.fxmisc.richtext:richtextfx": [
+      "org.fxmisc.flowless:flowless",
+      "org.fxmisc.undo:undofx",
+      "org.fxmisc.wellbehaved:wellbehavedfx",
+      "org.reactfx:reactfx"
+    ],
+    "org.fxmisc.undo:undofx": [
+      "org.reactfx:reactfx"
     ],
     "org.glassfish.grizzly:grizzly-http": [
       "org.glassfish.grizzly:grizzly-framework"
@@ -1528,6 +1643,12 @@
       "org.junit.platform:junit-platform-launcher",
       "org.opentest4j.reporting:open-test-reporting-tooling-spi"
     ],
+    "org.kordamp.ikonli:ikonli-fontawesome5-pack": [
+      "org.kordamp.ikonli:ikonli-core"
+    ],
+    "org.kordamp.ikonli:ikonli-javafx": [
+      "org.kordamp.ikonli:ikonli-core"
+    ],
     "org.mockito:mockito-core": [
       "net.bytebuddy:byte-buddy",
       "net.bytebuddy:byte-buddy-agent"
@@ -1658,6 +1779,9 @@
     "com.github.oowekyala.ooxml:nice-xml-messages": [
       "com.github.oowekyala.ooxml",
       "com.github.oowekyala.ooxml.messages"
+    ],
+    "com.github.oowekyala:fx-live-templates": [
+      "com.github.oowekyala.rxstring"
     ],
     "com.google.auto.service:auto-service": [
       "com.google.auto.service.processor"
@@ -2138,7 +2262,6 @@
       "net.sf.saxon.z"
     ],
     "net.sourceforge.pmd:pmd-cli": [
-      "me.tongfei.progressbar",
       "net.sourceforge.pmd.cli",
       "net.sourceforge.pmd.cli.commands.internal",
       "net.sourceforge.pmd.cli.commands.mixins.internal",
@@ -2186,19 +2309,6 @@
       "net.sourceforge.pmd.util.treeexport"
     ],
     "net.sourceforge.pmd:pmd-designer": [
-      "com.github.oowekyala.rxstring",
-      "impl.org.controlsfx",
-      "impl.org.controlsfx.autocompletion",
-      "impl.org.controlsfx.behavior",
-      "impl.org.controlsfx.i18n",
-      "impl.org.controlsfx.skin",
-      "impl.org.controlsfx.spreadsheet",
-      "impl.org.controlsfx.table",
-      "impl.org.controlsfx.tools",
-      "impl.org.controlsfx.tools.rectangle",
-      "impl.org.controlsfx.tools.rectangle.change",
-      "impl.org.controlsfx.version",
-      "impl.org.controlsfx.worldmap",
       "net.sourceforge.pmd.util.fxdesigner",
       "net.sourceforge.pmd.util.fxdesigner.app",
       "net.sourceforge.pmd.util.fxdesigner.app.services",
@@ -2214,44 +2324,7 @@
       "net.sourceforge.pmd.util.fxdesigner.util.codearea",
       "net.sourceforge.pmd.util.fxdesigner.util.codearea.syntaxhighlighting",
       "net.sourceforge.pmd.util.fxdesigner.util.controls",
-      "net.sourceforge.pmd.util.fxdesigner.util.reactfx",
-      "org.controlsfx.control",
-      "org.controlsfx.control.action",
-      "org.controlsfx.control.cell",
-      "org.controlsfx.control.decoration",
-      "org.controlsfx.control.spreadsheet",
-      "org.controlsfx.control.table",
-      "org.controlsfx.control.table.model",
-      "org.controlsfx.control.textfield",
-      "org.controlsfx.dialog",
-      "org.controlsfx.glyphfont",
-      "org.controlsfx.property",
-      "org.controlsfx.property.editor",
-      "org.controlsfx.tools",
-      "org.controlsfx.validation",
-      "org.controlsfx.validation.decoration",
-      "org.fxmisc.flowless",
-      "org.fxmisc.richtext",
-      "org.fxmisc.richtext.event",
-      "org.fxmisc.richtext.model",
-      "org.fxmisc.richtext.util",
-      "org.fxmisc.undo",
-      "org.fxmisc.undo.impl",
-      "org.fxmisc.wellbehaved.event",
-      "org.fxmisc.wellbehaved.event.internal",
-      "org.fxmisc.wellbehaved.event.template",
-      "org.kordamp.ikonli",
-      "org.kordamp.ikonli.fontawesome5",
-      "org.kordamp.ikonli.javafx",
-      "org.reactfx",
-      "org.reactfx.collection",
-      "org.reactfx.inhibeans",
-      "org.reactfx.inhibeans.binding",
-      "org.reactfx.inhibeans.collection",
-      "org.reactfx.inhibeans.property",
-      "org.reactfx.inhibeans.value",
-      "org.reactfx.util",
-      "org.reactfx.value"
+      "net.sourceforge.pmd.util.fxdesigner.util.reactfx"
     ],
     "net.sourceforge.pmd:pmd-java": [
       "net.sourceforge.pmd.lang.java",
@@ -2593,6 +2666,66 @@
     "org.commonmark:commonmark-ext-gfm-tables": [
       "org.commonmark.ext.gfm.tables",
       "org.commonmark.ext.gfm.tables.internal"
+    ],
+    "org.controlsfx:controlsfx": [
+      "impl.org.controlsfx",
+      "impl.org.controlsfx.autocompletion",
+      "impl.org.controlsfx.collections",
+      "impl.org.controlsfx.i18n",
+      "impl.org.controlsfx.skin",
+      "impl.org.controlsfx.spreadsheet",
+      "impl.org.controlsfx.tableview2",
+      "impl.org.controlsfx.tableview2.filter.filtermenubutton",
+      "impl.org.controlsfx.tableview2.filter.parser",
+      "impl.org.controlsfx.tableview2.filter.parser.aggregate",
+      "impl.org.controlsfx.tableview2.filter.parser.number",
+      "impl.org.controlsfx.tableview2.filter.parser.string",
+      "impl.org.controlsfx.tableview2.filter.popupfilter",
+      "impl.org.controlsfx.tools",
+      "impl.org.controlsfx.tools.rectangle",
+      "impl.org.controlsfx.tools.rectangle.change",
+      "impl.org.controlsfx.worldmap",
+      "org.controlsfx.control",
+      "org.controlsfx.control.action",
+      "org.controlsfx.control.cell",
+      "org.controlsfx.control.decoration",
+      "org.controlsfx.control.spreadsheet",
+      "org.controlsfx.control.table",
+      "org.controlsfx.control.table.model",
+      "org.controlsfx.control.tableview2",
+      "org.controlsfx.control.tableview2.actions",
+      "org.controlsfx.control.tableview2.cell",
+      "org.controlsfx.control.tableview2.event",
+      "org.controlsfx.control.tableview2.filter.filtereditor",
+      "org.controlsfx.control.tableview2.filter.filtermenubutton",
+      "org.controlsfx.control.tableview2.filter.parser",
+      "org.controlsfx.control.tableview2.filter.popupfilter",
+      "org.controlsfx.control.textfield",
+      "org.controlsfx.dialog",
+      "org.controlsfx.glyphfont",
+      "org.controlsfx.property",
+      "org.controlsfx.property.editor",
+      "org.controlsfx.tools",
+      "org.controlsfx.validation",
+      "org.controlsfx.validation.decoration"
+    ],
+    "org.fxmisc.flowless:flowless": [
+      "org.fxmisc.flowless"
+    ],
+    "org.fxmisc.richtext:richtextfx": [
+      "org.fxmisc.richtext",
+      "org.fxmisc.richtext.event",
+      "org.fxmisc.richtext.model",
+      "org.fxmisc.richtext.util"
+    ],
+    "org.fxmisc.undo:undofx": [
+      "org.fxmisc.undo",
+      "org.fxmisc.undo.impl"
+    ],
+    "org.fxmisc.wellbehaved:wellbehavedfx": [
+      "org.fxmisc.wellbehaved.event",
+      "org.fxmisc.wellbehaved.event.internal",
+      "org.fxmisc.wellbehaved.event.template"
     ],
     "org.glassfish.grizzly:grizzly-framework": [
       "org.glassfish.grizzly",
@@ -2963,6 +3096,15 @@
       "org.junit.platform.reporting.shadow.org.opentest4j.reporting.events.root",
       "org.junit.platform.reporting.shadow.org.opentest4j.reporting.schema"
     ],
+    "org.kordamp.ikonli:ikonli-core": [
+      "org.kordamp.ikonli"
+    ],
+    "org.kordamp.ikonli:ikonli-fontawesome5-pack": [
+      "org.kordamp.ikonli.fontawesome5"
+    ],
+    "org.kordamp.ikonli:ikonli-javafx": [
+      "org.kordamp.ikonli.javafx"
+    ],
     "org.mockito:mockito-core": [
       "org.mockito",
       "org.mockito.configuration",
@@ -3042,6 +3184,17 @@
     ],
     "org.pcollections:pcollections": [
       "org.pcollections"
+    ],
+    "org.reactfx:reactfx": [
+      "org.reactfx",
+      "org.reactfx.collection",
+      "org.reactfx.inhibeans",
+      "org.reactfx.inhibeans.binding",
+      "org.reactfx.inhibeans.collection",
+      "org.reactfx.inhibeans.property",
+      "org.reactfx.inhibeans.value",
+      "org.reactfx.util",
+      "org.reactfx.value"
     ],
     "org.reflections:reflections": [
       "org.reflections",
@@ -3143,6 +3296,8 @@
       "com.github.ben-manes.caffeine:caffeine:jar:sources",
       "com.github.oowekyala.ooxml:nice-xml-messages",
       "com.github.oowekyala.ooxml:nice-xml-messages:jar:sources",
+      "com.github.oowekyala:fx-live-templates",
+      "com.github.oowekyala:fx-live-templates:jar:sources",
       "com.google.auto.service:auto-service",
       "com.google.auto.service:auto-service-annotations",
       "com.google.auto.service:auto-service-annotations:jar:sources",
@@ -3260,6 +3415,16 @@
       "org.commonmark:commonmark-ext-gfm-tables",
       "org.commonmark:commonmark-ext-gfm-tables:jar:sources",
       "org.commonmark:commonmark:jar:sources",
+      "org.controlsfx:controlsfx",
+      "org.controlsfx:controlsfx:jar:sources",
+      "org.fxmisc.flowless:flowless",
+      "org.fxmisc.flowless:flowless:jar:sources",
+      "org.fxmisc.richtext:richtextfx",
+      "org.fxmisc.richtext:richtextfx:jar:sources",
+      "org.fxmisc.undo:undofx",
+      "org.fxmisc.undo:undofx:jar:sources",
+      "org.fxmisc.wellbehaved:wellbehavedfx",
+      "org.fxmisc.wellbehaved:wellbehavedfx:jar:sources",
       "org.glassfish.grizzly:grizzly-framework",
       "org.glassfish.grizzly:grizzly-framework:jar:sources",
       "org.glassfish.grizzly:grizzly-http",
@@ -3336,6 +3501,12 @@
       "org.junit.platform:junit-platform-launcher:jar:sources",
       "org.junit.platform:junit-platform-reporting",
       "org.junit.platform:junit-platform-reporting:jar:sources",
+      "org.kordamp.ikonli:ikonli-core",
+      "org.kordamp.ikonli:ikonli-core:jar:sources",
+      "org.kordamp.ikonli:ikonli-fontawesome5-pack",
+      "org.kordamp.ikonli:ikonli-fontawesome5-pack:jar:sources",
+      "org.kordamp.ikonli:ikonli-javafx",
+      "org.kordamp.ikonli:ikonli-javafx:jar:sources",
       "org.mockito:mockito-core",
       "org.mockito:mockito-core:jar:sources",
       "org.mockito:mockito-inline",
@@ -3348,6 +3519,8 @@
       "org.ow2.asm:asm:jar:sources",
       "org.pcollections:pcollections",
       "org.pcollections:pcollections:jar:sources",
+      "org.reactfx:reactfx",
+      "org.reactfx:reactfx:jar:sources",
       "org.reflections:reflections",
       "org.reflections:reflections:jar:sources",
       "org.skyscreamer:jsonassert",
@@ -3497,17 +3670,6 @@
     "net.sourceforge.pmd:pmd-core:jar:sources": {
       "net.sourceforge.pmd.lang.Language": []
     },
-    "net.sourceforge.pmd:pmd-designer": {
-      "org.controlsfx.glyphfont.GlyphFont": [
-        "org.controlsfx.glyphfont.FontAwesome"
-      ],
-      "org.kordamp.ikonli.IkonHandler": [
-        "org.kordamp.ikonli.IkonliIkonResolver",
-        "org.kordamp.ikonli.fontawesome5.FontAwesomeBrandsIkonHandler",
-        "org.kordamp.ikonli.fontawesome5.FontAwesomeRegularIkonHandler",
-        "org.kordamp.ikonli.fontawesome5.FontAwesomeSolidIkonHandler"
-      ]
-    },
     "net.sourceforge.pmd:pmd-java": {
       "net.sourceforge.pmd.lang.Language": [
         "net.sourceforge.pmd.lang.java.JavaLanguageModule"
@@ -3553,6 +3715,16 @@
         "org.apfloat.internal.FloatBuilderFactory",
         "org.apfloat.internal.IntBuilderFactory",
         "org.apfloat.internal.LongBuilderFactory"
+      ]
+    },
+    "org.controlsfx:controlsfx": {
+      "org.controlsfx.glyphfont.GlyphFont": [
+        "org.controlsfx.glyphfont.FontAwesome"
+      ]
+    },
+    "org.controlsfx:controlsfx:jar:sources": {
+      "org.controlsfx.glyphfont.GlyphFont": [
+        "org.controlsfx.glyphfont.FontAwesome"
       ]
     },
     "org.glassfish.hk2:hk2-locator": {
@@ -3771,6 +3943,23 @@
       ],
       "org.opentest4j.reporting.tooling.spi.htmlreport.Contributor": [
         "org.junit.platform.reporting.open.xml.JUnitContributor"
+      ]
+    },
+    "org.kordamp.ikonli:ikonli-core": {
+      "org.kordamp.ikonli.IkonHandler": [
+        "org.kordamp.ikonli.IkonliIkonResolver"
+      ]
+    },
+    "org.kordamp.ikonli:ikonli-core:jar:sources": {
+      "org.kordamp.ikonli.IkonHandler": [
+        "org.kordamp.ikonli.IkonliIkonResolver"
+      ]
+    },
+    "org.kordamp.ikonli:ikonli-fontawesome5-pack": {
+      "org.kordamp.ikonli.IkonHandler": [
+        "org.kordamp.ikonli.fontawesome5.FontAwesomeBrandsIkonHandler",
+        "org.kordamp.ikonli.fontawesome5.FontAwesomeRegularIkonHandler",
+        "org.kordamp.ikonli.fontawesome5.FontAwesomeSolidIkonHandler"
       ]
     },
     "org.slf4j:slf4j-simple": {
