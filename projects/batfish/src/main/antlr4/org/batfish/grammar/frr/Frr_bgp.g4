@@ -153,7 +153,7 @@ rbaf
 
 rbaf_ipv4_unicast
 :
-  IPV4 UNICAST NEWLINE
+  IPV4 UNICAST? NEWLINE
   rbafi_inner*
 ;
 
@@ -170,7 +170,7 @@ rbafi_inner
 
 rbaf_ipv6_unicast
 :
-  IPV6 UNICAST NEWLINE
+  IPV6 UNICAST? NEWLINE
   rbafi6_inner*
 ;
 
