@@ -149,6 +149,7 @@ import org.batfish.datamodel.acl.TrueExpr;
 import org.batfish.datamodel.bgp.AddressFamilyCapabilities;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily.Builder;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.collections.InsertOrderedMap;
 import org.batfish.datamodel.flow.TransformationStep.TransformationType;
 import org.batfish.datamodel.ospf.NssaSettings;
@@ -2751,6 +2752,10 @@ public class PaloAltoConfiguration extends VendorConfiguration {
             .setNetworkNextHopIpTieBreaker(HIGHEST_NEXT_HOP_IP)
             .setRedistributeNextHopIpTieBreaker(HIGHEST_NEXT_HOP_IP)
             .build();
+    proc.setMedComparisonScope(
+        firstNonNull(bgp.getRoutingOptions().getAlwaysCompareMed(), Boolean.FALSE)
+            ? MedComparisonScope.ALWAYS
+            : MedComparisonScope.NEIGHBOR_AS);
     // common BGP export policy (combination of all redist rules at the BgpVr level)
     RoutingPolicy commonExportPolicy = getBgpCommonExportPolicy(bgp, vr, _w, _c);
     _c.getRoutingPolicies().put(commonExportPolicy.getName(), commonExportPolicy);

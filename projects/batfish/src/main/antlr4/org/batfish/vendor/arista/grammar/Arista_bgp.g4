@@ -1426,7 +1426,7 @@ eos_rbib_bestpath
   (
     eos_rbibbp_as_path
     | eos_rbibbp_ecmp_fast
-    // eos_rbibbp_med
+    | eos_rbibbp_med
     // eos_rbibbp_skip
     | eos_rbibbp_tie_break
   )
@@ -1439,6 +1439,25 @@ eos_rbibbp_as_path
     // eos_rbibbpa_ignore |
     eos_rbibbpa_multipath_relax
   )
+;
+
+eos_rbibbp_med
+:
+  MED
+  (
+    eos_rbibbpm_confed
+    | eos_rbibbpm_missing_as_worst
+  )
+;
+
+eos_rbibbpm_confed
+:
+  CONFED NEWLINE
+;
+
+eos_rbibbpm_missing_as_worst
+:
+  MISSING_AS_WORST NEWLINE
 ;
 
 eos_rbibbp_ecmp_fast

@@ -89,6 +89,7 @@ import org.batfish.datamodel.bgp.EvpnAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
 import org.batfish.datamodel.bgp.Layer3VniConfig;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.SessionVrfScope.AnyVrf;
 import org.batfish.datamodel.bgp.community.Community;
@@ -495,6 +496,12 @@ public final class FrrConversions {
     Cluster List Length functions like IGP cost in FRR/Quagga
     */
     newProc.setClusterListAsIbgpCost(true);
+    // By default, FRR also compares the MEDs of paths with no AS outside the confederation, and of
+    // paths that begin with the same confederation sub-AS. `bgp bestpath med confed` adds nothing.
+    newProc.setMedComparisonScope(
+        firstNonNull(bgpVrf.getAlwaysCompareMed(), false)
+            ? MedComparisonScope.ALWAYS
+            : MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS);
 
     Long confederationId = bgpProcess.getDefaultVrf().getConfederationId();
     Long asn = bgpProcess.getDefaultVrf().getAutonomousSystem();

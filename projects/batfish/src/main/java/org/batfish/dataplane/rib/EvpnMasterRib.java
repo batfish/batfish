@@ -11,6 +11,7 @@ import org.batfish.datamodel.BgpTieBreaker;
 import org.batfish.datamodel.EvpnRoute;
 import org.batfish.datamodel.MultipathEquivalentAsPathMatchMode;
 import org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 
 /**
@@ -24,10 +25,12 @@ public final class EvpnMasterRib<R extends EvpnRoute<?, ?>> {
       BgpTieBreaker tieBreaker,
       @Nullable MultipathEquivalentAsPathMatchMode multipathEquivalentAsPathMatchMode,
       boolean clusterListAsIgpCost,
+      MedComparisonScope medComparisonScope,
       LocalOriginationTypeTieBreaker localOriginationTypeTieBreaker) {
     _tieBreaker = tieBreaker;
     _multipathEquivalentAsPathMatchMode = multipathEquivalentAsPathMatchMode;
     _clusterListAsIgpCost = clusterListAsIgpCost;
+    _medComparisonScope = medComparisonScope;
     _localOriginationTypeTieBreaker = localOriginationTypeTieBreaker;
     _ribsByRd = new HashMap<>();
   }
@@ -52,6 +55,7 @@ public final class EvpnMasterRib<R extends EvpnRoute<?, ?>> {
         .collect(ImmutableSet.toImmutableSet());
   }
 
+  private final @Nonnull MedComparisonScope _medComparisonScope;
   private final boolean _clusterListAsIgpCost;
   private final @Nonnull LocalOriginationTypeTieBreaker _localOriginationTypeTieBreaker;
   private final @Nullable MultipathEquivalentAsPathMatchMode _multipathEquivalentAsPathMatchMode;
@@ -66,6 +70,7 @@ public final class EvpnMasterRib<R extends EvpnRoute<?, ?>> {
                 _tieBreaker,
                 _multipathEquivalentAsPathMatchMode,
                 _clusterListAsIgpCost,
+                _medComparisonScope,
                 _localOriginationTypeTieBreaker));
   }
 }

@@ -130,6 +130,7 @@ import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.AclLineMatchExprs;
 import org.batfish.datamodel.acl.PermittedByAcl;
 import org.batfish.datamodel.bgp.BgpConfederation;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.Community;
 import org.batfish.datamodel.eigrp.ClassicMetric;
 import org.batfish.datamodel.eigrp.EigrpInterfaceSettings;
@@ -615,6 +616,13 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
                   .union(LongSpace.of(localAs))));
     }
     newBgpProcess.setClusterListAsIbgpCost(true);
+    if (firstNonNull(nxBgpVrf.getBestpathAlwaysCompareMed(), false)) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.ALWAYS);
+    } else if (firstNonNull(nxBgpVrf.getBestpathMedConfed(), false)) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION);
+    } else {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS);
+    }
     if (nxBgpVrf.getBestpathCompareRouterId()) {
       newBgpProcess.setTieBreaker(BgpTieBreaker.ROUTER_ID);
     }

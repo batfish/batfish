@@ -33,6 +33,7 @@ import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.ResolutionRestriction;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.NextHopIpTieBreaker;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
@@ -202,6 +203,7 @@ public final class Bgpv4Rib extends BgpRib<Bgpv4Route> {
    *     RIB are multipath-equivalent with respect to their AS paths.
    * @param clusterListAsIgpCost Whether to use cluster list length as IGP cost when comparing IGP
    *     cost to next hop for different routes for the same prefix merged into this RIB.
+   * @param medComparisonScope Which pairs of routes merged into this RIB to compare the MEDs of.
    * @param localOriginationTypeTieBreaker How to tie-break two local routes merged into this RIB
    *     based on their {@link OriginMechanism}.
    * @param networkNextHopIpTieBreaker How to tie-break two local routes merged into this RIB
@@ -218,6 +220,7 @@ public final class Bgpv4Rib extends BgpRib<Bgpv4Route> {
       @Nullable Integer maxPaths,
       @Nullable MultipathEquivalentAsPathMatchMode multipathEquivalentAsPathMatchMode,
       boolean clusterListAsIgpCost,
+      MedComparisonScope medComparisonScope,
       LocalOriginationTypeTieBreaker localOriginationTypeTieBreaker,
       NextHopIpTieBreaker networkNextHopIpTieBreaker,
       NextHopIpTieBreaker redistributeNextHopIpTieBreaker,
@@ -229,6 +232,7 @@ public final class Bgpv4Rib extends BgpRib<Bgpv4Route> {
         multipathEquivalentAsPathMatchMode,
         true,
         clusterListAsIgpCost,
+        medComparisonScope,
         localOriginationTypeTieBreaker);
     _resolvabilityEnforcer = new ResolvabilityEnforcer();
     _localRouteComparators =

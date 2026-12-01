@@ -1,0 +1,8 @@
+!
+hostname ios-bgp-med-no-confed-missing-as-worst
+!
+router bgp 65112
+ bgp bestpath med confed missing-as-worst
+ no bgp bestpath med confed missing-as-worst
+ neighbor 1.2.3.4 remote-as 65112
+!
