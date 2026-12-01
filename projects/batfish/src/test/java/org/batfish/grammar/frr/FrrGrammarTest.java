@@ -273,6 +273,26 @@ class FrrGrammarTest {
     assertNotNull(_frr.getBgpProcess().getDefaultVrf().getIpv4Unicast());
   }
 
+  /** FRR treats {@code address-family ipv4} and {@code address-family ipv6} as unicast. */
+  @Test
+  void testBgpAddressFamily_noSafi() {
+    parseLines(
+        "router bgp 1",
+        " neighbor N peer-group",
+        " address-family ipv4",
+        "  neighbor N activate",
+        "  neighbor N route-map R in",
+        " exit-address-family",
+        " address-family ipv6",
+        "  neighbor N route-map R6 in",
+        "  maximum-paths 4",
+        " exit-address-family");
+    BgpNeighborIpv4UnicastAddressFamily af =
+        _frr.getBgpProcess().getDefaultVrf().getIpv4UnicastConfiguration("N");
+    assertTrue(af.getActivated());
+    assertThat(af.getRouteMapIn(), equalTo("R"));
+  }
+
   @Test
   void testBgpAddressFamily_ipv4UnicastMaximumPaths() {
     // do not crash
