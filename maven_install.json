@@ -71,7 +71,7 @@
     "org.junit.platform:junit-platform-launcher": 1718633558,
     "org.junit.platform:junit-platform-reporting": -2000138776,
     "org.junit:junit-bom": 934130879,
-    "org.mockito:mockito-core": -466787559,
+    "org.mockito:mockito-core": 2031228378,
     "org.mockito:mockito-inline": 724093597,
     "org.skyscreamer:jsonassert": -898776828,
     "org.yaml:snakeyaml": -1448162181,
@@ -176,10 +176,10 @@
     "junit:junit:jar:sources": 940567721,
     "me.tongfei:progressbar": 428617258,
     "me.tongfei:progressbar:jar:sources": 1841204025,
-    "net.bytebuddy:byte-buddy": -1278241167,
-    "net.bytebuddy:byte-buddy-agent": 1099087346,
-    "net.bytebuddy:byte-buddy-agent:jar:sources": 1414786109,
-    "net.bytebuddy:byte-buddy:jar:sources": -1694574231,
+    "net.bytebuddy:byte-buddy": 858364056,
+    "net.bytebuddy:byte-buddy-agent": -433855907,
+    "net.bytebuddy:byte-buddy-agent:jar:sources": 1256108148,
+    "net.bytebuddy:byte-buddy:jar:sources": -962903092,
     "net.sf.saxon:Saxon-HE": 1404898280,
     "net.sf.saxon:Saxon-HE:jar:sources": 37033699,
     "net.sourceforge.pmd:pmd-cli": 1594999088,
@@ -298,12 +298,10 @@
     "org.junit.platform:junit-platform-launcher:jar:sources": 1409824250,
     "org.junit.platform:junit-platform-reporting": 1588112906,
     "org.junit.platform:junit-platform-reporting:jar:sources": 1717223596,
-    "org.mockito:mockito-core": 1068811845,
-    "org.mockito:mockito-core:jar:sources": 1799409451,
-    "org.mockito:mockito-inline": -1565219978,
+    "org.mockito:mockito-core": 869067950,
+    "org.mockito:mockito-core:jar:sources": 1615162356,
+    "org.mockito:mockito-inline": 1807482826,
     "org.mockito:mockito-inline:jar:sources": -1291228261,
-    "org.objenesis:objenesis": 1798216877,
-    "org.objenesis:objenesis:jar:sources": 1586171112,
     "org.opentest4j.reporting:open-test-reporting-tooling-spi": -1725000643,
     "org.opentest4j.reporting:open-test-reporting-tooling-spi:jar:sources": -160176410,
     "org.opentest4j:opentest4j": -1711174392,
@@ -692,17 +690,17 @@
     },
     "net.bytebuddy:byte-buddy": {
       "shasums": {
-        "jar": "3575dcb8a98faf943d3c1595c47a16047c4fce8a83ebbb26262f1a2f67546357",
-        "sources": "8b4139f2607584938370ed3d2adfc404e893c39db253afae53222aa920c58182"
+        "jar": "bb78cc9d290d13e27e86fe89fb171521516a33c9822a528c0f151bece5790276",
+        "sources": "cd96515eb629f57b665a4df3783bbd4bab992b6ef67bf89a9fa63ea28000d8a8"
       },
-      "version": "1.17.7"
+      "version": "1.18.17"
     },
     "net.bytebuddy:byte-buddy-agent": {
       "shasums": {
-        "jar": "a9ba887dca252ad61b7d5153294f34e6f3bdf4b2736b04373d13615a695fc0ff",
-        "sources": "5b55d495b7bb7a174e8661a5f1944ce83f300cca55ba31021704934bbe0d1d6b"
+        "jar": "4d72f491b272f461d9476018aada019fa366ddb07a6feece9340bb5b5ab64bdd",
+        "sources": "475e638da086365e9bfc0c2a29e1d6346f360b132df391651afd2708900dec13"
       },
-      "version": "1.17.7"
+      "version": "1.18.17"
     },
     "net.sf.saxon:Saxon-HE": {
       "shasums": {
@@ -1119,10 +1117,10 @@
     },
     "org.mockito:mockito-core": {
       "shasums": {
-        "jar": "97a1f835ad84075255aa37809e4379eff541273c02c6201cbad49bd5950932cd",
-        "sources": "6941ad79b3a92ba2dbd8a00570b0e2dcaf15529de4452c789454f11660f03bf7"
+        "jar": "46a226f2a021720a8fef4cf72e2a2b4029303f6306797443b1c028951305514c",
+        "sources": "497f53b2a28e45c10f5e415850e7ab4ed876e5074162e0433b68fb5315359338"
       },
-      "version": "5.24.0"
+      "version": "5.25.0"
     },
     "org.mockito:mockito-inline": {
       "shasums": {
@@ -1130,13 +1128,6 @@
         "sources": "ee52e1c299a632184fba274a9370993e09140429f5e516e6c5570fd6574b297f"
       },
       "version": "5.2.0"
-    },
-    "org.objenesis:objenesis": {
-      "shasums": {
-        "jar": "02dfd0b0439a5591e35b708ed2f5474eb0948f53abf74637e959b8e4ef69bfeb",
-        "sources": "d06164f8ca002c8ef193cef2d682822014dd330505616af93a3fb64226fc131d"
-      },
-      "version": "3.3"
     },
     "org.opentest4j.reporting:open-test-reporting-tooling-spi": {
       "shasums": {
@@ -1539,8 +1530,7 @@
     ],
     "org.mockito:mockito-core": [
       "net.bytebuddy:byte-buddy",
-      "net.bytebuddy:byte-buddy-agent",
-      "org.objenesis:objenesis"
+      "net.bytebuddy:byte-buddy-agent"
     ],
     "org.mockito:mockito-inline": [
       "org.mockito:mockito-core"
@@ -2051,6 +2041,7 @@
       "net.bytebuddy.description.field",
       "net.bytebuddy.description.method",
       "net.bytebuddy.description.modifier",
+      "net.bytebuddy.description.module",
       "net.bytebuddy.description.type",
       "net.bytebuddy.dynamic",
       "net.bytebuddy.dynamic.loading",
@@ -3039,18 +3030,6 @@
       "org.mockito.stubbing",
       "org.mockito.verification"
     ],
-    "org.objenesis:objenesis": [
-      "org.objenesis",
-      "org.objenesis.instantiator",
-      "org.objenesis.instantiator.android",
-      "org.objenesis.instantiator.annotations",
-      "org.objenesis.instantiator.basic",
-      "org.objenesis.instantiator.gcj",
-      "org.objenesis.instantiator.perc",
-      "org.objenesis.instantiator.sun",
-      "org.objenesis.instantiator.util",
-      "org.objenesis.strategy"
-    ],
     "org.opentest4j.reporting:open-test-reporting-tooling-spi": [
       "org.opentest4j.reporting.tooling.spi.htmlreport"
     ],
@@ -3361,8 +3340,6 @@
       "org.mockito:mockito-core:jar:sources",
       "org.mockito:mockito-inline",
       "org.mockito:mockito-inline:jar:sources",
-      "org.objenesis:objenesis",
-      "org.objenesis:objenesis:jar:sources",
       "org.opentest4j.reporting:open-test-reporting-tooling-spi",
       "org.opentest4j.reporting:open-test-reporting-tooling-spi:jar:sources",
       "org.opentest4j:opentest4j",
