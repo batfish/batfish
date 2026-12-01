@@ -75,6 +75,7 @@ rbb_bestpath
   BESTPATH
   (
     rbbb_aspath_multipath_relax
+    | rbbb_med
   )
 ;
 
@@ -111,6 +112,15 @@ rbbmm_on_startup_null
 rbbb_aspath_multipath_relax
 :
   AS_PATH MULTIPATH_RELAX NEWLINE
+;
+
+rbbb_med
+:
+  MED
+  (
+    CONFED missing_as_worst = MISSING_AS_WORST?
+    | missing_as_worst = MISSING_AS_WORST CONFED?
+  ) NEWLINE
 ;
 
 rb_redistribute

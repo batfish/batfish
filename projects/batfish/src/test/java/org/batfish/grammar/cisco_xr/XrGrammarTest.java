@@ -5,6 +5,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.batfish.common.bdd.BDDMatchers.isZero;
 import static org.batfish.common.matchers.ParseWarningMatchers.hasComment;
 import static org.batfish.common.matchers.ParseWarningMatchers.hasText;
+import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.common.matchers.WarningsMatchers.hasParseWarnings;
 import static org.batfish.common.util.Resources.readResource;
 import static org.batfish.datamodel.AsPath.ofSingletonAsSets;
@@ -225,6 +226,7 @@ import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.ospf.OspfMetricType;
@@ -361,6 +363,65 @@ final class XrGrammarTest {
     String[] names =
         Arrays.stream(configurationNames).map(s -> TESTCONFIGS_PREFIX + s).toArray(String[]::new);
     return BatfishTestUtils.parseTextConfigs(_folder, names);
+  }
+
+  @Test
+  void testBgpBestpathMedConfed() throws IOException {
+    // Not modeled: IOS-XR confederations are not extracted.
+    String hostname = "xr-bgp-med-confed";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish
+            .loadConfigurations(batfish.getSnapshot())
+            .get(hostname)
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.NONEMPTY_NEIGHBOR_AS));
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(allOf(isTodo(), hasText(containsString("confed")))));
+  }
+
+  @Test
+  void testBgpMedComparisonScopeAlwaysCompareMed() throws IOException {
+    String hostname = "xr-bgp-med-scope";
+    CiscoXrConfiguration vc = parseVendorConfig(hostname);
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getAlwaysCompareMed());
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish
+            .loadConfigurations(batfish.getSnapshot())
+            .get(hostname)
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        containsInAnyOrder(
+            allOf(isTodo(), hasText(containsString("confed"))),
+            allOf(isTodo(), hasText(containsString("missing-as-worst")))));
+  }
+
+  @Test
+  void testBgpAlwaysCompareMed() {
+    CiscoXrConfiguration vc = parseVendorConfig("xr-bgp-always-compare-med");
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getAlwaysCompareMed());
+    assertThat(
+        parseConfig("xr-bgp-always-compare-med")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) {

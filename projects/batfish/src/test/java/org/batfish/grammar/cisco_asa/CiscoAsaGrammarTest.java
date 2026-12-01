@@ -2,6 +2,8 @@ package org.batfish.grammar.cisco_asa;
 
 import static com.google.common.collect.Iterables.getOnlyElement;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.batfish.common.matchers.ParseWarningMatchers.hasText;
+import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.common.util.Resources.readResource;
 import static org.batfish.datamodel.AuthenticationMethod.GROUP_USER_DEFINED;
 import static org.batfish.datamodel.AuthenticationMethod.LOCAL_CASE;
@@ -102,6 +104,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.both;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasEntry;
@@ -173,6 +176,7 @@ import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.AclTracer;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.matchers.EigrpInterfaceSettingsMatchers;
 import org.batfish.datamodel.matchers.IpAccessListMatchers;
@@ -256,6 +260,36 @@ final class CiscoAsaGrammarTest {
         .setIcmpType(icmpType)
         .setIcmpCode(0)
         .build();
+  }
+
+  @Test
+  void testBgpAlwaysCompareMed() throws IOException {
+    String hostname = "asa-bgp-always-compare-med";
+    AsaConfiguration vc = parseVendorConfig(hostname);
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getAlwaysCompareMed());
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getAsPathMultipathRelax());
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish
+            .loadConfigurations(batfish.getSnapshot())
+            .get(hostname)
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(allOf(isTodo(), hasText(containsString("missing-as-worst")))));
+    assertThat(
+        parseConfig("bgp-network-statements")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
   }
 
   private AsaConfiguration parseVendorConfig(String hostname) {

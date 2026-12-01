@@ -2,6 +2,8 @@ package org.batfish.grammar.cisco;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.batfish.common.matchers.ParseWarningMatchers.hasComment;
+import static org.batfish.common.matchers.ParseWarningMatchers.hasText;
+import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.common.util.BgpRouteUtil.convertNonBgpRouteToBgpRoute;
 import static org.batfish.common.util.CommonUtil.sha256Digest;
 import static org.batfish.common.util.Resources.readResource;
@@ -371,6 +373,7 @@ import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.BgpConfederation;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
@@ -5432,6 +5435,79 @@ final class CiscoGrammarTest {
 
     /* Parser should not crash, and configuration with hostname from file should be generated */
     assertThat(configurations, hasKey(hostname));
+  }
+
+  @Test
+  void testBgpBestpathMedConfed() throws IOException {
+    String hostname = "ios-bgp-med-confed";
+    CiscoConfiguration vc = parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS);
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getBestpathMedConfed());
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    assertThat(
+        c.getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+    // Router-level bestpath settings apply to VRF address families too.
+    assertThat(
+        c.getVrfs().get("VRF1").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(allOf(isTodo(), hasText(containsString("missing-as-worst")))));
+  }
+
+  @Test
+  void testBgpBestpathMedAlways() throws IOException {
+    CiscoConfiguration vc = parseCiscoConfig("ios-bgp-med-always", ConfigurationFormat.CISCO_IOS);
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getAlwaysCompareMed());
+    assertThat(
+        parseConfig("ios-bgp-med-always").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+  }
+
+  @Test
+  void testBgpMedComparisonScopePrecedence() throws IOException {
+    String hostname = "ios-bgp-med-scope";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    // always-compare-med wins over bestpath med confed.
+    assertThat(
+        c.getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        c.getVrfs().get("VRF1").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(allOf(isTodo(), hasText(containsString("missing-as-worst")))));
+  }
+
+  @Test
+  void testBgpAlwaysCompareMed() throws IOException {
+    CiscoConfiguration vc =
+        parseCiscoConfig("ios-bgp-always-compare-med", ConfigurationFormat.CISCO_IOS);
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getAlwaysCompareMed());
+    assertThat(
+        parseConfig("ios-bgp-always-compare-med")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        parseConfig("ios-bgp-enforce-first-as-default")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
   }
 
   private Configuration parseConfig(String hostname) throws IOException {

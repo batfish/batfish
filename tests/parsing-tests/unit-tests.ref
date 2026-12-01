@@ -7019,9 +7019,9 @@
             "          BGP:'bgp'",
             "          (bgp_bestpath_rb_stanza*",
             "            BESTPATH:'bestpath'",
-            "            (bgp_bp_rb_stanza_null*",
-            "              (null_rest_of_line*",
-            "                MED:'med'",
+            "            (bgp_bp_med_rb_stanza*",
+            "              MED:'med'",
+            "              (bgp_bpm_always",
             "                ALWAYS:'always'",
             "                NEWLINE:'\\n')))))",
             "      (router_bgp_stanza_tail*",
@@ -7324,8 +7324,8 @@
             "          (bgp_bestpath_rb_stanza*",
             "            BESTPATH:'bestpath'",
             "            (bgp_bp_rb_stanza_null*",
+            "              AS_PATH:'as-path'",
             "              (null_rest_of_line*",
-            "                AS_PATH:'as-path'",
             "                CONFED:'confed'  <== mode:M_AsPath",
             "                NEWLINE:'\\n')))))",
             "      (router_bgp_stanza_tail*",
@@ -71142,12 +71142,6 @@
               "Line" : 25,
               "Parser_Context" : "[brbr_vlan_aware bridge_bridge a_bridge s_net_add statement cumulus_nclu_configuration]",
               "Text" : "vlan-aware"
-            },
-            {
-              "Comment" : "This feature is not currently supported",
-              "Line" : 53,
-              "Parser_Context" : "[b_always_compare_med b_common b_vrf a_bgp s_net_add statement cumulus_nclu_configuration]",
-              "Text" : "always-compare-med"
             },
             {
               "Comment" : "This feature is not currently supported",

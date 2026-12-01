@@ -1,0 +1,27 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_bgp_always_compare_med
+!
+vrf instance VRF2
+!
+vrf instance VRF3
+!
+vrf instance VRF4
+!
+router bgp 1
+  router-id 1.2.3.4
+  bgp always-compare-med
+  !
+  vrf VRF2
+    router-id 1.2.3.5
+    bgp bestpath med confed
+    bgp bestpath med missing-as-worst
+  !
+  vrf VRF3
+    router-id 1.2.3.6
+  !
+  vrf VRF4
+    router-id 1.2.3.7
+    bgp always-compare-med
+    bgp bestpath med confed
+!

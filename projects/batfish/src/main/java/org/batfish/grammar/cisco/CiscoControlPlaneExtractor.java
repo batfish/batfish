@@ -483,6 +483,9 @@ import org.batfish.grammar.cisco.CiscoParser.As_path_multipath_relax_rb_stanzaCo
 import org.batfish.grammar.cisco.CiscoParser.Bgp_address_familyContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_asnContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_compare_routerid_rb_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_alwaysContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_confedContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_missing_as_worstContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_conf_identifier_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_conf_peers_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_enforce_first_as_rb_stanzaContext;
@@ -4622,6 +4625,24 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitBgp_bp_compare_routerid_rb_stanza(Bgp_bp_compare_routerid_rb_stanzaContext ctx) {
     currentVrf().getBgpProcess().setTieBreaker(BgpTieBreaker.ROUTER_ID);
+  }
+
+  @Override
+  public void exitBgp_bpm_always(Bgp_bpm_alwaysContext ctx) {
+    currentVrf().getBgpProcess().setAlwaysCompareMed(true);
+  }
+
+  @Override
+  public void exitBgp_bpm_confed(Bgp_bpm_confedContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedConfed(true);
+    if (ctx.missing_as_worst != null) {
+      todo(ctx);
+    }
+  }
+
+  @Override
+  public void exitBgp_bpm_missing_as_worst(Bgp_bpm_missing_as_worstContext ctx) {
+    todo(ctx);
   }
 
   @Override
