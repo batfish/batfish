@@ -17,6 +17,7 @@ import org.batfish.common.CoordConstsV2;
 import org.batfish.coordinator.Main;
 import org.batfish.coordinator.WorkMgrServiceV2TestBase;
 import org.batfish.coordinator.WorkMgrTestUtils;
+import org.batfish.coordinator.WorkMgrTestUtils.TestWorkExecutor;
 import org.batfish.role.NodeRoleDimension;
 import org.batfish.role.NodeRolesData;
 import org.batfish.role.RoleDimensionMapping;
@@ -40,7 +41,7 @@ final class NetworkNodeRoleDimensionResourceTest extends WorkMgrServiceV2TestBas
 
   @BeforeEach
   void initTestEnvironment() {
-    WorkMgrTestUtils.initWorkManager(_folder);
+    WorkMgrTestUtils.initWorkManager(_folder, new TestWorkExecutor());
   }
 
   @Test

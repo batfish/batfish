@@ -10,7 +10,9 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
@@ -18,9 +20,9 @@ import java.util.zip.ZipOutputStream;
 import javax.annotation.Nullable;
 import org.batfish.common.BatfishLogger;
 import org.batfish.common.BfConsts;
+import org.batfish.common.NetworkSnapshot;
 import org.batfish.common.util.BatfishObjectMapper;
 import org.batfish.common.util.CommonUtil;
-import org.batfish.coordinator.config.Settings;
 import org.batfish.coordinator.id.IdManager;
 import org.batfish.coordinator.id.StorageBasedIdManager;
 import org.batfish.datamodel.SnapshotMetadata;
@@ -44,7 +46,7 @@ public final class WorkMgrTestUtils {
 
   private WorkMgrTestUtils() {}
 
-  public static void initWorkManager(File folder) {
+  public static void initWorkManager(File folder, WorkExecutor workExecutor) {
     BatfishLogger logger = new BatfishLogger("debug", false);
     Main.mainInit(new String[] {"-containerslocation", folder.toString()});
     Main.setLogger(logger);
@@ -56,7 +58,7 @@ public final class WorkMgrTestUtils {
             logger,
             new StorageBasedIdManager(fbs),
             fbs,
-            new TestWorkExecutorCreator());
+            (l, s) -> workExecutor);
     // Setup some test version data
     Main.setWorkMgr(workMgr);
   }
@@ -96,7 +98,8 @@ public final class WorkMgrTestUtils {
     Main.setLogger(logger);
     Main.initAuthorizer();
     Main.setWorkMgr(
-        new WorkMgr(Main.getSettings(), logger, idManager, storage, new TestWorkExecutorCreator()));
+        new WorkMgr(
+            Main.getSettings(), logger, idManager, storage, (l, s) -> new TestWorkExecutor()));
   }
 
   public static boolean uploadTestSnapshot(String network, String snapshot, File folder)
@@ -195,16 +198,24 @@ public final class WorkMgrTestUtils {
     }
   }
 
-  static class TestWorkExecutorCreator implements WorkExecutorCreator {
+  /** A {@link WorkExecutor} that cannot run work, and records what it is told to forget. */
+  public static final class TestWorkExecutor implements WorkExecutor {
+    final List<NetworkId> _forgottenNetworks = new ArrayList<>();
+    final List<NetworkSnapshot> _forgottenSnapshots = new ArrayList<>();
 
     @Override
-    public WorkExecutor apply(BatfishLogger batfishLogger, Settings settings) {
-      return new WorkExecutor() {
-        @Override
-        public SubmissionResult submit(QueuedWork work) {
-          throw new UnsupportedOperationException();
-        }
-      };
+    public SubmissionResult submit(QueuedWork work) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void forgetNetwork(NetworkId network) {
+      _forgottenNetworks.add(network);
+    }
+
+    @Override
+    public void forgetSnapshot(NetworkSnapshot snapshot) {
+      _forgottenSnapshots.add(snapshot);
     }
   }
 }

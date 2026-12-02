@@ -27,6 +27,7 @@ import org.batfish.common.util.BatfishObjectMapper;
 import org.batfish.coordinator.Main;
 import org.batfish.coordinator.WorkMgrServiceV2TestBase;
 import org.batfish.coordinator.WorkMgrTestUtils;
+import org.batfish.coordinator.WorkMgrTestUtils.TestWorkExecutor;
 import org.batfish.datamodel.answers.Answer;
 import org.batfish.datamodel.answers.AnswerSummary;
 import org.batfish.datamodel.answers.Schema;
@@ -82,7 +83,7 @@ class AnswerResourceTest extends WorkMgrServiceV2TestBase {
 
   @BeforeEach
   void initTestEnvironment() {
-    WorkMgrTestUtils.initWorkManager(_folder);
+    WorkMgrTestUtils.initWorkManager(_folder, new TestWorkExecutor());
   }
 
   @Test

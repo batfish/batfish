@@ -30,6 +30,7 @@ import org.batfish.common.CoordConstsV2;
 import org.batfish.coordinator.Main;
 import org.batfish.coordinator.WorkMgrServiceV2TestBase;
 import org.batfish.coordinator.WorkMgrTestUtils;
+import org.batfish.coordinator.WorkMgrTestUtils.TestWorkExecutor;
 import org.batfish.coordinator.id.IdManager;
 import org.batfish.datamodel.SnapshotMetadata;
 import org.batfish.datamodel.Topology;
@@ -100,7 +101,7 @@ final class SnapshotResourceTest extends WorkMgrServiceV2TestBase {
 
   @BeforeEach
   void initTestEnvironment() {
-    WorkMgrTestUtils.initWorkManager(_folder);
+    WorkMgrTestUtils.initWorkManager(_folder, new TestWorkExecutor());
   }
 
   @Test

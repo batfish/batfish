@@ -26,6 +26,7 @@ import org.batfish.common.autocomplete.NodeCompletionMetadata;
 import org.batfish.coordinator.Main;
 import org.batfish.coordinator.WorkMgrServiceV2TestBase;
 import org.batfish.coordinator.WorkMgrTestUtils;
+import org.batfish.coordinator.WorkMgrTestUtils.TestWorkExecutor;
 import org.batfish.coordinator.id.IdManager;
 import org.batfish.datamodel.PrefixTrieMultiMap;
 import org.batfish.datamodel.answers.AutocompleteResponse;
@@ -66,7 +67,7 @@ final class AutocompleteResourceTest extends WorkMgrServiceV2TestBase {
 
   @BeforeEach
   void initNetworkEnvironment() {
-    WorkMgrTestUtils.initWorkManager(_folder);
+    WorkMgrTestUtils.initWorkManager(_folder, new TestWorkExecutor());
   }
 
   @Test

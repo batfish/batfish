@@ -34,6 +34,7 @@ import org.batfish.coordinator.Main;
 import org.batfish.coordinator.WorkDetails.WorkType;
 import org.batfish.coordinator.WorkMgrServiceV2TestBase;
 import org.batfish.coordinator.WorkMgrTestUtils;
+import org.batfish.coordinator.WorkMgrTestUtils.TestWorkExecutor;
 import org.batfish.datamodel.pojo.WorkStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,7 +74,7 @@ final class WorkResourceTest extends WorkMgrServiceV2TestBase {
 
   @BeforeEach
   void initTestEnvironment() {
-    WorkMgrTestUtils.initWorkManager(_folder);
+    WorkMgrTestUtils.initWorkManager(_folder, new TestWorkExecutor());
   }
 
   @Test

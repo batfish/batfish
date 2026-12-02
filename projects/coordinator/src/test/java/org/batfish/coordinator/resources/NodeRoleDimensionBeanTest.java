@@ -7,6 +7,7 @@ import com.google.common.collect.ImmutableList;
 import java.io.File;
 import org.batfish.coordinator.WorkMgrServiceV2TestBase;
 import org.batfish.coordinator.WorkMgrTestUtils;
+import org.batfish.coordinator.WorkMgrTestUtils.TestWorkExecutor;
 import org.batfish.role.NodeRoleDimension;
 import org.batfish.role.RoleDimensionMapping;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,7 +20,7 @@ class NodeRoleDimensionBeanTest extends WorkMgrServiceV2TestBase {
 
   @BeforeEach
   void initTestEnvironment() {
-    WorkMgrTestUtils.initWorkManager(_folder);
+    WorkMgrTestUtils.initWorkManager(_folder, new TestWorkExecutor());
   }
 
   @Test

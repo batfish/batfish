@@ -37,6 +37,7 @@ import org.batfish.common.Container;
 import org.batfish.common.CoordConsts;
 import org.batfish.common.CoordConstsV2;
 import org.batfish.common.util.CommonUtil;
+import org.batfish.coordinator.WorkMgrTestUtils.TestWorkExecutor;
 import org.batfish.coordinator.authorizer.Authorizer;
 import org.batfish.coordinator.version.ApiVersion;
 import org.batfish.datamodel.questions.TestQuestion;
@@ -50,7 +51,7 @@ class WorkMgrServiceV2Test extends WorkMgrServiceV2TestBase {
 
   @BeforeEach
   void initTestEnvironment() {
-    WorkMgrTestUtils.initWorkManager(_folder);
+    WorkMgrTestUtils.initWorkManager(_folder, new TestWorkExecutor());
   }
 
   private WebTarget getContainersTarget() {

@@ -26,6 +26,7 @@ import org.batfish.common.CoordConsts.WorkStatusCode;
 import org.batfish.common.Task;
 import org.batfish.common.WorkItem;
 import org.batfish.coordinator.WorkDetails.WorkType;
+import org.batfish.coordinator.WorkMgrTestUtils.TestWorkExecutor;
 import org.batfish.coordinator.WorkQueueMgr.QueueType;
 import org.batfish.coordinator.id.IdManager;
 import org.batfish.datamodel.InitializationMetadata.ProcessingStatus;
@@ -134,7 +135,7 @@ final class WorkQueueMgrTest {
   void init() {
     Main.mainInit(new String[0]);
     Main.setLogger(new BatfishLogger("debug", false));
-    WorkMgrTestUtils.initWorkManager(_folder);
+    WorkMgrTestUtils.initWorkManager(_folder, new TestWorkExecutor());
     Main.getWorkMgr().initNetwork(NETWORK, null);
     _idManager = Main.getWorkMgr().getIdManager();
     _snapshotMetadataManager = Main.getWorkMgr().getSnapshotMetadataManager();
