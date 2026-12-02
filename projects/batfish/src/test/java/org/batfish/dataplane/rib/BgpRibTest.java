@@ -346,6 +346,57 @@ class BgpRibTest {
   }
 
   @Test
+  void testMultipathMerge_bestPathReplacedByWorseRouteFromSameNeighbor() {
+    // https://github.com/batfish/batfish/issues/10549
+    Bgpv4Rib bgpRib =
+        new Bgpv4Rib(
+            null,
+            BgpTieBreaker.ROUTER_ID,
+            null,
+            MultipathEquivalentAsPathMatchMode.EXACT_PATH,
+            false,
+            LocalOriginationTypeTieBreaker.NO_PREFERENCE,
+            NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+            NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+            ResolutionRestriction.alwaysTrue());
+    Bgpv4Route.Builder rb = Bgpv4Route.testBuilder().setNetwork(Prefix.parse("10.0.0.0/24"));
+    Bgpv4Route fromA =
+        rb.setOriginatorIp(Ip.parse("1.0.0.1"))
+            .setNextHop(NextHopIp.of(Ip.parse("1.0.0.1")))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("1.0.0.1")))
+            .setLocalPreference(100)
+            .build();
+    Bgpv4Route fromBOld =
+        rb.setOriginatorIp(Ip.parse("2.0.0.1"))
+            .setNextHop(NextHopIp.of(Ip.parse("2.0.0.1")))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("2.0.0.1")))
+            .setLocalPreference(200)
+            .build();
+    // Same neighbor, worse than fromA only by router ID tie-break.
+    Bgpv4Route fromBNew = rb.setLocalPreference(100).build();
+
+    bgpRib.mergeRoute(fromA);
+    bgpRib.mergeRoute(fromBOld);
+    assertThat(bgpRib.getBestPathRoutes(), contains(fromBOld));
+
+    // fromBNew evicts fromBOld without a withdrawal, and fromA becomes the best path.
+    BgpRib.MultipathRibDelta<Bgpv4Route> delta = bgpRib.multipathMergeRouteGetDelta(fromBNew);
+    assertThat(bgpRib.getBestPathRoutes(), contains(fromA));
+    assertThat(
+        delta.getBestPathDelta(),
+        equalTo(
+            RibDelta.<Bgpv4Route>builder().remove(fromBOld, Reason.REPLACE).add(fromA).build()));
+    assertThat(
+        delta.getMultipathDelta(),
+        equalTo(
+            RibDelta.<Bgpv4Route>builder()
+                .remove(fromBOld, Reason.WITHDRAW)
+                .add(fromA)
+                .add(fromBNew)
+                .build()));
+  }
+
+  @Test
   void testBestPathComparator() {
     BgpRib<Bgpv4Route> rib =
         new Bgpv4Rib(
