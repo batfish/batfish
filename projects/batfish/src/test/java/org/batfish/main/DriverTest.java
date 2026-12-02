@@ -69,7 +69,7 @@ final class DriverTest {
 
   private static void assertThatEachCache(Matcher<Map<? extends NetworkSnapshot, ?>> matcher) {
     assertThat(BfCache.CACHED_DATA_PLANES.asMap(), matcher);
-    assertThat(BfCache.CACHED_ENVIRONMENT_BGP_TABLES, matcher);
+    assertThat(BfCache.CACHED_ENVIRONMENT_BGP_TABLES.asMap(), matcher);
     assertThat(BfCache.CACHED_TESTRIGS.asMap(), matcher);
     assertThat(BfCache.CACHED_VENDOR_CONFIGURATIONS.asMap(), matcher);
   }
