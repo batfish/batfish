@@ -431,7 +431,7 @@ public class Batfish extends PluginConsumer implements IBatfish {
 
   private final Cache<NetworkSnapshot, DataPlane> _cachedDataPlanes;
 
-  private final Map<NetworkSnapshot, SortedMap<String, BgpAdvertisementsByVrf>>
+  private final Cache<NetworkSnapshot, SortedMap<String, BgpAdvertisementsByVrf>>
       _cachedEnvironmentBgpTables;
 
   private final Cache<NetworkSnapshot, Map<String, VendorConfiguration>>
@@ -461,7 +461,7 @@ public class Batfish extends PluginConsumer implements IBatfish {
       Settings settings,
       Cache<NetworkSnapshot, SortedMap<String, Configuration>> cachedConfigurations,
       Cache<NetworkSnapshot, DataPlane> cachedDataPlanes,
-      Map<NetworkSnapshot, SortedMap<String, BgpAdvertisementsByVrf>> cachedEnvironmentBgpTables,
+      Cache<NetworkSnapshot, SortedMap<String, BgpAdvertisementsByVrf>> cachedEnvironmentBgpTables,
       Cache<NetworkSnapshot, Map<String, VendorConfiguration>> cachedVendorConfigurations,
       @Nullable StorageProvider alternateStorageProvider,
       @Nullable IdResolver alternateIdResolver) {
@@ -1154,7 +1154,7 @@ public class Batfish extends PluginConsumer implements IBatfish {
   public SortedMap<String, BgpAdvertisementsByVrf> loadEnvironmentBgpTables(
       NetworkSnapshot snapshot) {
     SortedMap<String, BgpAdvertisementsByVrf> environmentBgpTables =
-        _cachedEnvironmentBgpTables.get(snapshot);
+        _cachedEnvironmentBgpTables.getIfPresent(snapshot);
     if (environmentBgpTables == null) {
       loadParseEnvironmentBgpTablesAnswerElement(snapshot);
       try {

@@ -2,11 +2,9 @@ package org.batfish.main;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import java.util.Collections;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.function.Predicate;
-import org.apache.commons.collections4.map.LRUMap;
 import org.batfish.common.NetworkSnapshot;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.DataPlane;
@@ -16,7 +14,7 @@ import org.batfish.vendor.VendorConfiguration;
 /** Internal caches. */
 public final class BfCache {
   public static final Cache<NetworkSnapshot, DataPlane> CACHED_DATA_PLANES = buildDataPlaneCache();
-  public static final Map<NetworkSnapshot, SortedMap<String, BgpAdvertisementsByVrf>>
+  public static final Cache<NetworkSnapshot, SortedMap<String, BgpAdvertisementsByVrf>>
       CACHED_ENVIRONMENT_BGP_TABLES = buildEnvironmentBgpTablesCache();
   public static final Cache<NetworkSnapshot, SortedMap<String, Configuration>> CACHED_TESTRIGS =
       buildTestrigCache();
@@ -36,7 +34,7 @@ public final class BfCache {
   /** Evicts everything cached for the snapshots that {@code deleted} matches. */
   public static void evict(Predicate<NetworkSnapshot> deleted) {
     CACHED_DATA_PLANES.asMap().keySet().removeIf(deleted);
-    CACHED_ENVIRONMENT_BGP_TABLES.keySet().removeIf(deleted);
+    CACHED_ENVIRONMENT_BGP_TABLES.asMap().keySet().removeIf(deleted);
     CACHED_TESTRIGS.asMap().keySet().removeIf(deleted);
     CACHED_VENDOR_CONFIGURATIONS.asMap().keySet().removeIf(deleted);
   }
@@ -45,9 +43,12 @@ public final class BfCache {
     return Caffeine.newBuilder().softValues().maximumSize(MAX_CACHED_DATA_PLANES).build();
   }
 
-  static Map<NetworkSnapshot, SortedMap<String, BgpAdvertisementsByVrf>>
+  static Cache<NetworkSnapshot, SortedMap<String, BgpAdvertisementsByVrf>>
       buildEnvironmentBgpTablesCache() {
-    return Collections.synchronizedMap(new LRUMap<>(MAX_CACHED_ENVIRONMENT_BGP_TABLES));
+    return Caffeine.newBuilder()
+        .softValues()
+        .maximumSize(MAX_CACHED_ENVIRONMENT_BGP_TABLES)
+        .build();
   }
 
   static Cache<NetworkSnapshot, SortedMap<String, Configuration>> buildTestrigCache() {

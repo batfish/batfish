@@ -42,7 +42,6 @@
     "net.sourceforge.pmd:pmd-java": 904094168,
     "org.antlr:antlr4": -343190787,
     "org.antlr:antlr4-runtime": -1029114455,
-    "org.apache.commons:commons-collections4": -664587860,
     "org.apache.commons:commons-configuration2": 733747734,
     "org.apache.commons:commons-lang3": 422896121,
     "org.apache.commons:commons-text": -1886494041,
@@ -196,8 +195,6 @@
     "org.antlr:antlr4-runtime:jar:sources": 298890060,
     "org.antlr:antlr4:jar:complete": -609884220,
     "org.antlr:antlr4:jar:sources": 160843354,
-    "org.apache.commons:commons-collections4": 1249889217,
-    "org.apache.commons:commons-collections4:jar:sources": -280062290,
     "org.apache.commons:commons-configuration2": -1838192049,
     "org.apache.commons:commons-configuration2:jar:sources": 2125754593,
     "org.apache.commons:commons-lang3": 1652586259,
@@ -777,13 +774,6 @@
         "sources": "4100b1df2f38152d8502e89195b94654d9aa22f5b6c47aca7b6a7f3194b5fbb0"
       },
       "version": "4.13.2"
-    },
-    "org.apache.commons:commons-collections4": {
-      "shasums": {
-        "jar": "4e0d0896bac5356cead277bac0283f09813e14417e3e84e0c86b573b54d218a3",
-        "sources": "2caf7d2e94b12b3433f9f12ab3b37b7d16626deb2ed4ed13d401ac53d2f5d5c5"
-      },
-      "version": "4.6.0"
     },
     "org.apache.commons:commons-configuration2": {
       "shasums": {
@@ -2408,28 +2398,6 @@
       "org.stringtemplate.v4.gui",
       "org.stringtemplate.v4.misc"
     ],
-    "org.apache.commons:commons-collections4": [
-      "org.apache.commons.collections4",
-      "org.apache.commons.collections4.bag",
-      "org.apache.commons.collections4.bidimap",
-      "org.apache.commons.collections4.bloomfilter",
-      "org.apache.commons.collections4.collection",
-      "org.apache.commons.collections4.comparators",
-      "org.apache.commons.collections4.functors",
-      "org.apache.commons.collections4.iterators",
-      "org.apache.commons.collections4.keyvalue",
-      "org.apache.commons.collections4.list",
-      "org.apache.commons.collections4.map",
-      "org.apache.commons.collections4.multimap",
-      "org.apache.commons.collections4.multiset",
-      "org.apache.commons.collections4.properties",
-      "org.apache.commons.collections4.queue",
-      "org.apache.commons.collections4.sequence",
-      "org.apache.commons.collections4.set",
-      "org.apache.commons.collections4.splitmap",
-      "org.apache.commons.collections4.trie",
-      "org.apache.commons.collections4.trie.analyzer"
-    ],
     "org.apache.commons:commons-configuration2": [
       "org.apache.commons.configuration2",
       "org.apache.commons.configuration2.beanutils",
@@ -3387,8 +3355,6 @@
       "org.antlr:antlr4-runtime:jar:sources",
       "org.antlr:antlr4:jar:complete",
       "org.antlr:antlr4:jar:sources",
-      "org.apache.commons:commons-collections4",
-      "org.apache.commons:commons-collections4:jar:sources",
       "org.apache.commons:commons-configuration2",
       "org.apache.commons:commons-configuration2:jar:sources",
       "org.apache.commons:commons-lang3",
