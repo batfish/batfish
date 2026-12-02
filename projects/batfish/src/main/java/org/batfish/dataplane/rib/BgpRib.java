@@ -436,13 +436,14 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
       // The best path route did not change, so best path delta should be empty
       return new MultipathRibDelta<>(RibDelta.empty(), multipathDelta);
     }
-    // This route replaced the old best path route; best path delta should reflect this
-    RibDelta<R> bestPathDelta =
-        RibDelta.<R>builder()
-            .remove(currentBestPathRoute, RouteAdvertisement.Reason.REPLACE)
-            .add(route)
-            .build();
-    return new MultipathRibDelta<>(bestPathDelta, multipathDelta);
+    // The best path changed. The new best path is usually the merged route, but may be a different
+    // route if the merged route evicted the old best path without being better than the others.
+    RibDelta.Builder<R> bestPathDeltaBuilder =
+        RibDelta.<R>builder().remove(currentBestPathRoute, RouteAdvertisement.Reason.REPLACE);
+    if (newBestPathRoute != null) {
+      bestPathDeltaBuilder.add(newBestPathRoute);
+    }
+    return new MultipathRibDelta<>(bestPathDeltaBuilder.build(), multipathDelta);
   }
 
   /** Returns a {@link MultipathRibDelta} reflecting the removal of the given {@code route} */
