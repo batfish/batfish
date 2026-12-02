@@ -69,12 +69,14 @@ import org.batfish.common.BfConsts;
 import org.batfish.common.ColumnFilter;
 import org.batfish.common.ColumnSortOption;
 import org.batfish.common.Container;
+import org.batfish.common.NetworkSnapshot;
 import org.batfish.common.WorkItem;
 import org.batfish.common.runtime.RuntimeData;
 import org.batfish.common.runtime.SnapshotRuntimeData;
 import org.batfish.common.util.BatfishObjectMapper;
 import org.batfish.common.util.CommonUtil;
 import org.batfish.coordinator.WorkDetails.WorkType;
+import org.batfish.coordinator.WorkMgrTestUtils.TestWorkExecutor;
 import org.batfish.coordinator.id.IdManager;
 import org.batfish.coordinator.resources.ForkSnapshotBean;
 import org.batfish.datamodel.Edge;
@@ -132,10 +134,12 @@ final class WorkMgrTest {
   private StorageProvider _storage;
   private IdManager _idManager;
   private SnapshotMetadataMgr _snapshotMetadataManager;
+  private TestWorkExecutor _workExecutor;
 
   @BeforeEach
   void initManager() {
-    WorkMgrTestUtils.initWorkManager(_folder);
+    _workExecutor = new TestWorkExecutor();
+    WorkMgrTestUtils.initWorkManager(_folder, _workExecutor);
     _manager = Main.getWorkMgr();
     _idManager = _manager.getIdManager();
     _snapshotMetadataManager = _manager.getSnapshotMetadataManager();
@@ -2536,6 +2540,24 @@ final class WorkMgrTest {
         FileNotFoundException.class, () -> _storage.loadSnapshotMetadata(networkId, snapshotId));
   }
 
+  /** Deleting a snapshot tells the worker to forget it. */
+  @Test
+  void testDeleteSnapshotForgottenByWorker() throws IOException {
+    String network = "network1";
+    String snapshot = "snapshot1";
+    _manager.initNetwork(network, null);
+    uploadTestSnapshot(network, snapshot);
+    uploadTestSnapshot(network, "snapshot2");
+    NetworkId networkId = _idManager.getNetworkId(network).get();
+    SnapshotId snapshotId = _idManager.getSnapshotId(snapshot, networkId).get();
+
+    _manager.delSnapshot(network, snapshot);
+
+    assertThat(
+        _workExecutor._forgottenSnapshots, contains(new NetworkSnapshot(networkId, snapshotId)));
+    assertThat(_workExecutor._forgottenNetworks, empty());
+  }
+
   /** A snapshot with work in flight keeps its data until that work finishes. */
   @Test
   void testDeleteSnapshotDefersDataUntilWorkFinishes() throws Exception {
@@ -2557,10 +2579,11 @@ final class WorkMgrTest {
 
     assertTrue(_manager.delSnapshot(network, snapshot));
 
-    // the name is gone, but the data the running work needs is not
+    // the name is gone, but the data the running work needs is not, on disk or in the worker
     assertThat(_manager.listSnapshots(network), emptyIterable());
     _manager.reapDeletedData();
     assertThat(_storage.loadSnapshotMetadata(networkId, snapshotId), notNullValue());
+    assertThat(_workExecutor._forgottenSnapshots, empty());
 
     // once the work is out of the queue, the data goes
     _manager.getWorkQueueMgr().markAssignmentError(work);
@@ -2568,6 +2591,8 @@ final class WorkMgrTest {
 
     assertThrows(
         FileNotFoundException.class, () -> _storage.loadSnapshotMetadata(networkId, snapshotId));
+    assertThat(
+        _workExecutor._forgottenSnapshots, contains(new NetworkSnapshot(networkId, snapshotId)));
   }
 
   /** A snapshot that is the reference of differential work in flight keeps its data too. */
@@ -2598,12 +2623,15 @@ final class WorkMgrTest {
 
     _manager.reapDeletedData();
     assertThat(_storage.loadSnapshotMetadata(networkId, referenceId), notNullValue());
+    assertThat(_workExecutor._forgottenSnapshots, empty());
 
     _manager.getWorkQueueMgr().markAssignmentError(work);
     _manager.reapDeletedData();
 
     assertThrows(
         FileNotFoundException.class, () -> _storage.loadSnapshotMetadata(networkId, referenceId));
+    assertThat(
+        _workExecutor._forgottenSnapshots, contains(new NetworkSnapshot(networkId, referenceId)));
   }
 
   /** Deleting a network deletes its data too. */
@@ -2617,6 +2645,56 @@ final class WorkMgrTest {
     assertTrue(_manager.delNetwork(network));
 
     assertFalse(_storage.checkNetworkExists(networkId));
+  }
+
+  /** A network with work in flight keeps its data until that work finishes. */
+  @Test
+  void testDeleteNetworkDefersDataUntilWorkFinishes() throws Exception {
+    String network = "network1";
+    String snapshot = "snapshot1";
+    _manager.initNetwork(network, null);
+    uploadTestSnapshot(network, snapshot);
+    NetworkId networkId = _idManager.getNetworkId(network).get();
+    SnapshotId snapshotId = _idManager.getSnapshotId(snapshot, networkId).get();
+    QueuedWork work =
+        new QueuedWork(
+            new WorkItem(network, snapshot),
+            WorkDetails.builder()
+                .setNetworkId(networkId)
+                .setSnapshotId(snapshotId)
+                .setWorkType(WorkType.PARSING)
+                .build());
+    _manager.getWorkQueueMgr().queueUnassignedWork(work);
+
+    assertTrue(_manager.delNetwork(network));
+
+    // the name is gone, but the data the running work needs is not, on disk or in the worker
+    assertThat(_manager.getNetworkNames(), emptyIterable());
+    _manager.reapDeletedData();
+    assertTrue(_storage.checkNetworkExists(networkId));
+    assertThat(_workExecutor._forgottenNetworks, empty());
+
+    // once the work is out of the queue, the data goes
+    _manager.getWorkQueueMgr().markAssignmentError(work);
+    _manager.reapDeletedData();
+
+    assertFalse(_storage.checkNetworkExists(networkId));
+    assertThat(_workExecutor._forgottenNetworks, contains(networkId));
+  }
+
+  /** Deleting a network tells the worker to forget it. */
+  @Test
+  void testDeleteNetworkForgottenByWorker() throws IOException {
+    String network = "network1";
+    _manager.initNetwork(network, null);
+    _manager.initNetwork("network2", null);
+    uploadTestSnapshot(network, "snapshot1");
+    NetworkId networkId = _idManager.getNetworkId(network).get();
+
+    assertTrue(_manager.delNetwork(network));
+
+    assertThat(_workExecutor._forgottenNetworks, contains(networkId));
+    assertThat(_workExecutor._forgottenSnapshots, empty());
   }
 
   @Test

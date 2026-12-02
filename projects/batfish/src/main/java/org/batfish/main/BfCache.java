@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import java.util.Collections;
 import java.util.Map;
 import java.util.SortedMap;
+import java.util.function.Predicate;
 import org.apache.commons.collections4.map.LRUMap;
 import org.batfish.common.NetworkSnapshot;
 import org.batfish.datamodel.Configuration;
@@ -31,6 +32,14 @@ public final class BfCache {
   private static final int MAX_CACHED_VENDOR_CONFIGURATIONS = 2;
 
   private BfCache() {}
+
+  /** Evicts everything cached for the snapshots that {@code deleted} matches. */
+  public static void evict(Predicate<NetworkSnapshot> deleted) {
+    CACHED_DATA_PLANES.asMap().keySet().removeIf(deleted);
+    CACHED_ENVIRONMENT_BGP_TABLES.keySet().removeIf(deleted);
+    CACHED_TESTRIGS.asMap().keySet().removeIf(deleted);
+    CACHED_VENDOR_CONFIGURATIONS.asMap().keySet().removeIf(deleted);
+  }
 
   static Cache<NetworkSnapshot, DataPlane> buildDataPlaneCache() {
     return Caffeine.newBuilder().softValues().maximumSize(MAX_CACHED_DATA_PLANES).build();
