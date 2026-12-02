@@ -408,8 +408,9 @@ public class WorkMgr extends AbstractCoordinator {
   private record DataDeletion(NetworkId networkId, @Nullable SnapshotId snapshotId) {}
 
   /**
-   * Tells storage to delete the data of a network or snapshot the user has deleted, or defers doing
-   * so while work against that data is still in flight. See {@link #reapDeletedData}.
+   * Tells the worker to forget, and storage to delete, the data of a network or snapshot the user
+   * has deleted, or defers doing so while work against that data is still in flight. See {@link
+   * #reapDeletedData}.
    */
   private void deleteData(DataDeletion deletion) {
     if (hasIncompleteWork(deletion)) {
@@ -418,9 +419,12 @@ public class WorkMgr extends AbstractCoordinator {
     }
     try {
       if (deletion.snapshotId() == null) {
+        _workExecutor.forgetNetwork(deletion.networkId());
         _storage.deleteNetwork(deletion.networkId());
       } else {
-        _storage.deleteSnapshot(new NetworkSnapshot(deletion.networkId(), deletion.snapshotId()));
+        NetworkSnapshot snapshot = new NetworkSnapshot(deletion.networkId(), deletion.snapshotId());
+        _workExecutor.forgetSnapshot(snapshot);
+        _storage.deleteSnapshot(snapshot);
       }
     } catch (IOException e) {
       // Leaves the data behind for storage to recover as an orphan on the next startup.

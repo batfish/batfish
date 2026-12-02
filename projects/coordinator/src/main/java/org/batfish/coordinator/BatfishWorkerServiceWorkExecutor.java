@@ -17,7 +17,9 @@ import org.batfish.common.BatfishLogger;
 import org.batfish.common.BatfishWorkerService;
 import org.batfish.common.BfConsts;
 import org.batfish.common.LaunchResult;
+import org.batfish.common.NetworkSnapshot;
 import org.batfish.common.Task;
+import org.batfish.identifiers.NetworkId;
 
 /**
  * {@link WorkExecutor} implementation that delegates directly to a {@link BatfishWorkerService}.
@@ -40,6 +42,16 @@ public class BatfishWorkerServiceWorkExecutor implements WorkExecutor {
       return SubmissionResult.error(
           String.format("Exception submitting work: %s\n", Throwables.getStackTraceAsString(e)));
     }
+  }
+
+  @Override
+  public void forgetNetwork(NetworkId network) {
+    _batfishWorkerService.forgetNetwork(network);
+  }
+
+  @Override
+  public void forgetSnapshot(NetworkSnapshot snapshot) {
+    _batfishWorkerService.forgetSnapshot(snapshot);
   }
 
   @VisibleForTesting

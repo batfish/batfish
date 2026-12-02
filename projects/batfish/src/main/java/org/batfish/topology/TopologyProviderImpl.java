@@ -8,6 +8,8 @@ import com.google.common.collect.ImmutableSet;
 import java.io.IOException;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.common.BatfishException;
@@ -134,6 +136,22 @@ public final class TopologyProviderImpl implements TopologyProvider {
   @Override
   public @Nonnull TunnelTopology getInitialTunnelTopology(NetworkSnapshot snapshot) {
     return INITIAL_TUNNEL_TOPOLOGIES.get(snapshot, this::computeInitialTunnelTopology);
+  }
+
+  /** Evicts the cached topologies of the snapshots that {@code deleted} matches. */
+  public static void evict(Predicate<NetworkSnapshot> deleted) {
+    Stream.of(
+            IP_OWNERS,
+            LAYER1_TOPOLOGIES,
+            RAW_LAYER1_PHYSICAL_TOPOLOGIES,
+            INITIAL_L3_ADJACENCIES,
+            RAW_LAYER3_TOPOLOGIES,
+            INITIAL_LAYER3_TOPOLOGIES,
+            INITIAL_OSPF_TOPOLOGIES,
+            INITIAL_IPSEC_TOPOLOGIES,
+            INITIAL_TUNNEL_TOPOLOGIES,
+            INITIAL_VXLAN_TOPOLOGIES)
+        .forEach(cache -> cache.asMap().keySet().removeIf(deleted));
   }
 
   ///////////////////////////////////////////////////////////////////////////////////////////////
