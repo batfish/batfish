@@ -1,0 +1,26 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_bgp_no_bestpath
+!
+feature bgp
+!
+vrf context relax
+vrf context routerid
+vrf context cost
+vrf context nondet
+!
+router bgp 65112
+  router-id 10.0.0.1
+  vrf relax
+    bestpath as-path multipath-relax
+    no bestpath as-path multipath-relax
+  vrf routerid
+    bestpath compare-routerid
+    no bestpath compare-routerid
+  vrf cost
+    bestpath cost-community ignore
+    no bestpath cost-community ignore
+  vrf nondet
+    bestpath med non-deterministic
+    no bestpath med non-deterministic
+!

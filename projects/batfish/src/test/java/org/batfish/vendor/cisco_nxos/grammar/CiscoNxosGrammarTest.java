@@ -217,6 +217,7 @@ import org.batfish.datamodel.BgpPeerConfig;
 import org.batfish.datamodel.BgpProcess;
 import org.batfish.datamodel.BgpSessionProperties;
 import org.batfish.datamodel.BgpSessionProperties.SessionType;
+import org.batfish.datamodel.BgpTieBreaker;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Bgpv4ToEvpnVrfLeakConfig;
 import org.batfish.datamodel.BumTransportMethod;
@@ -250,6 +251,7 @@ import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.LocalRoute;
 import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.MacAddress;
+import org.batfish.datamodel.MultipathEquivalentAsPathMatchMode;
 import org.batfish.datamodel.NamedPort;
 import org.batfish.datamodel.Names;
 import org.batfish.datamodel.OriginMechanism;
@@ -653,6 +655,34 @@ final class CiscoNxosGrammarTest {
     assertThat(
         c.getVrfs().get("v1").getBgpProcess().getMedComparisonScope(),
         equalTo(MedComparisonScope.NEIGHBOR_AS));
+  }
+
+  @Test
+  void testBgpNoBestpath() throws IOException {
+    // Each VRF sets one bestpath option and then its no form.
+    String hostname = "nxos_bgp_no_bestpath";
+    Map<String, BgpVrfConfiguration> vrfs =
+        parseVendorConfig(hostname).getBgpGlobalConfiguration().getVrfs();
+    BgpVrfConfiguration relax = vrfs.get("relax");
+    assertThat(relax.getBestpathAsPathMultipathRelax(), equalTo(false));
+    assertThat(relax.getBestpathCompareRouterId(), nullValue());
+    BgpVrfConfiguration routerid = vrfs.get("routerid");
+    assertThat(routerid.getBestpathCompareRouterId(), equalTo(false));
+    assertThat(routerid.getBestpathAsPathMultipathRelax(), nullValue());
+    BgpVrfConfiguration cost = vrfs.get("cost");
+    assertThat(cost.getBestpathCostCommunityIgnore(), equalTo(false));
+    assertThat(cost.getBestpathMedNonDeterministic(), nullValue());
+    BgpVrfConfiguration nondet = vrfs.get("nondet");
+    assertThat(nondet.getBestpathMedNonDeterministic(), equalTo(false));
+    assertThat(nondet.getBestpathCostCommunityIgnore(), nullValue());
+
+    Configuration c = parseConfig(hostname);
+    assertThat(
+        c.getVrfs().get("relax").getBgpProcess().getMultipathEquivalentAsPathMatchMode(),
+        equalTo(MultipathEquivalentAsPathMatchMode.EXACT_PATH));
+    assertThat(
+        c.getVrfs().get("routerid").getBgpProcess().getTieBreaker(),
+        not(equalTo(BgpTieBreaker.ROUTER_ID)));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) throws IOException {

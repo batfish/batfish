@@ -567,14 +567,37 @@ rb_no_bestpath
 :
   BESTPATH
   (
-    ALWAYS_COMPARE_MED
-    | MED
-    (
-      CONFED
-      | MISSING_AS_WORST
-    )
-  ) NEWLINE
+    rb_no_bp_always_compare_med
+    | rb_no_bp_as_path_multipath_relax
+    | rb_no_bp_compare_routerid
+    | rb_no_bp_cost_community_ignore
+    | rb_no_bp_med
+  )
 ;
+
+rb_no_bp_always_compare_med: ALWAYS_COMPARE_MED NEWLINE;
+
+rb_no_bp_as_path_multipath_relax: AS_PATH MULTIPATH_RELAX NEWLINE;
+
+rb_no_bp_compare_routerid: COMPARE_ROUTERID NEWLINE;
+
+rb_no_bp_cost_community_ignore: COST_COMMUNITY IGNORE NEWLINE;
+
+rb_no_bp_med
+:
+  MED
+  (
+    rb_no_bp_med_confed
+    | rb_no_bp_med_missing_as_worst
+    | rb_no_bp_med_non_deterministic
+  )
+;
+
+rb_no_bp_med_confed: CONFED NEWLINE;
+
+rb_no_bp_med_missing_as_worst: MISSING_AS_WORST NEWLINE;
+
+rb_no_bp_med_non_deterministic: NON_DETERMINISTIC NEWLINE;
 
 rb_no_neighbor
 :
