@@ -135,7 +135,7 @@ allowas_in_bgp_tail
 
 always_compare_med_rb_stanza
 :
-   NO? BGP ALWAYS_COMPARE_MED NEWLINE
+   BGP ALWAYS_COMPARE_MED NEWLINE
 ;
 
 as_override_bgp_tail
@@ -145,7 +145,7 @@ as_override_bgp_tail
 
 as_path_multipath_relax_rb_stanza
 :
-   NO? BESTPATH AS_PATH MULTIPATH_RELAX NEWLINE
+   BESTPATH AS_PATH MULTIPATH_RELAX NEWLINE
 ;
 
 bgp_bestpath_rb_stanza
@@ -559,6 +559,16 @@ no_bgp_consistency_checker
    NO BGP CONSISTENCY_CHECKER NEWLINE
 ;
 
+no_always_compare_med_rb_stanza
+:
+   NO BGP ALWAYS_COMPARE_MED NEWLINE
+;
+
+no_as_path_multipath_relax_rb_stanza
+:
+   NO BESTPATH AS_PATH MULTIPATH_RELAX NEWLINE
+;
+
 no_bgp_enforce_first_as_stanza
 :
    NO BGP ENFORCE_FIRST_AS NEWLINE
@@ -925,6 +935,8 @@ router_bgp_stanza_tail
    | default_information_originate_rb_stanza
    | neighbor_flat_rb_stanza
    | neighbor_group_rb_stanza
+   | no_always_compare_med_rb_stanza
+   | no_as_path_multipath_relax_rb_stanza
    | no_bgp_asnotation_dot
    | no_bgp_consistency_checker
    | no_bgp_enforce_first_as_stanza
