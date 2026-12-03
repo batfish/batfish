@@ -320,6 +320,28 @@ final class CiscoAsaGrammarTest {
   }
 
   @Test
+  void testBestpathAsPathMultipathRelax() {
+    // The form without `bgp`.
+    assertThat(
+        parseVendorConfig("asa-bgp-bestpath-multipath-relax")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getAsPathMultipathRelax(),
+        equalTo(true));
+  }
+
+  @Test
+  void testNoBestpathAsPathMultipathRelax() {
+    // The form without `bgp`.
+    assertThat(
+        parseVendorConfig("asa-bgp-no-bestpath-multipath-relax")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getAsPathMultipathRelax(),
+        equalTo(false));
+  }
+
+  @Test
   void testBgpBestpathUnset() {
     BgpProcess proc = parseVendorConfig("bgp-network-statements").getDefaultVrf().getBgpProcess();
     assertThat(proc.getAlwaysCompareMed(), nullValue());
