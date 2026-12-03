@@ -366,6 +366,24 @@ final class XrGrammarTest {
   }
 
   @Test
+  void testBgpBestpathAsPathConfedUnrecognized() {
+    // Not an IOS-XR command (only as-path ignore and as-path multipath-relax are documented).
+    String hostname = "xr-bgp-bestpath-as-path-confed";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    batfish.getSettings().setDisableUnrecognized(false);
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(
+            allOf(
+                hasComment("This syntax is unrecognized"),
+                hasText(containsString("bgp bestpath as-path confed")))));
+  }
+
+  @Test
   void testBgpBestpathMedConfed() throws IOException {
     // Not modeled: IOS-XR confederations are not extracted.
     String hostname = "xr-bgp-med-confed";
