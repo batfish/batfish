@@ -696,7 +696,6 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
     }
     // Neither path has an AS outside the local confederation.
     return switch (scope) {
-      case NONEMPTY_NEIGHBOR_AS -> false;
       case NEIGHBOR_AS -> lhs.getAsSets().isEmpty() && rhs.getAsSets().isEmpty();
       case NEIGHBOR_AS_OR_CONFEDERATION, NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS, ALWAYS -> true;
     };
