@@ -125,27 +125,57 @@ public final class BgpVrfConfiguration implements Serializable {
     _bestpathAlwaysCompareMed = bestpathAlwaysCompareMed;
   }
 
-  public boolean getBestpathAsPathMultipathRelax() {
+  /** {@code bestpath as-path ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathAsPathIgnore() {
+    return _bestpathAsPathIgnore;
+  }
+
+  public void setBestpathAsPathIgnore(@Nullable Boolean bestpathAsPathIgnore) {
+    _bestpathAsPathIgnore = bestpathAsPathIgnore;
+  }
+
+  /** {@code bestpath compare-neighborid}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathCompareNeighborId() {
+    return _bestpathCompareNeighborId;
+  }
+
+  public void setBestpathCompareNeighborId(@Nullable Boolean bestpathCompareNeighborId) {
+    _bestpathCompareNeighborId = bestpathCompareNeighborId;
+  }
+
+  /** {@code bestpath igp-metric ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathIgpMetricIgnore() {
+    return _bestpathIgpMetricIgnore;
+  }
+
+  public void setBestpathIgpMetricIgnore(@Nullable Boolean bestpathIgpMetricIgnore) {
+    _bestpathIgpMetricIgnore = bestpathIgpMetricIgnore;
+  }
+
+  /** {@code bestpath as-path multipath-relax}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathAsPathMultipathRelax() {
     return _bestpathAsPathMultipathRelax;
   }
 
-  public void setBestpathAsPathMultipathRelax(boolean bestpathAsPathMultipathRelax) {
+  public void setBestpathAsPathMultipathRelax(@Nullable Boolean bestpathAsPathMultipathRelax) {
     _bestpathAsPathMultipathRelax = bestpathAsPathMultipathRelax;
   }
 
-  public boolean getBestpathCompareRouterId() {
+  /** {@code bestpath compare-routerid}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathCompareRouterId() {
     return _bestpathCompareRouterId;
   }
 
-  public void setBestpathCompareRouterId(boolean bestpathCompareRouterId) {
+  public void setBestpathCompareRouterId(@Nullable Boolean bestpathCompareRouterId) {
     _bestpathCompareRouterId = bestpathCompareRouterId;
   }
 
-  public boolean getBestpathCostCommunityIgnore() {
+  /** {@code bestpath cost-community ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathCostCommunityIgnore() {
     return _bestpathCostCommunityIgnore;
   }
 
-  public void setBestpathCostCommunityIgnore(boolean bestpathCostCommunityIgnore) {
+  public void setBestpathCostCommunityIgnore(@Nullable Boolean bestpathCostCommunityIgnore) {
     _bestpathCostCommunityIgnore = bestpathCostCommunityIgnore;
   }
 
@@ -167,11 +197,12 @@ public final class BgpVrfConfiguration implements Serializable {
     _bestpathMedMissingAsWorst = bestpathMedMissingAsWorst;
   }
 
-  public boolean getBestpathMedNonDeterministic() {
+  /** {@code bestpath med non-deterministic}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathMedNonDeterministic() {
     return _bestpathMedNonDeterministic;
   }
 
-  public void setBestpathMedNonDeterministic(boolean bestpathMedNonDeterministic) {
+  public void setBestpathMedNonDeterministic(@Nullable Boolean bestpathMedNonDeterministic) {
     _bestpathMedNonDeterministic = bestpathMedNonDeterministic;
   }
 
@@ -233,12 +264,15 @@ public final class BgpVrfConfiguration implements Serializable {
 
   private final Map<Type, BgpVrfAddressFamilyConfiguration> _addressFamilies;
   private @Nullable Boolean _bestpathAlwaysCompareMed;
-  private boolean _bestpathAsPathMultipathRelax;
-  private boolean _bestpathCompareRouterId;
-  private boolean _bestpathCostCommunityIgnore;
+  private @Nullable Boolean _bestpathAsPathIgnore;
+  private @Nullable Boolean _bestpathAsPathMultipathRelax;
+  private @Nullable Boolean _bestpathCompareNeighborId;
+  private @Nullable Boolean _bestpathCompareRouterId;
+  private @Nullable Boolean _bestpathCostCommunityIgnore;
+  private @Nullable Boolean _bestpathIgpMetricIgnore;
   private @Nullable Boolean _bestpathMedConfed;
   private @Nullable Boolean _bestpathMedMissingAsWorst;
-  private boolean _bestpathMedNonDeterministic;
+  private @Nullable Boolean _bestpathMedNonDeterministic;
   private @Nullable Ip _clusterId;
   private @Nullable Long _confederationIdentifier;
   private @Nullable LongSpace _confederationPeers;

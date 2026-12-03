@@ -1,0 +1,16 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_bgp_bestpath
+!
+feature bgp
+!
+router bgp 65112
+  router-id 10.0.0.1
+  bestpath as-path ignore
+  bestpath as-path multipath-relax
+  bestpath compare-neighborid
+  bestpath compare-routerid
+  bestpath cost-community ignore
+  bestpath igp-metric ignore
+  bestpath med non-deterministic
+!

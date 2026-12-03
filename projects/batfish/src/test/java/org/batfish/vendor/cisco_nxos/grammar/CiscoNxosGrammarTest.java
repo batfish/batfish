@@ -217,6 +217,7 @@ import org.batfish.datamodel.BgpPeerConfig;
 import org.batfish.datamodel.BgpProcess;
 import org.batfish.datamodel.BgpSessionProperties;
 import org.batfish.datamodel.BgpSessionProperties.SessionType;
+import org.batfish.datamodel.BgpTieBreaker;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Bgpv4ToEvpnVrfLeakConfig;
 import org.batfish.datamodel.BumTransportMethod;
@@ -250,6 +251,7 @@ import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.LocalRoute;
 import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.MacAddress;
+import org.batfish.datamodel.MultipathEquivalentAsPathMatchMode;
 import org.batfish.datamodel.NamedPort;
 import org.batfish.datamodel.Names;
 import org.batfish.datamodel.OriginMechanism;
@@ -653,6 +655,73 @@ final class CiscoNxosGrammarTest {
     assertThat(
         c.getVrfs().get("v1").getBgpProcess().getMedComparisonScope(),
         equalTo(MedComparisonScope.NEIGHBOR_AS));
+  }
+
+  @Test
+  void testBgpBestpathExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_bgp_bestpath");
+    BgpVrfConfiguration vrf = vc.getBgpGlobalConfiguration().getVrfs().get(DEFAULT_VRF_NAME);
+    assertThat(vrf.getBestpathAsPathIgnore(), equalTo(true));
+    assertThat(vrf.getBestpathAsPathMultipathRelax(), equalTo(true));
+    assertThat(vrf.getBestpathCompareNeighborId(), equalTo(true));
+    assertThat(vrf.getBestpathCompareRouterId(), equalTo(true));
+    assertThat(vrf.getBestpathCostCommunityIgnore(), equalTo(true));
+    assertThat(vrf.getBestpathIgpMetricIgnore(), equalTo(true));
+    assertThat(vrf.getBestpathMedNonDeterministic(), equalTo(true));
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        contains(
+            allOf(isTodo(), ParseWarningMatchers.hasText(containsString("as-path ignore"))),
+            allOf(isTodo(), ParseWarningMatchers.hasText(containsString("compare-neighborid"))),
+            allOf(isTodo(), ParseWarningMatchers.hasText(containsString("igp-metric ignore")))));
+  }
+
+  @Test
+  void testBgpBestpathConversion() throws IOException {
+    BgpProcess proc = parseConfig("nxos_bgp_bestpath").getDefaultVrf().getBgpProcess();
+    assertThat(proc.getTieBreaker(), equalTo(BgpTieBreaker.ROUTER_ID));
+    assertThat(
+        proc.getMultipathEquivalentAsPathMatchMode(),
+        equalTo(MultipathEquivalentAsPathMatchMode.PATH_LENGTH));
+  }
+
+  @Test
+  void testBgpNoBestpathExtraction() {
+    // Each VRF sets one bestpath option and then its no form.
+    Map<String, BgpVrfConfiguration> vrfs =
+        parseVendorConfig("nxos_bgp_no_bestpath").getBgpGlobalConfiguration().getVrfs();
+    BgpVrfConfiguration relax = vrfs.get("relax");
+    assertThat(relax.getBestpathAsPathMultipathRelax(), equalTo(false));
+    assertThat(relax.getBestpathAsPathIgnore(), nullValue());
+    BgpVrfConfiguration asPathIgnore = vrfs.get("aspathignore");
+    assertThat(asPathIgnore.getBestpathAsPathIgnore(), equalTo(false));
+    assertThat(asPathIgnore.getBestpathAsPathMultipathRelax(), nullValue());
+    BgpVrfConfiguration neighborId = vrfs.get("neighborid");
+    assertThat(neighborId.getBestpathCompareNeighborId(), equalTo(false));
+    assertThat(neighborId.getBestpathCompareRouterId(), nullValue());
+    BgpVrfConfiguration routerId = vrfs.get("routerid");
+    assertThat(routerId.getBestpathCompareRouterId(), equalTo(false));
+    assertThat(routerId.getBestpathCompareNeighborId(), nullValue());
+    BgpVrfConfiguration cost = vrfs.get("cost");
+    assertThat(cost.getBestpathCostCommunityIgnore(), equalTo(false));
+    assertThat(cost.getBestpathIgpMetricIgnore(), nullValue());
+    BgpVrfConfiguration igpMetric = vrfs.get("igpmetric");
+    assertThat(igpMetric.getBestpathIgpMetricIgnore(), equalTo(false));
+    assertThat(igpMetric.getBestpathCostCommunityIgnore(), nullValue());
+    BgpVrfConfiguration nonDeterministic = vrfs.get("nondet");
+    assertThat(nonDeterministic.getBestpathMedNonDeterministic(), equalTo(false));
+    assertThat(nonDeterministic.getBestpathCostCommunityIgnore(), nullValue());
+  }
+
+  @Test
+  void testBgpNoBestpathConversion() throws IOException {
+    Configuration c = parseConfig("nxos_bgp_no_bestpath");
+    assertThat(
+        c.getVrfs().get("relax").getBgpProcess().getMultipathEquivalentAsPathMatchMode(),
+        equalTo(MultipathEquivalentAsPathMatchMode.EXACT_PATH));
+    assertThat(
+        c.getVrfs().get("routerid").getBgpProcess().getTieBreaker(),
+        equalTo(BgpTieBreaker.ARRIVAL_ORDER));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) throws IOException {
