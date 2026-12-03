@@ -154,12 +154,12 @@ allowas_in_bgp_tail
 
 always_compare_med_rb_stanza
 :
-   NO? BGP ALWAYS_COMPARE_MED NEWLINE
+   BGP ALWAYS_COMPARE_MED NEWLINE
 ;
 
 bestpath_med_rb_stanza
 :
-   NO? BGP BESTPATH MED
+   BGP BESTPATH MED
    (
       bgp_bpm_always
       | bgp_bpm_confed
@@ -459,6 +459,7 @@ vrf_block_rb_stanza
       | bgp_listen_range_rb_stanza
       | bgp_tail
       | neighbor_block_rb_stanza
+      | no_bestpath_med_rb_stanza
       | no_neighbor_activate_rb_stanza
       | no_neighbor_shutdown_rb_stanza
       | no_redistribute_connected_rb_stanza
@@ -479,6 +480,31 @@ no_aggregate_address_rb_stanza
     | summary_only = SUMMARY_ONLY
     | ROUTE_POLICY rp = route_policy_name
   )* NEWLINE
+;
+
+no_bestpath_med_rb_stanza
+:
+   NO BGP BESTPATH MED
+   (
+      no_bgp_bpm_always
+      | no_bgp_bpm_confed
+      | no_bgp_bpm_missing_as_worst
+   )
+;
+
+no_bgp_bpm_always
+:
+   ALWAYS NEWLINE
+;
+
+no_bgp_bpm_confed
+:
+   CONFED NEWLINE
+;
+
+no_bgp_bpm_missing_as_worst
+:
+   MISSING_AS_WORST NEWLINE
 ;
 
 no_bgp_enforce_first_as_stanza
@@ -552,16 +578,6 @@ null_bgp_tail
             | IPV6_PREFIX
          )
       )
-      |
-      (
-         BESTPATH
-         (
-            AS_PATH
-            (
-               CONFED
-            )
-         )
-      )
       | BFD
       | BFD_ENABLE
       |
@@ -569,10 +585,6 @@ null_bgp_tail
          BGP
          (
             ATTRIBUTE_DOWNLOAD
-            |
-            (
-               BESTPATH AS_PATH CONFED
-            )
             | CLIENT_TO_CLIENT
             | DAMPENING
             | DEFAULT
@@ -819,6 +831,7 @@ router_bgp_stanza_tail
    | default_information_originate_rb_stanza
    | neighbor_block_rb_stanza
    | neighbor_group_rb_stanza
+   | no_bestpath_med_rb_stanza
    | no_bgp_enforce_first_as_stanza
    | no_neighbor_activate_rb_stanza
    | no_neighbor_shutdown_rb_stanza
