@@ -1,0 +1,7 @@
+!
+hostname ios-bgp-bestpath-multipath-relax
+!
+router bgp 65112
+ bgp bestpath as-path multipath-relax
+ neighbor 1.2.3.4 remote-as 65112
+!
