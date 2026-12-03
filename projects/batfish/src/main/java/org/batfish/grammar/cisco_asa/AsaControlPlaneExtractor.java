@@ -705,6 +705,8 @@ import org.batfish.grammar.cisco_asa.AsaParser.Net_is_stanzaContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Network6_bgp_tailContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Network_bgp_tailContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Next_hop_self_bgp_tailContext;
+import org.batfish.grammar.cisco_asa.AsaParser.No_always_compare_med_rb_stanzaContext;
+import org.batfish.grammar.cisco_asa.AsaParser.No_as_path_multipath_relax_rb_stanzaContext;
 import org.batfish.grammar.cisco_asa.AsaParser.No_bgp_bp_medContext;
 import org.batfish.grammar.cisco_asa.AsaParser.No_bgp_bpa_confedContext;
 import org.batfish.grammar.cisco_asa.AsaParser.No_bgp_bpa_multipath_relaxContext;
@@ -3845,7 +3847,12 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
 
   @Override
   public void exitAlways_compare_med_rb_stanza(Always_compare_med_rb_stanzaContext ctx) {
-    currentVrf().getBgpProcess().setAlwaysCompareMed(ctx.NO() == null);
+    currentVrf().getBgpProcess().setAlwaysCompareMed(true);
+  }
+
+  @Override
+  public void exitNo_always_compare_med_rb_stanza(No_always_compare_med_rb_stanzaContext ctx) {
+    currentVrf().getBgpProcess().setAlwaysCompareMed(false);
   }
 
   @Override
@@ -3882,7 +3889,13 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
 
   @Override
   public void exitAs_path_multipath_relax_rb_stanza(As_path_multipath_relax_rb_stanzaContext ctx) {
-    currentVrf().getBgpProcess().setAsPathMultipathRelax(ctx.NO() == null);
+    currentVrf().getBgpProcess().setAsPathMultipathRelax(true);
+  }
+
+  @Override
+  public void exitNo_as_path_multipath_relax_rb_stanza(
+      No_as_path_multipath_relax_rb_stanzaContext ctx) {
+    currentVrf().getBgpProcess().setAsPathMultipathRelax(false);
   }
 
   @Override

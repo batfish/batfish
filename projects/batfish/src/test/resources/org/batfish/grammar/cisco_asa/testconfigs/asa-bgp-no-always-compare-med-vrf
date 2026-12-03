@@ -1,0 +1,11 @@
+! This is an ASA device.
+ASA Version 9.9
+!
+hostname asa-bgp-no-always-compare-med-vrf
+!
+router bgp 65100
+  bgp router-id 10.10.10.1
+  vrf v1
+    bgp always-compare-med
+    no bgp always-compare-med
+!

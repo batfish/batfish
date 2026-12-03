@@ -320,6 +320,12 @@ final class CiscoAsaGrammarTest {
   }
 
   @Test
+  void testNoBgpAlwaysCompareMedInVrf() {
+    AsaConfiguration vc = parseVendorConfig("asa-bgp-no-always-compare-med-vrf");
+    assertThat(vc.getVrfs().get("v1").getBgpProcess().getAlwaysCompareMed(), equalTo(false));
+  }
+
+  @Test
   void testBgpBestpathUnset() {
     BgpProcess proc = parseVendorConfig("bgp-network-statements").getDefaultVrf().getBgpProcess();
     assertThat(proc.getAlwaysCompareMed(), nullValue());
