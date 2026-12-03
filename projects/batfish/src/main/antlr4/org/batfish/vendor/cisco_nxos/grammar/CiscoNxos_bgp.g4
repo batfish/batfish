@@ -399,18 +399,54 @@ rb_bestpath
 :
   BESTPATH
   (
-    ALWAYS_COMPARE_MED
-    | AS_PATH MULTIPATH_RELAX
-    | COMPARE_ROUTERID
-    | COST_COMMUNITY IGNORE
-    | MED
-    (
-      CONFED
-      | MISSING_AS_WORST
-      | NON_DETERMINISTIC
-    )
-  ) NEWLINE
+    rb_bp_always_compare_med
+    | rb_bp_as_path
+    | rb_bp_compare_neighborid
+    | rb_bp_compare_routerid
+    | rb_bp_cost_community_ignore
+    | rb_bp_igp_metric_ignore
+    | rb_bp_med
+  )
 ;
+
+rb_bp_always_compare_med: ALWAYS_COMPARE_MED NEWLINE;
+
+rb_bp_as_path
+:
+  AS_PATH
+  (
+    rb_bp_as_path_ignore
+    | rb_bp_as_path_multipath_relax
+  )
+;
+
+rb_bp_as_path_ignore: IGNORE NEWLINE;
+
+rb_bp_as_path_multipath_relax: MULTIPATH_RELAX NEWLINE;
+
+rb_bp_compare_neighborid: COMPARE_NEIGHBORID NEWLINE;
+
+rb_bp_compare_routerid: COMPARE_ROUTERID NEWLINE;
+
+rb_bp_cost_community_ignore: COST_COMMUNITY IGNORE NEWLINE;
+
+rb_bp_igp_metric_ignore: IGP_METRIC IGNORE NEWLINE;
+
+rb_bp_med
+:
+  MED
+  (
+    rb_bp_med_confed
+    | rb_bp_med_missing_as_worst
+    | rb_bp_med_non_deterministic
+  )
+;
+
+rb_bp_med_confed: CONFED NEWLINE;
+
+rb_bp_med_missing_as_worst: MISSING_AS_WORST NEWLINE;
+
+rb_bp_med_non_deterministic: NON_DETERMINISTIC NEWLINE;
 
 rb_cluster_id
 :
@@ -567,14 +603,54 @@ rb_no_bestpath
 :
   BESTPATH
   (
-    ALWAYS_COMPARE_MED
-    | MED
-    (
-      CONFED
-      | MISSING_AS_WORST
-    )
-  ) NEWLINE
+    rb_no_bp_always_compare_med
+    | rb_no_bp_as_path
+    | rb_no_bp_compare_neighborid
+    | rb_no_bp_compare_routerid
+    | rb_no_bp_cost_community_ignore
+    | rb_no_bp_igp_metric_ignore
+    | rb_no_bp_med
+  )
 ;
+
+rb_no_bp_always_compare_med: ALWAYS_COMPARE_MED NEWLINE;
+
+rb_no_bp_as_path
+:
+  AS_PATH
+  (
+    rb_no_bp_as_path_ignore
+    | rb_no_bp_as_path_multipath_relax
+  )
+;
+
+rb_no_bp_as_path_ignore: IGNORE NEWLINE;
+
+rb_no_bp_as_path_multipath_relax: MULTIPATH_RELAX NEWLINE;
+
+rb_no_bp_compare_neighborid: COMPARE_NEIGHBORID NEWLINE;
+
+rb_no_bp_compare_routerid: COMPARE_ROUTERID NEWLINE;
+
+rb_no_bp_cost_community_ignore: COST_COMMUNITY IGNORE NEWLINE;
+
+rb_no_bp_igp_metric_ignore: IGP_METRIC IGNORE NEWLINE;
+
+rb_no_bp_med
+:
+  MED
+  (
+    rb_no_bp_med_confed
+    | rb_no_bp_med_missing_as_worst
+    | rb_no_bp_med_non_deterministic
+  )
+;
+
+rb_no_bp_med_confed: CONFED NEWLINE;
+
+rb_no_bp_med_missing_as_worst: MISSING_AS_WORST NEWLINE;
+
+rb_no_bp_med_non_deterministic: NON_DETERMINISTIC NEWLINE;
 
 rb_no_neighbor
 :

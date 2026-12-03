@@ -576,7 +576,16 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_afip_suppress_in
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_afip_table_mapContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_afl2v_maximum_pathsContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_afl2v_retainContext;
-import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_bestpathContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_bp_always_compare_medContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_bp_as_path_ignoreContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_bp_as_path_multipath_relaxContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_bp_compare_neighboridContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_bp_compare_routeridContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_bp_cost_community_ignoreContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_bp_igp_metric_ignoreContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_bp_med_confedContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_bp_med_missing_as_worstContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_bp_med_non_deterministicContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_cluster_idContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_confederation_identifierContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_confederation_peersContext;
@@ -610,7 +619,16 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_n_remove_private
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_n_shutdownContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_n_update_sourceContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_neighborContext;
-import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bestpathContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bp_always_compare_medContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bp_as_path_ignoreContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bp_as_path_multipath_relaxContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bp_compare_neighboridContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bp_compare_routeridContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bp_cost_community_ignoreContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bp_igp_metric_ignoreContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bp_med_confedContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bp_med_missing_as_worstContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_bp_med_non_deterministicContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_enforce_first_asContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_no_neighborContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rb_router_idContext;
@@ -4246,37 +4264,108 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   }
 
   @Override
-  public void exitRb_bestpath(Rb_bestpathContext ctx) {
-    if (ctx.ALWAYS_COMPARE_MED() != null) {
-      _currentBgpVrfConfiguration.setBestpathAlwaysCompareMed(true);
-    } else if (ctx.AS_PATH() != null && ctx.MULTIPATH_RELAX() != null) {
-      _currentBgpVrfConfiguration.setBestpathAsPathMultipathRelax(true);
-    } else if (ctx.COMPARE_ROUTERID() != null) {
-      _currentBgpVrfConfiguration.setBestpathCompareRouterId(true);
-    } else if (ctx.COST_COMMUNITY() != null && ctx.IGNORE() != null) {
-      _currentBgpVrfConfiguration.setBestpathCostCommunityIgnore(true);
-    } else if (ctx.MED() != null && ctx.CONFED() != null) {
-      _currentBgpVrfConfiguration.setBestpathMedConfed(true);
-    } else if (ctx.MED() != null && ctx.MISSING_AS_WORST() != null) {
-      todo(ctx);
-      _currentBgpVrfConfiguration.setBestpathMedMissingAsWorst(true);
-    } else if (ctx.MED() != null && ctx.NON_DETERMINISTIC() != null) {
-      _currentBgpVrfConfiguration.setBestpathMedNonDeterministic(true);
-    } else {
-      warn(ctx, "Unsupported BGP bestpath configuration");
-    }
+  public void exitRb_bp_always_compare_med(Rb_bp_always_compare_medContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathAlwaysCompareMed(true);
   }
 
   @Override
-  public void exitRb_no_bestpath(Rb_no_bestpathContext ctx) {
-    if (ctx.ALWAYS_COMPARE_MED() != null) {
-      _currentBgpVrfConfiguration.setBestpathAlwaysCompareMed(false);
-    } else if (ctx.CONFED() != null) {
-      _currentBgpVrfConfiguration.setBestpathMedConfed(false);
-    } else {
-      assert ctx.MISSING_AS_WORST() != null;
-      _currentBgpVrfConfiguration.setBestpathMedMissingAsWorst(false);
-    }
+  public void exitRb_bp_as_path_ignore(Rb_bp_as_path_ignoreContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathAsPathIgnore(true);
+    // Report `as-path ignore`, not just `ignore`.
+    todo(ctx.getParent());
+  }
+
+  @Override
+  public void exitRb_bp_as_path_multipath_relax(Rb_bp_as_path_multipath_relaxContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathAsPathMultipathRelax(true);
+  }
+
+  @Override
+  public void exitRb_bp_compare_neighborid(Rb_bp_compare_neighboridContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathCompareNeighborId(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitRb_bp_compare_routerid(Rb_bp_compare_routeridContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathCompareRouterId(true);
+  }
+
+  @Override
+  public void exitRb_bp_cost_community_ignore(Rb_bp_cost_community_ignoreContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathCostCommunityIgnore(true);
+  }
+
+  @Override
+  public void exitRb_bp_igp_metric_ignore(Rb_bp_igp_metric_ignoreContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathIgpMetricIgnore(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitRb_bp_med_confed(Rb_bp_med_confedContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathMedConfed(true);
+  }
+
+  @Override
+  public void exitRb_bp_med_missing_as_worst(Rb_bp_med_missing_as_worstContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathMedMissingAsWorst(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitRb_bp_med_non_deterministic(Rb_bp_med_non_deterministicContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathMedNonDeterministic(true);
+  }
+
+  @Override
+  public void exitRb_no_bp_always_compare_med(Rb_no_bp_always_compare_medContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathAlwaysCompareMed(false);
+  }
+
+  @Override
+  public void exitRb_no_bp_as_path_ignore(Rb_no_bp_as_path_ignoreContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathAsPathIgnore(false);
+  }
+
+  @Override
+  public void exitRb_no_bp_as_path_multipath_relax(Rb_no_bp_as_path_multipath_relaxContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathAsPathMultipathRelax(false);
+  }
+
+  @Override
+  public void exitRb_no_bp_compare_routerid(Rb_no_bp_compare_routeridContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathCompareRouterId(false);
+  }
+
+  @Override
+  public void exitRb_no_bp_cost_community_ignore(Rb_no_bp_cost_community_ignoreContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathCostCommunityIgnore(false);
+  }
+
+  @Override
+  public void exitRb_no_bp_compare_neighborid(Rb_no_bp_compare_neighboridContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathCompareNeighborId(false);
+  }
+
+  @Override
+  public void exitRb_no_bp_igp_metric_ignore(Rb_no_bp_igp_metric_ignoreContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathIgpMetricIgnore(false);
+  }
+
+  @Override
+  public void exitRb_no_bp_med_confed(Rb_no_bp_med_confedContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathMedConfed(false);
+  }
+
+  @Override
+  public void exitRb_no_bp_med_missing_as_worst(Rb_no_bp_med_missing_as_worstContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathMedMissingAsWorst(false);
+  }
+
+  @Override
+  public void exitRb_no_bp_med_non_deterministic(Rb_no_bp_med_non_deterministicContext ctx) {
+    _currentBgpVrfConfiguration.setBestpathMedNonDeterministic(false);
   }
 
   @Override
