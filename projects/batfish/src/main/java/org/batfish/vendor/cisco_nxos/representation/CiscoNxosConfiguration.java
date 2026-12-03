@@ -623,7 +623,7 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
     } else {
       newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS);
     }
-    if (nxBgpVrf.getBestpathCompareRouterId()) {
+    if (firstNonNull(nxBgpVrf.getBestpathCompareRouterId(), false)) {
       newBgpProcess.setTieBreaker(BgpTieBreaker.ROUTER_ID);
     }
 
@@ -631,7 +631,7 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
     //  Allows load sharing across providers with different (but equal-length) autonomous system
     //  paths. Without this option, the AS paths must be identical for load sharing.
     newBgpProcess.setMultipathEquivalentAsPathMatchMode(
-        nxBgpVrf.getBestpathAsPathMultipathRelax() ? PATH_LENGTH : EXACT_PATH);
+        firstNonNull(nxBgpVrf.getBestpathAsPathMultipathRelax(), false) ? PATH_LENGTH : EXACT_PATH);
 
     // Process vrf-level address family configuration, such as export policy.
     BgpVrfIpv4AddressFamilyConfiguration ipv4af = nxBgpVrf.getIpv4UnicastAddressFamily();
