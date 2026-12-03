@@ -145,11 +145,6 @@ as_override_bgp_tail
    AS_OVERRIDE NEWLINE
 ;
 
-as_path_multipath_relax_rb_stanza
-:
-   NO? BGP? BESTPATH AS_PATH MULTIPATH_RELAX NEWLINE
-;
-
 bgp_af_import
 :
    IMPORT bgp_af_import_path
@@ -186,7 +181,7 @@ bgp_rb_stanza
 :
    BGP
    (
-     bgp_bestpath_rb_stanza
+     bgp_bestpath
    | bgp_confederation_rb_stanza
    | bgp_default_rb_stanza
    | bgp_dynamic_med_interval_rb_stanza_null
@@ -204,19 +199,48 @@ bgp_rb_stanza
    )
 ;
 
-bgp_bestpath_rb_stanza
+bgp_bestpath
 :
   BESTPATH
   (
-    bgp_bp_compare_routerid_rb_stanza
-  | bgp_bp_med_rb_stanza
-  | bgp_bp_rb_stanza_null
+    bgp_bp_aigp
+  | bgp_bp_as_path
+  | bgp_bp_compare_routerid
+  | bgp_bp_cost_community
+  | bgp_bp_med
+  | bgp_bp_prefix_validate
   )
 ;
 
-bgp_bp_compare_routerid_rb_stanza: COMPARE_ROUTERID NEWLINE;
+bgp_bp_aigp: AIGP IGNORE NEWLINE;
 
-bgp_bp_med_rb_stanza
+bgp_bp_as_path
+:
+  AS_PATH
+  (
+    bgp_bpa_ignore
+  | bgp_bpa_multipath_relax
+  )
+;
+
+bgp_bpa_ignore: IGNORE NEWLINE;
+
+bgp_bpa_multipath_relax: MULTIPATH_RELAX NEWLINE;
+
+bgp_bp_compare_routerid: COMPARE_ROUTERID NEWLINE;
+
+bgp_bp_cost_community: COST_COMMUNITY IGNORE NEWLINE;
+
+bgp_bp_prefix_validate
+:
+  PREFIX_VALIDATE
+  (
+    allow_invalid = ALLOW_INVALID
+  | disable = DISABLE
+  ) NEWLINE
+;
+
+bgp_bp_med
 :
   MED
   (
@@ -231,8 +255,6 @@ bgp_bpm_always: ALWAYS NEWLINE;
 bgp_bpm_confed: CONFED missing_as_worst = MISSING_AS_WORST? NEWLINE;
 
 bgp_bpm_missing_as_worst: MISSING_AS_WORST NEWLINE;
-
-bgp_bp_rb_stanza_null: ~( COMPARE_ROUTERID | MED | NEWLINE ) null_rest_of_line;
 
 bgp_confederation_rb_stanza
 :
@@ -609,7 +631,7 @@ no_bgp_bgp_tail
   BGP
   (
     no_bgp_always_compare_med_bgp_tail
-  | no_bgp_bestpath_bgp_tail
+  | no_bgp_bestpath
   | no_bgp_default_bgp_tail
   | no_bgp_fast_external_fallover_bgp_tail_null
   )
@@ -617,9 +639,38 @@ no_bgp_bgp_tail
 
 no_bgp_always_compare_med_bgp_tail: ALWAYS_COMPARE_MED NEWLINE;
 
-no_bgp_bestpath_bgp_tail: BESTPATH no_bgp_bp_med_bgp_tail;
+no_bgp_bestpath
+:
+  BESTPATH
+  (
+    no_bgp_bp_aigp
+  | no_bgp_bp_as_path
+  | no_bgp_bp_cost_community
+  | no_bgp_bp_med
+  | no_bgp_bp_prefix_validate
+  )
+;
 
-no_bgp_bp_med_bgp_tail
+no_bgp_bp_aigp: AIGP IGNORE NEWLINE;
+
+no_bgp_bp_as_path
+:
+  AS_PATH
+  (
+    no_bgp_bpa_ignore
+  | no_bgp_bpa_multipath_relax
+  )
+;
+
+no_bgp_bpa_ignore: IGNORE NEWLINE;
+
+no_bgp_bpa_multipath_relax: MULTIPATH_RELAX NEWLINE;
+
+no_bgp_bp_cost_community: COST_COMMUNITY IGNORE NEWLINE;
+
+no_bgp_bp_prefix_validate: PREFIX_VALIDATE (ALLOW_INVALID | DISABLE) NEWLINE;
+
+no_bgp_bp_med
 :
   MED
   (
@@ -937,7 +988,6 @@ router_bgp_stanza_tail
    | af_group_rb_stanza
    | aggregate_address_rb_stanza
    | always_compare_med_rb_stanza
-   | as_path_multipath_relax_rb_stanza
    | bgp_rb_stanza
    | bgp_tail
    | cluster_id_rb_stanza

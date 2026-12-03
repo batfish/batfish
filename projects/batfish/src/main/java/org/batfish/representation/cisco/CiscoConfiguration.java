@@ -1067,7 +1067,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
       newBgpProcess.setTieBreaker(tieBreaker);
     }
     MultipathEquivalentAsPathMatchMode multipathEquivalentAsPathMatchMode =
-        proc.getAsPathMultipathRelax() ? PATH_LENGTH : EXACT_PATH;
+        firstNonNull(proc.getAsPathMultipathRelax(), false) ? PATH_LENGTH : EXACT_PATH;
     newBgpProcess.setMultipathEquivalentAsPathMatchMode(multipathEquivalentAsPathMatchMode);
     boolean multipathEbgp = false;
     boolean multipathIbgp = false;

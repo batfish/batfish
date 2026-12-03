@@ -28,10 +28,14 @@ public class BgpProcess implements Serializable {
   private Set<BgpPeerGroup> _allPeerGroups;
 
   private @Nullable Boolean _alwaysCompareMed;
+  private @Nullable Boolean _bestpathAigpIgnore;
+  private @Nullable Boolean _bestpathAsPathIgnore;
+  private @Nullable Boolean _bestpathCostCommunityIgnore;
   private @Nullable Boolean _bestpathMedConfed;
   private @Nullable Boolean _bestpathMedMissingAsWorst;
+  private @Nullable BgpBestpathPrefixValidate _bestpathPrefixValidate;
 
-  private boolean _asPathMultipathRelax;
+  private @Nullable Boolean _asPathMultipathRelax;
 
   private Ip _clusterId;
   private @Nullable Long _confederation;
@@ -174,6 +178,26 @@ public class BgpProcess implements Serializable {
     return _alwaysCompareMed;
   }
 
+  /** {@code bgp bestpath aigp ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathAigpIgnore() {
+    return _bestpathAigpIgnore;
+  }
+
+  /** {@code bgp bestpath as-path ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathAsPathIgnore() {
+    return _bestpathAsPathIgnore;
+  }
+
+  /** {@code bgp bestpath cost-community ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathCostCommunityIgnore() {
+    return _bestpathCostCommunityIgnore;
+  }
+
+  /** {@code bgp bestpath prefix-validate}, or {@code null} if not configured. */
+  public @Nullable BgpBestpathPrefixValidate getBestpathPrefixValidate() {
+    return _bestpathPrefixValidate;
+  }
+
   /** {@code bgp bestpath med confed}, or {@code null} if not configured. */
   public @Nullable Boolean getBestpathMedConfed() {
     return _bestpathMedConfed;
@@ -184,7 +208,8 @@ public class BgpProcess implements Serializable {
     return _bestpathMedMissingAsWorst;
   }
 
-  public boolean getAsPathMultipathRelax() {
+  /** {@code bgp bestpath as-path multipath-relax}, or {@code null} if not configured. */
+  public @Nullable Boolean getAsPathMultipathRelax() {
     return _asPathMultipathRelax;
   }
 
@@ -292,6 +317,23 @@ public class BgpProcess implements Serializable {
     _alwaysCompareMed = alwaysCompareMed;
   }
 
+  public void setBestpathAigpIgnore(@Nullable Boolean bestpathAigpIgnore) {
+    _bestpathAigpIgnore = bestpathAigpIgnore;
+  }
+
+  public void setBestpathAsPathIgnore(@Nullable Boolean bestpathAsPathIgnore) {
+    _bestpathAsPathIgnore = bestpathAsPathIgnore;
+  }
+
+  public void setBestpathCostCommunityIgnore(@Nullable Boolean bestpathCostCommunityIgnore) {
+    _bestpathCostCommunityIgnore = bestpathCostCommunityIgnore;
+  }
+
+  public void setBestpathPrefixValidate(
+      @Nullable BgpBestpathPrefixValidate bestpathPrefixValidate) {
+    _bestpathPrefixValidate = bestpathPrefixValidate;
+  }
+
   public void setBestpathMedConfed(@Nullable Boolean bestpathMedConfed) {
     _bestpathMedConfed = bestpathMedConfed;
   }
@@ -300,7 +342,7 @@ public class BgpProcess implements Serializable {
     _bestpathMedMissingAsWorst = bestpathMedMissingAsWorst;
   }
 
-  public void setAsPathMultipathRelax(boolean asPathMultipathRelax) {
+  public void setAsPathMultipathRelax(@Nullable Boolean asPathMultipathRelax) {
     _asPathMultipathRelax = asPathMultipathRelax;
   }
 
