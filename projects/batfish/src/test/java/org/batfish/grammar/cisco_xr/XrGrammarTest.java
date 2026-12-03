@@ -377,7 +377,7 @@ final class XrGrammarTest {
             .getDefaultVrf()
             .getBgpProcess()
             .getMedComparisonScope(),
-        equalTo(MedComparisonScope.NONEMPTY_NEIGHBOR_AS));
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
     assertThat(
         batfish
             .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
@@ -423,7 +423,7 @@ final class XrGrammarTest {
     assertThat(proc.getBestpathMedMissingAsWorst(), equalTo(true));
     assertThat(
         parseConfig("xr-bgp-med-no").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
-        equalTo(MedComparisonScope.NONEMPTY_NEIGHBOR_AS));
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
   }
 
   @Test
@@ -433,7 +433,7 @@ final class XrGrammarTest {
     assertThat(proc.getAlwaysCompareMed(), equalTo(false));
     assertThat(
         parseConfig("xr-bgp-med-no").getVrfs().get("v1").getBgpProcess().getMedComparisonScope(),
-        equalTo(MedComparisonScope.NONEMPTY_NEIGHBOR_AS));
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
   }
 
   @Test

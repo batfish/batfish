@@ -5,8 +5,6 @@ package org.batfish.datamodel.bgp;
  * The neighboring AS of a path is its leftmost AS outside any confederation segment.
  */
 public enum MedComparisonScope {
-  /** Paths with the same neighboring AS. Paths with an empty AS path are not compared (IOS-XR). */
-  NONEMPTY_NEIGHBOR_AS,
   /**
    * Paths with the same neighboring AS, or two paths with empty AS paths (Cisco and most vendors by
    * default).

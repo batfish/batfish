@@ -4,7 +4,6 @@ import static org.batfish.datamodel.bgp.MedComparisonScope.ALWAYS;
 import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS;
 import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION;
 import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS;
-import static org.batfish.datamodel.bgp.MedComparisonScope.NONEMPTY_NEIGHBOR_AS;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.aMapWithSize;
 import static org.hamcrest.Matchers.contains;
@@ -398,12 +397,10 @@ class BgpRibTest {
     }
 
     // Routes originated within the local AS
-    assertShouldCompareMed(NONEMPTY_NEIGHBOR_AS, empty, empty, false);
     assertShouldCompareMed(NEIGHBOR_AS, empty, empty, true);
     assertShouldCompareMed(NEIGHBOR_AS_OR_CONFEDERATION, empty, empty, true);
 
     // Paths with no AS outside the local confederation
-    assertShouldCompareMed(NONEMPTY_NEIGHBOR_AS, confedOnly, otherConfedOnly, false);
     assertShouldCompareMed(NEIGHBOR_AS, confedOnly, otherConfedOnly, false);
     assertShouldCompareMed(NEIGHBOR_AS, empty, confedOnly, false);
     assertShouldCompareMed(NEIGHBOR_AS_OR_CONFEDERATION, confedOnly, otherConfedOnly, true);
