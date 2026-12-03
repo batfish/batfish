@@ -479,10 +479,14 @@ import org.batfish.grammar.cisco.CiscoParser.Aggregate_address_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Allowas_in_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Always_compare_med_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.As_exprContext;
-import org.batfish.grammar.cisco.CiscoParser.As_path_multipath_relax_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_address_familyContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_asnContext;
-import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_compare_routerid_rb_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_aigpContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_compare_routeridContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_cost_communityContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_prefix_validateContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bpa_ignoreContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bpa_multipath_relaxContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_alwaysContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_confedContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_missing_as_worstContext;
@@ -768,6 +772,11 @@ import org.batfish.grammar.cisco.CiscoParser.Network6_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Network_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Next_hop_self_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_always_compare_med_bgp_tailContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bp_aigpContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bp_cost_communityContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bp_prefix_validateContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpa_ignoreContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpa_multipath_relaxContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_alwaysContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_confedContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_missing_as_worstContext;
@@ -1096,6 +1105,7 @@ import org.batfish.representation.cisco.AccessListServiceSpecifier;
 import org.batfish.representation.cisco.BgpAggregateIpv4Network;
 import org.batfish.representation.cisco.BgpAggregateIpv6Network;
 import org.batfish.representation.cisco.BgpAggregateNetwork;
+import org.batfish.representation.cisco.BgpBestpathPrefixValidate;
 import org.batfish.representation.cisco.BgpNetwork;
 import org.batfish.representation.cisco.BgpNetwork6;
 import org.batfish.representation.cisco.BgpPeerGroup;
@@ -4289,11 +4299,6 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   }
 
   @Override
-  public void exitAs_path_multipath_relax_rb_stanza(As_path_multipath_relax_rb_stanzaContext ctx) {
-    currentVrf().getBgpProcess().setAsPathMultipathRelax(ctx.NO() == null);
-  }
-
-  @Override
   public void exitS_banner_ios(S_banner_iosContext ctx) {
     String bannerType = toBannerType(ctx.banner_header);
     if (bannerType == null) {
@@ -4645,7 +4650,7 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   }
 
   @Override
-  public void exitBgp_bp_compare_routerid_rb_stanza(Bgp_bp_compare_routerid_rb_stanzaContext ctx) {
+  public void exitBgp_bp_compare_routerid(Bgp_bp_compare_routeridContext ctx) {
     currentVrf().getBgpProcess().setTieBreaker(BgpTieBreaker.ROUTER_ID);
   }
 
@@ -4691,6 +4696,68 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitNo_bgp_bpm_missing_as_worst(No_bgp_bpm_missing_as_worstContext ctx) {
     currentVrf().getBgpProcess().setBestpathMedMissingAsWorst(false);
+  }
+
+  @Override
+  public void exitBgp_bp_aigp(Bgp_bp_aigpContext ctx) {
+    currentVrf().getBgpProcess().setBestpathAigpIgnore(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitBgp_bpa_ignore(Bgp_bpa_ignoreContext ctx) {
+    currentVrf().getBgpProcess().setBestpathAsPathIgnore(true);
+    // Report `as-path ignore`, not just `ignore`.
+    todo(ctx.getParent());
+  }
+
+  @Override
+  public void exitBgp_bpa_multipath_relax(Bgp_bpa_multipath_relaxContext ctx) {
+    currentVrf().getBgpProcess().setAsPathMultipathRelax(true);
+  }
+
+  @Override
+  public void exitBgp_bp_cost_community(Bgp_bp_cost_communityContext ctx) {
+    currentVrf().getBgpProcess().setBestpathCostCommunityIgnore(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitBgp_bp_prefix_validate(Bgp_bp_prefix_validateContext ctx) {
+    if (ctx.allow_invalid != null) {
+      currentVrf()
+          .getBgpProcess()
+          .setBestpathPrefixValidate(BgpBestpathPrefixValidate.ALLOW_INVALID);
+    } else {
+      assert ctx.disable != null;
+      currentVrf().getBgpProcess().setBestpathPrefixValidate(BgpBestpathPrefixValidate.DISABLE);
+    }
+    todo(ctx);
+  }
+
+  @Override
+  public void exitNo_bgp_bp_aigp(No_bgp_bp_aigpContext ctx) {
+    currentVrf().getBgpProcess().setBestpathAigpIgnore(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bpa_ignore(No_bgp_bpa_ignoreContext ctx) {
+    currentVrf().getBgpProcess().setBestpathAsPathIgnore(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bpa_multipath_relax(No_bgp_bpa_multipath_relaxContext ctx) {
+    currentVrf().getBgpProcess().setAsPathMultipathRelax(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bp_cost_community(No_bgp_bp_cost_communityContext ctx) {
+    currentVrf().getBgpProcess().setBestpathCostCommunityIgnore(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bp_prefix_validate(No_bgp_bp_prefix_validateContext ctx) {
+    currentVrf().getBgpProcess().setBestpathPrefixValidate(BgpBestpathPrefixValidate.VALIDATE);
   }
 
   @Override
