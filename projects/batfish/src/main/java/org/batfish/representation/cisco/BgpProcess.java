@@ -28,8 +28,13 @@ public class BgpProcess implements Serializable {
   private Set<BgpPeerGroup> _allPeerGroups;
 
   private @Nullable Boolean _alwaysCompareMed;
+  private @Nullable Boolean _bestpathAigpIgnore;
+  private @Nullable Boolean _bestpathAsPathIgnore;
+  private @Nullable Boolean _bestpathCostCommunityIgnore;
   private @Nullable Boolean _bestpathMedConfed;
   private @Nullable Boolean _bestpathMedMissingAsWorst;
+  private @Nullable Boolean _bestpathPrefixValidateAllowInvalid;
+  private @Nullable Boolean _bestpathPrefixValidateDisable;
 
   private boolean _asPathMultipathRelax;
 
@@ -174,6 +179,31 @@ public class BgpProcess implements Serializable {
     return _alwaysCompareMed;
   }
 
+  /** {@code bgp bestpath aigp ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathAigpIgnore() {
+    return _bestpathAigpIgnore;
+  }
+
+  /** {@code bgp bestpath as-path ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathAsPathIgnore() {
+    return _bestpathAsPathIgnore;
+  }
+
+  /** {@code bgp bestpath cost-community ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathCostCommunityIgnore() {
+    return _bestpathCostCommunityIgnore;
+  }
+
+  /** {@code bgp bestpath prefix-validate allow-invalid}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathPrefixValidateAllowInvalid() {
+    return _bestpathPrefixValidateAllowInvalid;
+  }
+
+  /** {@code bgp bestpath prefix-validate disable}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathPrefixValidateDisable() {
+    return _bestpathPrefixValidateDisable;
+  }
+
   /** {@code bgp bestpath med confed}, or {@code null} if not configured. */
   public @Nullable Boolean getBestpathMedConfed() {
     return _bestpathMedConfed;
@@ -290,6 +320,27 @@ public class BgpProcess implements Serializable {
 
   public void setAlwaysCompareMed(@Nullable Boolean alwaysCompareMed) {
     _alwaysCompareMed = alwaysCompareMed;
+  }
+
+  public void setBestpathAigpIgnore(@Nullable Boolean bestpathAigpIgnore) {
+    _bestpathAigpIgnore = bestpathAigpIgnore;
+  }
+
+  public void setBestpathAsPathIgnore(@Nullable Boolean bestpathAsPathIgnore) {
+    _bestpathAsPathIgnore = bestpathAsPathIgnore;
+  }
+
+  public void setBestpathCostCommunityIgnore(@Nullable Boolean bestpathCostCommunityIgnore) {
+    _bestpathCostCommunityIgnore = bestpathCostCommunityIgnore;
+  }
+
+  public void setBestpathPrefixValidateAllowInvalid(
+      @Nullable Boolean bestpathPrefixValidateAllowInvalid) {
+    _bestpathPrefixValidateAllowInvalid = bestpathPrefixValidateAllowInvalid;
+  }
+
+  public void setBestpathPrefixValidateDisable(@Nullable Boolean bestpathPrefixValidateDisable) {
+    _bestpathPrefixValidateDisable = bestpathPrefixValidateDisable;
   }
 
   public void setBestpathMedConfed(@Nullable Boolean bestpathMedConfed) {

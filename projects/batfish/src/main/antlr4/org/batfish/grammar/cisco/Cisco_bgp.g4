@@ -208,13 +208,32 @@ bgp_bestpath_rb_stanza
 :
   BESTPATH
   (
-    bgp_bp_compare_routerid_rb_stanza
+    bgp_bp_aigp_ignore
+  | bgp_bp_as_path_ignore
+  | bgp_bp_compare_routerid_rb_stanza
+  | bgp_bp_cost_community_ignore
   | bgp_bp_med_rb_stanza
-  | bgp_bp_rb_stanza_null
+  | bgp_bp_prefix_validate
   )
 ;
 
+bgp_bp_aigp_ignore: AIGP IGNORE NEWLINE;
+
+// `bgp bestpath as-path multipath-relax` is in as_path_multipath_relax_rb_stanza.
+bgp_bp_as_path_ignore: AS_PATH IGNORE NEWLINE;
+
 bgp_bp_compare_routerid_rb_stanza: COMPARE_ROUTERID NEWLINE;
+
+bgp_bp_cost_community_ignore: COST_COMMUNITY IGNORE NEWLINE;
+
+bgp_bp_prefix_validate
+:
+  PREFIX_VALIDATE
+  (
+    allow_invalid = ALLOW_INVALID
+  | disable = DISABLE
+  ) NEWLINE
+;
 
 bgp_bp_med_rb_stanza
 :
@@ -231,8 +250,6 @@ bgp_bpm_always: ALWAYS NEWLINE;
 bgp_bpm_confed: CONFED missing_as_worst = MISSING_AS_WORST? NEWLINE;
 
 bgp_bpm_missing_as_worst: MISSING_AS_WORST NEWLINE;
-
-bgp_bp_rb_stanza_null: ~( COMPARE_ROUTERID | MED | NEWLINE ) null_rest_of_line;
 
 bgp_confederation_rb_stanza
 :
@@ -617,7 +634,32 @@ no_bgp_bgp_tail
 
 no_bgp_always_compare_med_bgp_tail: ALWAYS_COMPARE_MED NEWLINE;
 
-no_bgp_bestpath_bgp_tail: BESTPATH no_bgp_bp_med_bgp_tail;
+no_bgp_bestpath_bgp_tail
+:
+  BESTPATH
+  (
+    no_bgp_bp_aigp_ignore
+  | no_bgp_bp_as_path_ignore
+  | no_bgp_bp_cost_community_ignore
+  | no_bgp_bp_med_bgp_tail
+  | no_bgp_bp_prefix_validate
+  )
+;
+
+no_bgp_bp_aigp_ignore: AIGP IGNORE NEWLINE;
+
+no_bgp_bp_as_path_ignore: AS_PATH IGNORE NEWLINE;
+
+no_bgp_bp_cost_community_ignore: COST_COMMUNITY IGNORE NEWLINE;
+
+no_bgp_bp_prefix_validate
+:
+  PREFIX_VALIDATE
+  (
+    allow_invalid = ALLOW_INVALID
+  | disable = DISABLE
+  ) NEWLINE
+;
 
 no_bgp_bp_med_bgp_tail
 :
