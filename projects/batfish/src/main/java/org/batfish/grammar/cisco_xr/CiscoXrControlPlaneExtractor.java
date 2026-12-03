@@ -394,9 +394,11 @@ import org.batfish.grammar.cisco_xr.CiscoXrParser.Aspsee_neighbor_isContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Aspsee_originates_fromContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Aspsee_passes_throughContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Aspsee_unique_lengthContext;
-import org.batfish.grammar.cisco_xr.CiscoXrParser.Bestpath_med_rb_stanzaContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Bgp_address_familyContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Bgp_asnContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.Bgp_bpm_alwaysContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.Bgp_bpm_confedContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.Bgp_bpm_missing_as_worstContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Bgp_confederation_rb_stanzaContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Bgp_listen_range_rb_stanzaContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Bgp_redistribute_internal_rb_stanzaContext;
@@ -642,6 +644,9 @@ import org.batfish.grammar.cisco_xr.CiscoXrParser.Net_is_stanzaContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Network6_bgp_tailContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Network_bgp_tailContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Next_hop_self_bgp_tailContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.No_bgp_bpm_alwaysContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.No_bgp_bpm_confedContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.No_bgp_bpm_missing_as_worstContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.No_ip_prefix_list_stanzaContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.No_ipv4_access_listContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.No_ipv6_access_listContext;
@@ -3115,28 +3120,40 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
 
   @Override
   public void exitAlways_compare_med_rb_stanza(Always_compare_med_rb_stanzaContext ctx) {
-    currentVrf().getBgpProcess().setAlwaysCompareMed(ctx.NO() == null);
+    currentVrf().getBgpProcess().setAlwaysCompareMed(true);
   }
 
   @Override
-  public void exitBestpath_med_rb_stanza(Bestpath_med_rb_stanzaContext ctx) {
-    BgpProcess proc = currentVrf().getBgpProcess();
-    boolean enabled = ctx.NO() == null;
-    if (ctx.bgp_bpm_always() != null) {
-      proc.setAlwaysCompareMed(enabled);
-    } else if (ctx.bgp_bpm_confed() != null) {
-      proc.setBestpathMedConfed(enabled);
-      if (enabled) {
-        // Not modeled: IOS-XR confederations are not extracted.
-        todo(ctx);
-      }
-    } else {
-      assert ctx.bgp_bpm_missing_as_worst() != null;
-      proc.setBestpathMedMissingAsWorst(enabled);
-      if (enabled) {
-        todo(ctx);
-      }
-    }
+  public void exitBgp_bpm_always(Bgp_bpm_alwaysContext ctx) {
+    currentVrf().getBgpProcess().setAlwaysCompareMed(true);
+  }
+
+  @Override
+  public void exitBgp_bpm_confed(Bgp_bpm_confedContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedConfed(true);
+    // Not modeled: IOS-XR confederations are not extracted.
+    todo(ctx);
+  }
+
+  @Override
+  public void exitBgp_bpm_missing_as_worst(Bgp_bpm_missing_as_worstContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedMissingAsWorst(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitNo_bgp_bpm_always(No_bgp_bpm_alwaysContext ctx) {
+    currentVrf().getBgpProcess().setAlwaysCompareMed(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bpm_confed(No_bgp_bpm_confedContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedConfed(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bpm_missing_as_worst(No_bgp_bpm_missing_as_worstContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedMissingAsWorst(false);
   }
 
   @Override

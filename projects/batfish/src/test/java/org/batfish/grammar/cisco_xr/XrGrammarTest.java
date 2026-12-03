@@ -416,15 +416,23 @@ final class XrGrammarTest {
   }
 
   @Test
-  void testNoBgpAlwaysCompareMedAndBestpathMedConfed() {
-    // `no bgp always-compare-med` and `no bgp bestpath med confed`.
+  void testNoBgpBestpathMedConfed() {
     org.batfish.representation.cisco_xr.BgpProcess proc =
         parseVendorConfig("xr-bgp-med-no").getDefaultVrf().getBgpProcess();
-    assertThat(proc.getAlwaysCompareMed(), equalTo(false));
     assertThat(proc.getBestpathMedConfed(), equalTo(false));
     assertThat(proc.getBestpathMedMissingAsWorst(), equalTo(true));
     assertThat(
         parseConfig("xr-bgp-med-no").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NONEMPTY_NEIGHBOR_AS));
+  }
+
+  @Test
+  void testNoBgpBestpathMedInVrf() {
+    org.batfish.representation.cisco_xr.BgpProcess proc =
+        parseVendorConfig("xr-bgp-med-no").getVrfs().get("v1").getBgpProcess();
+    assertThat(proc.getAlwaysCompareMed(), equalTo(false));
+    assertThat(
+        parseConfig("xr-bgp-med-no").getVrfs().get("v1").getBgpProcess().getMedComparisonScope(),
         equalTo(MedComparisonScope.NONEMPTY_NEIGHBOR_AS));
   }
 
