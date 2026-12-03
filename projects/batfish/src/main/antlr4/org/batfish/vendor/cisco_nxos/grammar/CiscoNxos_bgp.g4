@@ -558,8 +558,22 @@ rb_proc_vrf_common_no
 :
   NO
   (
-    rb_no_neighbor
+    rb_no_bestpath
+    | rb_no_neighbor
   )
+;
+
+rb_no_bestpath
+:
+  BESTPATH
+  (
+    ALWAYS_COMPARE_MED
+    | MED
+    (
+      CONFED
+      | MISSING_AS_WORST
+    )
+  ) NEWLINE
 ;
 
 rb_no_neighbor

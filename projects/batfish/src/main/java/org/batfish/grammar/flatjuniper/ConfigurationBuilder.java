@@ -6161,9 +6161,6 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitBps_always_compare_med(Bps_always_compare_medContext ctx) {
-    // Batfish always compares MED, including across routes with different first ASes, so explicit
-    // always-compare-med matches the current VI behavior. Its absence is not modeled; see
-    // https://github.com/batfish/batfish/issues/10260.
     _currentRoutingInstance.setBgpAlwaysCompareMed(true);
   }
 

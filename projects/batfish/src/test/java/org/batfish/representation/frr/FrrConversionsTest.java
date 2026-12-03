@@ -102,6 +102,7 @@ import org.batfish.datamodel.Vrf;
 import org.batfish.datamodel.bgp.AddressFamilyCapabilities;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.ospf.OspfArea;
@@ -495,6 +496,26 @@ final class FrrConversionsTest {
             .get(generatedBgpMainRibIndependentNetworkPolicyName(DEFAULT_VRF_NAME))
             .process(
                 route, Bgpv4Route.testBuilder().setNetwork(route.getNetwork()), Direction.OUT));
+  }
+
+  @Test
+  void testToBgpProcess_alwaysCompareMed() {
+    NetworkFactory nf = new NetworkFactory();
+    Configuration viConfig =
+        nf.configurationBuilder()
+            .setConfigurationFormat(ConfigurationFormat.CUMULUS_CONCATENATED)
+            .build();
+    nf.vrfBuilder().setOwner(viConfig).setName(DEFAULT_VRF_NAME).build();
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    vrf.setRouterId(Ip.parse("1.1.1.1"));
+
+    assertThat(
+        toBgpProcess(viConfig, _frr, DEFAULT_VRF_NAME, vrf, new Warnings()).getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS));
+    vrf.setAlwaysCompareMed(true);
+    assertThat(
+        toBgpProcess(viConfig, _frr, DEFAULT_VRF_NAME, vrf, new Warnings()).getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
   }
 
   /** Test that networks statement routemaps are processed in VI. */
