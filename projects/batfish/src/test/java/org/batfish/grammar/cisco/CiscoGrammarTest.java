@@ -432,6 +432,7 @@ import org.batfish.main.Batfish;
 import org.batfish.main.BatfishTestUtils;
 import org.batfish.main.TestrigText;
 import org.batfish.representation.cisco.BgpAggregateIpv4Network;
+import org.batfish.representation.cisco.BgpBestpathPrefixValidate;
 import org.batfish.representation.cisco.BgpRedistributionPolicy;
 import org.batfish.representation.cisco.CiscoConfiguration;
 import org.batfish.representation.cisco.CiscoIosDynamicNat;
@@ -5513,6 +5514,68 @@ final class CiscoGrammarTest {
     assertThat(proc.getAlwaysCompareMed(), nullValue());
     assertThat(proc.getBestpathMedConfed(), equalTo(false));
     assertThat(proc.getBestpathMedMissingAsWorst(), equalTo(false));
+  }
+
+  @Test
+  void testBgpBestpathOptions() throws IOException {
+    String hostname = "ios-bgp-bestpath-options";
+    org.batfish.representation.cisco.BgpProcess proc =
+        parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS).getDefaultVrf().getBgpProcess();
+    assertThat(proc.getBestpathAigpIgnore(), equalTo(true));
+    assertThat(proc.getBestpathAsPathIgnore(), equalTo(true));
+    assertThat(proc.getBestpathCostCommunityIgnore(), equalTo(true));
+    // `prefix-validate disable` follows `prefix-validate allow-invalid` and replaces it.
+    assertThat(proc.getBestpathPrefixValidate(), equalTo(BgpBestpathPrefixValidate.DISABLE));
+
+    // None of these is modeled.
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(
+            allOf(isTodo(), hasText("aigp ignore")),
+            allOf(isTodo(), hasText("as-path ignore")),
+            allOf(isTodo(), hasText("cost-community ignore")),
+            allOf(isTodo(), hasText("prefix-validate allow-invalid")),
+            allOf(isTodo(), hasText("prefix-validate disable"))));
+  }
+
+  @Test
+  void testNoBgpBestpathOptions() {
+    org.batfish.representation.cisco.BgpProcess proc =
+        parseCiscoConfig("ios-bgp-bestpath-options-no", ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess();
+    assertThat(proc.getBestpathAigpIgnore(), equalTo(false));
+    assertThat(proc.getBestpathAsPathIgnore(), equalTo(false));
+    assertThat(proc.getBestpathCostCommunityIgnore(), equalTo(false));
+    // `no bgp bestpath prefix-validate allow-invalid`.
+    assertThat(proc.getBestpathPrefixValidate(), equalTo(BgpBestpathPrefixValidate.VALIDATE));
+  }
+
+  @Test
+  void testNoBgpBestpathPrefixValidateDisable() {
+    org.batfish.representation.cisco.BgpProcess proc =
+        parseCiscoConfig(
+                "ios-bgp-bestpath-prefix-validate-no-disable", ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess();
+    assertThat(proc.getBestpathPrefixValidate(), equalTo(BgpBestpathPrefixValidate.VALIDATE));
+  }
+
+  @Test
+  void testBgpBestpathOptionsUnset() {
+    org.batfish.representation.cisco.BgpProcess proc =
+        parseCiscoConfig("ios-bgp-enforce-first-as-default", ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess();
+    assertThat(proc.getBestpathAigpIgnore(), nullValue());
+    assertThat(proc.getBestpathAsPathIgnore(), nullValue());
+    assertThat(proc.getBestpathCostCommunityIgnore(), nullValue());
+    assertThat(proc.getBestpathPrefixValidate(), nullValue());
   }
 
   @Test

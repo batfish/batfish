@@ -482,7 +482,11 @@ import org.batfish.grammar.cisco.CiscoParser.As_exprContext;
 import org.batfish.grammar.cisco.CiscoParser.As_path_multipath_relax_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_address_familyContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_asnContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_aigp_ignoreContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_as_path_ignoreContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_compare_routerid_rb_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_cost_community_ignoreContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_bp_prefix_validateContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_alwaysContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_confedContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_missing_as_worstContext;
@@ -768,6 +772,10 @@ import org.batfish.grammar.cisco.CiscoParser.Network6_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Network_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Next_hop_self_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_always_compare_med_bgp_tailContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bp_aigp_ignoreContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bp_as_path_ignoreContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bp_cost_community_ignoreContext;
+import org.batfish.grammar.cisco.CiscoParser.No_bgp_bp_prefix_validateContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_alwaysContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_confedContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_missing_as_worstContext;
@@ -1096,6 +1104,7 @@ import org.batfish.representation.cisco.AccessListServiceSpecifier;
 import org.batfish.representation.cisco.BgpAggregateIpv4Network;
 import org.batfish.representation.cisco.BgpAggregateIpv6Network;
 import org.batfish.representation.cisco.BgpAggregateNetwork;
+import org.batfish.representation.cisco.BgpBestpathPrefixValidate;
 import org.batfish.representation.cisco.BgpNetwork;
 import org.batfish.representation.cisco.BgpNetwork6;
 import org.batfish.representation.cisco.BgpPeerGroup;
@@ -4691,6 +4700,57 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitNo_bgp_bpm_missing_as_worst(No_bgp_bpm_missing_as_worstContext ctx) {
     currentVrf().getBgpProcess().setBestpathMedMissingAsWorst(false);
+  }
+
+  @Override
+  public void exitBgp_bp_aigp_ignore(Bgp_bp_aigp_ignoreContext ctx) {
+    currentVrf().getBgpProcess().setBestpathAigpIgnore(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitBgp_bp_as_path_ignore(Bgp_bp_as_path_ignoreContext ctx) {
+    currentVrf().getBgpProcess().setBestpathAsPathIgnore(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitBgp_bp_cost_community_ignore(Bgp_bp_cost_community_ignoreContext ctx) {
+    currentVrf().getBgpProcess().setBestpathCostCommunityIgnore(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitBgp_bp_prefix_validate(Bgp_bp_prefix_validateContext ctx) {
+    if (ctx.allow_invalid != null) {
+      currentVrf()
+          .getBgpProcess()
+          .setBestpathPrefixValidate(BgpBestpathPrefixValidate.ALLOW_INVALID);
+    } else {
+      assert ctx.disable != null;
+      currentVrf().getBgpProcess().setBestpathPrefixValidate(BgpBestpathPrefixValidate.DISABLE);
+    }
+    todo(ctx);
+  }
+
+  @Override
+  public void exitNo_bgp_bp_aigp_ignore(No_bgp_bp_aigp_ignoreContext ctx) {
+    currentVrf().getBgpProcess().setBestpathAigpIgnore(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bp_as_path_ignore(No_bgp_bp_as_path_ignoreContext ctx) {
+    currentVrf().getBgpProcess().setBestpathAsPathIgnore(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bp_cost_community_ignore(No_bgp_bp_cost_community_ignoreContext ctx) {
+    currentVrf().getBgpProcess().setBestpathCostCommunityIgnore(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bp_prefix_validate(No_bgp_bp_prefix_validateContext ctx) {
+    currentVrf().getBgpProcess().setBestpathPrefixValidate(BgpBestpathPrefixValidate.VALIDATE);
   }
 
   @Override
