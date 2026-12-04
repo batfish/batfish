@@ -87,6 +87,10 @@ public class BgpVr implements Serializable {
     return _peerGroups.computeIfAbsent(name, BgpPeerGroup::new);
   }
 
+  public @Nonnull BgpPeerGroup getOrCreatePeerGroup(String name, boolean defaultEnable) {
+    return _peerGroups.computeIfAbsent(name, n -> new BgpPeerGroup(n, defaultEnable));
+  }
+
   public @Nonnull Map<String, BgpPeerGroup> getPeerGroups() {
     return Collections.unmodifiableMap(_peerGroups);
   }

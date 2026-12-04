@@ -5705,4 +5705,46 @@ final class PaloAltoGrammarTest {
             .getIpv4UnicastAddressFamily()
             .getImportPolicy());
   }
+
+  @Test
+  void testLogicalRouterBgpDefaultEnable() {
+    String hostname = "logical-router-bgp-default-enable";
+    PaloAltoConfiguration vc = parseNestedConfig(hostname);
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        not(hasItem(hasComment("This syntax is unrecognized"))));
+
+    VirtualRouter lr = vc.getLogicalRouters().get("default");
+    assertThat(lr, notNullValue());
+    BgpVr bgp = lr.getBgp();
+    assertThat(bgp, notNullValue());
+
+    BgpPeerGroup pgDefault = bgp.getPeerGroups().get("PG_DEFAULT");
+    assertThat(pgDefault, notNullValue());
+    assertTrue(pgDefault.getEnable());
+    BgpPeer peerDefault = pgDefault.getPeers().get("PEER_DEFAULT");
+    assertThat(peerDefault, notNullValue());
+    assertTrue(peerDefault.getEnable());
+    BgpPeer peerDisabled = pgDefault.getPeers().get("PEER_DISABLED");
+    assertThat(peerDisabled, notNullValue());
+    assertFalse(peerDisabled.getEnable());
+
+    BgpPeerGroup pgDisabled = bgp.getPeerGroups().get("PG_DISABLED");
+    assertThat(pgDisabled, notNullValue());
+    assertFalse(pgDisabled.getEnable());
+    BgpPeer peerInDisabledPg = pgDisabled.getPeers().get("PEER_IN_DISABLED_PG");
+    assertThat(peerInDisabledPg, notNullValue());
+    assertFalse(peerInDisabledPg.getEnable());
+
+    Configuration c = parseConfig(hostname);
+    BgpProcess proc = c.getVrfs().get("default").getBgpProcess();
+    assertThat(proc, notNullValue());
+    assertThat(proc.getActiveNeighbors().keySet(), contains(Ip.parse("10.0.1.2")));
+    BgpActivePeerConfig peer = proc.getActiveNeighbors().get(Ip.parse("10.0.1.2"));
+    assertThat(peer.getDescription(), equalTo("PEER_DEFAULT"));
+    assertThat(peer.getGroup(), equalTo("PG_DEFAULT"));
+    assertThat(peer.getLocalAs(), equalTo(65001L));
+    assertThat(peer.getRemoteAsns(), equalTo(LongSpace.of(65002L)));
+    assertThat(peer.getLocalIp(), equalTo(Ip.parse("10.0.1.1")));
+  }
 }

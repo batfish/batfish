@@ -3967,8 +3967,8 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   public void enterLrbgppg_definition(Lrbgppg_definitionContext ctx) {
     _currentBgpPeerGroup =
         toString(ctx, ctx.name)
-            .map(_currentBgpVr::getOrCreatePeerGroup)
-            .orElseGet(() -> new BgpPeerGroup("dummy"));
+            .map(name -> _currentBgpVr.getOrCreatePeerGroup(name, true))
+            .orElseGet(() -> new BgpPeerGroup("dummy", true));
   }
 
   @Override
@@ -4046,8 +4046,8 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   public void enterLrbgppg_peer(Lrbgppg_peerContext ctx) {
     _currentBgpPeer =
         toString(ctx, ctx.name)
-            .map(_currentBgpPeerGroup::getOrCreatePeerGroup)
-            .orElseGet(() -> new BgpPeer("dummy"));
+            .map(name -> _currentBgpPeerGroup.getOrCreatePeerGroup(name, true))
+            .orElseGet(() -> new BgpPeer("dummy", true));
   }
 
   @Override
