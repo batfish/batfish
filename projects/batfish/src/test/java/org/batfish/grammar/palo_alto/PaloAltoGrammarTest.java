@@ -5735,9 +5735,14 @@ final class PaloAltoGrammarTest {
     BgpPeer peerInDisabledPg = pgDisabled.getPeers().get("PEER_IN_DISABLED_PG");
     assertThat(peerInDisabledPg, notNullValue());
     assertFalse(peerInDisabledPg.getEnable());
+    BgpPeer defaultPeerInDisabledPg = pgDisabled.getPeers().get("PEER_DEFAULT_IN_DISABLED_PG");
+    assertThat(defaultPeerInDisabledPg, notNullValue());
+    assertTrue(defaultPeerInDisabledPg.getEnable());
 
     Configuration c = parseConfig(hostname);
-    BgpProcess proc = c.getVrfs().get("default").getBgpProcess();
+    Vrf vrf = c.getVrfs().get("default");
+    assertThat(vrf, notNullValue());
+    BgpProcess proc = vrf.getBgpProcess();
     assertThat(proc, notNullValue());
     assertThat(proc.getActiveNeighbors().keySet(), contains(Ip.parse("10.0.1.2")));
     BgpActivePeerConfig peer = proc.getActiveNeighbors().get(Ip.parse("10.0.1.2"));

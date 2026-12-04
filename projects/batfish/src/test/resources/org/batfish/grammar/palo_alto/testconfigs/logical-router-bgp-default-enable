@@ -3,6 +3,9 @@ deviceconfig {
   system {
     hostname logical-router-bgp-default-enable;
   }
+  setting {
+    advance-routing yes;
+  }
 }
 network {
   interface {
@@ -73,6 +76,16 @@ network {
                     }
                     peer-address {
                       ip 10.0.1.4;
+                    }
+                  }
+                  PEER_DEFAULT_IN_DISABLED_PG {
+                    peer-as 65005;
+                    local-address {
+                      interface ethernet1/1;
+                      ip 10.0.1.1/24;
+                    }
+                    peer-address {
+                      ip 10.0.1.5;
                     }
                   }
                 }
