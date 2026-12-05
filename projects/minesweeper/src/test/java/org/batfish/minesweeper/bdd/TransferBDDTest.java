@@ -92,6 +92,7 @@ import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
+import org.batfish.datamodel.routing_policy.expr.ConjunctionChain;
 import org.batfish.datamodel.routing_policy.expr.DecrementAdministrativeCost;
 import org.batfish.datamodel.routing_policy.expr.DecrementLocalPreference;
 import org.batfish.datamodel.routing_policy.expr.DecrementMetric;
@@ -4042,6 +4043,181 @@ class TransferBDDTest {
 
     TransferBDD tbdd = new TransferBDD(_configAPs);
     assertThrows(BatfishException.class, () -> tbdd.computePaths(policy, true));
+  }
+
+  /** A Junos-style policy body end: fall through in a call-expression context, else return. */
+  private static Statement junosEndOfPolicy() {
+    return new If(
+        BooleanExprs.CALL_EXPR_CONTEXT,
+        ImmutableList.of(),
+        ImmutableList.of(new StaticStatement(Statements.Return)));
+  }
+
+  /** A Junos-style terminal action: return in a call-expression context, else exit. */
+  private static Statement junosTerminal(boolean accept) {
+    return new If(
+        BooleanExprs.CALL_EXPR_CONTEXT,
+        ImmutableList.of(
+            new StaticStatement(accept ? Statements.ReturnTrue : Statements.ReturnFalse)),
+        ImmutableList.of(
+            new StaticStatement(accept ? Statements.ExitAccept : Statements.ExitReject)));
+  }
+
+  @Test
+  void testConjunctionChainFallThroughUsesDefaultPolicy() {
+    // Junos `from policy SUB` where SUB has no terminal action, under the BGP export default
+    // policy: SUB is true for BGP routes and false otherwise.
+    setup(ConfigurationFormat.JUNIPER);
+
+    String subName = "sub";
+    RoutingPolicy sub =
+        _nf.routingPolicyBuilder()
+            .setName(subName)
+            .setOwner(_baseConfig)
+            .addStatement(junosEndOfPolicy())
+            .build();
+
+    String defaultName = "default";
+    RoutingPolicy defaultPolicy =
+        _nf.routingPolicyBuilder()
+            .setName(defaultName)
+            .setOwner(_baseConfig)
+            .addStatement(
+                new If(
+                    new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP),
+                    ImmutableList.of(junosTerminal(true)),
+                    ImmutableList.of(junosTerminal(false))))
+            .build();
+
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new SetDefaultPolicy(defaultName))
+            .addStatement(
+                new If(
+                    new ConjunctionChain(ImmutableList.of(new CallExpr(subName))),
+                    ImmutableList.of(
+                        new SetTag(new LiteralLong(1)), new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(
+                        new SetTag(new LiteralLong(2)),
+                        new StaticStatement(Statements.ExitAccept))))
+            .build();
+
+    _baseConfig.setRoutingPolicies(
+        ImmutableMap.of(subName, sub, defaultName, defaultPolicy, POLICY_NAME, policy));
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute any = anyRoute(tbdd.getFactory());
+    BDDDomain<RoutingProtocol> protocol = any.getProtocolHistory();
+    BDD isBgp = protocol.value(RoutingProtocol.BGP).or(protocol.value(RoutingProtocol.IBGP));
+    BDDRoute tag1 = new BDDRoute(any);
+    tag1.setTag(MutableBDDInteger.makeFromValue(tbdd.getFactory(), 32, 1));
+    BDDRoute tag2 = new BDDRoute(any);
+    tag2.setTag(MutableBDDInteger.makeFromValue(tbdd.getFactory(), 32, 2));
+
+    assertEquals(
+        ImmutableList.of(
+            new TransferReturn(tag1, isBgp, true), new TransferReturn(tag2, isBgp.not(), true)),
+        paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
+  }
+
+  @Test
+  void testConjunctionChainContinuesAfterTrue() {
+    // A subroutine that returns true does not end the chain; the next subroutine is evaluated.
+    setup(ConfigurationFormat.JUNIPER);
+
+    String sub1Name = "sub1";
+    RoutingPolicy sub1 =
+        _nf.routingPolicyBuilder()
+            .setName(sub1Name)
+            .setOwner(_baseConfig)
+            .addStatement(junosTerminal(true))
+            .build();
+
+    String sub2Name = "sub2";
+    RoutingPolicy sub2 =
+        _nf.routingPolicyBuilder()
+            .setName(sub2Name)
+            .setOwner(_baseConfig)
+            .addStatement(junosTerminal(false))
+            .build();
+
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(
+                new If(
+                    new ConjunctionChain(
+                        ImmutableList.of(new CallExpr(sub1Name), new CallExpr(sub2Name))),
+                    ImmutableList.of(new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(new StaticStatement(Statements.ExitReject))))
+            .build();
+
+    _baseConfig.setRoutingPolicies(
+        ImmutableMap.of(sub1Name, sub1, sub2Name, sub2, POLICY_NAME, policy));
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute any = anyRoute(tbdd.getFactory());
+    assertEquals(ImmutableList.of(new TransferReturn(any, tbdd.getFactory().one(), false)), paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
+  }
+
+  @Test
+  void testConjunctionChainOnlyLastFallThroughUsesDefaultPolicy() {
+    // A subroutine that falls through before the last one does not consult the default policy.
+    setup(ConfigurationFormat.JUNIPER);
+
+    String sub1Name = "sub1";
+    RoutingPolicy sub1 =
+        _nf.routingPolicyBuilder()
+            .setName(sub1Name)
+            .setOwner(_baseConfig)
+            .addStatement(junosEndOfPolicy())
+            .build();
+
+    String sub2Name = "sub2";
+    RoutingPolicy sub2 =
+        _nf.routingPolicyBuilder()
+            .setName(sub2Name)
+            .setOwner(_baseConfig)
+            .addStatement(junosTerminal(true))
+            .build();
+
+    String defaultName = "default";
+    RoutingPolicy defaultPolicy =
+        _nf.routingPolicyBuilder()
+            .setName(defaultName)
+            .setOwner(_baseConfig)
+            .addStatement(junosTerminal(false))
+            .build();
+
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new SetDefaultPolicy(defaultName))
+            .addStatement(
+                new If(
+                    new ConjunctionChain(
+                        ImmutableList.of(new CallExpr(sub1Name), new CallExpr(sub2Name))),
+                    ImmutableList.of(new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(new StaticStatement(Statements.ExitReject))))
+            .build();
+
+    _baseConfig.setRoutingPolicies(
+        ImmutableMap.of(
+            sub1Name, sub1, sub2Name, sub2, defaultName, defaultPolicy, POLICY_NAME, policy));
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute any = anyRoute(tbdd.getFactory());
+    assertEquals(ImmutableList.of(new TransferReturn(any, tbdd.getFactory().one(), true)), paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
   }
 
   @Test

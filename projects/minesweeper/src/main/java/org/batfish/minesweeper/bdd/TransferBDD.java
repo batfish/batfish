@@ -22,6 +22,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import net.sf.javabdd.BDD;
 import net.sf.javabdd.BDDFactory;
 import net.sf.javabdd.JFactory;
@@ -384,12 +385,10 @@ public class TransferBDD {
             BDD currBDD = curr.getReturnValue().getInputConstraints();
             compute(e, toTransferBDDState(p.indent(), curr), context, retainAllPaths)
                 .forEach(r -> {
-                  BDD condition = r.getReturnValue().getInputConstraints().and(currBDD);
-                  if (condition.isZero()) {
-                    condition.free();
+                  TransferResult updated = restrictTo(r, currBDD);
+                  if (updated == null) {
                     return;
                   }
-                  TransferResult updated = r.setReturnValueBDD(condition);
                   // if we're on a path where e evaluates to false, then this path is done;
                   // otherwise we will evaluate the next conjunct in the next iteration
                   if (!updated.getReturnValue().getAccepted()) {
@@ -450,12 +449,10 @@ public class TransferBDD {
               BDD currBDD = curr.getReturnValue().getInputConstraints();
               compute(e, toTransferBDDState(p.indent(), curr), context, retainAllPaths)
                   .forEach(r -> {
-                    BDD condition = r.getReturnValue().getInputConstraints().and(currBDD);
-                    if (condition.isZero()) {
-                      condition.free();
+                    TransferResult updated = restrictTo(r, currBDD);
+                    if (updated == null) {
                       return;
                     }
-                    TransferResult updated = r.setReturnValueBDD(condition);
                     // if we're on a path where e evaluates to true, then this path is done;
                     // otherwise we will evaluate the next disjunct in the next iteration
                     if (updated.getReturnValue().getAccepted()) {
@@ -474,42 +471,69 @@ public class TransferBDD {
         finalResults.addAll(currResults);
       }
 
-      // TODO: This code is here for backward-compatibility reasons but has not been tested and is
-      // not currently maintained
     } else if (expr instanceof ConjunctionChain) {
       p.debug("ConjunctionChain");
-      ConjunctionChain d = (ConjunctionChain) expr;
-      List<BooleanExpr> conjuncts = new ArrayList<>(d.getSubroutines());
-      if (p.getDefaultPolicy() != null) {
-        BooleanExpr be = new CallExpr(p.getDefaultPolicy().getDefaultPolicy());
-        conjuncts.add(be);
-      }
-      if (conjuncts.isEmpty()) {
-        finalResults.add(result.setReturnValueBDD(_factory.one()));
-      } else {
-        TransferParam record = p;
-        List<TransferResult> currResults = new ArrayList<>();
-        currResults.add(result);
-        for (BooleanExpr e : d.getSubroutines()) {
-          List<TransferResult> nextResults = new ArrayList<>();
-          for (TransferResult curr : currResults) {
-            TransferParam param =
-                record
-                    .setDefaultPolicy(null)
-                    .setChainContext(TransferParam.ChainContext.CONJUNCTION)
-                    .indent();
-            compute(e, toTransferBDDState(param, curr), context, retainAllPaths)
-                .forEach(r -> {
-                  if (r.getFallthroughValue()) {
-                    nextResults.add(r);
-                  } else {
-                    finalResults.add(r);
-                  }
-                });
-          }
-          currResults = nextResults;
+      // Mirrors ConjunctionChain::evaluate. Subroutines are evaluated in order. A path ends early
+      // when a subroutine exits or returns false. A path on which the last subroutine falls
+      // through takes the value of the default policy.
+      ConjunctionChain chain = (ConjunctionChain) expr;
+      boolean oldFallthrough = result.getFallthroughValue();
+      List<TransferResult> currResults = new ArrayList<>();
+      currResults.add(result);
+      for (BooleanExpr subroutine : chain.getSubroutines()) {
+        List<TransferResult> nextResults = new ArrayList<>();
+        for (TransferResult curr : currResults) {
+          BDD currBDD = curr.getReturnValue().getInputConstraints();
+          // set the fallthrough flag so that a subroutine that reaches its end is recognized as
+          // falling through; returns and exits unset it
+          compute(
+                  subroutine,
+                  toTransferBDDState(p.indent(), curr.setFallthroughValue(true)),
+                  context,
+                  retainAllPaths)
+              .forEach(r -> {
+                TransferResult updated = restrictTo(r, currBDD);
+                if (updated == null) {
+                  return;
+                }
+                if (updated.getExitAssignedValue()) {
+                  finalResults.add(updated);
+                } else if (!updated.getFallthroughValue()
+                    && !updated.getReturnValue().getAccepted()) {
+                  finalResults.add(updated.setFallthroughValue(oldFallthrough));
+                } else {
+                  nextResults.add(updated);
+                }
+              });
         }
-        finalResults.addAll(currResults);
+        currResults = nextResults;
+      }
+      for (TransferResult curr : currResults) {
+        if (!curr.getFallthroughValue() && !chain.getSubroutines().isEmpty()) {
+          // the last subroutine returned true
+          finalResults.add(curr.setFallthroughValue(oldFallthrough));
+        } else if (p.getDefaultPolicy() == null) {
+          // Concrete evaluation throws here. Treat the chain as false rather than fail the
+          // analysis of a policy that is analyzed outside of its usual context.
+          finalResults.add(curr.setReturnValueAccepted(false).setFallthroughValue(oldFallthrough));
+        } else {
+          BDD currBDD = curr.getReturnValue().getInputConstraints();
+          compute(
+                  new CallExpr(p.getDefaultPolicy().getDefaultPolicy()),
+                  toTransferBDDState(p.indent(), curr),
+                  context,
+                  retainAllPaths)
+              .forEach(r -> {
+                TransferResult updated = restrictTo(r, currBDD);
+                if (updated == null) {
+                  return;
+                }
+                finalResults.add(
+                    updated.getExitAssignedValue()
+                        ? updated
+                        : updated.setFallthroughValue(oldFallthrough));
+              });
+        }
       }
 
     } else if (expr instanceof FirstMatchChain) {
@@ -536,11 +560,10 @@ public class TransferBDD {
                 // r's BDD only represents the constraints on a path through the policy pol, so
                 // we explicitly incorporate the constraints accrued on the path through the
                 // prior policies in the chain
-                BDD condition = r.getReturnValue().getInputConstraints().and(currBDD);
-                if (condition.isZero()) {
+                TransferResult updated = restrictTo(r, currBDD);
+                if (updated == null) {
                   return;
                 }
-                TransferResult updated = r.setReturnValueBDD(condition);
                 if (updated.getFallthroughValue()) {
                   nextResults.add(updated.setFallthroughValue(false));
                 } else {
@@ -902,6 +925,7 @@ public class TransferBDD {
             currPathCondition.and(guardResult.getReturnValue().getInputConstraints());
         if (pathCondition.isZero()) {
           // prune infeasible paths
+          pathCondition.free();
           continue;
         }
         BDDRoute current = guardResult.getReturnValue().getOutputRoute();
@@ -1231,6 +1255,25 @@ public class TransferBDD {
       results.add(result);
     }
     return results.build();
+  }
+
+  /**
+   * Restricts {@code r} to the paths that also satisfy {@code constraints}. Returns {@code null} if
+   * there are none. Frees the conjunction unless the returned result holds it.
+   */
+  private static @Nullable TransferResult restrictTo(TransferResult r, BDD constraints) {
+    BDD rBDD = r.getReturnValue().getInputConstraints();
+    BDD condition = rBDD.and(constraints);
+    if (condition.isZero()) {
+      condition.free();
+      return null;
+    }
+    if (condition.equals(rBDD)) {
+      // r's paths already satisfy the constraints, which is the common case for a called policy
+      condition.free();
+      return r;
+    }
+    return r.setReturnValueBDD(condition);
   }
 
   private TransferResult fallthrough(TransferResult r) {
