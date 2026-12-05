@@ -19,7 +19,11 @@ public class BgpPeer implements Serializable {
   private static final boolean DEFAULT_ENABLE = false;
 
   public BgpPeer(String name) {
-    _enable = DEFAULT_ENABLE;
+    this(name, DEFAULT_ENABLE);
+  }
+
+  public BgpPeer(String name, boolean defaultEnable) {
+    _enable = defaultEnable;
     _name = name;
   }
 
