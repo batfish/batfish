@@ -11,6 +11,7 @@ import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.ConjunctionChain;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
+import org.batfish.datamodel.routing_policy.expr.DisjunctionChain;
 import org.batfish.datamodel.routing_policy.expr.FirstMatchChain;
 import org.batfish.datamodel.routing_policy.expr.HasRoute;
 import org.batfish.datamodel.routing_policy.expr.LegacyMatchAsPath;
@@ -133,6 +134,13 @@ public final class RoutingPolicyReferencesVerifier {
     public Void visitDisjunction(
         Disjunction disjunction, RoutingPolicyReferencesVerifierContext arg) {
       disjunction.getDisjuncts().stream().forEach(expr -> expr.accept(this, arg));
+      return null;
+    }
+
+    @Override
+    public Void visitDisjunctionChain(
+        DisjunctionChain disjunctionChain, RoutingPolicyReferencesVerifierContext arg) {
+      disjunctionChain.getSubroutines().stream().forEach(expr -> expr.accept(this, arg));
       return null;
     }
 

@@ -183,7 +183,6 @@ import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
-import org.batfish.datamodel.routing_policy.expr.ConjunctionChain;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
@@ -779,7 +778,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
             PolicyStatement importPolicy =
                 _masterLogicalSystem.getPolicyStatements().get(importPolicyName);
             if (importPolicy != null) {
-              CallExpr callPolicy = new CallExpr(importPolicyName);
+              BooleanExpr callPolicy = toPolicyCall(importPolicyName);
               importPolicyCalls.add(callPolicy);
             }
           });
@@ -836,7 +835,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
             PolicyStatement exportPolicy =
                 _masterLogicalSystem.getPolicyStatements().get(exportPolicyName);
             if (exportPolicy != null) {
-              CallExpr callPolicy = new CallExpr(exportPolicyName);
+              BooleanExpr callPolicy = toPolicyCall(exportPolicyName);
               exportPolicyCalls.add(callPolicy);
             }
           });
@@ -1276,7 +1275,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
                 PolicyStatement importPolicy =
                     _masterLogicalSystem.getPolicyStatements().get(calledPolicyName);
                 if (importPolicy != null) {
-                  return new CallExpr(calledPolicyName);
+                  return toPolicyCall(calledPolicyName);
                 }
                 return null;
               })
@@ -1499,7 +1498,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
           PolicyStatement exportPolicy =
               _masterLogicalSystem.getPolicyStatements().get(exportPolicyName);
           if (exportPolicy != null) {
-            CallExpr callPolicy = new CallExpr(exportPolicyName);
+            BooleanExpr callPolicy = toPolicyCall(exportPolicyName);
             matchSomeExportPolicy.getDisjuncts().add(callPolicy);
           }
         });
@@ -3328,6 +3327,19 @@ public final class JuniperConfiguration extends VendorConfiguration {
     return routingPolicy;
   }
 
+  /**
+   * Returns the expression that calls the named policy statement. A synthetic policy statement for
+   * a policy expression is inlined, so that the result of the expression's last evaluated policy,
+   * including falling through, reaches the caller.
+   */
+  BooleanExpr toPolicyCall(String policyName) {
+    PolicyStatement ps = _masterLogicalSystem.getPolicyStatements().get(policyName);
+    if (ps != null && ps.getExpression() != null) {
+      return ps.getExpression().toBooleanExpr(this, _c, _w);
+    }
+    return new CallExpr(policyName);
+  }
+
   private BooleanExpr toGuard(PsFroms froms) {
     if (froms.getFromUnsupported() != null) {
       // Unsupported line will evaluate to BooleanExprs.FALSE. Don't bother continuing
@@ -3387,7 +3399,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
     for (PsFromPolicyStatement from : froms.getFromPolicyStatements()) {
       subroutines.add(from.toBooleanExpr(this, _c, _w));
     }
-    for (PsFromPolicyStatementConjunction from : froms.getFromPolicyStatementConjunctions()) {
+    for (PsFromPolicyExpression from : froms.getFromPolicyExpressions()) {
       subroutines.add(from.toBooleanExpr(this, _c, _w));
     }
     if (!froms.getFromPrefixLists().isEmpty()
@@ -3429,8 +3441,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
     }
 
     if (!subroutines.isEmpty()) {
-      ConjunctionChain chain = new ConjunctionChain(subroutines);
-      conj.getConjuncts().add(chain);
+      // `from policy [ A B ]` takes the first subroutine result that is accept or reject. If every
+      // subroutine falls through, the protocol default policy decides.
+      conj.getConjuncts().add(new FirstMatchChain(subroutines));
     }
     return conj.simplify();
   }
@@ -4315,7 +4328,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
                   .setName(redistPolicyName)
                   .addStatement(
                       new If(
-                          new CallExpr(ipr.getExportPolicy()),
+                          toPolicyCall(ipr.getExportPolicy()),
                           ImmutableList.of(Statements.ReturnTrue.toStaticStatement())))
                   .addStatement(Statements.ReturnFalse.toStaticStatement())
                   .build();
@@ -4355,12 +4368,12 @@ public final class JuniperConfiguration extends VendorConfiguration {
                   .setName(importPolicyName)
                   .addStatement(
                       new If(
-                          new CallExpr(vrfImport),
+                          toPolicyCall(vrfImport),
                           ImmutableList.of(),
                           ImmutableList.of(Statements.ReturnFalse.toStaticStatement())))
                   .addStatement(
                       new If(
-                          new CallExpr(iprImport),
+                          toPolicyCall(iprImport),
                           ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
                           ImmutableList.of(Statements.ReturnFalse.toStaticStatement())))
                   .build();
@@ -4495,7 +4508,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
     ImmutableList.Builder<BooleanExpr> policyCalls = ImmutableList.builder();
     for (String importPolicy : importPolicies) {
       if (_c.getRoutingPolicies().containsKey(importPolicy)) {
-        policyCalls.add(new CallExpr(importPolicy));
+        policyCalls.add(toPolicyCall(importPolicy));
       }
     }
 
@@ -4534,7 +4547,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
         .addStatement(Statements.SetDefaultActionAccept.toStaticStatement())
         .addStatement(
             new If(
-                new CallExpr(policyName),
+                toPolicyCall(policyName),
                 ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
                 ImmutableList.of(Statements.ExitReject.toStaticStatement())))
         .build();
@@ -5146,8 +5159,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
         for (PsFromPolicyStatement from : froms.getFromPolicyStatements()) {
           queue.add(from.getPolicyStatement());
         }
-        for (PsFromPolicyStatementConjunction from : froms.getFromPolicyStatementConjunctions()) {
-          queue.addAll(from.getConjuncts());
+        for (PsFromPolicyExpression from : froms.getFromPolicyExpressions()) {
+          queue.addAll(from.getOperands());
         }
       }
     }
