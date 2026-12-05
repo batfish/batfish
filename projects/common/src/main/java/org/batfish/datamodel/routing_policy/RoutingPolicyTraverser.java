@@ -13,6 +13,7 @@ import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.ConjunctionChain;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
+import org.batfish.datamodel.routing_policy.expr.DisjunctionChain;
 import org.batfish.datamodel.routing_policy.expr.FirstMatchChain;
 import org.batfish.datamodel.routing_policy.expr.HasRoute;
 import org.batfish.datamodel.routing_policy.expr.LegacyMatchAsPath;
@@ -285,6 +286,11 @@ public abstract class RoutingPolicyTraverser<T, U>
   @Override
   public T visitDisjunction(Disjunction disjunction, U arg) {
     return visitBooleanExpressions(disjunction.getDisjuncts(), arg);
+  }
+
+  @Override
+  public T visitDisjunctionChain(DisjunctionChain disjunctionChain, U arg) {
+    return visitBooleanExpressions(disjunctionChain.getSubroutines(), arg);
   }
 
   @Override
