@@ -3,6 +3,7 @@ package org.batfish.representation.juniper;
 import java.io.Serializable;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import javax.annotation.Nullable;
 
 public final class PolicyStatement implements Serializable {
 
@@ -11,6 +12,8 @@ public final class PolicyStatement implements Serializable {
   private final String _name;
 
   private final Map<String, PsTerm> _terms;
+
+  private @Nullable PsFromPolicyExpression _expression;
 
   public PolicyStatement(String name) {
     _name = name;
@@ -29,5 +32,17 @@ public final class PolicyStatement implements Serializable {
 
   public Map<String, PsTerm> getTerms() {
     return _terms;
+  }
+
+  /**
+   * The policy expression this synthetic policy statement represents, or {@code null} for a
+   * configured policy statement.
+   */
+  public @Nullable PsFromPolicyExpression getExpression() {
+    return _expression;
+  }
+
+  public void setExpression(@Nullable PsFromPolicyExpression expression) {
+    _expression = expression;
   }
 }

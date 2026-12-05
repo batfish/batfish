@@ -19,6 +19,8 @@ public interface BooleanExprVisitor<T, U> {
 
   T visitDisjunction(Disjunction disjunction, U arg);
 
+  T visitDisjunctionChain(DisjunctionChain disjunctionChain, U arg);
+
   T visitFirstMatchChain(FirstMatchChain firstMatchChain, U arg);
 
   T visitTrackSucceeded(TrackSucceeded trackSucceeded, U arg);

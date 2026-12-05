@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -67,6 +68,7 @@ import org.batfish.datamodel.routing_policy.expr.DecrementMetric;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.DiscardNextHop;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
+import org.batfish.datamodel.routing_policy.expr.DisjunctionChain;
 import org.batfish.datamodel.routing_policy.expr.ExplicitAs;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.FirstMatchChain;
@@ -473,68 +475,27 @@ public class TransferBDD {
 
     } else if (expr instanceof ConjunctionChain) {
       p.debug("ConjunctionChain");
-      // Mirrors ConjunctionChain::evaluate. Subroutines are evaluated in order. A path ends early
-      // when a subroutine exits or returns false. A path on which the last subroutine falls
-      // through takes the value of the default policy.
-      ConjunctionChain chain = (ConjunctionChain) expr;
-      boolean oldFallthrough = result.getFallthroughValue();
-      List<TransferResult> currResults = new ArrayList<>();
-      currResults.add(result);
-      for (BooleanExpr subroutine : chain.getSubroutines()) {
-        List<TransferResult> nextResults = new ArrayList<>();
-        for (TransferResult curr : currResults) {
-          BDD currBDD = curr.getReturnValue().getInputConstraints();
-          // set the fallthrough flag so that a subroutine that reaches its end is recognized as
-          // falling through; returns and exits unset it
-          compute(
-                  subroutine,
-                  toTransferBDDState(p.indent(), curr.setFallthroughValue(true)),
-                  context,
-                  retainAllPaths)
-              .forEach(r -> {
-                TransferResult updated = restrictTo(r, currBDD);
-                if (updated == null) {
-                  return;
-                }
-                if (updated.getExitAssignedValue()) {
-                  finalResults.add(updated);
-                } else if (!updated.getFallthroughValue()
-                    && !updated.getReturnValue().getAccepted()) {
-                  finalResults.add(updated.setFallthroughValue(oldFallthrough));
-                } else {
-                  nextResults.add(updated);
-                }
-              });
-        }
-        currResults = nextResults;
-      }
-      for (TransferResult curr : currResults) {
-        if (!curr.getFallthroughValue() && !chain.getSubroutines().isEmpty()) {
-          // the last subroutine returned true
-          finalResults.add(curr.setFallthroughValue(oldFallthrough));
-        } else if (p.getDefaultPolicy() == null) {
-          // Concrete evaluation throws here. Treat the chain as false rather than fail the
-          // analysis of a policy that is analyzed outside of its usual context.
-          finalResults.add(curr.setReturnValueAccepted(false).setFallthroughValue(oldFallthrough));
-        } else {
-          BDD currBDD = curr.getReturnValue().getInputConstraints();
-          compute(
-                  new CallExpr(p.getDefaultPolicy().getDefaultPolicy()),
-                  toTransferBDDState(p.indent(), curr),
-                  context,
-                  retainAllPaths)
-              .forEach(r -> {
-                TransferResult updated = restrictTo(r, currBDD);
-                if (updated == null) {
-                  return;
-                }
-                finalResults.add(
-                    updated.getExitAssignedValue()
-                        ? updated
-                        : updated.setFallthroughValue(oldFallthrough));
-              });
-        }
-      }
+      finalResults.addAll(
+          computeShortCircuitChain(
+              ((ConjunctionChain) expr).getSubroutines(),
+              // stop at a subroutine that returns false
+              r -> !r.getFallthroughValue() && !r.getReturnValue().getAccepted(),
+              true,
+              state,
+              context,
+              retainAllPaths));
+
+    } else if (expr instanceof DisjunctionChain) {
+      p.debug("DisjunctionChain");
+      finalResults.addAll(
+          computeShortCircuitChain(
+              ((DisjunctionChain) expr).getSubroutines(),
+              // stop at a subroutine that returns true or falls through
+              r -> r.getFallthroughValue() || r.getReturnValue().getAccepted(),
+              false,
+              state,
+              context,
+              retainAllPaths));
 
     } else if (expr instanceof FirstMatchChain) {
       p.debug("FirstMatchChain");
@@ -573,10 +534,13 @@ public class TransferBDD {
         }
         currResults = nextResults;
       }
-      if (!currResults.isEmpty()) {
+      if (p.getDefaultPolicy() != null && !currResults.isEmpty()) {
         throw new BatfishException(
             "The last policy in the chain should not fall through to the next policy");
       }
+      // Without a default policy, concrete evaluation throws. Treat the chain as false rather than
+      // fail the analysis of a policy that is analyzed outside of its usual context.
+      currResults.forEach(r -> finalResults.add(r.setReturnValueAccepted(false)));
 
     } else if (expr instanceof MatchProtocol) {
       MatchProtocol mp = (MatchProtocol) expr;
@@ -611,7 +575,13 @@ public class TransferBDD {
               pol.getStatements(),
               ImmutableList.of(
                   new TransferBDDState(
-                      newParam, result.setReturnAssignedValue(false).setExitAssignedValue(false))),
+                      newParam,
+                      // as in RoutingPolicy::call, a path that reaches the end of the policy falls
+                      // through; returns and exits unset the flag
+                      result
+                          .setReturnAssignedValue(false)
+                          .setExitAssignedValue(false)
+                          .setFallthroughValue(true))),
               context,
               retainAllPaths);
 
@@ -1255,6 +1225,49 @@ public class TransferBDD {
       results.add(result);
     }
     return results.build();
+  }
+
+  /**
+   * Symbolic counterpart of {@link ConjunctionChain#evaluate} and {@link
+   * DisjunctionChain#evaluate}. Evaluates the subroutines in order. A path ends at a subroutine
+   * that exits or satisfies {@code stop}; otherwise it takes the last subroutine's result. An empty
+   * chain has value {@code emptyValue}.
+   */
+  private List<TransferResult> computeShortCircuitChain(
+      List<BooleanExpr> subroutines,
+      Predicate<TransferResult> stop,
+      boolean emptyValue,
+      TransferBDDState state,
+      Context context,
+      boolean retainAllPaths) {
+    TransferParam p = state.getTransferParam();
+    TransferResult result = state.getTransferResult();
+    if (subroutines.isEmpty()) {
+      return ImmutableList.of(result.setReturnValueAccepted(emptyValue));
+    }
+    List<TransferResult> finalResults = new ArrayList<>();
+    List<TransferResult> currResults = ImmutableList.of(result);
+    for (int i = 0; i < subroutines.size(); i++) {
+      boolean last = i == subroutines.size() - 1;
+      List<TransferResult> nextResults = new ArrayList<>();
+      for (TransferResult curr : currResults) {
+        BDD currBDD = curr.getReturnValue().getInputConstraints();
+        compute(subroutines.get(i), toTransferBDDState(p.indent(), curr), context, retainAllPaths)
+            .forEach(r -> {
+              TransferResult updated = restrictTo(r, currBDD);
+              if (updated == null) {
+                return;
+              }
+              if (last || updated.getExitAssignedValue() || stop.test(updated)) {
+                finalResults.add(updated);
+              } else {
+                nextResults.add(updated);
+              }
+            });
+      }
+      currResults = nextResults;
+    }
+    return finalResults;
   }
 
   /**

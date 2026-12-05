@@ -30,7 +30,7 @@ public final class PsFroms implements Serializable {
   private final List<PsFromNextHop> _fromNextHops;
   private final Set<PsFromNlriRouteType> _fromNlriRouteTypes;
   private final Set<PsFromPolicyStatement> _fromPolicyStatements;
-  private final Set<PsFromPolicyStatementConjunction> _fromPolicyStatementConjunctions;
+  private final Set<PsFromPolicyExpression> _fromPolicyExpressions;
   private final Set<PsFromPrefixList> _fromPrefixLists;
   private final Set<PsFromPrefixListFilterLonger> _fromPrefixListFilterLongers;
   private final Set<PsFromPrefixListFilterOrLonger> _fromPrefixListFilterOrLongers;
@@ -54,7 +54,7 @@ public final class PsFroms implements Serializable {
     _fromNextHops = new LinkedList<>();
     _fromNlriRouteTypes = new LinkedHashSet<>();
     _fromPolicyStatements = new LinkedHashSet<>();
-    _fromPolicyStatementConjunctions = new LinkedHashSet<>();
+    _fromPolicyExpressions = new LinkedHashSet<>();
     _fromPrefixLists = new LinkedHashSet<>();
     _fromPrefixListFilterLongers = new LinkedHashSet<>();
     _fromPrefixListFilterOrLongers = new LinkedHashSet<>();
@@ -109,10 +109,9 @@ public final class PsFroms implements Serializable {
     _fromPolicyStatements.add(fromPolicyStatement);
   }
 
-  public void addFromPolicyStatementConjunction(
-      @Nonnull PsFromPolicyStatementConjunction fromPolicyStatementConjunction) {
+  public void addFromPolicyExpression(@Nonnull PsFromPolicyExpression fromPolicyExpression) {
     _atLeastOneFrom = true;
-    _fromPolicyStatementConjunctions.add(fromPolicyStatementConjunction);
+    _fromPolicyExpressions.add(fromPolicyExpression);
   }
 
   public void addFromPrefixList(@Nonnull PsFromPrefixList fromPrefixList) {
@@ -245,8 +244,8 @@ public final class PsFroms implements Serializable {
   }
 
   @Nonnull
-  Set<PsFromPolicyStatementConjunction> getFromPolicyStatementConjunctions() {
-    return _fromPolicyStatementConjunctions;
+  Set<PsFromPolicyExpression> getFromPolicyExpressions() {
+    return _fromPolicyExpressions;
   }
 
   @Nonnull

@@ -12,7 +12,6 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
@@ -31,7 +30,6 @@ import net.sf.javabdd.BDD;
 import net.sf.javabdd.BDDFactory;
 import net.sf.javabdd.JFactory;
 import org.apache.commons.lang3.SerializationUtils;
-import org.batfish.common.BatfishException;
 import org.batfish.common.NetworkSnapshot;
 import org.batfish.common.bdd.IpSpaceToBDD;
 import org.batfish.common.bdd.MutableBDDInteger;
@@ -99,6 +97,7 @@ import org.batfish.datamodel.routing_policy.expr.DecrementMetric;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.DiscardNextHop;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
+import org.batfish.datamodel.routing_policy.expr.DisjunctionChain;
 import org.batfish.datamodel.routing_policy.expr.ExplicitAs;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.FirstMatchChain;
@@ -4041,8 +4040,11 @@ class TransferBDDTest {
     _baseConfig.setRoutingPolicies(ImmutableMap.of(policy1Name, policy1, POLICY_NAME, policy));
     _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
 
+    // concrete evaluation throws; symbolic analysis treats the chain as false
     TransferBDD tbdd = new TransferBDD(_configAPs);
-    assertThrows(BatfishException.class, () -> tbdd.computePaths(policy, true));
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+    BDDRoute any = anyRoute(tbdd.getFactory());
+    assertEquals(ImmutableList.of(new TransferReturn(any, tbdd.getFactory().one(), false)), paths);
   }
 
   /** A Junos-style policy body end: fall through in a call-expression context, else return. */
@@ -4064,7 +4066,7 @@ class TransferBDDTest {
   }
 
   @Test
-  void testConjunctionChainFallThroughUsesDefaultPolicy() {
+  void testFromPolicyFallThroughUsesDefaultPolicy() {
     // Junos `from policy SUB` where SUB has no terminal action, under the BGP export default
     // policy: SUB is true for BGP routes and false otherwise.
     setup(ConfigurationFormat.JUNIPER);
@@ -4094,7 +4096,7 @@ class TransferBDDTest {
             .addStatement(new SetDefaultPolicy(defaultName))
             .addStatement(
                 new If(
-                    new ConjunctionChain(ImmutableList.of(new CallExpr(subName))),
+                    new FirstMatchChain(ImmutableList.of(new CallExpr(subName))),
                     ImmutableList.of(
                         new SetTag(new LiteralLong(1)), new StaticStatement(Statements.ExitAccept)),
                     ImmutableList.of(
@@ -4168,55 +4170,105 @@ class TransferBDDTest {
   }
 
   @Test
-  void testConjunctionChainOnlyLastFallThroughUsesDefaultPolicy() {
-    // A subroutine that falls through before the last one does not consult the default policy.
+  void testConjunctionChainContinuesAfterFallThrough() {
+    // A subroutine that falls through does not end the chain; the next subroutine is evaluated.
     setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        chainPolicy(new ConjunctionChain(ImmutableList.of(call(SUB_NONE), call(SUB_TRUE))));
+    assertSingleResult(policy, true);
+  }
 
-    String sub1Name = "sub1";
-    RoutingPolicy sub1 =
-        _nf.routingPolicyBuilder()
-            .setName(sub1Name)
-            .setOwner(_baseConfig)
-            .addStatement(junosEndOfPolicy())
-            .build();
+  @Test
+  void testConjunctionChainReturnsLastFallThrough() {
+    // When the last subroutine falls through, so does the chain, and the default policy decides.
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        chainPolicy(
+            new FirstMatchChain(
+                ImmutableList.of(
+                    new ConjunctionChain(ImmutableList.of(call(SUB_TRUE), call(SUB_NONE))))));
+    assertSingleResult(policy, false);
+  }
 
-    String sub2Name = "sub2";
-    RoutingPolicy sub2 =
-        _nf.routingPolicyBuilder()
-            .setName(sub2Name)
-            .setOwner(_baseConfig)
-            .addStatement(junosTerminal(true))
-            .build();
+  @Test
+  void testDisjunctionChainStopsAtFallThrough() {
+    // A subroutine that falls through ends the chain, and the default policy decides.
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        chainPolicy(
+            new FirstMatchChain(
+                ImmutableList.of(
+                    new DisjunctionChain(ImmutableList.of(call(SUB_NONE), call(SUB_TRUE))))));
+    assertSingleResult(policy, false);
+  }
 
-    String defaultName = "default";
-    RoutingPolicy defaultPolicy =
-        _nf.routingPolicyBuilder()
-            .setName(defaultName)
-            .setOwner(_baseConfig)
-            .addStatement(junosTerminal(false))
-            .build();
+  @Test
+  void testDisjunctionChainContinuesAfterFalse() {
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        chainPolicy(new DisjunctionChain(ImmutableList.of(call(SUB_FALSE), call(SUB_TRUE))));
+    assertSingleResult(policy, true);
+  }
 
+  @Test
+  void testDisjunctionChainStopsAtTrue() {
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        chainPolicy(new DisjunctionChain(ImmutableList.of(call(SUB_TRUE), call(SUB_FALSE))));
+    assertSingleResult(policy, true);
+  }
+
+  private static final String SUB_TRUE = "subTrue";
+  private static final String SUB_FALSE = "subFalse";
+  private static final String SUB_NONE = "subNone";
+  private static final String DEFAULT_REJECT = "defaultReject";
+
+  private static CallExpr call(String name) {
+    return new CallExpr(name);
+  }
+
+  /**
+   * Returns a policy that sets a default policy that rejects, then accepts if {@code guard} is true
+   * and rejects otherwise. Defines Junos-style subroutines that accept, reject, and fall through.
+   */
+  private RoutingPolicy chainPolicy(BooleanExpr guard) {
+    ImmutableMap.Builder<String, RoutingPolicy> policies = ImmutableMap.builder();
+    policies.put(SUB_TRUE, junosPolicy(SUB_TRUE, junosTerminal(true)));
+    policies.put(SUB_FALSE, junosPolicy(SUB_FALSE, junosTerminal(false)));
+    policies.put(SUB_NONE, junosPolicy(SUB_NONE, junosEndOfPolicy()));
+    policies.put(DEFAULT_REJECT, junosPolicy(DEFAULT_REJECT, junosTerminal(false)));
     RoutingPolicy policy =
         _policyBuilder
-            .addStatement(new SetDefaultPolicy(defaultName))
+            .addStatement(new SetDefaultPolicy(DEFAULT_REJECT))
             .addStatement(
                 new If(
-                    new ConjunctionChain(
-                        ImmutableList.of(new CallExpr(sub1Name), new CallExpr(sub2Name))),
+                    guard,
                     ImmutableList.of(new StaticStatement(Statements.ExitAccept)),
                     ImmutableList.of(new StaticStatement(Statements.ExitReject))))
             .build();
-
-    _baseConfig.setRoutingPolicies(
-        ImmutableMap.of(
-            sub1Name, sub1, sub2Name, sub2, defaultName, defaultPolicy, POLICY_NAME, policy));
+    policies.put(POLICY_NAME, policy);
+    _baseConfig.setRoutingPolicies(policies.build());
     _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+    return policy;
+  }
 
+  private RoutingPolicy junosPolicy(String name, Statement statement) {
+    return _nf.routingPolicyBuilder()
+        .setName(name)
+        .setOwner(_baseConfig)
+        .addStatement(statement)
+        .build();
+  }
+
+  /**
+   * Asserts that symbolic analysis finds one path, with the given action, that matches concrete.
+   */
+  private void assertSingleResult(RoutingPolicy policy, boolean accepted) {
     TransferBDD tbdd = new TransferBDD(_configAPs);
     List<TransferReturn> paths = tbdd.computePaths(policy, true);
-
     BDDRoute any = anyRoute(tbdd.getFactory());
-    assertEquals(ImmutableList.of(new TransferReturn(any, tbdd.getFactory().one(), true)), paths);
+    assertEquals(
+        ImmutableList.of(new TransferReturn(any, tbdd.getFactory().one(), accepted)), paths);
     assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
   }
 
