@@ -3174,6 +3174,57 @@ class FrrGrammarTest {
   }
 
   @Test
+  void testStaticRoute_withGatewayAndInterface() {
+    _frr.getVrfs().put("VRF", new Vrf("VRF"));
+    parseLines(
+        "ip route 1.2.3.0/24 1.1.1.1 swp1",
+        "ip route 2.2.3.0/24 1.1.1.1 swp1 75",
+        "ip route 3.2.3.0/24 1.1.1.1 swp1 vrf VRF",
+        "vrf VRF2",
+        " ip route 4.2.3.0/24 1.1.1.1 swp2",
+        "exit-vrf");
+    assertThat(
+        _frr.getStaticRoutes(),
+        equalTo(
+            ImmutableSet.of(
+                new StaticRoute(Prefix.parse("1.2.3.0/24"), Ip.parse("1.1.1.1"), "swp1", null),
+                new StaticRoute(Prefix.parse("2.2.3.0/24"), Ip.parse("1.1.1.1"), "swp1", 75))));
+    assertThat(
+        _frr.getVrfs().get("VRF").getStaticRoutes(),
+        equalTo(
+            ImmutableSet.of(
+                new StaticRoute(Prefix.parse("3.2.3.0/24"), Ip.parse("1.1.1.1"), "swp1", null))));
+    assertThat(
+        _frr.getVrfs().get("VRF2").getStaticRoutes(),
+        equalTo(
+            ImmutableSet.of(
+                new StaticRoute(Prefix.parse("4.2.3.0/24"), Ip.parse("1.1.1.1"), "swp2", null))));
+    assertThat(
+        _frr.getStaticRoutes().iterator().next().convert().getNextHop(),
+        equalTo(NextHopInterface.of("swp1", Ip.parse("1.1.1.1"))));
+  }
+
+  @Test
+  void testStaticRoute_unmodeledOptionNotTakenAsInterface() {
+    // Options after the gateway that are not modeled must not become the next-hop interface
+    Settings settings = new Settings();
+    settings.setDisableUnrecognized(false);
+    settings.setThrowOnLexerError(false);
+    settings.setThrowOnParserError(false);
+    parseFromTextWithSettings(
+        "ip route 1.2.3.0/24 1.1.1.1 onlink\n"
+            + "ip route 2.2.3.0/24 1.1.1.1 nexthop-vrf VRF\n"
+            + "ip route 3.2.3.0/24 1.1.1.1 tag 5\n"
+            + "ip route 4.2.3.0/24 1.1.1.1 swp1\n",
+        settings);
+    assertThat(
+        _frr.getStaticRoutes(),
+        equalTo(
+            ImmutableSet.of(
+                new StaticRoute(Prefix.parse("4.2.3.0/24"), Ip.parse("1.1.1.1"), "swp1", null))));
+  }
+
+  @Test
   void testBgpNeighborUpdateSource_Address() {
     parseLines("router bgp 65001", "neighbor 1.1.1.1 update-source 2.2.2.2");
 

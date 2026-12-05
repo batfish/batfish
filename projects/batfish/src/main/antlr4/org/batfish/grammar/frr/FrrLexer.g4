@@ -7,6 +7,7 @@ options {
 tokens {
   QUOTED_TEXT,
   REMARK_TEXT,
+  STATIC_ROUTE_OPTION,
   WORD,
   REGEX
 }
@@ -1010,7 +1011,7 @@ M_Static_Route_IP_Prefix
 
 M_Static_Route_IP_Address
 :
-  F_IpAddress -> type(IP_ADDRESS) , popMode
+  F_IpAddress -> type(IP_ADDRESS) , mode(M_Static_Route_Gateway)
 ;
 
 M_Static_Route_Word
@@ -1023,6 +1024,57 @@ M_Static_Route_WS
   F_Whitespace+ -> channel ( HIDDEN )
 ;
 
+
+mode M_Static_Route_Gateway;
+// After the gateway of 'ip route PREFIX GATEWAY [IFNAME] [DISTANCE] [vrf NAME]'
+
+M_Static_Route_Gateway_NEWLINE
+:
+  F_Newline -> type(NEWLINE) , popMode
+;
+
+M_Static_Route_Gateway_VRF
+:
+  'vrf' -> type(VRF) , mode(M_Word)
+;
+
+M_Static_Route_Gateway_TAG
+:
+  'tag' -> type(TAG) , popMode
+;
+
+// Options that are not modeled yet; they must not be read as an interface name.
+M_Static_Route_Gateway_Option
+:
+  (
+    'bfd'
+    | 'color'
+    | 'label'
+    | 'nexthop-vrf'
+    | 'onlink'
+    | 'table'
+  ) -> type(STATIC_ROUTE_OPTION) , mode(M_Words)
+;
+
+M_Static_Route_Gateway_UINT8
+:
+  F_Uint8 -> type(UINT8) , popMode
+;
+
+M_Static_Route_Gateway_Number
+:
+  F_Digit+ -> type(UINT32) , popMode
+;
+
+M_Static_Route_Gateway_WORD
+:
+  F_Word -> type(WORD) , popMode
+;
+
+M_Static_Route_Gateway_WS
+:
+  F_Whitespace+ -> channel(HIDDEN)
+;
 
 mode M_Import;
 
