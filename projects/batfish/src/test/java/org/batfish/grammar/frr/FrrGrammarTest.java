@@ -666,6 +666,58 @@ class FrrGrammarTest {
   }
 
   @Test
+  void testBgpAddressFamilyNeighborNextHopSelf_behavior() throws IOException {
+    /*
+     r3 (AS 100) learns 10.1.1.0/24 from eBGP peer r1 and 10.6.6.0/24 from iBGP peer r6, and
+     reflects both to three iBGP clients: r5nhs (next-hop-self), r5force (next-hop-self force) and
+     r5none (neither). The expected next hops are from FRR 10.7.1 running these configs: without
+     force, next-hop-self rewrites the eBGP-learned route but not the iBGP-learned one.
+    */
+    String snapshotName = "bgp-ibgp-next-hop-self";
+    List<String> receivers = ImmutableList.of("r5nhs", "r5force", "r5none");
+    List<String> configurationNames =
+        ImmutableList.<String>builder().add("r1", "r3", "r6").addAll(receivers).build();
+    Batfish batfish =
+        BatfishTestUtils.getBatfishFromTestrigText(
+            TestrigText.builder()
+                .setConfigurationFiles(SNAPSHOTS_PREFIX + snapshotName, configurationNames)
+                .build(),
+            _folder);
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+    batfish.computeDataPlane(snapshot);
+    DataPlane dp = batfish.loadDataPlane(snapshot);
+
+    Set<Prefix> prefixes =
+        ImmutableSet.of(Prefix.parse("10.1.1.0/24"), Prefix.parse("10.6.6.0/24"));
+    Map<String, Map<String, String>> actual =
+        receivers.stream()
+            .collect(
+                ImmutableMap.toImmutableMap(
+                    node -> node,
+                    node ->
+                        dp.getRibs().get(node, DEFAULT_VRF_NAME).getRoutes().stream()
+                            .filter(Bgpv4Route.class::isInstance)
+                            .map(Bgpv4Route.class::cast)
+                            .filter(r -> prefixes.contains(r.getNetwork()))
+                            .collect(
+                                ImmutableSortedMap.toImmutableSortedMap(
+                                    String::compareTo,
+                                    r -> r.getNetwork().toString(),
+                                    r -> r.getNextHopIp().toString()))));
+    assertThat(
+        actual,
+        equalTo(
+            ImmutableMap.of(
+                "r5nhs",
+                ImmutableSortedMap.of("10.1.1.0/24", "10.0.51.103", "10.6.6.0/24", "10.0.36.106"),
+                "r5force",
+                ImmutableSortedMap.of("10.1.1.0/24", "10.0.52.103", "10.6.6.0/24", "10.0.52.103"),
+                "r5none",
+                ImmutableSortedMap.of(
+                    "10.1.1.0/24", "10.0.13.101", "10.6.6.0/24", "10.0.36.106"))));
+  }
+
+  @Test
   void testBgpAlwaysCompareMed() {
     parse("router bgp 1\n bgp always-compare-med\n");
     assertThat(_frr.getBgpProcess().getDefaultVrf().getAlwaysCompareMed(), equalTo(true));
