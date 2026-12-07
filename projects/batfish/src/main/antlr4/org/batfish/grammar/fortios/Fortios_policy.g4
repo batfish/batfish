@@ -26,7 +26,10 @@ cfp_set_singletons
 :
     cfp_set_action
     | cfp_set_comments
+    | cfp_set_dstaddr_negate
     | cfp_set_name
+    | cfp_set_service_negate
+    | cfp_set_srcaddr_negate
     | cfp_set_status
     | cfp_set_uuid
 ;
@@ -35,7 +38,13 @@ cfp_set_action: ACTION action = policy_action newline;
 
 cfp_set_comments: COMMENTS comments = str newline;
 
+cfp_set_dstaddr_negate: DSTADDR_NEGATE value = enable_or_disable newline;
+
 cfp_set_name: NAME name = policy_name newline;
+
+cfp_set_service_negate: SERVICE_NEGATE value = enable_or_disable newline;
+
+cfp_set_srcaddr_negate: SRCADDR_NEGATE value = enable_or_disable newline;
 
 cfp_set_status: STATUS status = policy_status newline;
 
