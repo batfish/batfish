@@ -38,7 +38,7 @@ o_common
    | o_import
    | o_no_active_backbone
    | o_no_rfc_1583_null
-   | o_overload_null
+   | o_overload
    | o_prefix_export_limit
    | o_preference
    | o_reference_bandwidth
@@ -94,9 +94,19 @@ o_no_rfc_1583_null
 :
    NO_RFC_1583 null_filler
 ;
-o_overload_null
+// https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/overload-edit-protocols-ospf.html
+o_overload
 :
-   OVERLOAD null_filler
+   OVERLOAD
+   (
+      apply
+      | oo_timeout
+   )
+;
+
+oo_timeout
+:
+   TIMEOUT seconds = uint16
 ;
 o_spf_options_null
 :

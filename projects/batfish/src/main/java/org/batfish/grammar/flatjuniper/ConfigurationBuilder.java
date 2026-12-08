@@ -713,6 +713,7 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_domain_vpn_tagContext
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_enableContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_exportContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_external_preferenceContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_overloadContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_preferenceContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_prefix_export_limitContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_reference_bandwidthContext;
@@ -1725,6 +1726,8 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   private static final IntegerSpace MPLS_LSP_HOP_LIMIT_RANGE =
       IntegerSpace.of(new SubRange(2, 255));
   private static final IntegerSpace DAMPING_HALF_LIFE_RANGE = IntegerSpace.of(new SubRange(1, 45));
+  private static final IntegerSpace OSPF_OVERLOAD_TIMEOUT_RANGE =
+      IntegerSpace.of(new SubRange(60, 1800));
   private static final IntegerSpace DAMPING_MAX_SUPPRESS_RANGE =
       IntegerSpace.of(new SubRange(1, 720));
   private static final IntegerSpace DAMPING_REUSE_OR_SUPPRESS_RANGE =
@@ -7930,6 +7933,24 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitO_topology(O_topologyContext ctx) {
     _currentOspfTopology = null;
+  }
+
+  @Override
+  public void exitO_overload(O_overloadContext ctx) {
+    if (isOspf3(ctx)) {
+      todo(ctx);
+      return;
+    }
+    if (ctx.oo_timeout() != null) {
+      Optional<Integer> timeout =
+          toIntegerInSpace(
+              ctx, ctx.oo_timeout().seconds, OSPF_OVERLOAD_TIMEOUT_RANGE, "OSPF overload timeout");
+      if (!timeout.isPresent()) {
+        return;
+      }
+      _currentRoutingInstance.setOspfOverloadTimeout(timeout.get());
+    }
+    _currentRoutingInstance.setOspfOverload(true);
   }
 
   @Override
