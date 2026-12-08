@@ -1,0 +1,16 @@
+set system host-name junos-ospf-overload
+set groups G protocols ospf overload
+set interfaces ge-0/0/0 unit 0 family inet address 192.0.2.1/24
+set interfaces ge-0/0/1 unit 0 family inet address 192.0.3.1/24
+set interfaces ge-0/0/2 unit 0 family inet address 192.0.4.1/24
+set protocols ospf overload
+set protocols ospf overload apply-groups G
+set protocols ospf area 0.0.0.0 interface ge-0/0/0.0
+set routing-instances TIMEOUT instance-type virtual-router
+set routing-instances TIMEOUT interface ge-0/0/1.0
+set routing-instances TIMEOUT protocols ospf overload timeout 60
+set routing-instances TIMEOUT protocols ospf area 0.0.0.0 interface ge-0/0/1.0
+set routing-instances STUB instance-type virtual-router
+set routing-instances STUB interface ge-0/0/2.0
+set routing-instances STUB protocols ospf overload stub-network
+set routing-instances STUB protocols ospf area 0.0.0.0 interface ge-0/0/2.0

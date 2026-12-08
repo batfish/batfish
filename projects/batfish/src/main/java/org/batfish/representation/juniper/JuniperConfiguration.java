@@ -1473,7 +1473,10 @@ public final class JuniperConfiguration extends VendorConfiguration {
             .setRouterId(ospfRouterId)
             .setSummaryDiscardMetric(OSPF_INTERNAL_SUMMARY_DISCARD_METRIC)
             .build();
-    if (routingInstance.getOspfOverloadedTopologies().contains("default")) {
+    // As for IS-IS, overload with a timeout ends after the timeout, so ignore it.
+    if (routingInstance.getOspfOverloadedTopologies().contains("default")
+        || (routingInstance.getOspfOverload()
+            && routingInstance.getOspfOverloadTimeout() == null)) {
       newProc.setMaxMetricTransitLinks(OSPF_MAX_METRIC);
     }
     String vrfName = routingInstance.getName();

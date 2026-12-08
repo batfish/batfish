@@ -12,6 +12,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
@@ -29,6 +30,7 @@ final class JunosOspfTopologyTest {
 
   private static final String HOSTNAME = "junos-ospf-topology";
   private static final String INVALID_HOSTNAME = "junos-ospf-invalid-topology";
+  private static final String OVERLOAD_HOSTNAME = "junos-ospf-overload";
 
   @TempDir public File _folder;
 
@@ -67,6 +69,34 @@ final class JunosOspfTopologyTest {
         batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
     assertThat(
         ccae.getWarnings().getOrDefault(HOSTNAME, new Warnings()).getRedFlagWarnings(), empty());
+  }
+
+  /** Process-level {@code overload} maxes transit links, unless it has a timeout. */
+  @Test
+  void testOverload() throws IOException {
+    Batfish batfish = getBatfish(_folder, OVERLOAD_HOSTNAME);
+    JuniperConfiguration jc = getVendorConfiguration(batfish, OVERLOAD_HOSTNAME);
+    RoutingInstance master = jc.getMasterLogicalSystem().getDefaultRoutingInstance();
+    RoutingInstance timeout = jc.getMasterLogicalSystem().getRoutingInstances().get("TIMEOUT");
+    RoutingInstance stub = jc.getMasterLogicalSystem().getRoutingInstances().get("STUB");
+    assertTrue(master.getOspfOverload());
+    assertThat(master.getOspfOverloadTimeout(), nullValue());
+    assertTrue(timeout.getOspfOverload());
+    assertThat(timeout.getOspfOverloadTimeout(), equalTo(60));
+    assertTrue(stub.getOspfOverload());
+    assertThat(
+        getParseWarnings(batfish, OVERLOAD_HOSTNAME), contains(isTodo("overload stub-network")));
+
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(OVERLOAD_HOSTNAME);
+    assertThat(
+        c.getDefaultVrf().getOspfProcesses().get("default").getMaxMetricTransitLinks(),
+        equalTo(0xFFFFL));
+    assertThat(
+        c.getVrfs().get("TIMEOUT").getOspfProcesses().get("TIMEOUT").getMaxMetricTransitLinks(),
+        nullValue());
+    assertThat(
+        c.getVrfs().get("STUB").getOspfProcesses().get("STUB").getMaxMetricTransitLinks(),
+        equalTo(0xFFFFL));
   }
 
   @Test

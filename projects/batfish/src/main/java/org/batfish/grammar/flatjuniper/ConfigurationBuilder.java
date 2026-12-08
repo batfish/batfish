@@ -713,6 +713,7 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_domain_vpn_tagContext
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_enableContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_exportContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_external_preferenceContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_overloadContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_preferenceContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_prefix_export_limitContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_reference_bandwidthContext;
@@ -737,6 +738,8 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Oand_metric_typeContext
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Oand_type_7Context;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Oas_default_metricContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Oas_no_summariesContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Oo_timeoutContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Oo_unimplementedContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ospf_interface_typeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ot_ignore_lsp_metricsContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ot_overloadContext;
@@ -7930,6 +7933,21 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitO_topology(O_topologyContext ctx) {
     _currentOspfTopology = null;
+  }
+
+  @Override
+  public void exitO_overload(O_overloadContext ctx) {
+    _currentRoutingInstance.setOspfOverload(true);
+  }
+
+  @Override
+  public void exitOo_timeout(Oo_timeoutContext ctx) {
+    _currentRoutingInstance.setOspfOverloadTimeout(toInt(ctx.dec()));
+  }
+
+  @Override
+  public void exitOo_unimplemented(Oo_unimplementedContext ctx) {
+    todo(ctx.getParent());
   }
 
   @Override
