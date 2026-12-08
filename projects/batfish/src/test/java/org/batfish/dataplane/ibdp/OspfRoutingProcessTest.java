@@ -428,6 +428,84 @@ class OspfRoutingProcessTest {
         equalTo(overrideMetric));
   }
 
+  /**
+   * Max-metric applies only to links to other routers (RFC 6987). A loopback, and a broadcast
+   * interface with no adjacency, are stub links.
+   */
+  @Test
+  void testGetIncrementalCost_stubLinks() {
+    Vrf vrf = _c.getVrfs().get(VRF_NAME);
+    OspfInterfaceSettings.Builder ospf =
+        OspfInterfaceSettings.defaultSettingsBuilder()
+            .setProcess("1")
+            .setNetworkType(OspfNetworkType.BROADCAST);
+    Interface.builder()
+        .setName("lo")
+        .setOwner(_c)
+        .setVrf(vrf)
+        .setType(InterfaceType.LOOPBACK)
+        .setOspfSettings(ospf.setCost(5).build())
+        .build();
+    Interface.builder()
+        .setName("bcast")
+        .setOwner(_c)
+        .setVrf(vrf)
+        .setType(InterfaceType.PHYSICAL)
+        .setAddress(ConcreteInterfaceAddress.parse("10.13.0.1/24"))
+        .setOspfSettings(ospf.setCost(7).build())
+        .build();
+    OspfNeighborConfigId bcastId =
+        new OspfNeighborConfigId(
+            HOSTNAME, VRF_NAME, "1", "bcast", ConcreteInterfaceAddress.parse("10.13.0.1/24"));
+    OspfNeighborConfigId peerId =
+        new OspfNeighborConfigId(
+            "r2", VRF_NAME, "1", "eth0", ConcreteInterfaceAddress.parse("10.13.0.2/24"));
+    Builder processBuilder =
+        OspfProcess.builder()
+            .setProcessId("1")
+            .setRouterId(Ip.ZERO)
+            .setReferenceBandwidth(10e9)
+            .setAreas(ImmutableSortedMap.of(0L, AREA0_CONFIG))
+            .setMaxMetricTransitLinks(8888L)
+            .setNeighborConfigs(
+                ImmutableMap.of(
+                    bcastId,
+                    OspfNeighborConfig.builder()
+                        .setHostname(HOSTNAME)
+                        .setVrfName(VRF_NAME)
+                        .setInterfaceName("bcast")
+                        .setIp(Ip.parse("10.13.0.1"))
+                        .setArea(0L)
+                        .build()));
+    OspfProcess process = processBuilder.build();
+
+    // Without an adjacency, both are stub links and keep their cost.
+    OspfRoutingProcess noAdjacency =
+        new OspfRoutingProcess(process, VRF_NAME, _c, _emptyOspfTopology);
+    assertThat(noAdjacency.getIncrementalCost("lo", true), equalTo(5L));
+    assertThat(noAdjacency.getIncrementalCost("bcast", true), equalTo(7L));
+
+    // With an adjacency, the broadcast interface is a transit link.
+    MutableValueGraph<OspfNeighborConfigId, OspfSessionProperties> graph =
+        ValueGraphBuilder.directed().build();
+    OspfSessionProperties session =
+        new OspfSessionProperties(0L, new IpLink(Ip.parse("10.13.0.1"), Ip.parse("10.13.0.2")));
+    graph.putEdgeValue(bcastId, peerId, session);
+    graph.putEdgeValue(peerId, bcastId, session);
+    OspfRoutingProcess withAdjacency =
+        new OspfRoutingProcess(process, VRF_NAME, _c, new OspfTopology(graph));
+    assertThat(withAdjacency.getIncrementalCost("lo", true), equalTo(5L));
+    assertThat(withAdjacency.getIncrementalCost("bcast", true), equalTo(8888L));
+    assertThat(withAdjacency.getIncrementalCost("bcast", false), equalTo(8888L));
+
+    // A stub-network override applies to the loopback.
+    OspfProcess includeStub = processBuilder.setMaxMetricStubNetworks(7777L).build();
+    assertThat(
+        new OspfRoutingProcess(includeStub, VRF_NAME, _c, _emptyOspfTopology)
+            .getIncrementalCost("lo", true),
+        equalTo(7777L));
+  }
+
   @Test
   void testComputeDefaultInterAreaRouteToInject() {
     OspfArea.Builder areaBuilder = OspfArea.builder().setNumber(1L);

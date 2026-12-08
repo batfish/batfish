@@ -524,30 +524,43 @@ final class OspfRoutingProcess implements RoutingProcess<OspfTopology, OspfRoute
    * @param interfaceName name of the interface
    */
   @VisibleForTesting
-  long getIncrementalCost(String interfaceName, boolean considerP2PasStub) {
+  long getIncrementalCost(String interfaceName, boolean originating) {
     Interface iface = _c.getAllInterfaces().get(interfaceName);
     assert iface != null;
-    return getIncrementalCost(iface, considerP2PasStub);
+    return getIncrementalCost(iface, originating);
   }
 
   /**
    * Return the interface cost for a given interface (used as increment to route metric).
    *
+   * <p>{@link OspfProcess#getMaxMetricTransitLinks()} applies to links to other routers and {@link
+   * OspfProcess#getMaxMetricStubNetworks()} to stub links (RFC 6987). <strong>Do not confuse this
+   * with stub areas</strong>. A passive interface or a loopback is always a stub link. The route a
+   * router originates for one of its own interfaces is also a stub link when the interface is
+   * point-to-point or has no adjacency (RFC 2328 section 12.4.1).
+   *
    * @param iface the {@link Interface} for which to compute the incremental cost
-   * @param considerP2PasStub whether or not to consider point-to-point links as stub networks.
-   *     <strong>Do not confuse this with stub areas</strong>. Stub here means a non-transit link.
-   *     If point-to-point links needs to be considered as stub links (which can happen during
-   *     initialization), this can affect cost computation if {@link
-   *     OspfProcess#getMaxMetricStubNetworks()} is set.
+   * @param originating whether the cost is for the route this router originates for {@code iface},
+   *     rather than for a route learned over an adjacency on {@code iface}
    */
-  private long getIncrementalCost(Interface iface, boolean considerP2PasStub) {
+  private long getIncrementalCost(Interface iface, boolean originating) {
     long cost = iface.getOspfCost();
     if (iface.getOspfPassive()
-        || (considerP2PasStub && (iface.getOspfNetworkType() == OspfNetworkType.POINT_TO_POINT))) {
+        || iface.isLoopback()
+        || (originating
+            && (iface.getOspfNetworkType() == OspfNetworkType.POINT_TO_POINT
+                || !hasAdjacency(iface)))) {
       return firstNonNull(_process.getMaxMetricStubNetworks(), cost);
     } else {
       return firstNonNull(_process.getMaxMetricTransitLinks(), cost);
     }
+  }
+
+  /** Whether this process has an OSPF adjacency on {@code iface}. */
+  private boolean hasAdjacency(Interface iface) {
+    return _process.getOspfNeighborConfigs().keySet().stream()
+        .filter(id -> id.getInterfaceName().equals(iface.getName()))
+        .anyMatch(id -> !_topology.incomingEdges(id).isEmpty());
   }
 
   /**

@@ -9,6 +9,9 @@ iface swp1
 auto swp2
 iface swp2
 
+auto swp3
+iface swp3
+
 # ports.conf --
 frr version
 frr defaults datacenter
@@ -26,6 +29,11 @@ interface swp2
  ip address 10.11.0.0/31
  ip ospf area 1
  ip ospf network point-to-point
+!
+interface swp3
+ ip address 10.13.0.1/24
+ ip ospf area 1
+ ip ospf cost 7
 !
 router ospf
  ospf router-id 10.255.0.1
