@@ -74,6 +74,8 @@ public class RoutingInstance implements Serializable {
   private @Nullable Long _ospfDomainVpnTag;
   private List<String> _ospfExportPolicies;
   private boolean _ospfIgnoreLspMetrics;
+  private boolean _ospfOverload;
+  private @Nullable Integer _ospfOverloadTimeout;
   private final @Nonnull Set<String> _ospfOverloadedTopologies;
   private @Nullable Boolean _ospfDisable;
   private @Nullable Long _ospfExternalPreference;
@@ -334,6 +336,24 @@ public class RoutingInstance implements Serializable {
 
   public boolean getOspfIgnoreLspMetrics() {
     return _ospfIgnoreLspMetrics;
+  }
+
+  /** Whether process-level OSPF {@code overload} is configured. */
+  public boolean getOspfOverload() {
+    return _ospfOverload;
+  }
+
+  public void setOspfOverload(boolean ospfOverload) {
+    _ospfOverload = ospfOverload;
+  }
+
+  /** The OSPF {@code overload timeout}, in seconds, if configured. */
+  public @Nullable Integer getOspfOverloadTimeout() {
+    return _ospfOverloadTimeout;
+  }
+
+  public void setOspfOverloadTimeout(@Nullable Integer ospfOverloadTimeout) {
+    _ospfOverloadTimeout = ospfOverloadTimeout;
   }
 
   public @Nonnull Set<String> getOspfOverloadedTopologies() {
