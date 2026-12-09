@@ -2997,6 +2997,50 @@ final class FortiosGrammarTest {
         equalTo(new PermitAndDenyBdds(src1.or(src2).not().and(dst2).and(svc11), _zero)));
   }
 
+  /**
+   * A field with no converted entries matches nothing, so the policy is flagged; when that field is
+   * negated it matches everything instead, and is not flagged.
+   */
+  @Test
+  void testFirewallPolicyNegateUnconvertedAddresses() {
+    FortiosConfiguration vc = parseVendorConfig("firewall_policy_negate");
+    vc.setWarnings(new Warnings(true, true, true));
+    // No address converted: every srcaddr and dstaddr field is empty
+    Map<String, AclLine> converted = vc.getConvertedPolicies(ImmutableSet.of());
+
+    String src = "source addresses";
+    String dst = "destination addresses";
+    assertThat(
+        vc.getWarnings(),
+        hasRedFlags(
+            containsInAnyOrder(
+                unconvertedFieldWarning("1", src),
+                unconvertedFieldWarning("2", dst), // srcaddr negated
+                unconvertedFieldWarning("3", src), // dstaddr negated
+                unconvertedFieldWarning("4", src),
+                // 5 negates both address fields, so it is not flagged
+                unconvertedFieldWarning("6", src),
+                unconvertedFieldWarning("7", dst),
+                unconvertedFieldWarning("8", dst),
+                unconvertedFieldWarning("9", dst))));
+
+    // Policy 5 denies everything except custom_tcp_11
+    IpAccessListToBdd aclToBdd =
+        new IpAccessListToBddImpl(
+            _pkt, BDDSourceManager.empty(_pkt), ImmutableMap.of(), ImmutableMap.of());
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("5")),
+        equalTo(new PermitAndDenyBdds(_zero, tcpServiceBdd(11).not())));
+  }
+
+  private static @Nonnull Matcher<Warning> unconvertedFieldWarning(String policy, String field) {
+    return WarningMatchers.hasText(
+        String.format(
+            "Policy %s will not match any packets because none of its %s were successfully"
+                + " converted",
+            policy, field));
+  }
+
   /** BDD for a FortiOS custom service matching TCP to {@code dstPort} from the default ports. */
   private @Nonnull BDD tcpServiceBdd(int dstPort) {
     return _bddTestbed.toBDD(
