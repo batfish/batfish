@@ -594,6 +594,33 @@ final class CiscoGrammarTest {
     parseConfig("ios-xe-crypto-parsing");
   }
 
+  /**
+   * Per-line AAA accounting must not swallow the sub-commands that follow it.
+   *
+   * <p>Real IOS renders {@code accounting commands <level> <method-list>} and {@code accounting
+   * connection <method-list>}; neither was accepted, so the parser error-recovered by skipping to
+   * the next top-level statement and silently dropped every later sub-command in the block. {@code
+   * transport input} is usually last, so the lines came out with no transport at all -- reported as
+   * though the device had never named one, rather than carrying the restriction it actually has.
+   * Ordering is load-bearing in this fixture: a transport named BEFORE the accounting sub-command
+   * survived even when the rule was broken.
+   */
+  @Test
+  void testLineAccountingDoesNotDropLaterSubcommands() throws IOException {
+    SortedMap<String, Line> lines =
+        parseConfig("ios-line-accounting").getVendorFamily().getCisco().getLines();
+
+    assertThat(lines.get("vty0").getTransportInput(), contains("ssh"));
+    assertThat(lines.get("vty4").getTransportInput(), contains("ssh"));
+    assertThat(lines.get("vty5").getTransportInput(), contains("ssh"));
+    assertThat(lines.get("vty15").getTransportInput(), contains("ssh"));
+    assertThat(lines.get("con0").getTransportInput(), contains("none"));
+    assertThat(lines.get("aux0").getTransportInput(), contains("ssh"));
+    // An async line, where dropping the transport loses a real telnet listener instead of
+    // inventing one.
+    assertThat(lines.get("<UNNAMED>0/0/0").getTransportInput(), contains("telnet"));
+  }
+
   @Test
   void testLineAuthenticationMethods() throws IOException {
     // test IOS

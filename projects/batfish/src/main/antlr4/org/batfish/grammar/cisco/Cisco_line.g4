@@ -27,30 +27,7 @@ l_access_class
    ) VRF_ALSO? NEWLINE
 ;
 
-l_accounting
-:
-   (
-      (
-         NO ACCOUNTING
-         (
-            COMMANDS
-            | EXEC
-         )
-      )
-      |
-      (
-         ACCOUNTING
-         (
-            COMMANDS
-            | EXEC
-         )
-         (
-            DEFAULT
-            | variable
-         )
-      )
-   ) NEWLINE
-;
+l_accounting_null: NO? ACCOUNTING null_rest_of_line;
 
 l_exec_timeout
 :
@@ -168,7 +145,7 @@ s_line
    (
       l_absolute_timeout_null
       | l_access_class
-      | l_accounting
+      | l_accounting_null
       | l_activation_character_null
       | l_authorization_null
       | l_autohangup_null
