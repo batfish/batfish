@@ -1,0 +1,35 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+version 17.3
+!
+hostname ios-line-accounting
+!
+aaa new-model
+!
+aaa accounting commands 1 acct-cmd1 start-stop group tacacs+
+aaa accounting exec acct-exec stop-only group tacacs+
+!
+! Per-line AAA accounting, in the form real IOS renders it: 'commands' takes a
+! privilege level AND a method-list name, 'exec' and 'connection' take only a
+! name. Every sub-command after one of these must still be applied to the line.
+line con 0
+ accounting commands 15 acct-cmd15
+ transport input none
+line aux 0
+ accounting connection acct-conn
+ transport input ssh
+line 0/0/0 0/0/3
+ no exec
+ accounting commands 1 acct-cmd1
+ transport input telnet
+line vty 0 4
+ access-class foo_acl in
+ accounting commands 1 acct-cmd1
+ accounting commands 15 acct-cmd15
+ accounting exec acct-exec
+ transport input ssh
+line vty 5 15
+ accounting commands 1 acct-cmd1
+ transport input ssh
+!
+end
