@@ -2,6 +2,7 @@ package org.batfish.minesweeper.bdd;
 
 import java.util.Objects;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import net.sf.javabdd.BDD;
 
@@ -56,6 +57,15 @@ public class TransferResult {
   private final boolean _returnAssignedValue;
 
   /**
+   * The default action and default policy along this path. As in {@link
+   * org.batfish.datamodel.routing_policy.Environment}, they are path state rather than call state:
+   * changes made in a called policy persist after the call.
+   */
+  private final boolean _defaultAccept;
+
+  private final @Nullable String _defaultPolicy;
+
+  /**
    * Construct a TransferResult from a BDDRoute. By default we use TRUE as the initial path
    * condition and FALSE as the initial value for having hit a return/exit/fallthrough statement.
    */
@@ -86,12 +96,34 @@ public class TransferResult {
       boolean exitAssignedValue,
       boolean fallThroughValue,
       boolean returnAssignedValue) {
+    this(
+        retVal,
+        intermediateBgpAttributes,
+        suppressedValue,
+        exitAssignedValue,
+        fallThroughValue,
+        returnAssignedValue,
+        false,
+        null);
+  }
+
+  private TransferResult(
+      TransferReturn retVal,
+      BDDRoute intermediateBgpAttributes,
+      boolean suppressedValue,
+      boolean exitAssignedValue,
+      boolean fallThroughValue,
+      boolean returnAssignedValue,
+      boolean defaultAccept,
+      @Nullable String defaultPolicy) {
     _suppressedValue = suppressedValue;
     _returnValue = retVal;
     _intermediateBgpAttributes = intermediateBgpAttributes;
     _exitAssignedValue = exitAssignedValue;
     _fallthroughValue = fallThroughValue;
     _returnAssignedValue = returnAssignedValue;
+    _defaultAccept = defaultAccept;
+    _defaultPolicy = defaultPolicy;
   }
 
   public @Nonnull TransferReturn getReturnValue() {
@@ -118,6 +150,14 @@ public class TransferResult {
     return _returnAssignedValue;
   }
 
+  public boolean getDefaultAccept() {
+    return _defaultAccept;
+  }
+
+  public @Nullable String getDefaultPolicy() {
+    return _defaultPolicy;
+  }
+
   public @Nonnull TransferResult setReturnValue(TransferReturn newReturn) {
     return new TransferResult(
         newReturn,
@@ -125,7 +165,9 @@ public class TransferResult {
         _suppressedValue,
         _exitAssignedValue,
         _fallthroughValue,
-        _returnAssignedValue);
+        _returnAssignedValue,
+        _defaultAccept,
+        _defaultPolicy);
   }
 
   public @Nonnull TransferResult setIntermediateAttributes(BDDRoute newIntermediateAttributes) {
@@ -135,7 +177,9 @@ public class TransferResult {
         _suppressedValue,
         _exitAssignedValue,
         _fallthroughValue,
-        _returnAssignedValue);
+        _returnAssignedValue,
+        _defaultAccept,
+        _defaultPolicy);
   }
 
   public @Nonnull TransferResult setReturnValueAccepted(boolean newAccepted) {
@@ -160,7 +204,9 @@ public class TransferResult {
         suppressedValue,
         _exitAssignedValue,
         _fallthroughValue,
-        _returnAssignedValue);
+        _returnAssignedValue,
+        _defaultAccept,
+        _defaultPolicy);
   }
 
   public @Nonnull TransferResult setExitAssignedValue(boolean exitAssignedValue) {
@@ -170,7 +216,9 @@ public class TransferResult {
         _suppressedValue,
         exitAssignedValue,
         _fallthroughValue,
-        _returnAssignedValue);
+        _returnAssignedValue,
+        _defaultAccept,
+        _defaultPolicy);
   }
 
   public @Nonnull TransferResult setFallthroughValue(boolean fallthroughValue) {
@@ -180,7 +228,9 @@ public class TransferResult {
         _suppressedValue,
         _exitAssignedValue,
         fallthroughValue,
-        _returnAssignedValue);
+        _returnAssignedValue,
+        _defaultAccept,
+        _defaultPolicy);
   }
 
   public @Nonnull TransferResult setReturnAssignedValue(boolean returnAssignedValue) {
@@ -190,7 +240,38 @@ public class TransferResult {
         _suppressedValue,
         _exitAssignedValue,
         _fallthroughValue,
-        returnAssignedValue);
+        returnAssignedValue,
+        _defaultAccept,
+        _defaultPolicy);
+  }
+
+  public @Nonnull TransferResult setDefaultAccept(boolean defaultAccept) {
+    return new TransferResult(
+        _returnValue,
+        _intermediateBgpAttributes,
+        _suppressedValue,
+        _exitAssignedValue,
+        _fallthroughValue,
+        _returnAssignedValue,
+        defaultAccept,
+        _defaultPolicy);
+  }
+
+  public @Nonnull TransferResult setDefaultPolicy(@Nullable String defaultPolicy) {
+    return new TransferResult(
+        _returnValue,
+        _intermediateBgpAttributes,
+        _suppressedValue,
+        _exitAssignedValue,
+        _fallthroughValue,
+        _returnAssignedValue,
+        _defaultAccept,
+        defaultPolicy);
+  }
+
+  /** Returns this result with the default action and default policy of {@code other}. */
+  public @Nonnull TransferResult setDefaultsFrom(TransferResult other) {
+    return setDefaultAccept(other._defaultAccept).setDefaultPolicy(other._defaultPolicy);
   }
 
   @Override
@@ -205,6 +286,8 @@ public class TransferResult {
         && _fallthroughValue == that._fallthroughValue
         && _exitAssignedValue == that._exitAssignedValue
         && _returnAssignedValue == that._returnAssignedValue
+        && _defaultAccept == that._defaultAccept
+        && Objects.equals(_defaultPolicy, that._defaultPolicy)
         && Objects.equals(_returnValue, that._returnValue)
         && Objects.equals(_intermediateBgpAttributes, that._intermediateBgpAttributes);
   }
@@ -217,6 +300,8 @@ public class TransferResult {
         _suppressedValue,
         _fallthroughValue,
         _exitAssignedValue,
-        _returnAssignedValue);
+        _returnAssignedValue,
+        _defaultAccept,
+        _defaultPolicy);
   }
 }

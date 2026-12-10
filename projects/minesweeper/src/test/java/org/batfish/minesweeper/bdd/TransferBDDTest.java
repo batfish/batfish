@@ -4092,6 +4092,86 @@ class TransferBDDTest {
             ImmutableList.of(new StaticStatement(Statements.SetDefaultActionAccept))));
   }
 
+  private static final String ACCEPT_ALL = "acceptAll";
+  private static final String REJECT_ALL = "rejectAll";
+
+  /**
+   * Defines Junos-style policies {@link #ACCEPT_ALL} and {@link #REJECT_ALL}, a policy {@code
+   * subName} with the given statements followed by a Junos end of policy, and {@code policy}.
+   */
+  private void defineDefaultActionPolicies(
+      String subName, List<Statement> subStatements, RoutingPolicy policy) {
+    _baseConfig.setRoutingPolicies(
+        ImmutableMap.of(
+            ACCEPT_ALL,
+            junosPolicy(ACCEPT_ALL, junosTerminal(true)),
+            REJECT_ALL,
+            junosPolicy(REJECT_ALL, junosTerminal(false)),
+            subName,
+            _nf.routingPolicyBuilder()
+                .setName(subName)
+                .setOwner(_baseConfig)
+                .setStatements(
+                    ImmutableList.<Statement>builder()
+                        .addAll(subStatements)
+                        .add(junosEndOfPolicy())
+                        .build())
+                .build(),
+            POLICY_NAME,
+            policy));
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+  }
+
+  @Test
+  void testFromPolicyUsesDefaultPolicySetBySubroutine() {
+    // Junos `from policy SUB` where SUB's only action is `default-action reject`: SUB falls
+    // through, and the default policy it set decides its value.
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new SetDefaultPolicy(ACCEPT_ALL))
+            .addStatement(
+                new If(
+                    new FirstMatchChain(ImmutableList.of(new CallExpr("sub"))),
+                    ImmutableList.of(new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(new StaticStatement(Statements.ExitReject))))
+            .build();
+    defineDefaultActionPolicies("sub", ImmutableList.of(new SetDefaultPolicy(REJECT_ALL)), policy);
+    assertSingleResult(policy, false);
+  }
+
+  @Test
+  void testDefaultPolicySetInGuardPersists() {
+    // A default policy set by a policy called in an If guard persists after the If.
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new SetDefaultPolicy(ACCEPT_ALL))
+            .addStatement(new If(new CallExpr("sub"), ImmutableList.of()))
+            .addStatement(
+                new If(
+                    new FirstMatchChain(ImmutableList.of()),
+                    ImmutableList.of(new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(new StaticStatement(Statements.ExitReject))))
+            .build();
+    defineDefaultActionPolicies("sub", ImmutableList.of(new SetDefaultPolicy(REJECT_ALL)), policy);
+    assertSingleResult(policy, false);
+  }
+
+  @Test
+  void testDefaultActionSetInGuardPersists() {
+    // A default action set by a policy called in an If guard persists after the If.
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new If(new CallExpr("sub"), ImmutableList.of()))
+            .addStatement(new StaticStatement(Statements.DefaultAction))
+            .build();
+    defineDefaultActionPolicies(
+        "sub", ImmutableList.of(new StaticStatement(Statements.SetDefaultActionAccept)), policy);
+    assertSingleResult(policy, true);
+  }
+
   @Test
   void testCallStatementKeepsCalleeDefaultAction() {
     // IOS-XR: the parent's only statement is `apply CHILD`, and CHILD only does `set med 5`.
