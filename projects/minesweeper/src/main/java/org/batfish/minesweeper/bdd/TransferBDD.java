@@ -587,8 +587,7 @@ public class TransferBDD {
 
       for (TransferBDDState callState : callStates) {
         finalResults.add(
-            callState
-                .getTransferResult()
+            endOfPolicy(callState)
                 // restore the callee state
                 .setReturnAssignedValue(oldReturnAssigned));
       }
@@ -1123,14 +1122,15 @@ public class TransferBDD {
                   new TransferBDDState(newParam, result.setReturnAssignedValue(false))),
               context,
               retainAllPaths);
-      // TODO: Currently dropping the returned TransferParam on the floor
       TransferParam finalCurP = curP;
-      // restore the original returnAssigned value
+      // restore the original returnAssigned value; as in concrete evaluation, the callee's changes
+      // to the default actions persist
       List<TransferBDDState> restoredResults =
           callResults.stream()
               .map(r ->
                   toTransferBDDState(
-                      finalCurP, r.getTransferResult().setReturnAssignedValue(oldReturnAssigned)))
+                      finalCurP.setDefaultActionsFrom(r.getTransferParam()),
+                      r.getTransferResult().setReturnAssignedValue(oldReturnAssigned)))
               .collect(ImmutableList.toImmutableList());
       return retainAllPaths ? restoredResults : combineStates(restoredResults);
 
@@ -1208,14 +1208,26 @@ public class TransferBDD {
     return extractResults(states);
   }
 
+  /**
+   * The result of a path at the end of a policy body. As in {@link RoutingPolicy#call}, a path that
+   * reaches the end without exiting or returning takes the default action.
+   */
+  private static TransferResult endOfPolicy(TransferBDDState state) {
+    TransferResult result = state.getTransferResult();
+    if (result.getExitAssignedValue() || result.getReturnAssignedValue()) {
+      return result;
+    }
+    return result.setReturnValueAccepted(state.getTransferParam().getDefaultAccept());
+  }
+
   private List<TransferResult> extractResults(List<TransferBDDState> states) {
     ImmutableList.Builder<TransferResult> results = ImmutableList.builder();
     for (TransferBDDState state : states) {
-      TransferResult result = state.getTransferResult();
-      if (result.getReturnValue().getInputConstraints().isZero()) {
+      if (state.getTransferResult().getReturnValue().getInputConstraints().isZero()) {
         // ignore infeasible paths
         continue;
       }
+      TransferResult result = endOfPolicy(state);
       TransferParam curP = state.getTransferParam();
       curP.debug("InitialCall finalizing");
       // Only accept routes that are not suppressed

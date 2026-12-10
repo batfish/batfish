@@ -4065,6 +4065,115 @@ class TransferBDDTest {
             new StaticStatement(accept ? Statements.ExitAccept : Statements.ExitReject)));
   }
 
+  /** The end of an IOS-XR policy body, as in {@code CiscoXrConfiguration#toRoutingPolicy}. */
+  private static Statement xrEndOfPolicy() {
+    return new If(
+        BooleanExprs.CALL_EXPR_CONTEXT,
+        ImmutableList.of(new StaticStatement(Statements.ReturnLocalDefaultAction)),
+        ImmutableList.of(
+            new If(
+                BooleanExprs.CALL_STATEMENT_CONTEXT,
+                ImmutableList.of(new StaticStatement(Statements.Return)),
+                ImmutableList.of(new StaticStatement(Statements.DefaultAction)))));
+  }
+
+  /**
+   * An IOS-XR `set` statement, as in {@code RoutePolicySetStatement#applyTo}: the attribute change,
+   * then a check of how the policy was called. When the policy is called as a condition (`if apply
+   * P`), `set` makes the local default action accept; otherwise, including under `apply P`, it
+   * makes the default action accept.
+   */
+  private static List<Statement> xrSet(Statement setStatement) {
+    return ImmutableList.of(
+        setStatement,
+        new If(
+            BooleanExprs.CALL_EXPR_CONTEXT,
+            ImmutableList.of(new StaticStatement(Statements.SetLocalDefaultActionAccept)),
+            ImmutableList.of(new StaticStatement(Statements.SetDefaultActionAccept))));
+  }
+
+  @Test
+  void testCallStatementKeepsCalleeDefaultAction() {
+    // IOS-XR: the parent's only statement is `apply CHILD`, and CHILD only does `set med 5`.
+    // `apply` is a CallStatement, so CHILD's `set` makes the default action accept, and the
+    // parent's end of policy then accepts the route.
+    setup(ConfigurationFormat.CISCO_IOS_XR);
+    String childName = "child";
+    RoutingPolicy child =
+        _nf.routingPolicyBuilder()
+            .setName(childName)
+            .setOwner(_baseConfig)
+            .setStatements(
+                ImmutableList.<Statement>builder()
+                    .addAll(xrSet(new SetMetric(new LiteralLong(5))))
+                    .add(xrEndOfPolicy())
+                    .build())
+            .build();
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new CallStatement(childName))
+            .addStatement(xrEndOfPolicy())
+            .build();
+    _baseConfig.setRoutingPolicies(ImmutableMap.of(childName, child, POLICY_NAME, policy));
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute expected = new BDDRoute(anyRoute(tbdd.getFactory()));
+    expected.setMed(MutableBDDInteger.makeFromValue(tbdd.getFactory(), 32, 5));
+    assertEquals(
+        ImmutableList.of(new TransferReturn(expected, tbdd.getFactory().one(), true)), paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
+  }
+
+  @Test
+  void testCallExprFallThroughTakesDefaultAction() {
+    // The policy Junos generates for a forwarding-table export policy: the export policy is
+    // called with the default action set to accept, so a route that no term decides is accepted.
+    setup(ConfigurationFormat.JUNIPER);
+    String exportName = "export";
+    RoutingPolicy export =
+        _nf.routingPolicyBuilder()
+            .setName(exportName)
+            .setOwner(_baseConfig)
+            .addStatement(junosEndOfPolicy())
+            .build();
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new StaticStatement(Statements.SetDefaultActionAccept))
+            .addStatement(
+                new If(
+                    new CallExpr(exportName),
+                    ImmutableList.of(new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(new StaticStatement(Statements.ExitReject))))
+            .build();
+    _baseConfig.setRoutingPolicies(ImmutableMap.of(exportName, export, POLICY_NAME, policy));
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute any = anyRoute(tbdd.getFactory());
+    assertEquals(ImmutableList.of(new TransferReturn(any, tbdd.getFactory().one(), true)), paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
+  }
+
+  @Test
+  void testPolicyFallThroughTakesDefaultAction() {
+    // A policy that reaches its end without exiting or returning takes the default action.
+    RoutingPolicy policy =
+        _policyBuilder.addStatement(new StaticStatement(Statements.SetDefaultActionAccept)).build();
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute any = anyRoute(tbdd.getFactory());
+    assertEquals(ImmutableList.of(new TransferReturn(any, tbdd.getFactory().one(), true)), paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
+  }
+
   @Test
   void testFromPolicyFallThroughUsesDefaultPolicy() {
     // Junos `from policy SUB` where SUB has no terminal action, under the BGP export default
