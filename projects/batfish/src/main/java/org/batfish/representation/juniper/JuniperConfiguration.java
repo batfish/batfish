@@ -399,6 +399,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
   private static final String DEFAULT_REJECT_POLICY_NAME = "~DEFAULT_REJECT_POLICY~";
 
+  private static final String DEFAULT_ACCEPT_POLICY_NAME = "~DEFAULT_ACCEPT_POLICY~";
+
   private static final Map<RoutingProtocol, String> DEFAULT_IMPORT_POLICIES =
       ImmutableMap.<RoutingProtocol, String>builder()
           .put(RoutingProtocol.CONNECTED, DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY_NAME)
@@ -1761,6 +1763,24 @@ public final class JuniperConfiguration extends VendorConfiguration {
     if (!_c.getRoutingPolicies().containsKey(DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY_NAME)) {
       generateDefaultPseudoProtocolImportPolicy(_c);
     }
+  }
+
+  /**
+   * Returns the name of a policy that accepts or rejects every route, creating it if needed. `then
+   * default-action accept|reject` makes it the default policy, which decides a route when the
+   * policy chain or a `from policy` subroutine ends without a terminal action.
+   */
+  String defaultActionPolicyName(boolean accept) {
+    if (!accept) {
+      initDefaultRejectPolicy();
+      return DEFAULT_REJECT_POLICY_NAME;
+    }
+    if (!_c.getRoutingPolicies().containsKey(DEFAULT_ACCEPT_POLICY_NAME)) {
+      RoutingPolicy defaultAcceptPolicy = new RoutingPolicy(DEFAULT_ACCEPT_POLICY_NAME, _c);
+      _c.getRoutingPolicies().put(DEFAULT_ACCEPT_POLICY_NAME, defaultAcceptPolicy);
+      PsThenAccept.INSTANCE.applyTo(defaultAcceptPolicy.getStatements(), this, _c, _w);
+    }
+    return DEFAULT_ACCEPT_POLICY_NAME;
   }
 
   private void initDefaultRejectPolicy() {
@@ -3445,8 +3465,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
     if (!subroutines.isEmpty()) {
       // `from policy [ A B ]` takes the first subroutine result that is accept or reject. If every
-      // subroutine falls through, the protocol default policy decides.
-      conj.getConjuncts().add(new FirstMatchChain(subroutines));
+      // subroutine falls through, the default policy decides. Junos evaluates the subroutines even
+      // when another condition does not match, and keeps their side effects, so they come first.
+      conj.getConjuncts().add(0, new FirstMatchChain(subroutines));
     }
     return conj.simplify();
   }
@@ -3465,6 +3486,10 @@ public final class JuniperConfiguration extends VendorConfiguration {
         || then instanceof PsThenNextPolicy;
   }
 
+  private static boolean isDefaultActionThen(PsThen then) {
+    return then instanceof PsThenDefaultActionAccept || then instanceof PsThenDefaultActionReject;
+  }
+
   private List<Statement> toStatements(List<PsThen> thens) {
     // If `next term` or `next policy` is present, it suppresses any `accept`/`reject` in the
     // same term: both lines are retained at commit, but at runtime the `accept`/`reject` does
@@ -3478,9 +3503,12 @@ public final class JuniperConfiguration extends VendorConfiguration {
             : thens.stream();
     List<PsThen> all = filtered.collect(ImmutableList.toImmutableList());
     List<Statement> thenStatements = new ArrayList<>();
-    Stream.concat(
+    // default-action does not end the term, so it must precede the actions that do
+    Stream.of(
             all.stream().filter(then -> !isFinalThen(then)),
-            all.stream().filter(JuniperConfiguration::isFinalThen))
+            all.stream().filter(JuniperConfiguration::isDefaultActionThen),
+            all.stream().filter(then -> isFinalThen(then) && !isDefaultActionThen(then)))
+        .flatMap(stream -> stream)
         .forEach(then -> then.applyTo(thenStatements, this, _c, _w));
     return thenStatements;
   }

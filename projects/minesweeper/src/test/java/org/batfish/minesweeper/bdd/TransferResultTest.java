@@ -26,6 +26,10 @@ class TransferResultTest {
         .addEqualityGroup(new TransferResult(r2, route, true, true, false, false))
         .addEqualityGroup(new TransferResult(r2, route, true, true, true, false))
         .addEqualityGroup(new TransferResult(r2, route, true, true, true, true))
+        .addEqualityGroup(
+            new TransferResult(r2, route, true, true, true, true).setDefaultAccept(true))
+        .addEqualityGroup(
+            new TransferResult(r2, route, true, true, true, true).setDefaultPolicy("foo"))
         .testEquals();
   }
 }
