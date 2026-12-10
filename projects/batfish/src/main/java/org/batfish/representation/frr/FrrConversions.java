@@ -929,7 +929,7 @@ public final class FrrConversions {
   private static List<Statement> getAcceptStatements(
       BgpNeighbor neighbor, BgpVrf bgpVrf, @Nullable Long localAs) {
     ImmutableList.Builder<Statement> acceptStatements = ImmutableList.builder();
-    SetNextHop setNextHop =
+    Statement setNextHop =
         getSetNextHop(neighbor, bgpVrf.getIpv4UnicastConfiguration(neighbor.getName()), localAs);
     SetMetric setMaxMedMetric = getSetMaxMedMetric(bgpVrf);
 
@@ -965,7 +965,7 @@ public final class FrrConversions {
   }
 
   @VisibleForTesting
-  static @Nullable SetNextHop getSetNextHop(
+  static @Nullable Statement getSetNextHop(
       BgpNeighbor neighbor,
       @Nullable BgpNeighborIpv4UnicastAddressFamily ipv4u,
       @Nullable Long localAs) {
@@ -978,21 +978,25 @@ public final class FrrConversions {
         Optional.ofNullable(ipv4u)
             .map(BgpNeighborIpv4UnicastAddressFamily::getNextHopSelf)
             .orElse(false);
+    if (!nextHopSelf) {
+      return null;
+    }
+    SetNextHop setNextHopSelf = new SetNextHop(SelfNextHop.getInstance());
 
     // Note that since localAs != null, this is authoritative.
     boolean isIBgp = neighbor.getRemoteAs().isKnownIbgp(localAs);
-    if (isIBgp) {
-      // Check for "force".
-      // TODO: Handle v6 AFI.
-      if (ipv4u != null) {
-        Boolean nextHopSelfAll = ipv4u.getNextHopSelfAll();
-        if (nextHopSelfAll == null || !nextHopSelfAll) {
-          nextHopSelf = false;
-        }
-      }
+    // TODO: Handle v6 AFI.
+    boolean force = ipv4u != null && Boolean.TRUE.equals(ipv4u.getNextHopSelfAll());
+    if (!isIBgp || force) {
+      return setNextHopSelf;
     }
-
-    return nextHopSelf ? new SetNextHop(SelfNextHop.getInstance()) : null;
+    // Without "force", FRR leaves the next hop of routes from one iBGP peer to another unchanged,
+    // but still rewrites it for routes learned via eBGP (subgroup_announce_check).
+    return new If(
+        "next-hop-self without force: keep the next hop of routes learned via iBGP",
+        new Not(new MatchProtocol(RoutingProtocol.IBGP)),
+        ImmutableList.of(setNextHopSelf),
+        ImmutableList.of());
   }
 
   @VisibleForTesting
