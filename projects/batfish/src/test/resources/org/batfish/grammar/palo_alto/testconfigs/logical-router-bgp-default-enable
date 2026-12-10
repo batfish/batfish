@@ -1,0 +1,109 @@
+#RANCID-CONTENT-TYPE: paloalto
+deviceconfig {
+  system {
+    hostname logical-router-bgp-default-enable;
+  }
+  setting {
+    advance-routing yes;
+  }
+}
+network {
+  interface {
+    ethernet {
+      ethernet1/1 {
+        layer3 {
+          ip {
+            10.0.1.1/24;
+          }
+        }
+      }
+    }
+  }
+  logical-router {
+    default {
+      vrf {
+        default {
+          interface [ ethernet1/1 ];
+          bgp {
+            router-id 10.0.1.1;
+            local-as 65001;
+            install-route yes;
+            enable yes;
+            peer-group {
+              PG_DEFAULT {
+                address-family {
+                  ipv4 AF_PROFILE;
+                }
+                type {
+                  ebgp;
+                }
+                peer {
+                  PEER_DEFAULT {
+                    peer-as 65002;
+                    local-address {
+                      interface ethernet1/1;
+                      ip 10.0.1.1/24;
+                    }
+                    peer-address {
+                      ip 10.0.1.2;
+                    }
+                  }
+                  PEER_DISABLED {
+                    enable no;
+                    peer-as 65003;
+                    local-address {
+                      interface ethernet1/1;
+                      ip 10.0.1.1/24;
+                    }
+                    peer-address {
+                      ip 10.0.1.3;
+                    }
+                  }
+                }
+              }
+              PG_DISABLED {
+                enable no;
+                type {
+                  ebgp;
+                }
+                peer {
+                  PEER_IN_DISABLED_PG {
+                    enable no;
+                    peer-as 65004;
+                    local-address {
+                      interface ethernet1/1;
+                      ip 10.0.1.1/24;
+                    }
+                    peer-address {
+                      ip 10.0.1.4;
+                    }
+                  }
+                  PEER_DEFAULT_IN_DISABLED_PG {
+                    peer-as 65005;
+                    local-address {
+                      interface ethernet1/1;
+                      ip 10.0.1.1/24;
+                    }
+                    peer-address {
+                      ip 10.0.1.5;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+vsys {
+  vsys1 {
+    import {
+      network {
+        interface [ ethernet1/1 ];
+        logical-router [ default ];
+      }
+    }
+  }
+}
