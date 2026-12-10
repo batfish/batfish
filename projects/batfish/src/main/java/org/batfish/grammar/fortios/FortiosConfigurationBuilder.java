@@ -86,10 +86,13 @@ import org.batfish.grammar.fortios.FortiosParser.Cfp_moveContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfp_set_actionContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfp_set_commentsContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfp_set_dstaddrContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfp_set_dstaddr_negateContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfp_set_dstintfContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfp_set_nameContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfp_set_serviceContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfp_set_service_negateContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfp_set_srcaddrContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfp_set_srcaddr_negateContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfp_set_srcintfContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfp_set_statusContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfsc_editContext;
@@ -1445,6 +1448,21 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   @Override
   public void exitCfp_set_status(Cfp_set_statusContext ctx) {
     _currentPolicy.setStatus(toStatus(ctx.status));
+  }
+
+  @Override
+  public void exitCfp_set_srcaddr_negate(Cfp_set_srcaddr_negateContext ctx) {
+    _currentPolicy.setSrcAddrNegate(toBoolean(ctx.value));
+  }
+
+  @Override
+  public void exitCfp_set_dstaddr_negate(Cfp_set_dstaddr_negateContext ctx) {
+    _currentPolicy.setDstAddrNegate(toBoolean(ctx.value));
+  }
+
+  @Override
+  public void exitCfp_set_service_negate(Cfp_set_service_negateContext ctx) {
+    _currentPolicy.setServiceNegate(toBoolean(ctx.value));
   }
 
   // List items
