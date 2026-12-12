@@ -1,6 +1,7 @@
 package org.batfish.bddreachability;
 
 import static org.batfish.bddreachability.BDDReachabilityUtils.backwardFixpoint;
+import static org.batfish.bddreachability.BDDReachabilityUtils.forwardFixpoint;
 import static org.batfish.bddreachability.BDDReachabilityUtils.toIngressLocation;
 import static org.batfish.common.util.CollectionUtil.toImmutableMap;
 
@@ -9,8 +10,10 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableTable;
 import com.google.common.collect.Table;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -101,16 +104,18 @@ public class BDDLoopDetectionAnalysis {
     Map<StateExpr, BDD> reachableInNRounds = reachableInNRounds(numRounds);
 
     /*
-     * Identify which of the candidates are actually on loops
+     * Identify which of the candidates are actually on loops. First add everything reachable from
+     * them: the flows reachable in exactly numRounds rounds need not be closed under steps (on a
+     * cycle of two states, each has the flows every other round). The fixpoint replaces the map's
+     * values without freeing them. Then keep only the flows that go on forever. A state can have
+     * both: flows on a cycle through it, and flows that left a cycle elsewhere and pass through it
+     * to a disposition. Only the former may seed the backward pass, or it blames every ingress
+     * location that reaches the state.
      */
-    Map<StateExpr, BDD> loopBDDs = new HashMap<>();
-    reachableInNRounds.forEach((state, bdd) -> {
-      if (confirmLoop(state, bdd)) {
-        loopBDDs.put(state, bdd);
-      } else {
-        bdd.free();
-      }
-    });
+    Map<StateExpr, BDD> loopBDDs = new HashMap<>(reachableInNRounds);
+    forwardFixpoint(_forwardEdgeTable, loopBDDs);
+    reachableInNRounds.values().forEach(BDD::free);
+    confirmLoops(loopBDDs);
 
     /*
      * Run backward to find the ingress locations/headerspaces that lead to loops. The fixpoint
@@ -166,72 +171,59 @@ public class BDDLoopDetectionAnalysis {
   }
 
   /**
-   * Run BFS from one step past the initial state. Each round, check if the initial state has been
-   * reached yet.
+   * Keeps, at each state of {@code flows}, only the flows that go on forever within {@code flows}:
+   * those on a cycle, and those on a path into one. Flows that only pass through a state, to a
+   * state where they stop, are removed, even where other flows at the same state loop; so is a
+   * loop's tail. Formally, the greatest subset of {@code flows} in which every flow at a state is
+   * taken by some edge to a flow of the subset. This is exact even when edges rewrite headers. A
+   * state is re-evaluated only when the flows of one of its successors shrank. Frees the BDDs it
+   * replaces or removes.
    */
   @VisibleForTesting
-  boolean confirmLoop(StateExpr stateExpr, BDD bdd) {
+  void confirmLoops(Map<StateExpr, BDD> flows) {
     BDDFactory factory = _bddPacket.getFactory();
-    long before = factory.numOutstandingBDDs();
-    Map<StateExpr, BDD> reachable = propagate(ImmutableMap.of(stateExpr, bdd));
-    try {
-      Set<StateExpr> dirty = new HashSet<>(reachable.keySet());
-      while (!dirty.isEmpty()) {
-        Set<StateExpr> newDirty = new HashSet<>();
-
-        for (StateExpr preState : dirty) {
-          BDD preStateBDD = reachable.get(preState);
-          // Replaced BDDs are freed after the loop: one may be preStateBDD (a self-loop).
-          List<BDD> replaced = new ArrayList<>();
-          for (Entry<StateExpr, Transition> entry : _forwardEdgeTable.row(preState).entrySet()) {
-            StateExpr postState = entry.getKey();
-            Transition transition = entry.getValue();
-            long priorBDDs = factory.numOutstandingBDDs();
-            BDD result = transition.transitForward(preStateBDD);
-            assert factory.numOutstandingBDDs() - priorBDDs == 1
-                : "Leak of size "
-                    + (factory.numOutstandingBDDs() - priorBDDs - 1)
-                    + " transiting "
-                    + preState
-                    + " -> "
-                    + postState;
-            if (result.isZero()) {
-              result.free();
-              continue;
-            }
-
-            if (postState.equals(stateExpr) && result.andSat(bdd)) {
-              result.free();
-              replaced.forEach(BDD::free);
-              return true;
-            }
-
-            // update postState BDD reverse-reachable from leaf
-            BDD oldReach = reachable.get(postState);
-            if (oldReach == null) {
-              reachable.put(postState, result);
-              newDirty.add(postState);
-              continue;
-            }
-            BDD newReach = oldReach.or(result);
-            result.free();
-            if (oldReach.equals(newReach)) {
-              newReach.free();
-            } else {
-              reachable.put(postState, newReach);
-              replaced.add(oldReach);
-              newDirty.add(postState);
-            }
-          }
-          replaced.forEach(BDD::free);
+    // The predecessors of each state among the states with flows.
+    Map<StateExpr, List<StateExpr>> predecessors = new HashMap<>();
+    for (StateExpr pre : flows.keySet()) {
+      for (StateExpr post : _forwardEdgeTable.row(pre).keySet()) {
+        if (flows.containsKey(post)) {
+          predecessors.computeIfAbsent(post, k -> new ArrayList<>()).add(pre);
         }
-
-        dirty = newDirty;
       }
-      return false;
-    } finally {
-      reachable.values().forEach(BDD::free);
-      assert factory.numOutstandingBDDs() == before : "confirmLoop leaked BDDs";
+    }
+    Deque<StateExpr> dirty = new ArrayDeque<>(flows.keySet());
+    Set<StateExpr> queued = new HashSet<>(flows.keySet());
+    while (!dirty.isEmpty()) {
+      StateExpr state = dirty.remove();
+      queued.remove(state);
+      BDD current = flows.get(state);
+      if (current == null) {
+        continue;
+      }
+      BDD continuing = factory.zero();
+      for (Entry<StateExpr, Transition> edge : _forwardEdgeTable.row(state).entrySet()) {
+        BDD postFlows = flows.get(edge.getKey());
+        if (postFlows != null) {
+          continuing.orWith(edge.getValue().transitBackward(postFlows));
+        }
+      }
+      BDD kept = continuing.andWith(current.id());
+      if (kept.equals(current)) {
+        kept.free();
+        continue;
+      }
+      current.free();
+      if (kept.isZero()) {
+        kept.free();
+        flows.remove(state);
+      } else {
+        flows.put(state, kept);
+      }
+      for (StateExpr pre : predecessors.getOrDefault(state, ImmutableList.of())) {
+        if (flows.containsKey(pre) && queued.add(pre)) {
+          dirty.add(pre);
+        }
+      }
     }
   }
 
