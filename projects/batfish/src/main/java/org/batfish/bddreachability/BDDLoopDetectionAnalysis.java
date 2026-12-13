@@ -182,6 +182,8 @@ public class BDDLoopDetectionAnalysis {
   @VisibleForTesting
   void confirmLoops(Map<StateExpr, BDD> flows) {
     BDDFactory factory = _bddPacket.getFactory();
+    long before = factory.numOutstandingBDDs();
+    int statesBefore = flows.size();
     // The predecessors of each state among the states with flows.
     Map<StateExpr, List<StateExpr>> predecessors = new HashMap<>();
     for (StateExpr pre : flows.keySet()) {
@@ -204,7 +206,16 @@ public class BDDLoopDetectionAnalysis {
       for (Entry<StateExpr, Transition> edge : _forwardEdgeTable.row(state).entrySet()) {
         BDD postFlows = flows.get(edge.getKey());
         if (postFlows != null) {
-          continuing.orWith(edge.getValue().transitBackward(postFlows));
+          long priorBDDs = factory.numOutstandingBDDs();
+          BDD continuingOnEdge = edge.getValue().transitBackward(postFlows);
+          assert factory.numOutstandingBDDs() - priorBDDs == 1
+              : "Leak of size "
+                  + (factory.numOutstandingBDDs() - priorBDDs - 1)
+                  + " transiting "
+                  + state
+                  + " -> "
+                  + edge.getKey();
+          continuing.orWith(continuingOnEdge);
         }
       }
       BDD kept = continuing.andWith(current.id());
@@ -225,6 +236,9 @@ public class BDDLoopDetectionAnalysis {
         }
       }
     }
+    // Every state that is left still owns one BDD; the BDD of each removed state was freed.
+    assert factory.numOutstandingBDDs() == before - (statesBefore - flows.size())
+        : "confirmLoops leaked BDDs";
   }
 
   /** Returns the flows reachable in exactly {@code numRounds} steps; the caller owns them. */
