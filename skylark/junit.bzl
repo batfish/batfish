@@ -135,7 +135,7 @@ def junit_tests(name, srcs, skip_pmd = False, **kwargs):
         name = testlib_name,
         srcs = srcs,
         testonly = True,
-        **lib_kwargs
+        **lib_kwargs,
     )
 
     # List the test classes for the runner.
@@ -162,7 +162,7 @@ def junit_tests(name, srcs, skip_pmd = False, **kwargs):
         data = [":" + classes_name] + test_kwargs.pop("data", []),
         jvm_flags = ["-ea"] + test_kwargs.pop("jvm_flags", []),
         runtime_deps = runtime_deps,
-        **test_kwargs
+        **test_kwargs,
     )
 
     # If PMD is on, generate the pmd_test
