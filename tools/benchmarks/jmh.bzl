@@ -21,5 +21,5 @@ def jmh_java_benchmarks(name, srcs, deps = [], tags = [], plugins = [], **kwargs
         javacopts = ["-XepDisableAllChecks"],
         plugins = plugins + ["@batfish//tools/benchmarks:jmh_annotation_processor"],
         tags = tags,
-        **kwargs
+        **kwargs,
     )
