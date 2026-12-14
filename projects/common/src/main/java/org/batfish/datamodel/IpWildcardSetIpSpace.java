@@ -114,7 +114,7 @@ public final class IpWildcardSetIpSpace extends IpSpace {
     out.writeInt(wildcards.size());
     for (IpWildcard w : wildcards) {
       out.writeInt((int) w.getIp().asLong());
-      out.writeInt((int) w.getWildcardMaskAsIp().asLong());
+      out.writeInt((int) w.getWildcardMask());
     }
   }
 
