@@ -3,11 +3,16 @@ package org.batfish.datamodel;
 import static org.batfish.datamodel.matchers.IpSpaceMatchers.containsIp;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.testing.EqualsTester;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.commons.lang3.SerializationUtils;
 import org.junit.jupiter.api.Test;
 
 /** Tests of {@link IpWildcard}. */
@@ -115,5 +120,33 @@ class IpWildcardTest {
     assertThat(IpWildcard.parse("1.2.3.4/31").toString(), equalTo("1.2.3.4/31"));
     assertThat(IpWildcard.parse("1.2.3.4/32").toString(), equalTo("1.2.3.4"));
     assertThat(IpWildcard.parse("1.2.3.4:255.0.255.0").toString(), equalTo("0.2.0.4:255.0.255.0"));
+  }
+
+  @Test
+  void testJavaSerialization() {
+    for (IpWildcard w :
+        new IpWildcard[] {
+          IpWildcard.ANY,
+          IpWildcard.create(Ip.MAX),
+          IpWildcard.parse("1.2.3.4"),
+          IpWildcard.parse("10.0.0.0/8"),
+          IpWildcard.parse("1.2.3.4:255.0.255.0"),
+          IpWildcard.parse("255.255.255.255:0.0.0.255"),
+        }) {
+      assertThat(SerializationUtils.clone(w), sameInstance(w));
+    }
+  }
+
+  @Test
+  void testJavaSerializationCompact() {
+    // Each distinct wildcard after the first should cost an object header and two ints.
+    int n = 1000;
+    List<IpWildcard> wildcards = new ArrayList<>(n);
+    for (int i = 0; i < n; i++) {
+      wildcards.add(IpWildcard.ipWithWildcardMask(Ip.create(i << 8), 0xFFL));
+    }
+    byte[] serialized = SerializationUtils.serialize(new ArrayList<>(wildcards));
+    assertThat(serialized.length, lessThan(16 * n));
+    assertThat(SerializationUtils.deserialize(serialized), equalTo(wildcards));
   }
 }

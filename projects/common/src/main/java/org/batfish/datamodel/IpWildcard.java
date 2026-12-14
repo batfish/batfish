@@ -218,9 +218,24 @@ public final class IpWildcard implements Serializable, Comparable<IpWildcard> {
     _wildcardMask = wildcardMask;
   }
 
-  /** Cache after deserialization. */
   @Serial
-  private Object readResolve() throws ObjectStreamException {
-    return CACHE.get(this);
+  private Object writeReplace() throws ObjectStreamException {
+    return new SerializedForm(_ip, _wildcardMask);
+  }
+
+  /** Optimize serialized form and re-cache after deserialization. */
+  private static class SerializedForm implements Serializable {
+    private final int _ip;
+    private final int _wildcardMask;
+
+    SerializedForm(Ip ip, long wildcardMask) {
+      _ip = (int) ip.asLong();
+      _wildcardMask = (int) wildcardMask;
+    }
+
+    @Serial
+    private Object readResolve() throws ObjectStreamException {
+      return ipWithWildcardMask(Ip.create(_ip), Integer.toUnsignedLong(_wildcardMask));
+    }
   }
 }
