@@ -19,11 +19,10 @@ import org.batfish.datamodel.Interface;
 /** Combination of node name and interface name */
 @ParametersAreNonnullByDefault
 public final class NodeInterfacePair implements Serializable, Comparable<NodeInterfacePair> {
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^18: Just some upper bound on cache size, well less than GiB.
   //   (~40 bytes reasonable entry size: 12+12+pointers, would be 10 MiB total).
   private static final LoadingCache<NodeInterfacePair, NodeInterfacePair> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 18).build(x -> x);
+      Caffeine.newBuilder().maximumSize(1 << 18).build(x -> x);
 
   private static final String PROP_HOSTNAME = "hostname";
   private static final String PROP_INTERFACE = "interface";

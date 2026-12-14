@@ -10,11 +10,10 @@ import java.io.Serial;
 import org.batfish.datamodel.visitors.GenericIpSpaceVisitor;
 
 public class IpIpSpace extends IpSpace {
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   //   (12 bytes seems smallest possible entry (long + int), would be 12 MiB total).
   private static final LoadingCache<Ip, IpIpSpace> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(IpIpSpace::new);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(IpIpSpace::new);
   private static final String PROP_IP = "ip";
 
   private final Ip _ip;

@@ -14,19 +14,14 @@ import java.util.Comparator;
 import javax.annotation.Nonnull;
 
 public class AclIpSpaceLine implements Comparable<AclIpSpaceLine>, Serializable {
-  // Soft values: let them be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   //   (16 bytes seems smallest possible entry (2 pointers), would be 16 MiB total).
   private static final LoadingCache<IpSpace, AclIpSpaceLine> PERMIT_CACHE =
       Caffeine.newBuilder()
-          .softValues()
           .maximumSize(1 << 20)
           .build(s -> new AclIpSpaceLine(s, LineAction.PERMIT));
   private static final LoadingCache<IpSpace, AclIpSpaceLine> REJECT_CACHE =
-      Caffeine.newBuilder()
-          .softValues()
-          .maximumSize(1 << 20)
-          .build(s -> new AclIpSpaceLine(s, LineAction.DENY));
+      Caffeine.newBuilder().maximumSize(1 << 20).build(s -> new AclIpSpaceLine(s, LineAction.DENY));
 
   public static class Builder {
 
