@@ -26,10 +26,9 @@ import javax.annotation.Nullable;
 
 public class Ip6 implements Comparable<Ip6>, Serializable {
 
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   private static final LoadingCache<BigInteger, Ip6> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(Ip6::new);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(Ip6::new);
 
   public static @Nonnull Ip6 create(BigInteger value) {
     return CACHE.get(value);

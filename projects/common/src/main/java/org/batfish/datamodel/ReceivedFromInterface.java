@@ -86,11 +86,10 @@ public final class ReceivedFromInterface implements ReceivedFrom {
   private static final String PROP_INTERFACE = "interface";
   private static final String PROP_LINK_LOCAL_IP = "linkLocalIp";
 
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   //   (16 bytes for int+ip (excluding interned string space), would be 16 MiB total).
   private static final LoadingCache<ReceivedFromInterface, ReceivedFromInterface> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(r -> r);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(r -> r);
 
   private final @Nonnull String _interface;
   private final @Nonnull Ip _linkLocalIp;

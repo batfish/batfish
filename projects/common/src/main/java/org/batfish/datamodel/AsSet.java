@@ -26,11 +26,10 @@ import org.apache.commons.lang3.StringUtils;
 /** An immutable class representing a set of AS numbers. */
 @ParametersAreNonnullByDefault
 public class AsSet implements Serializable, Comparable<AsSet> {
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^16: Just some upper bound on cache size, well less than GiB.
   //   (8 bytes seems smallest possible entry (set(long)), would be 1 MiB total).
   private static final LoadingCache<AsSet, AsSet> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 16).build(x -> x);
+      Caffeine.newBuilder().maximumSize(1 << 16).build(x -> x);
   private static final String PROP_ASNS = "asns";
   private static final String PROP_CONFEDERATION = "confederation";
 

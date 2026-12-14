@@ -15,7 +15,7 @@ import org.batfish.datamodel.visitors.GenericIp6SpaceVisitor;
 @ParametersAreNonnullByDefault
 public class PrefixIp6Space extends Ip6Space {
   private static final LoadingCache<Prefix6, PrefixIp6Space> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(PrefixIp6Space::new);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(PrefixIp6Space::new);
 
   private static final String PROP_PREFIX = "prefix";
   private final Prefix6 _prefix6;
