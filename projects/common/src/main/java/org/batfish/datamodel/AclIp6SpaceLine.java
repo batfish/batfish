@@ -13,16 +13,13 @@ import javax.annotation.Nonnull;
 
 /** A line in an {@link AclIp6Space}. */
 public class AclIp6SpaceLine implements Comparable<AclIp6SpaceLine>, Serializable {
-  // Soft values: let them be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   private static final LoadingCache<Ip6Space, AclIp6SpaceLine> PERMIT_CACHE =
       Caffeine.newBuilder()
-          .softValues()
           .maximumSize(1 << 20)
           .build(s -> new AclIp6SpaceLine(s, LineAction.PERMIT));
   private static final LoadingCache<Ip6Space, AclIp6SpaceLine> REJECT_CACHE =
       Caffeine.newBuilder()
-          .softValues()
           .maximumSize(1 << 20)
           .build(s -> new AclIp6SpaceLine(s, LineAction.DENY));
 

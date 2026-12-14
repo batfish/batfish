@@ -18,11 +18,10 @@ import javax.annotation.ParametersAreNonnullByDefault;
 /** An IP wildcard consisting of a IP address and a wildcard (also expressed as an IP address) */
 @ParametersAreNonnullByDefault
 public final class IpWildcard implements Serializable, Comparable<IpWildcard> {
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   //   (16 bytes seems smallest possible entry (long), would be 16 MiB total).
   private static final LoadingCache<IpWildcard, IpWildcard> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(x -> x);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(x -> x);
 
   private final @Nonnull Ip _ip;
   // Set bits are "don't care" bits

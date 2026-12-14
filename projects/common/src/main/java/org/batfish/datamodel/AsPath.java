@@ -99,11 +99,10 @@ public final class AsPath implements Serializable, Comparable<AsPath> {
 
   private final List<AsSet> _asSets;
 
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^16: Just some upper bound on cache size, well less than GiB.
   //   (24 bytes seems smallest possible entry (list(set(long)), would be 1.5 MiB total).
   private static final LoadingCache<ImmutableList<AsSet>, AsPath> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 16).build(AsPath::new);
+      Caffeine.newBuilder().maximumSize(1 << 16).build(AsPath::new);
 
   private AsPath(ImmutableList<AsSet> asSets) {
     _asSets = asSets;

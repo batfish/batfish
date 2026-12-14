@@ -33,11 +33,10 @@ import org.batfish.datamodel.route.nh.NextHopVrf;
 @ParametersAreNonnullByDefault
 public final class StaticRoute extends AbstractRoute implements Comparable<StaticRoute> {
 
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   //   (56 bytes data, would be 56 MiB total ignoring overhead).
   private static final LoadingCache<StaticRoute, StaticRoute> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(x -> x);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(x -> x);
 
   static final long DEFAULT_STATIC_ROUTE_METRIC = 0L;
   private static final String PROP_NEXT_VRF = "nextVrf";

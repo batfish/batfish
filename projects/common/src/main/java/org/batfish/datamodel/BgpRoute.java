@@ -319,23 +319,20 @@ public abstract class BgpRoute<B extends Builder<B, R>, R extends BgpRoute<B, R>
   /** Local-preference has a maximum value of u32 max. */
   public static final long MAX_LOCAL_PREFERENCE = (1L << 32) - 1;
 
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   //   (100 bytes seems smallest possible object size, would be 100 MiB total).
   private static final LoadingCache<BgpRouteAttributes, BgpRouteAttributes> ATTRIBUTE_CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(a -> a);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(a -> a);
 
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^16: Just some upper bound on cache size; few routes have uncommon attributes.
   private static final LoadingCache<UncommonAttributes, UncommonAttributes>
       UNCOMMON_ATTRIBUTE_CACHE =
-          Caffeine.newBuilder().softValues().maximumSize(1 << 16).build(a -> a);
+          Caffeine.newBuilder().maximumSize(1 << 16).build(a -> a);
 
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^16: Just some upper bound on cache size, well less than GiB.
   //   (8 bytes seems smallest possible entry (set(long)), would be 1 MiB total).
   private static final LoadingCache<Set<Long>, Set<Long>> CLUSTER_CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 16).build(ImmutableSet::copyOf);
+      Caffeine.newBuilder().maximumSize(1 << 16).build(ImmutableSet::copyOf);
 
   /** Builder for {@link BgpRoute} */
   @ParametersAreNonnullByDefault

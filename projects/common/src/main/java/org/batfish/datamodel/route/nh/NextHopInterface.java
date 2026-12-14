@@ -25,11 +25,10 @@ import org.batfish.datamodel.Route;
  */
 public final class NextHopInterface implements NextHop {
 
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   //   (8 bytes seems smallest possible entry (long), would be 8 MiB total).
   private static final LoadingCache<NextHopInterface, NextHopInterface> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(x -> x);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(x -> x);
 
   /** The interface name to which the traffic should be routed */
   @JsonProperty(PROP_INTERFACE)

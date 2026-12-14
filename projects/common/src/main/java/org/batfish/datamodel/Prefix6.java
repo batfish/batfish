@@ -14,10 +14,9 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 
 public class Prefix6 implements Comparable<Prefix6>, Serializable {
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   private static final LoadingCache<Prefix6, Prefix6> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(x -> x);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(x -> x);
 
   public static @Nonnull Prefix6 create(Ip6 ip, int prefixLength) {
     Prefix6 tmp = new Prefix6(ip, prefixLength);

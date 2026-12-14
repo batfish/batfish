@@ -11,10 +11,9 @@ import javax.annotation.Nonnull;
 import org.batfish.datamodel.visitors.GenericIp6SpaceVisitor;
 
 public class Ip6WildcardIp6Space extends Ip6Space {
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   private static final LoadingCache<Ip6Wildcard, Ip6WildcardIp6Space> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(Ip6WildcardIp6Space::new);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(Ip6WildcardIp6Space::new);
   private static final String PROP_IP6_WILDCARD = "ip6Wildcard";
 
   private final Ip6Wildcard _ip6Wildcard;
