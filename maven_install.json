@@ -12,7 +12,7 @@
     "com.fasterxml.jackson.datatype:jackson-datatype-jsr310": -578085414,
     "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base": -182968498,
     "com.fasterxml.jackson.module:jackson-module-jaxb-annotations": 1548616537,
-    "com.fasterxml.jackson:jackson-bom": -289126421,
+    "com.fasterxml.jackson:jackson-bom": -289096630,
     "com.github.ben-manes.caffeine:caffeine": 1146040953,
     "com.google.auto.service:auto-service": -1729498094,
     "com.google.auto.service:auto-service-annotations": -843120535,
@@ -84,22 +84,22 @@
     "com.carrotsearch:hppc:jar:sources": -1199840054,
     "com.fasterxml.jackson.core:jackson-annotations": -1589838737,
     "com.fasterxml.jackson.core:jackson-annotations:jar:sources": -361747825,
-    "com.fasterxml.jackson.core:jackson-core": -1317907497,
-    "com.fasterxml.jackson.core:jackson-core:jar:sources": 1453466587,
-    "com.fasterxml.jackson.core:jackson-databind": -1517379764,
-    "com.fasterxml.jackson.core:jackson-databind:jar:sources": 869519278,
-    "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml": 831683234,
-    "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:jar:sources": 380981259,
-    "com.fasterxml.jackson.datatype:jackson-datatype-guava": 2019077973,
-    "com.fasterxml.jackson.datatype:jackson-datatype-guava:jar:sources": -1943242823,
-    "com.fasterxml.jackson.datatype:jackson-datatype-jdk8": -1628652970,
-    "com.fasterxml.jackson.datatype:jackson-datatype-jdk8:jar:sources": 1685815265,
-    "com.fasterxml.jackson.datatype:jackson-datatype-jsr310": -1069648110,
-    "com.fasterxml.jackson.datatype:jackson-datatype-jsr310:jar:sources": -1374881393,
-    "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base": 497526003,
-    "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base:jar:sources": 1770699969,
-    "com.fasterxml.jackson.module:jackson-module-jaxb-annotations": 1354562987,
-    "com.fasterxml.jackson.module:jackson-module-jaxb-annotations:jar:sources": -2087495842,
+    "com.fasterxml.jackson.core:jackson-core": 825841420,
+    "com.fasterxml.jackson.core:jackson-core:jar:sources": 409463534,
+    "com.fasterxml.jackson.core:jackson-databind": -917979201,
+    "com.fasterxml.jackson.core:jackson-databind:jar:sources": -830749255,
+    "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml": 1816905491,
+    "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:jar:sources": -751259064,
+    "com.fasterxml.jackson.datatype:jackson-datatype-guava": 366622828,
+    "com.fasterxml.jackson.datatype:jackson-datatype-guava:jar:sources": -582866361,
+    "com.fasterxml.jackson.datatype:jackson-datatype-jdk8": -490675604,
+    "com.fasterxml.jackson.datatype:jackson-datatype-jdk8:jar:sources": -1825396065,
+    "com.fasterxml.jackson.datatype:jackson-datatype-jsr310": -1450846991,
+    "com.fasterxml.jackson.datatype:jackson-datatype-jsr310:jar:sources": 1027637151,
+    "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base": 1708864219,
+    "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base:jar:sources": -1118688399,
+    "com.fasterxml.jackson.module:jackson-module-jaxb-annotations": 1820396705,
+    "com.fasterxml.jackson.module:jackson-module-jaxb-annotations:jar:sources": 206402735,
     "com.github.ben-manes.caffeine:caffeine": -731538537,
     "com.github.ben-manes.caffeine:caffeine:jar:sources": -1862682179,
     "com.github.oowekyala.ooxml:nice-xml-messages": -1242718147,
@@ -271,7 +271,7 @@
     "org.glassfish.jersey.inject:jersey-hk2:jar:sources": -955988821,
     "org.glassfish.jersey.media:jersey-media-jaxb": 460526446,
     "org.glassfish.jersey.media:jersey-media-jaxb:jar:sources": -273605230,
-    "org.glassfish.jersey.media:jersey-media-json-jackson": 560076495,
+    "org.glassfish.jersey.media:jersey-media-json-jackson": -2096493545,
     "org.glassfish.jersey.media:jersey-media-json-jackson:jar:sources": -1661795504,
     "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-grizzly2": 561130232,
     "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-grizzly2:jar:sources": -1806408383,
@@ -350,14 +350,14 @@
   },
   "conflict_resolution": {
     "com.fasterxml.jackson.core:jackson-annotations": "com.fasterxml.jackson.core:jackson-annotations:2.23",
-    "com.fasterxml.jackson.core:jackson-core": "com.fasterxml.jackson.core:jackson-core:2.23.0",
-    "com.fasterxml.jackson.core:jackson-databind": "com.fasterxml.jackson.core:jackson-databind:2.23.0",
-    "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml": "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.23.0",
-    "com.fasterxml.jackson.datatype:jackson-datatype-guava": "com.fasterxml.jackson.datatype:jackson-datatype-guava:2.23.0",
-    "com.fasterxml.jackson.datatype:jackson-datatype-jdk8": "com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.23.0",
-    "com.fasterxml.jackson.datatype:jackson-datatype-jsr310": "com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.0",
-    "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base": "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base:2.23.0",
-    "com.fasterxml.jackson.module:jackson-module-jaxb-annotations": "com.fasterxml.jackson.module:jackson-module-jaxb-annotations:2.23.0",
+    "com.fasterxml.jackson.core:jackson-core": "com.fasterxml.jackson.core:jackson-core:2.23.1",
+    "com.fasterxml.jackson.core:jackson-databind": "com.fasterxml.jackson.core:jackson-databind:2.23.1",
+    "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml": "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.23.1",
+    "com.fasterxml.jackson.datatype:jackson-datatype-guava": "com.fasterxml.jackson.datatype:jackson-datatype-guava:2.23.1",
+    "com.fasterxml.jackson.datatype:jackson-datatype-jdk8": "com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.23.1",
+    "com.fasterxml.jackson.datatype:jackson-datatype-jsr310": "com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.1",
+    "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base": "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base:2.23.1",
+    "com.fasterxml.jackson.module:jackson-module-jaxb-annotations": "com.fasterxml.jackson.module:jackson-module-jaxb-annotations:2.23.1",
     "com.google.guava:guava-testlib": "com.google.guava:guava-testlib:33.7.2-jre",
     "com.google.guava:guava:32.0.1-jre": "com.google.guava:guava:33.7.2-jre",
     "com.google.j2objc:j2objc-annotations:2.8": "com.google.j2objc:j2objc-annotations:3.1"
@@ -386,59 +386,59 @@
     },
     "com.fasterxml.jackson.core:jackson-core": {
       "shasums": {
-        "jar": "449798beb4c4ec26de9cc25b39ca2198036883fb905ca968cbef7136d19a25d9",
-        "sources": "eaf7d94abf63f638d76ce74bbf301b779b29c45e59a84b8a1413bf49f2081260"
+        "jar": "1c12e69c46a89eef0d503b7e34bf9c9571e7e1d1b01e700b64bfea6f09c9b0c2",
+        "sources": "fa4e5123c85cc94911c09ecfe99a8c900cbe104c58cb293e38bfb6c731f1a561"
       },
-      "version": "2.23.0"
+      "version": "2.23.1"
     },
     "com.fasterxml.jackson.core:jackson-databind": {
       "shasums": {
-        "jar": "abd1edd2736c764da03fe6cb7a9de70d48dd0a198aed131604c564bff62f9cc1",
-        "sources": "1f2f827e0e75c4dc2ee7d43a3cdafeb92d994a58dcab3a1a1b64ce0976c977ab"
+        "jar": "cf26cec378c03dd1608031508327240b1c639d12d0a9d1570120ce4c5e3cfb14",
+        "sources": "9a0b0e303a49b028271aac00b715b5c110cfeb60206cd2b9725ffc5dbf5a98bb"
       },
-      "version": "2.23.0"
+      "version": "2.23.1"
     },
     "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml": {
       "shasums": {
-        "jar": "971bce7e65b63c7f78965c29aa35370143f01e21a420d02bb3cde32069360689",
-        "sources": "6abd603d8113befb99115f529361488aca348a3bad00da7bd2059a28fa8980d2"
+        "jar": "4859c885aa21d9b2ef973861070d29415de0e3c173a87ddc5405a2f3a63cd117",
+        "sources": "52ec576553bff64618ee3364188326fee8eafd56bd94376f2573eb10fa3e3786"
       },
-      "version": "2.23.0"
+      "version": "2.23.1"
     },
     "com.fasterxml.jackson.datatype:jackson-datatype-guava": {
       "shasums": {
-        "jar": "4606b3b38edda8329cf1cb40cb94da90af8e8a117e5a9442a04575ab0a8c6640",
-        "sources": "bc25d8e4c2e2be36482637bf721f2bb47d76d2fb29252b395a659306e77943c9"
+        "jar": "e58bf47eed9da999a22b2f871d1a5c946554d1f54a19cd5e0b14704df7cd3a20",
+        "sources": "1d910a4992bdf32f1bf770c9fe8720e8c304d22e3b7fd5c459d5c7de7be7559b"
       },
-      "version": "2.23.0"
+      "version": "2.23.1"
     },
     "com.fasterxml.jackson.datatype:jackson-datatype-jdk8": {
       "shasums": {
-        "jar": "90388031bbcc4b732e994085d3c8e7dcd5543a5c455ae6ac52137ab0f05a663b",
-        "sources": "9103b44846452dab9af226bd2bf46a97b0f3a2bdd93dac10c820f8e4177542f0"
+        "jar": "58f757702c3a9bb97a6ea5d2f5699be30f7a10150e685504c2948f30a5d5bf26",
+        "sources": "608ea84802e7e963244906cd9553fcfe975dc9a88509895b648353d26be03dc7"
       },
-      "version": "2.23.0"
+      "version": "2.23.1"
     },
     "com.fasterxml.jackson.datatype:jackson-datatype-jsr310": {
       "shasums": {
-        "jar": "f348f4de49644afa0ccbff6b018709a5f0f1468c76852e4217051890a0b8528c",
-        "sources": "b24041e992b00da8e275be7ffd3c8de743c5524741bcd85d448c06300fba7753"
+        "jar": "fbc23ad6b34329ca7a7722e0f6d8a646d619e0f561f5b102ff36f8a99a8ad2c5",
+        "sources": "faf884f05b490b0caa01f79c1d1eb511082b4ea4d7f3ec828aa6626ee6218c68"
       },
-      "version": "2.23.0"
+      "version": "2.23.1"
     },
     "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base": {
       "shasums": {
-        "jar": "ffae9103cd739a1e761b5937a63cab5d9fa1ed6254e14b28b6b990b555e304ba",
-        "sources": "57bc71fd1f970858c2a1bacda0e96b7a0aca3b84ff8bd044fe74e3e8c24dc5e3"
+        "jar": "71802477e4da28aca6700167313094e794becc29c9c62146e7fef60b261f85e0",
+        "sources": "8ec48b6f2dd7d8459dfcb30d6128bfa9557c816887c698b924ff6ee8ea2c46d2"
       },
-      "version": "2.23.0"
+      "version": "2.23.1"
     },
     "com.fasterxml.jackson.module:jackson-module-jaxb-annotations": {
       "shasums": {
-        "jar": "0d5aec202964f5e321aafb8b7ba7b7fbf7d7877e75e85604ddaa431a997ef503",
-        "sources": "8a845d8cc3923883435b8309bc7d5ba46ff3c0f5bf9eb625539fa0c80cc1cc48"
+        "jar": "99dab6d65c2b9274a90b00eea4c0cb4f7e3b90f819346c13de62bd533f274c7a",
+        "sources": "b3ab18fb34a69cd2da63717074ab054a8d701b854d5f66b0970094abea7aa50d"
       },
-      "version": "2.23.0"
+      "version": "2.23.1"
     },
     "com.github.ben-manes.caffeine:caffeine": {
       "shasums": {
@@ -1689,7 +1689,7 @@
       "com.fasterxml.jackson.core.exc",
       "com.fasterxml.jackson.core.filter",
       "com.fasterxml.jackson.core.format",
-      "com.fasterxml.jackson.core.internal.shaded.fdp.v2_23_0",
+      "com.fasterxml.jackson.core.internal.shaded.fdp.v2_23_1",
       "com.fasterxml.jackson.core.io",
       "com.fasterxml.jackson.core.io.schubfach",
       "com.fasterxml.jackson.core.json",

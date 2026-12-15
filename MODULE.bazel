@@ -78,7 +78,7 @@ BATFISH_MAVEN_ARTIFACTS = [
 ]
 
 BATFISH_MAVEN_BOMS = [
-    "com.fasterxml.jackson:jackson-bom:2.23.0",
+    "com.fasterxml.jackson:jackson-bom:2.23.1",
     "com.google.guava:guava-bom:33.7.2-jre",
     "org.junit:junit-bom:6.1.3",
 ]
