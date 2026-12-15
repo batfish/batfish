@@ -1590,6 +1590,60 @@ class ForwardingAnalysisImplTest {
     assertThat(ifb.getExitsNetwork(), containsIp(route.getNetwork().getStartIp()));
   }
 
+  /**
+   * The spaces of the whole snapshot are listed, and are what the dispositions computed from them
+   * hold.
+   */
+  @Test
+  void testSnapshotIpSpaces() {
+    Configuration n1 = _cb.setHostname("n1").build();
+    Vrf v1 = _vb.setOwner(n1).build();
+    Interface i1 =
+        _ib.setOwner(n1)
+            .setVrf(v1)
+            .setAddress(ConcreteInterfaceAddress.parse("10.0.1.0/31"))
+            .build();
+
+    // A default route toward a device missing from the snapshot.
+    Ip arpIp = Ip.parse("10.0.1.1");
+    StaticRoute route =
+        StaticRoute.testBuilder().setNetwork(Prefix.ZERO).setNextHopIp(arpIp).setAdmin(1).build();
+    MockFib fib1 =
+        MockFib.builder()
+            .setMatchingIps(ImmutableMap.of(Prefix.ZERO, UniverseIpSpace.INSTANCE))
+            .setFibEntries(
+                ImmutableMap.of(
+                    arpIp,
+                    ImmutableSet.of(
+                        new FibEntry(FibForward.of(arpIp, i1.getName()), ImmutableList.of(route)))))
+            .build();
+
+    Map<String, Configuration> configs = ImmutableMap.of(n1.getHostname(), n1);
+    Map<String, Map<String, Fib>> fibs =
+        ImmutableMap.of(n1.getHostname(), ImmutableMap.of(v1.getName(), fib1));
+    IpOwners ipOwners = new TestIpOwners(configs);
+    ForwardingAnalysis fa =
+        new ForwardingAnalysisImpl(
+            configs, fibs, Topology.EMPTY, computeLocationInfo(ipOwners, configs), ipOwners);
+
+    IpSpace ownedIps =
+        IpWildcardSetIpSpace.builder().including(IpWildcard.create(Ip.parse("10.0.1.0"))).build();
+    IpSpace internalIps = Prefix.parse("10.0.1.0/31").toIpSpace();
+    assertThat(fa.getSnapshotIpSpaces(), contains(ownedIps, ownedIps.complement(), internalIps));
+
+    InterfaceForwardingBehavior ifb =
+        fa.getVrfForwardingBehavior()
+            .get(n1.getHostname())
+            .get(v1.getName())
+            .getInterfaceForwardingBehavior()
+            .get(i1.getName());
+    // Everything the route matches that is internal, and everything that is not.
+    assertThat(ifb.getInsufficientInfo(), equalTo(internalIps));
+    assertThat(ifb.getExitsNetwork(), equalTo(internalIps.complement()));
+    assertThat(
+        ((AclIpSpace) ifb.getExitsNetwork()).getLines().get(0).getIpSpace(), equalTo(internalIps));
+  }
+
   // If two nodes are in the same subnet but not connected per the given topology,
   // sending packets from one to the other should result in Neighbor Unreachable.
   @Test

@@ -27,6 +27,7 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
 import java.io.PushbackInputStream;
@@ -45,6 +46,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -85,6 +87,7 @@ import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.DataPlane;
 import org.batfish.datamodel.ForwardingAnalysis;
 import org.batfish.datamodel.ForwardingAnalysisImpl;
+import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.SnapshotMetadata;
 import org.batfish.datamodel.Topology;
 import org.batfish.datamodel.answers.AnswerMetadata;
@@ -150,6 +153,7 @@ public class FileBasedStorage implements StorageProvider {
   private static final String RELPATH_BATFISH_CONFIGS_DIR = "batfish";
   private static final String RELPATH_SNAPSHOT_ZIP_FILE = "snapshot.zip";
   private static final String RELPATH_DATA_PLANE = "dp";
+  private static final String RELPATH_DATA_PLANE_SNAPSHOT_IP_SPACES = "dp_snapshot_ip_spaces";
   private static final String RELPATH_SERIALIZED_ENVIRONMENT_BGP_TABLES = "bgp_processed";
   private static final String RELPATH_ENVIRONMENT_BGP_TABLES_ANSWER = "bgp_answer";
   private static final String RELPATH_PARSE_ANSWER_PATH = "parse_answer";
@@ -550,7 +554,7 @@ public class FileBasedStorage implements StorageProvider {
   }
 
   @SuppressWarnings("PMD.CloseResource") // PMD does not understand Closer
-  private <S extends Serializable> S deserializeObjectUnchecked(Path inputFile)
+  private <S extends Serializable> S deserializeObjectUnchecked(Path inputFile, List<?> shared)
       throws BatfishException {
     Path sanitizedInputFile = validatePath(inputFile);
     try (Closer closer = Closer.create()) {
@@ -569,7 +573,12 @@ public class FileBasedStorage implements StorageProvider {
         throw new BatfishException(
             String.format("Could not detect format of the file %s", sanitizedInputFile));
       }
-      return SerializationUtils.deserialize(ois);
+      if (shared.isEmpty()) {
+        return SerializationUtils.deserialize(ois);
+      }
+      @SuppressWarnings("unchecked")
+      S object = (S) closer.register(new SharedObjectInputStream(ois, shared)).readObject();
+      return object;
     } catch (Exception e) {
       throw new BatfishException(
           String.format("Failed to deserialize object from file %s", sanitizedInputFile), e);
@@ -582,8 +591,17 @@ public class FileBasedStorage implements StorageProvider {
    */
   private <S extends Serializable> S deserializeObject(Path inputFile, Class<S> outputClass)
       throws BatfishException {
+    return deserializeObject(inputFile, outputClass, ImmutableList.of());
+  }
+
+  /**
+   * As {@link #deserializeObject(Path, Class)}, for a file written with {@link
+   * #serializeObject(Serializable, Path, List)} and the same {@code shared} objects.
+   */
+  private <S extends Serializable> S deserializeObject(
+      Path inputFile, Class<S> outputClass, List<?> shared) throws BatfishException {
     try {
-      return outputClass.cast(deserializeObjectUnchecked(inputFile));
+      return outputClass.cast(deserializeObjectUnchecked(inputFile, shared));
     } catch (ClassCastException e) {
       Path sanitizedInputFile = validatePath(inputFile);
       throw new BatfishException(
@@ -596,6 +614,11 @@ public class FileBasedStorage implements StorageProvider {
 
   private <S extends Serializable> SortedMap<String, S> deserializeObjects(
       Map<Path, String> namesByPath, Class<S> outputClass) {
+    return deserializeObjects(namesByPath, outputClass, ImmutableList.of());
+  }
+
+  private <S extends Serializable> SortedMap<String, S> deserializeObjects(
+      Map<Path, String> namesByPath, Class<S> outputClass, List<?> shared) {
     String outputClassName = outputClass.getName();
     AtomicInteger completed =
         _newBatch.apply(
@@ -611,7 +634,7 @@ public class FileBasedStorage implements StorageProvider {
                       String name = entry.getValue();
                       _logger.debugf(
                           "Reading %s '%s' from '%s'\n", outputClassName, name, inputPath);
-                      S output = deserializeObject(inputPath, outputClass);
+                      S output = deserializeObject(inputPath, outputClass, shared);
                       completed.incrementAndGet();
                       return output;
                     })));
@@ -627,6 +650,19 @@ public class FileBasedStorage implements StorageProvider {
    */
   @VisibleForTesting
   void serializeObject(Serializable object, Path outputFile) {
+    serializeObject(object, outputFile, ImmutableList.of());
+  }
+
+  /**
+   * As {@link #serializeObject(Serializable, Path)}, but writes each of the {@code shared} objects
+   * as its position in that list. The file holds none of them, however many times {@code object}
+   * refers to one, and is read with {@link #deserializeObject(Path, Class, List)} and the same
+   * list.
+   *
+   * <p>For objects written as several files that all refer to a few large objects, which would
+   * otherwise be in each file.
+   */
+  private void serializeObject(Serializable object, Path outputFile, List<?> shared) {
     Path sanitizedOutputFile = validatePath(outputFile);
     try {
       Path tmpFile = tempOutputFilePath(outputFile);
@@ -634,7 +670,10 @@ public class FileBasedStorage implements StorageProvider {
         mkdirs(sanitizedOutputFile.getParent());
         try (OutputStream out = Files.newOutputStream(tmpFile);
             LZ4FrameOutputStream gos = new LZ4FrameOutputStream(out);
-            ObjectOutputStream oos = new ObjectOutputStream(gos)) {
+            ObjectOutputStream oos =
+                shared.isEmpty()
+                    ? new ObjectOutputStream(gos)
+                    : new SharedObjectOutputStream(gos, shared)) {
           oos.writeObject(object);
         } catch (Throwable e) {
           throw new BatfishException(
@@ -646,6 +685,63 @@ public class FileBasedStorage implements StorageProvider {
       }
     } catch (IOException e) {
       throw new UncheckedIOException(e);
+    }
+  }
+
+  /** In a stream, the object at this position in the list of shared objects. */
+  private static final class SharedObject implements Serializable {
+    private final int _index;
+
+    SharedObject(int index) {
+      _index = index;
+    }
+  }
+
+  /** Writes a {@link SharedObject} in place of each object equal to one of those given. */
+  private static final class SharedObjectOutputStream extends ObjectOutputStream {
+    /*
+     * By equality rather than identity. An interning cache, such as that of AclIpSpaceLine, can
+     * give the object being written an equal object in place of the one in the list.
+     */
+    private final @Nonnull Map<Object, SharedObject> _shared;
+
+    /** The classes of the shared objects. No object of another class is equal to one. */
+    private final @Nonnull Set<Class<?>> _classes;
+
+    SharedObjectOutputStream(OutputStream out, List<?> shared) throws IOException {
+      super(out);
+      _shared = new HashMap<>();
+      _classes = new HashSet<>();
+      for (int i = 0; i < shared.size(); i++) {
+        _shared.put(shared.get(i), new SharedObject(i));
+        _classes.add(shared.get(i).getClass());
+      }
+      enableReplaceObject(true);
+    }
+
+    @Override
+    protected Object replaceObject(Object obj) {
+      if (!_classes.contains(obj.getClass())) {
+        return obj;
+      }
+      SharedObject shared = _shared.get(obj);
+      return shared == null ? obj : shared;
+    }
+  }
+
+  /** Reads each {@link SharedObject} as the object it stands for. */
+  private static final class SharedObjectInputStream extends ObjectInputStream {
+    private final @Nonnull List<?> _shared;
+
+    SharedObjectInputStream(InputStream in, List<?> shared) throws IOException {
+      super(in);
+      _shared = shared;
+      enableResolveObject(true);
+    }
+
+    @Override
+    protected Object resolveObject(Object obj) {
+      return obj instanceof SharedObject ? _shared.get(((SharedObject) obj)._index) : obj;
     }
   }
 
@@ -1559,12 +1655,21 @@ public class FileBasedStorage implements StorageProvider {
     } catch (IOException e) {
       throw new BatfishException("Error reading data plane directory", e);
     }
+    // A dataplane stored before the snapshot's spaces were written separately has no such file,
+    // and holds them in each host.
+    Path snapshotIpSpacesPath = getDataPlaneSnapshotIpSpacesPath(snapshot);
+    @SuppressWarnings("unchecked")
+    List<IpSpace> snapshotIpSpaces =
+        Files.exists(snapshotIpSpacesPath)
+            ? deserializeObject(snapshotIpSpacesPath, ImmutableList.class)
+            : ImmutableList.of();
     Map<String, PerHostDataPlane> perNodeDataPlanes =
-        deserializeObjects(namesByPath, PerHostDataPlane.class);
+        deserializeObjects(namesByPath, PerHostDataPlane.class, snapshotIpSpaces);
     ForwardingAnalysis forwardingAnalysis =
         ForwardingAnalysisImpl.of(
             Maps.transformValues(perNodeDataPlanes, PerHostDataPlane::getArpReplies),
-            Maps.transformValues(perNodeDataPlanes, PerHostDataPlane::getVrfForwardingBehavior));
+            Maps.transformValues(perNodeDataPlanes, PerHostDataPlane::getVrfForwardingBehavior),
+            snapshotIpSpaces);
     return new SimpleFieldsDataPlane(perNodeDataPlanes, forwardingAnalysis);
   }
 
@@ -1575,6 +1680,11 @@ public class FileBasedStorage implements StorageProvider {
     assert fibHosts.containsAll(forwardingAnalysis.getArpReplies().keySet());
     assert fibHosts.containsAll(forwardingAnalysis.getVrfForwardingBehavior().keySet());
     ImmutableList<String> hostnames = ImmutableList.copyOf(fibHosts);
+    // Each host is its own stream, and an object is written once per stream that refers to it.
+    // Write the spaces of the whole snapshot once, before the hosts that refer to them.
+    ImmutableList<IpSpace> snapshotIpSpaces =
+        ImmutableList.copyOf(forwardingAnalysis.getSnapshotIpSpaces());
+    serializeObject(snapshotIpSpaces, getDataPlaneSnapshotIpSpacesPath(snapshot));
     hostnames.parallelStream()
         .forEach(hostname -> {
           PerHostDataPlane dp =
@@ -1592,7 +1702,7 @@ public class FileBasedStorage implements StorageProvider {
                   dataPlane.getLayer3Vnis().row(hostname),
                   dataPlane.getPrefixTracingInfoSummary().get(hostname),
                   dataPlane.getRibs().row(hostname));
-          serializeObject(dp, getDataPlaneHostPath(snapshot, hostname));
+          serializeObject(dp, getDataPlaneHostPath(snapshot, hostname), snapshotIpSpaces);
         });
   }
 
@@ -1712,6 +1822,11 @@ public class FileBasedStorage implements StorageProvider {
   private @Nonnull Path getDataPlanePath(NetworkSnapshot snapshot) {
     return getSnapshotOutputDir(snapshot.getNetwork(), snapshot.getSnapshot())
         .resolve(RELPATH_DATA_PLANE);
+  }
+
+  private @Nonnull Path getDataPlaneSnapshotIpSpacesPath(NetworkSnapshot snapshot) {
+    return getSnapshotOutputDir(snapshot.getNetwork(), snapshot.getSnapshot())
+        .resolve(RELPATH_DATA_PLANE_SNAPSHOT_IP_SPACES);
   }
 
   private @Nonnull Path getDataPlaneHostPath(NetworkSnapshot snapshot, String hostname) {

@@ -33,6 +33,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import net.sf.javabdd.BDD;
 import org.apache.logging.log4j.LogManager;
@@ -54,18 +55,29 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
   // node -> vrf -> forwarding behavior for that VRF.
   private final Map<String, Map<String, VrfForwardingBehavior>> _vrfForwardingBehavior;
 
+  // The owned IPs of the snapshot, their complement, and the internal IPs.
+  private final List<IpSpace> _snapshotIpSpaces;
+
   /** A forwarding analysis with the given, already computed, contents, as read from storage. */
   public static ForwardingAnalysisImpl of(
       Map<String, Map<String, IpSpace>> arpReplies,
-      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior) {
-    return new ForwardingAnalysisImpl(arpReplies, vrfForwardingBehavior);
+      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior,
+      List<IpSpace> snapshotIpSpaces) {
+    return new ForwardingAnalysisImpl(arpReplies, vrfForwardingBehavior, snapshotIpSpaces);
   }
 
   private ForwardingAnalysisImpl(
       Map<String, Map<String, IpSpace>> arpReplies,
-      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior) {
+      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior,
+      List<IpSpace> snapshotIpSpaces) {
     _arpReplies = ImmutableMap.copyOf(arpReplies);
     _vrfForwardingBehavior = ImmutableMap.copyOf(vrfForwardingBehavior);
+    _snapshotIpSpaces = ImmutableList.copyOf(snapshotIpSpaces);
+  }
+
+  @Override
+  public @Nonnull List<IpSpace> getSnapshotIpSpaces() {
+    return _snapshotIpSpaces;
   }
 
   /** Helper function to materialize in random order the list of keys in Map of Maps. */
@@ -135,6 +147,13 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
 
     // ips not belonging to any subnet in the network, including inactive interfaces.
     IpSpace externalIps = internalIps.complement();
+
+    // The dispositions computed below hold one or more of these. The external IPs are not here:
+    // they hold the internal IPs, and little else.
+    _snapshotIpSpaces =
+        Stream.of(ownedIps, ownedIps.complement(), internalIps)
+            .filter(space -> !(space instanceof EmptyIpSpace || space instanceof UniverseIpSpace))
+            .collect(ImmutableList.toImmutableList());
 
     // Compute VrfForwardingBehavior, parallelizing across all VRFs.
     LOGGER.info("Computing VRF forwarding behavior for {} VRFs", allVrfs.size());
