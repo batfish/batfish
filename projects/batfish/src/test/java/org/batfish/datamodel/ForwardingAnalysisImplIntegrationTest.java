@@ -8,6 +8,7 @@ import com.google.common.collect.ImmutableSortedMap;
 import com.google.common.collect.ImmutableSortedSet;
 import java.io.File;
 import java.io.IOException;
+import java.util.Map;
 import org.batfish.main.Batfish;
 import org.batfish.main.BatfishTestUtils;
 import org.junit.jupiter.api.Test;
@@ -116,12 +117,13 @@ class ForwardingAnalysisImplIntegrationTest {
             .getExitsNetwork();
 
     // the forwarding route's prefix should be routed out the interface
-    assertThat(exitsNetwork, containsIp(forwardingRoutePrefix.getStartIp()));
+    Map<String, IpSpace> namedIpSpaces = forwardingAnalysis.getNamedIpSpaces();
+    assertThat(exitsNetwork, containsIp(forwardingRoutePrefix.getStartIp(), namedIpSpaces));
 
     /* the non-forwarding route's prefix should also be routed out the interface (using the
      * forwarding route).
      */
-    assertThat(exitsNetwork, containsIp(nonForwardingRoutePrefix.getStartIp()));
+    assertThat(exitsNetwork, containsIp(nonForwardingRoutePrefix.getStartIp(), namedIpSpaces));
   }
 
   @Test
@@ -174,7 +176,7 @@ class ForwardingAnalysisImplIntegrationTest {
             .getInterfaceForwardingBehavior()
             .get(i1.getName())
             .getExitsNetwork(),
-        containsIp(prefix.getStartIp()));
+        containsIp(prefix.getStartIp(), forwardingAnalysis.getNamedIpSpaces()));
 
     // after setting the static arp on i2, should not be exits network anymore
     i2.setAdditionalArpIps(prefix.getStartIp().toIpSpace());
@@ -188,6 +190,6 @@ class ForwardingAnalysisImplIntegrationTest {
             .getInterfaceForwardingBehavior()
             .get(i1.getName())
             .getExitsNetwork(),
-        not(containsIp(prefix.getStartIp())));
+        not(containsIp(prefix.getStartIp(), forwardingAnalysis.getNamedIpSpaces())));
   }
 }

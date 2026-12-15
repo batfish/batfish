@@ -54,18 +54,30 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
   // node -> vrf -> forwarding behavior for that VRF.
   private final Map<String, Map<String, VrfForwardingBehavior>> _vrfForwardingBehavior;
 
+  // The spaces of the whole snapshot, which the dispositions refer to by these names.
+  private final Map<String, IpSpace> _namedIpSpaces;
+
+  /** In {@link #getNamedIpSpaces()}, the IPs owned by any interface in the snapshot. */
+  @VisibleForTesting static final String OWNED_IPS = "ownedIps";
+
+  /** In {@link #getNamedIpSpaces()}, the IPs in a subnet of any interface in the snapshot. */
+  @VisibleForTesting static final String INTERNAL_IPS = "internalIps";
+
   /** A forwarding analysis with the given, already computed, contents, as read from storage. */
   public static ForwardingAnalysisImpl of(
       Map<String, Map<String, IpSpace>> arpReplies,
-      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior) {
-    return new ForwardingAnalysisImpl(arpReplies, vrfForwardingBehavior);
+      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior,
+      Map<String, IpSpace> namedIpSpaces) {
+    return new ForwardingAnalysisImpl(arpReplies, vrfForwardingBehavior, namedIpSpaces);
   }
 
   private ForwardingAnalysisImpl(
       Map<String, Map<String, IpSpace>> arpReplies,
-      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior) {
+      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior,
+      Map<String, IpSpace> namedIpSpaces) {
     _arpReplies = ImmutableMap.copyOf(arpReplies);
     _vrfForwardingBehavior = ImmutableMap.copyOf(vrfForwardingBehavior);
+    _namedIpSpaces = ImmutableMap.copyOf(namedIpSpaces);
   }
 
   /** Helper function to materialize in random order the list of keys in Map of Maps. */
@@ -131,10 +143,24 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
 
     // ips belonging to any subnet in the network, including inactive interfaces.
     LOGGER.info("Computing internal IPs");
-    IpSpace internalIps = computeInternalIps(ipOwners.getAllInterfaceHostIps());
+    _namedIpSpaces =
+        ImmutableMap.of(
+            OWNED_IPS,
+            ownedIps,
+            INTERNAL_IPS,
+            computeInternalIps(ipOwners.getAllInterfaceHostIps()));
+
+    // A disposition is an expression that holds what it is computed from. Computed from the two
+    // spaces above it would hold them, and each is as large as the snapshot, so it is computed
+    // from their names.
+    IpSpace ownedIpsReference = new IpSpaceReference(OWNED_IPS);
+    IpSpace internalIpsReference = new IpSpaceReference(INTERNAL_IPS);
 
     // ips not belonging to any subnet in the network, including inactive interfaces.
-    IpSpace externalIps = internalIps.complement();
+    IpSpace externalIps = internalIpsReference.complement();
+
+    // Only for sanity checking, which evaluates the dispositions.
+    IpSpaceToBDD namedIpSpaceToBDD = new IpSpaceToBDD(ipSpaceToBDD, _namedIpSpaces);
 
     // Compute VrfForwardingBehavior, parallelizing across all VRFs.
     LOGGER.info("Computing VRF forwarding behavior for {} VRFs", allVrfs.size());
@@ -154,13 +180,13 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
                               vrf,
                               topology,
                               locationInfo,
-                              ipSpaceToBDD,
+                              namedIpSpaceToBDD,
                               ipOwners,
                               fibs.get(node).get(vrf),
                               unownedArpIps,
-                              ownedIps,
+                              ownedIpsReference,
                               interfacesWithMissingDevices,
-                              internalIps,
+                              internalIpsReference,
                               externalIps,
                               routableIps);
                       int processed = done.incrementAndGet();
@@ -928,6 +954,11 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
   @Override
   public @Nonnull Map<String, Map<String, VrfForwardingBehavior>> getVrfForwardingBehavior() {
     return _vrfForwardingBehavior;
+  }
+
+  @Override
+  public @Nonnull Map<String, IpSpace> getNamedIpSpaces() {
+    return _namedIpSpaces;
   }
 
   static Map<String, Map<String, Map<String, IpSpace>>> union(

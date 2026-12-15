@@ -302,36 +302,43 @@ public final class BDDReachabilityAnalysisFactory {
     _bddIncomingTransformations = computeBDDIncomingTransformations();
     _bddOutgoingTransformations = computeBDDOutgoingTransformations();
 
-    _arpTrueEdgeBDDs = computeArpTrueEdgeBDDs(vrfForwardingBehavior, _dstIpSpaceToBDD);
+    // The spaces of the forwarding analysis refer to its named spaces.
+    IpSpaceToBDD forwardingIpSpaceToBDD =
+        new IpSpaceToBDD(_dstIpSpaceToBDD, forwardingAnalysis.getNamedIpSpaces());
+    _arpTrueEdgeBDDs = computeArpTrueEdgeBDDs(vrfForwardingBehavior, forwardingIpSpaceToBDD);
     _neighborUnreachableBDDs =
         computeIfaceForwardingBehaviorBDDs(
             vrfForwardingBehavior,
             InterfaceForwardingBehavior::getNeighborUnreachable,
-            _dstIpSpaceToBDD);
+            forwardingIpSpaceToBDD);
     _deliveredToSubnetBDDs =
         computeIfaceForwardingBehaviorBDDs(
             vrfForwardingBehavior,
             InterfaceForwardingBehavior::getDeliveredToSubnet,
-            _dstIpSpaceToBDD);
+            forwardingIpSpaceToBDD);
     _exitsNetworkBDDs =
         computeIfaceForwardingBehaviorBDDs(
-            vrfForwardingBehavior, InterfaceForwardingBehavior::getExitsNetwork, _dstIpSpaceToBDD);
+            vrfForwardingBehavior,
+            InterfaceForwardingBehavior::getExitsNetwork,
+            forwardingIpSpaceToBDD);
     _insufficientInfoBDDs =
         computeIfaceForwardingBehaviorBDDs(
             vrfForwardingBehavior,
             InterfaceForwardingBehavior::getInsufficientInfo,
-            _dstIpSpaceToBDD);
+            forwardingIpSpaceToBDD);
     _nullRoutedBDDs =
         computeVrfForwardingBehaviorBDDs(
-            vrfForwardingBehavior, VrfForwardingBehavior::getNullRoutedIps, _dstIpSpaceToBDD);
+            vrfForwardingBehavior, VrfForwardingBehavior::getNullRoutedIps, forwardingIpSpaceToBDD);
     _routableBDDs =
         computeVrfForwardingBehaviorBDDs(
-            vrfForwardingBehavior, VrfForwardingBehavior::getRoutableIps, _dstIpSpaceToBDD);
+            vrfForwardingBehavior, VrfForwardingBehavior::getRoutableIps, forwardingIpSpaceToBDD);
     _ifaceAcceptBDDs =
         computeIfaceForwardingBehaviorBDDs(
-            vrfForwardingBehavior, InterfaceForwardingBehavior::getAcceptedIps, _dstIpSpaceToBDD);
+            vrfForwardingBehavior,
+            InterfaceForwardingBehavior::getAcceptedIps,
+            forwardingIpSpaceToBDD);
     _vrfAcceptBDDs = computeVrfAcceptBDDs(); // must do this after populating _ifaceAcceptBDDs
-    _nextVrfBDDs = computeNextVrfBDDs(vrfForwardingBehavior, _dstIpSpaceToBDD);
+    _nextVrfBDDs = computeNextVrfBDDs(vrfForwardingBehavior, forwardingIpSpaceToBDD);
     _interfacesToVrfsMap = computeInterfacesToVrfsMap(configs);
 
     _dstIpVars = _bddPacket.getDstIp().getVars();
