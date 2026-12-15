@@ -33,11 +33,11 @@ public final class IpWildcard implements Serializable, Comparable<IpWildcard> {
   private static Ip parseAddress(String str) {
     if (str.contains(":")) {
       String[] parts = str.split(":");
-      checkArgument(parts.length == 2, "Invalid IpWildcard string: '%s'");
+      checkArgument(parts.length == 2, "Invalid IpWildcard string: '%s'", str);
       return Ip.parse(parts[0]);
     } else if (str.contains("/")) {
       String[] parts = str.split("/");
-      checkArgument(parts.length == 2, "Invalid IpWildcard string: '%s'");
+      checkArgument(parts.length == 2, "Invalid IpWildcard string: '%s'", str);
       return Ip.parse(parts[0]);
     } else {
       return Ip.parse(str);
@@ -47,11 +47,11 @@ public final class IpWildcard implements Serializable, Comparable<IpWildcard> {
   private static Ip parseMask(String str) {
     if (str.contains(":")) {
       String[] parts = str.split(":");
-      checkArgument(parts.length == 2, "Invalid IpWildcard string: '%s'");
+      checkArgument(parts.length == 2, "Invalid IpWildcard string: '%s'", str);
       return Ip.parse(parts[1]);
     } else if (str.contains("/")) {
       String[] parts = str.split("/");
-      checkArgument(parts.length == 2, "Invalid IpWildcard string: '%s'");
+      checkArgument(parts.length == 2, "Invalid IpWildcard string: '%s'", str);
       int prefixLength = Integer.parseInt(parts[1]);
       return Ip.numSubnetBitsToSubnetMask(prefixLength).inverted();
     } else {
