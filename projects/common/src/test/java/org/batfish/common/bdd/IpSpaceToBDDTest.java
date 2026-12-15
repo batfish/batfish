@@ -411,4 +411,30 @@ class IpSpaceToBDDTest {
       assertTrue(_ipSpaceToBdd.getMemoizedBddForTesting(ipSpace).isPresent());
     }
   }
+
+  @Test
+  void testPrimitivesBypassMemo() {
+    Ip ip = Ip.parse("1.2.3.4");
+    Prefix prefix = Prefix.parse("10.0.0.0/8");
+    IpWildcard wildcard = IpWildcard.parse("1.2.0.4:0.0.255.0");
+    assertThat(_ipSpaceToBdd.toBDD(ip), equalTo(_ipAddrBdd.toBDD(ip)));
+    assertThat(_ipSpaceToBdd.toBDD(prefix), equalTo(_ipAddrBdd.toBDD(prefix)));
+    assertThat(_ipSpaceToBdd.toBDD(wildcard), equalTo(_ipAddrBdd.toBDD(wildcard)));
+
+    IpWildcard excluded = IpWildcard.parse("1.2.3.4");
+    IpWildcardSetIpSpace set =
+        IpWildcardSetIpSpace.builder().including(wildcard).excluding(excluded).build();
+    assertThat(
+        _ipSpaceToBdd.visit(set),
+        equalTo(_ipAddrBdd.toBDD(wildcard).diff(_ipAddrBdd.toBDD(excluded))));
+
+    // The set is memoized; its elements and the primitives are not.
+    assertTrue(_ipSpaceToBdd.getMemoizedBddForTesting(set).isPresent());
+    for (IpSpace leaf :
+        new IpSpace[] {
+          ip.toIpSpace(), prefix.toIpSpace(), wildcard.toIpSpace(), excluded.toIpSpace()
+        }) {
+      assertThat(_ipSpaceToBdd.getMemoizedBddForTesting(leaf), equalTo(Optional.empty()));
+    }
+  }
 }
