@@ -75,7 +75,7 @@ public final class BDDDomain<T> {
     int idx = _integer.satAssignmentToInt(satAssignment);
     checkArgument(
         idx < _values.size(),
-        "The given assignment is not valid in this domain. Was it restricted to valid values?",
+        "The given assignment is not valid in this domain. Was it restricted to valid values? (%s)",
         idx);
     return _values.get(idx);
   }

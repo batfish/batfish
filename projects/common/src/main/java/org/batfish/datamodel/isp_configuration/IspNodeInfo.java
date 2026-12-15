@@ -100,7 +100,7 @@ public class IspNodeInfo {
       @JsonProperty(PROP_ADDITIONAL_ANNOUNCEMENTS_TO_INTERNET) @Nullable
           List<IspAnnouncement> additionalAnnouncements,
       @JsonProperty(PROP_TRAFFIC_FILTERING) @Nullable IspTrafficFiltering trafficFiltering) {
-    checkArgument(asn != null, "Missing %", PROP_ASN);
+    checkArgument(asn != null, "Missing %s", PROP_ASN);
     return new IspNodeInfo(
         asn,
         firstNonNull(name, getDefaultIspNodeName(asn)),

@@ -36,7 +36,7 @@ public class IspPeeringInfo {
 
     @JsonCreator
     private static Peer jsonCreator(@JsonProperty(PROP_ASN) @Nullable Long asn) {
-      checkArgument(asn != null, "Missing %", PROP_ASN);
+      checkArgument(asn != null, "Missing %s", PROP_ASN);
       return new Peer(asn);
     }
 
@@ -77,8 +77,8 @@ public class IspPeeringInfo {
   private static IspPeeringInfo jsonCreator(
       @JsonProperty(PROP_PEER1) @Nullable Peer peer1,
       @JsonProperty(PROP_PEER2) @Nullable Peer peer2) {
-    checkArgument(peer1 != null, "Missing %", PROP_PEER1);
-    checkArgument(peer2 != null, "Missing %", PROP_PEER2);
+    checkArgument(peer1 != null, "Missing %s", PROP_PEER1);
+    checkArgument(peer2 != null, "Missing %s", PROP_PEER2);
     return new IspPeeringInfo(peer1, peer2);
   }
 

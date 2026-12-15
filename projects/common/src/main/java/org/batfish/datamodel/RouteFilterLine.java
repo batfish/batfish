@@ -32,9 +32,9 @@ public final class RouteFilterLine implements Serializable {
       @JsonProperty(PROP_ACTION) @Nullable LineAction action,
       @JsonProperty(PROP_IP_WILDCARD) @Nullable IpWildcard ipWildcard,
       @JsonProperty(PROP_LENGTH_RANGE) @Nullable SubRange lengthRange) {
-    checkArgument(action != null, "% is missing", PROP_ACTION);
-    checkArgument(ipWildcard != null, "% is missing", PROP_IP_WILDCARD);
-    checkArgument(lengthRange != null, "% is missing", PROP_LENGTH_RANGE);
+    checkArgument(action != null, "%s is missing", PROP_ACTION);
+    checkArgument(ipWildcard != null, "%s is missing", PROP_IP_WILDCARD);
+    checkArgument(lengthRange != null, "%s is missing", PROP_LENGTH_RANGE);
     return new RouteFilterLine(action, ipWildcard, lengthRange);
   }
 
