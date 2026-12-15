@@ -7,12 +7,15 @@ import javax.annotation.Nonnull;
 public class MockForwardingAnalysis implements ForwardingAnalysis {
   private final Map<String, Map<String, VrfForwardingBehavior>> _vrfForwardingBehavior;
   private final Map<String, Map<String, IpSpace>> _arpReplies;
+  private final Map<String, IpSpace> _namedIpSpaces;
 
   private MockForwardingAnalysis(
       Map<String, Map<String, IpSpace>> arpReplies,
-      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior) {
+      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior,
+      Map<String, IpSpace> namedIpSpaces) {
     _arpReplies = ImmutableMap.copyOf(arpReplies);
     _vrfForwardingBehavior = ImmutableMap.copyOf(vrfForwardingBehavior);
+    _namedIpSpaces = ImmutableMap.copyOf(namedIpSpaces);
   }
 
   @Override
@@ -23,6 +26,11 @@ public class MockForwardingAnalysis implements ForwardingAnalysis {
   @Override
   public @Nonnull Map<String, Map<String, VrfForwardingBehavior>> getVrfForwardingBehavior() {
     return _vrfForwardingBehavior;
+  }
+
+  @Override
+  public @Nonnull Map<String, IpSpace> getNamedIpSpaces() {
+    return _namedIpSpaces;
   }
 
   /** Helper when we only need VrfForwardinBehavior at a single vrf */
@@ -69,6 +77,7 @@ public class MockForwardingAnalysis implements ForwardingAnalysis {
     private Map<String, Map<String, VrfForwardingBehavior>> _vrfForwardingBehavior =
         ImmutableMap.of();
     private Map<String, Map<String, IpSpace>> _arpReplies = ImmutableMap.of();
+    private Map<String, IpSpace> _namedIpSpaces = ImmutableMap.of();
 
     public Builder setVrfForwardingBehavior(
         Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior) {
@@ -81,8 +90,13 @@ public class MockForwardingAnalysis implements ForwardingAnalysis {
       return this;
     }
 
+    public Builder setNamedIpSpaces(Map<String, IpSpace> namedIpSpaces) {
+      _namedIpSpaces = namedIpSpaces;
+      return this;
+    }
+
     public MockForwardingAnalysis build() {
-      return new MockForwardingAnalysis(_arpReplies, _vrfForwardingBehavior);
+      return new MockForwardingAnalysis(_arpReplies, _vrfForwardingBehavior, _namedIpSpaces);
     }
   }
 }

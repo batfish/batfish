@@ -46,6 +46,11 @@ public interface ForwardingAnalysis extends Serializable {
      * Returns mapping from hostname → VRF name → VRF forwarding behavior.
      */
     Map<String, Map<String, VrfForwardingBehavior>> getVrfForwardingBehavior();
+
+    /**
+     * Returns the spaces that the spaces above refer to by name.
+     */
+    Map<String, IpSpace> getNamedIpSpaces();
 }
 ```
 
@@ -220,6 +225,20 @@ The `DataPlane` contains:
 - EVPN routes
 - RIBs (Routing Information Bases)
 - **ForwardingAnalysis** (computed from FIBs and topology)
+
+### Named IP Spaces
+
+Some dispositions at an interface are computed from the IPs that any device in the snapshot owns,
+or that are in a subnet of any of its interfaces. Each of those two spaces is as large as the
+snapshot. A disposition does not hold them: it holds an `IpSpaceReference` to each by name, and
+`ForwardingAnalysis.getNamedIpSpaces()` returns the spaces for those names.
+
+Pass the named spaces wherever a disposition is evaluated, as `BDDReachabilityAnalysisFactory` and
+`TracerouteEngineImplContext` do. `IpSpace.containsIp` treats a name it is not given as an empty
+space.
+
+`FileBasedStorage` stores the data plane as a file per host, and the named spaces once for the
+snapshot.
 
 ## Flow Tracing and Traceroute
 

@@ -417,6 +417,7 @@ class ForwardingAnalysisImplTest {
     assertThat(fa.getArpReplies().keySet(), equalTo(ImmutableSet.of("n1", "n2")));
     assertThat(clone.getArpReplies(), equalTo(fa.getArpReplies()));
     assertThat(clone.getVrfForwardingBehavior(), equalTo(fa.getVrfForwardingBehavior()));
+    assertThat(clone.getNamedIpSpaces(), equalTo(fa.getNamedIpSpaces()));
   }
 
   @Test
@@ -1585,9 +1586,78 @@ class ForwardingAnalysisImplTest {
             .get(v1.getName())
             .getInterfaceForwardingBehavior()
             .get(i1.getName());
-    assertThat(ifb.getInsufficientInfo(), not(containsIp(route.getNetwork().getStartIp())));
+    Map<String, IpSpace> namedIpSpaces = fa.getNamedIpSpaces();
+    assertThat(
+        ifb.getInsufficientInfo(), not(containsIp(route.getNetwork().getStartIp(), namedIpSpaces)));
 
-    assertThat(ifb.getExitsNetwork(), containsIp(route.getNetwork().getStartIp()));
+    assertThat(ifb.getExitsNetwork(), containsIp(route.getNetwork().getStartIp(), namedIpSpaces));
+  }
+
+  /**
+   * The dispositions refer to the owned and internal IPs of the snapshot by name. They do not hold
+   * them.
+   */
+  @Test
+  void testNamedIpSpaces() {
+    Configuration n1 = _cb.setHostname("n1").build();
+    Vrf v1 = _vb.setOwner(n1).build();
+    Interface i1 =
+        _ib.setOwner(n1)
+            .setVrf(v1)
+            .setAddress(ConcreteInterfaceAddress.parse("10.0.1.0/31"))
+            .build();
+
+    // A default route toward a device missing from the snapshot.
+    Ip arpIp = Ip.parse("10.0.1.1");
+    StaticRoute route =
+        StaticRoute.testBuilder().setNetwork(Prefix.ZERO).setNextHopIp(arpIp).setAdmin(1).build();
+    MockFib fib1 =
+        MockFib.builder()
+            .setMatchingIps(ImmutableMap.of(Prefix.ZERO, UniverseIpSpace.INSTANCE))
+            .setFibEntries(
+                ImmutableMap.of(
+                    arpIp,
+                    ImmutableSet.of(
+                        new FibEntry(FibForward.of(arpIp, i1.getName()), ImmutableList.of(route)))))
+            .build();
+
+    Map<String, Configuration> configs = ImmutableMap.of(n1.getHostname(), n1);
+    Map<String, Map<String, Fib>> fibs =
+        ImmutableMap.of(n1.getHostname(), ImmutableMap.of(v1.getName(), fib1));
+    IpOwners ipOwners = new TestIpOwners(configs);
+    ForwardingAnalysis fa =
+        new ForwardingAnalysisImpl(
+            configs, fibs, Topology.EMPTY, computeLocationInfo(ipOwners, configs), ipOwners);
+
+    Map<String, IpSpace> namedIpSpaces = fa.getNamedIpSpaces();
+    assertThat(
+        namedIpSpaces,
+        equalTo(
+            ImmutableMap.of(
+                ForwardingAnalysisImpl.OWNED_IPS,
+                IpWildcardSetIpSpace.builder()
+                    .including(IpWildcard.create(Ip.parse("10.0.1.0")))
+                    .build(),
+                ForwardingAnalysisImpl.INTERNAL_IPS,
+                Prefix.parse("10.0.1.0/31").toIpSpace())));
+
+    InterfaceForwardingBehavior ifb =
+        fa.getVrfForwardingBehavior()
+            .get(n1.getHostname())
+            .get(v1.getName())
+            .getInterfaceForwardingBehavior()
+            .get(i1.getName());
+    // Everything the route matches that is internal, and everything that is not.
+    IpSpace internalIps = new IpSpaceReference(ForwardingAnalysisImpl.INTERNAL_IPS);
+    assertThat(ifb.getInsufficientInfo(), equalTo(internalIps));
+    assertThat(ifb.getExitsNetwork(), equalTo(internalIps.complement()));
+
+    Ip internal = Ip.parse("10.0.1.1");
+    Ip external = Ip.parse("8.8.8.8");
+    assertThat(ifb.getInsufficientInfo(), containsIp(internal, namedIpSpaces));
+    assertThat(ifb.getInsufficientInfo(), not(containsIp(external, namedIpSpaces)));
+    assertThat(ifb.getExitsNetwork(), containsIp(external, namedIpSpaces));
+    assertThat(ifb.getExitsNetwork(), not(containsIp(internal, namedIpSpaces)));
   }
 
   // If two nodes are in the same subnet but not connected per the given topology,
@@ -1672,11 +1742,12 @@ class ForwardingAnalysisImplTest {
             .get(v1.getName())
             .getInterfaceForwardingBehavior()
             .get(i1.getName());
-    assertFalse(i1ForwardingBehavior.getDeliveredToSubnet().containsIp(ip2, c1.getIpSpaces()));
+    Map<String, IpSpace> namedIpSpaces = analysis.getNamedIpSpaces();
+    assertFalse(i1ForwardingBehavior.getDeliveredToSubnet().containsIp(ip2, namedIpSpaces));
 
-    assertTrue(i1ForwardingBehavior.getNeighborUnreachable().containsIp(ip2, c1.getIpSpaces()));
+    assertTrue(i1ForwardingBehavior.getNeighborUnreachable().containsIp(ip2, namedIpSpaces));
 
-    assertFalse(i1ForwardingBehavior.getInsufficientInfo().containsIp(ip2, c1.getIpSpaces()));
+    assertFalse(i1ForwardingBehavior.getInsufficientInfo().containsIp(ip2, namedIpSpaces));
   }
 
   private static class MockIpSpace extends IpSpace {

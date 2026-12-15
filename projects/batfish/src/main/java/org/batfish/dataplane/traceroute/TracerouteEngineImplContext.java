@@ -136,8 +136,7 @@ public class TracerouteEngineImplContext {
    *     FlowDisposition#NEIGHBOR_UNREACHABLE}
    */
   FlowDisposition computeDisposition(String hostname, String outgoingInterfaceName, Ip dstIp) {
-    IpSpaceContainsIp containsIp =
-        _containsIp.computeIfAbsent(dstIp, ip -> new IpSpaceContainsIp(ip, ImmutableMap.of()));
+    IpSpaceContainsIp containsIp = _containsIp.computeIfAbsent(dstIp, this::newContainsIp);
     String vrfName =
         _configurations.get(hostname).getAllInterfaces().get(outgoingInterfaceName).getVrfName();
     InterfaceForwardingBehavior interfaceForwardingBehavior =
@@ -161,6 +160,11 @@ public class TracerouteEngineImplContext {
               "No disposition at hostname=%s outgoingInterface=%s for destIp=%s",
               hostname, outgoingInterfaceName, dstIp));
     }
+  }
+
+  /** Tests the spaces of the forwarding analysis, which refer to its named spaces. */
+  private @Nonnull IpSpaceContainsIp newContainsIp(Ip ip) {
+    return new IpSpaceContainsIp(ip, _forwardingAnalysis.getNamedIpSpaces());
   }
 
   public Map<String, Configuration> getConfigurations() {
@@ -202,8 +206,7 @@ public class TracerouteEngineImplContext {
    */
   @Nonnull
   Optional<String> interfaceAcceptingIp(String node, String vrf, Ip ip) {
-    IpSpaceContainsIp containsIp =
-        _containsIp.computeIfAbsent(ip, i -> new IpSpaceContainsIp(i, ImmutableMap.of()));
+    IpSpaceContainsIp containsIp = _containsIp.computeIfAbsent(ip, this::newContainsIp);
     return _forwardingAnalysis
         .getVrfForwardingBehavior()
         .get(node)
@@ -230,8 +233,7 @@ public class TracerouteEngineImplContext {
    * @return true if the node will respond to the ARP request
    */
   boolean repliesToArp(String node, String iface, Ip arpIp) {
-    IpSpaceContainsIp containsIp =
-        _containsIp.computeIfAbsent(arpIp, ip -> new IpSpaceContainsIp(ip, ImmutableMap.of()));
+    IpSpaceContainsIp containsIp = _containsIp.computeIfAbsent(arpIp, this::newContainsIp);
     return containsIp.visit(_forwardingAnalysis.getArpReplies().get(node).get(iface));
   }
 
