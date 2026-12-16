@@ -1279,6 +1279,90 @@ final class PaloAltoGrammarTest {
   }
 
   @Test
+  void testBgpPolicyRuleOrderExtraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("bgp-policy-rule-order");
+    assertThat(c.getHostname(), equalTo("bgp-policy-rule-order"));
+    VirtualRouter vr = c.getVirtualRouters().get("vr1");
+    assertThat(vr, notNullValue());
+    assertThat(vr.getInterfaceNames(), contains("ethernet1/3.5"));
+    BgpVr bgp = vr.getBgp();
+    assertThat(bgp, notNullValue());
+    assertThat(bgp.getEnable(), equalTo(true));
+    assertThat(bgp.getRouterId(), equalTo(Ip.parse("192.0.2.1")));
+    assertThat(bgp.getLocalAs(), equalTo(65001L));
+
+    // Rules are kept in configuration order, which differs from hash order for these names.
+    assertThat(bgp.getExportPolicyRules().keySet(), contains("permit_rfc1918", "deny"));
+    assertThat(bgp.getImportPolicyRules().keySet(), contains("permit_rfc1918", "deny"));
+    for (Map<String, PolicyRule> rules :
+        ImmutableList.of(bgp.getExportPolicyRules(), bgp.getImportPolicyRules())) {
+      PolicyRule permit = rules.get("permit_rfc1918");
+      assertThat(permit.getAction(), equalTo(Action.ALLOW));
+      assertThat(permit.getEnable(), equalTo(true));
+      assertThat(permit.getUsedBy(), contains("pg1"));
+      assertThat(permit.getMatchAddressPrefixSet(), notNullValue());
+      assertThat(
+          permit.getMatchAddressPrefixSet().getAddressPrefixes(),
+          contains(new AddressPrefix(Prefix.parse("10.0.0.0/8"), false)));
+
+      PolicyRule deny = rules.get("deny");
+      assertThat(deny.getAction(), equalTo(Action.DENY));
+      assertThat(deny.getEnable(), equalTo(true));
+      assertThat(deny.getUsedBy(), contains("pg1"));
+      assertThat(deny.getMatchAddressPrefixSet(), nullValue());
+    }
+
+    assertThat(bgp.getPeerGroups().keySet(), contains("pg1"));
+    BgpPeerGroup pg = bgp.getPeerGroups().get("pg1");
+    assertThat(pg.getEnable(), equalTo(true));
+    assertThat(pg.getPeers().keySet(), contains("peer1"));
+    BgpPeer peer = pg.getPeers().get("peer1");
+    assertThat(peer.getEnable(), equalTo(true));
+    assertThat(peer.getLocalInterface(), equalTo("ethernet1/3.5"));
+    assertThat(
+        peer.getPeerAddress(),
+        equalTo(new InterfaceAddress(InterfaceAddress.Type.IP_ADDRESS, "192.0.2.2")));
+    assertThat(peer.getPeerAs(), equalTo(65002L));
+  }
+
+  @Test
+  void testBgpPolicyRuleOrderConversion() {
+    Configuration c = parseConfig("bgp-policy-rule-order");
+    org.batfish.datamodel.Interface iface = c.getAllInterfaces().get("ethernet1/3.5");
+    assertThat(iface.getVrfName(), equalTo("vr1"));
+    assertThat(iface.getConcreteAddress(), equalTo(ConcreteInterfaceAddress.parse("192.0.2.1/24")));
+    BgpActivePeerConfig peer =
+        c.getVrfs().get("vr1").getBgpProcess().getActiveNeighbors().get(Ip.parse("192.0.2.2"));
+    assertThat(peer, notNullValue());
+    assertThat(peer.getGroup(), equalTo("pg1"));
+    assertThat(peer.getLocalAs(), equalTo(65001L));
+    assertThat(peer.getRemoteAsns(), equalTo(LongSpace.of(65002)));
+
+    RoutingPolicy importPolicy = c.getRoutingPolicies().get("~BGP_PEER_IMPORT_POLICY:vr1:peer1~");
+    RoutingPolicy exportPolicy = c.getRoutingPolicies().get("~BGP_PEER_EXPORT_POLICY:vr1:peer1~");
+    assertThat(importPolicy, notNullValue());
+    assertThat(exportPolicy, notNullValue());
+
+    Bgpv4Route.Builder rb =
+        Bgpv4Route.testBuilder()
+            .setAsPath(AsPath.ofSingletonAsSets(65002L))
+            .setOriginatorIp(Ip.parse("192.0.2.2"))
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHopIp(Ip.parse("192.0.2.2"));
+
+    // permit_rfc1918 is evaluated before deny, so a route it matches is permitted.
+    Bgpv4Route permitted = rb.setNetwork(Prefix.parse("10.1.0.0/16")).build();
+    assertTrue(importPolicy.process(permitted, Bgpv4Route.testBuilder(), Direction.IN));
+    assertTrue(exportPolicy.process(permitted, Bgpv4Route.testBuilder(), Direction.OUT));
+
+    // Any other route falls through to deny.
+    Bgpv4Route denied = rb.setNetwork(Prefix.parse("198.51.100.0/24")).build();
+    assertFalse(importPolicy.process(denied, Bgpv4Route.testBuilder(), Direction.IN));
+    assertFalse(exportPolicy.process(denied, Bgpv4Route.testBuilder(), Direction.OUT));
+  }
+
+  @Test
   void testBgpRedistProfilesAndRulesExtraction() {
     PaloAltoConfiguration c = parsePaloAltoConfig("bgp-redist-profile");
 
