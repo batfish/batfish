@@ -960,7 +960,7 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
 
   @Override
   public void exitPr_enable(Pr_enableContext ctx) {
-    _currentPolicyRule.setEnable(true);
+    _currentPolicyRule.setEnable(toBoolean(ctx.yn));
   }
 
   @Override
