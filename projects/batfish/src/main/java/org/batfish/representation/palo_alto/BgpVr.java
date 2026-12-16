@@ -29,9 +29,23 @@ public class BgpVr implements Serializable {
     _exportPolicyRules = new LinkedHashMap<>();
     _installRoute = DEFAULT_INSTALL_ROUTE;
     _peerGroups = new HashMap<>(0);
-    _redistRules = new HashMap<>(0);
+    _redistRules = new LinkedHashMap<>(0);
     _rejectDefaultRoute = DEFAULT_REJECT_DEFAULT_ROUTE;
     _routingOptions = new BgpVrRoutingOptions();
+  }
+
+  /**
+   * Whether the default route may be redistributed into BGP, or {@code null} if {@code
+   * allow-redist-default-route} is not configured. Only an explicit {@code false} prevents the
+   * default route from being redistributed. The device default is not documented, so when the line
+   * is absent Batfish keeps its previous behavior and allows it.
+   */
+  public @Nullable Boolean getAllowRedistDefaultRoute() {
+    return _allowRedistDefaultRoute;
+  }
+
+  public void setAllowRedistDefaultRoute(@Nullable Boolean allowRedistDefaultRoute) {
+    _allowRedistDefaultRoute = allowRedistDefaultRoute;
   }
 
   public boolean getEnable() {
@@ -60,6 +74,7 @@ public class BgpVr implements Serializable {
     return _importPolicyRules.computeIfAbsent(name, PolicyRule::new);
   }
 
+  /** Redist rules in configuration order. */
   public @Nonnull Map<RedistRuleRefNameOrPrefix, RedistRule> getRedistRules() {
     return _redistRules;
   }
@@ -117,6 +132,7 @@ public class BgpVr implements Serializable {
   // private implementation details
   private final BgpVrRoutingOptions _routingOptions;
 
+  private @Nullable Boolean _allowRedistDefaultRoute;
   private boolean _enable;
   private Map<String, PolicyRule> _exportPolicyRules;
   private boolean _installRoute;
@@ -126,7 +142,7 @@ public class BgpVr implements Serializable {
 
   /**
    * Redist rules used by this BGP process, keyed by the referred redist profile name or by the
-   * prefix used for filtering
+   * prefix used for filtering, in configuration order
    */
   private final @Nonnull Map<RedistRuleRefNameOrPrefix, RedistRule> _redistRules;
 
