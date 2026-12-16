@@ -101,10 +101,13 @@ import static org.batfish.representation.palo_alto.Zone.Type.TAP;
 import static org.batfish.representation.palo_alto.Zone.Type.VIRTUAL_WIRE;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Range;
+import com.google.common.primitives.Longs;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -135,6 +138,9 @@ import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.SubRange;
+import org.batfish.datamodel.bgp.community.Community;
+import org.batfish.datamodel.bgp.community.ExtendedCommunity;
+import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.grammar.BatfishCombinedParser;
 import org.batfish.grammar.SilentSyntaxListener;
 import org.batfish.grammar.UnrecognizedLineToken;
@@ -235,9 +241,25 @@ import org.batfish.grammar.palo_alto.PaloAltoParser.Pr_enableContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Pr_used_byContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Pra_allowContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Pra_denyContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praau_local_preferenceContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Praau_medContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praau_nexthopContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Praau_originContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Praau_weightContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauap_noneContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauap_prependContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauap_removeContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauap_remove_and_prependContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauc_appendContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauc_noneContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauc_overwriteContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauc_remove_allContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauc_remove_regexContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauec_appendContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauec_noneContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauec_overwriteContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauec_remove_allContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praauec_remove_regexContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Prm_address_prefixContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Prm_from_peerContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Protocol_adContext;
@@ -478,8 +500,12 @@ import org.batfish.representation.palo_alto.PaloAltoStructureType;
 import org.batfish.representation.palo_alto.PaloAltoStructureUsage;
 import org.batfish.representation.palo_alto.PolicyRule;
 import org.batfish.representation.palo_alto.PolicyRule.Action;
+import org.batfish.representation.palo_alto.PolicyRuleCommunityUpdate;
 import org.batfish.representation.palo_alto.PolicyRuleMatchFromPeerSet;
+import org.batfish.representation.palo_alto.PolicyRuleUpdateAsPath;
+import org.batfish.representation.palo_alto.PolicyRuleUpdateLocalPreference;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateMetric;
+import org.batfish.representation.palo_alto.PolicyRuleUpdateNextHop;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateOrigin;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateWeight;
 import org.batfish.representation.palo_alto.RedistProfile;
@@ -1000,6 +1026,214 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   @Override
   public void exitPraau_weight(Praau_weightContext ctx) {
     _currentPolicyRule.setUpdateWeight(new PolicyRuleUpdateWeight(toInteger(ctx.val.uint16())));
+  }
+
+  @Override
+  public void exitPraau_local_preference(Praau_local_preferenceContext ctx) {
+    _currentPolicyRule.setUpdateLocalPreference(
+        new PolicyRuleUpdateLocalPreference(toLong(ctx.val)));
+  }
+
+  @Override
+  public void exitPraau_nexthop(Praau_nexthopContext ctx) {
+    _currentPolicyRule.setUpdateNextHop(new PolicyRuleUpdateNextHop(toIp(ctx.ip_address())));
+  }
+
+  @Override
+  public void exitPraauap_none(Praauap_noneContext ctx) {
+    _currentPolicyRule.setUpdateAsPath(PolicyRuleUpdateAsPath.none());
+  }
+
+  @Override
+  public void exitPraauap_prepend(Praauap_prependContext ctx) {
+    toIntegerInSpace(ctx, ctx.count, AS_PATH_PREPEND_COUNT_SPACE, "as-path prepend count")
+        .map(PolicyRuleUpdateAsPath::prepend)
+        .ifPresent(_currentPolicyRule::setUpdateAsPath);
+  }
+
+  @Override
+  public void exitPraauap_remove(Praauap_removeContext ctx) {
+    _currentPolicyRule.setUpdateAsPath(PolicyRuleUpdateAsPath.remove());
+  }
+
+  @Override
+  public void exitPraauap_remove_and_prepend(Praauap_remove_and_prependContext ctx) {
+    toIntegerInSpace(
+            ctx, ctx.count, AS_PATH_PREPEND_COUNT_SPACE, "as-path remove-and-prepend count")
+        .map(PolicyRuleUpdateAsPath::removeAndPrepend)
+        .ifPresent(_currentPolicyRule::setUpdateAsPath);
+  }
+
+  @Override
+  public void exitPraauc_append(Praauc_appendContext ctx) {
+    _currentPolicyRule.setUpdateCommunity(
+        withCommunities(
+            _currentPolicyRule.getUpdateCommunity(),
+            PolicyRuleCommunityUpdate.Type.APPEND,
+            toStandardCommunities(ctx, ctx.communities)));
+  }
+
+  @Override
+  public void exitPraauc_none(Praauc_noneContext ctx) {
+    _currentPolicyRule.setUpdateCommunity(PolicyRuleCommunityUpdate.none());
+  }
+
+  @Override
+  public void exitPraauc_overwrite(Praauc_overwriteContext ctx) {
+    _currentPolicyRule.setUpdateCommunity(
+        withCommunities(
+            _currentPolicyRule.getUpdateCommunity(),
+            PolicyRuleCommunityUpdate.Type.OVERWRITE,
+            toStandardCommunities(ctx, ctx.communities)));
+  }
+
+  @Override
+  public void exitPraauc_remove_all(Praauc_remove_allContext ctx) {
+    _currentPolicyRule.setUpdateCommunity(PolicyRuleCommunityUpdate.removeAll());
+  }
+
+  @Override
+  public void exitPraauc_remove_regex(Praauc_remove_regexContext ctx) {
+    _currentPolicyRule.setUpdateCommunity(
+        PolicyRuleCommunityUpdate.removeRegex(getText(ctx.regex)));
+  }
+
+  @Override
+  public void exitPraauec_append(Praauec_appendContext ctx) {
+    _currentPolicyRule.setUpdateExtendedCommunity(
+        withCommunities(
+            _currentPolicyRule.getUpdateExtendedCommunity(),
+            PolicyRuleCommunityUpdate.Type.APPEND,
+            toExtendedCommunities(ctx, ctx.communities)));
+  }
+
+  @Override
+  public void exitPraauec_none(Praauec_noneContext ctx) {
+    _currentPolicyRule.setUpdateExtendedCommunity(PolicyRuleCommunityUpdate.none());
+  }
+
+  @Override
+  public void exitPraauec_overwrite(Praauec_overwriteContext ctx) {
+    _currentPolicyRule.setUpdateExtendedCommunity(
+        withCommunities(
+            _currentPolicyRule.getUpdateExtendedCommunity(),
+            PolicyRuleCommunityUpdate.Type.OVERWRITE,
+            toExtendedCommunities(ctx, ctx.communities)));
+  }
+
+  @Override
+  public void exitPraauec_remove_all(Praauec_remove_allContext ctx) {
+    _currentPolicyRule.setUpdateExtendedCommunity(PolicyRuleCommunityUpdate.removeAll());
+  }
+
+  @Override
+  public void exitPraauec_remove_regex(Praauec_remove_regexContext ctx) {
+    _currentPolicyRule.setUpdateExtendedCommunity(
+        PolicyRuleCommunityUpdate.removeRegex(getText(ctx.regex)));
+  }
+
+  /**
+   * Returns an append or overwrite community update with {@code communities}, added to those of
+   * {@code existing} if it is an update of the same type. Nested configs list each community of an
+   * append or overwrite on its own line.
+   */
+  private static @Nonnull PolicyRuleCommunityUpdate withCommunities(
+      @Nullable PolicyRuleCommunityUpdate existing,
+      PolicyRuleCommunityUpdate.Type type,
+      List<? extends Community> communities) {
+    List<Community> all =
+        existing != null && existing.getType() == type
+            ? ImmutableList.<Community>builder()
+                .addAll(existing.getCommunities())
+                .addAll(communities)
+                .build()
+            : ImmutableList.copyOf(communities);
+    return type == PolicyRuleCommunityUpdate.Type.APPEND
+        ? PolicyRuleCommunityUpdate.append(all)
+        : PolicyRuleCommunityUpdate.overwrite(all);
+  }
+
+  private static final IntegerSpace AS_PATH_PREPEND_COUNT_SPACE =
+      IntegerSpace.of(Range.closed(1, 255));
+
+  /** Well-known community keywords PAN-OS accepts in a BGP policy rule community update. */
+  private static final Map<String, StandardCommunity> WELL_KNOWN_COMMUNITIES =
+      ImmutableMap.of(
+          "local-as", StandardCommunity.NO_EXPORT_SUBCONFED,
+          "no-advertise", StandardCommunity.NO_ADVERTISE,
+          "no-export", StandardCommunity.NO_EXPORT,
+          "nopeer", StandardCommunity.NO_PEER);
+
+  /**
+   * Returns the standard communities in {@code list}, each a well-known keyword, an {@code AS:VAL}
+   * pair, or a 32-bit hex value, warning about and skipping any that is none of these.
+   */
+  private @Nonnull List<StandardCommunity> toStandardCommunities(
+      ParserRuleContext ctx, Variable_listContext list) {
+    ImmutableList.Builder<StandardCommunity> communities = ImmutableList.builder();
+    for (Variable_list_itemContext item : variables(list)) {
+      String text = getText(item);
+      Optional<StandardCommunity> community = toStandardCommunity(text);
+      if (community.isPresent()) {
+        communities.add(community.get());
+      } else {
+        warn(ctx, String.format("Invalid community value: %s", text));
+      }
+    }
+    return communities.build();
+  }
+
+  private static @Nonnull Optional<StandardCommunity> toStandardCommunity(String text) {
+    StandardCommunity wellKnown = WELL_KNOWN_COMMUNITIES.get(text);
+    if (wellKnown != null) {
+      return Optional.of(wellKnown);
+    }
+    if (text.startsWith("0x")) {
+      Long value = Longs.tryParse(text.substring(2), 16);
+      return value != null && value >= 0 && value <= 0xFFFFFFFFL
+          ? Optional.of(StandardCommunity.of(value))
+          : Optional.empty();
+    }
+    return text.contains(":") ? StandardCommunity.tryParse(text) : Optional.empty();
+  }
+
+  /**
+   * Returns the extended communities in {@code list}, each a {@code TYPE:AS:VAL}, {@code
+   * TYPE:IP:VAL}, or {@code TYPE:A.B:VAL} triple or a 64-bit hex value, warning about and skipping
+   * any that is none of these.
+   */
+  private @Nonnull List<ExtendedCommunity> toExtendedCommunities(
+      ParserRuleContext ctx, Variable_listContext list) {
+    ImmutableList.Builder<ExtendedCommunity> communities = ImmutableList.builder();
+    for (Variable_list_itemContext item : variables(list)) {
+      String text = getText(item);
+      Optional<ExtendedCommunity> community = toExtendedCommunity(text);
+      if (community.isPresent()) {
+        communities.add(community.get());
+      } else {
+        warn(ctx, String.format("Invalid extended-community value: %s", text));
+      }
+    }
+    return communities.build();
+  }
+
+  private static @Nonnull Optional<ExtendedCommunity> toExtendedCommunity(String text) {
+    if (text.startsWith("0x")) {
+      String hex = text.substring(2);
+      if (hex.isEmpty() || hex.length() > 16) {
+        return Optional.empty();
+      }
+      long value;
+      try {
+        value = Long.parseUnsignedLong(hex, 16);
+      } catch (NumberFormatException e) {
+        return Optional.empty();
+      }
+      return ExtendedCommunity.tryParse(
+          String.format(
+              "0x%x:0x%x:0x%x", value >>> 56, (value >>> 48) & 0xFF, value & 0xFFFFFFFFFFFFL));
+    }
+    return ExtendedCommunity.tryParse(text);
   }
 
   @Override

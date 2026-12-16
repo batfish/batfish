@@ -21,6 +21,11 @@ public final class PolicyRule implements Serializable {
   private @Nullable PolicyRuleUpdateOrigin _updateOrigin;
   private @Nullable PolicyRuleUpdateMetric _updateMetric;
   private @Nullable PolicyRuleUpdateWeight _updateWeight;
+  private @Nullable PolicyRuleUpdateLocalPreference _updateLocalPreference;
+  private @Nullable PolicyRuleUpdateNextHop _updateNextHop;
+  private @Nullable PolicyRuleUpdateAsPath _updateAsPath;
+  private @Nullable PolicyRuleCommunityUpdate _updateCommunity;
+  private @Nullable PolicyRuleCommunityUpdate _updateExtendedCommunity;
   private @Nonnull Set<String> _usedBy;
   private @Nullable PolicyRuleMatchFromPeerSet _matchFromPeerSet;
   private @Nullable PolicyRuleMatchAddressPrefixSet _matchAddressPrefixSet;
@@ -58,8 +63,61 @@ public final class PolicyRule implements Serializable {
     _updateWeight = updateWeight;
   }
 
+  public @Nullable PolicyRuleUpdateLocalPreference getUpdateLocalPreference() {
+    return _updateLocalPreference;
+  }
+
+  public void setUpdateLocalPreference(
+      @Nullable PolicyRuleUpdateLocalPreference updateLocalPreference) {
+    _updateLocalPreference = updateLocalPreference;
+  }
+
+  public @Nullable PolicyRuleUpdateNextHop getUpdateNextHop() {
+    return _updateNextHop;
+  }
+
+  public void setUpdateNextHop(@Nullable PolicyRuleUpdateNextHop updateNextHop) {
+    _updateNextHop = updateNextHop;
+  }
+
+  public @Nullable PolicyRuleUpdateAsPath getUpdateAsPath() {
+    return _updateAsPath;
+  }
+
+  public void setUpdateAsPath(@Nullable PolicyRuleUpdateAsPath updateAsPath) {
+    _updateAsPath = updateAsPath;
+  }
+
+  public @Nullable PolicyRuleCommunityUpdate getUpdateCommunity() {
+    return _updateCommunity;
+  }
+
+  public void setUpdateCommunity(@Nullable PolicyRuleCommunityUpdate updateCommunity) {
+    _updateCommunity = updateCommunity;
+  }
+
+  public @Nullable PolicyRuleCommunityUpdate getUpdateExtendedCommunity() {
+    return _updateExtendedCommunity;
+  }
+
+  public void setUpdateExtendedCommunity(
+      @Nullable PolicyRuleCommunityUpdate updateExtendedCommunity) {
+    _updateExtendedCommunity = updateExtendedCommunity;
+  }
+
+  /**
+   * The updates of this rule other than its community and extended-community updates, which are
+   * read with {@link #getUpdateCommunity()} and {@link #getUpdateExtendedCommunity()}.
+   */
   public @Nonnull Stream<PolicyRuleUpdate> getUpdates() {
-    return Stream.of(_updateOrigin, _updateMetric, _updateWeight).filter(Objects::nonNull);
+    return Stream.of(
+            _updateOrigin,
+            _updateMetric,
+            _updateWeight,
+            _updateLocalPreference,
+            _updateNextHop,
+            _updateAsPath)
+        .filter(Objects::nonNull);
   }
 
   public @Nonnull Stream<PolicyRuleMatch> getMatches() {

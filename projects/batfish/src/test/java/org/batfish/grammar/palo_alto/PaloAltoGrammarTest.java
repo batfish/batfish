@@ -168,6 +168,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
@@ -191,6 +192,8 @@ import org.batfish.datamodel.AclLine;
 import org.batfish.datamodel.AsPath;
 import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.BgpProcess;
+import org.batfish.datamodel.BgpSessionProperties;
+import org.batfish.datamodel.BgpSessionProperties.SessionType;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Bgpv4Route.Builder;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
@@ -240,6 +243,8 @@ import org.batfish.datamodel.Vrf;
 import org.batfish.datamodel.acl.AclTracer;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.MedComparisonScope;
+import org.batfish.datamodel.bgp.community.ExtendedCommunity;
+import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.collections.InsertOrderedMap;
 import org.batfish.datamodel.collections.NodeInterfacePair;
 import org.batfish.datamodel.ipsec.IpsecTopology;
@@ -257,6 +262,7 @@ import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopVrf;
 import org.batfish.datamodel.routing_policy.Environment.Direction;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.communities.CommunitySet;
 import org.batfish.datamodel.trace.TraceTree;
 import org.batfish.grammar.flattener.Flattener;
 import org.batfish.grammar.flattener.FlattenerLineMap;
@@ -304,6 +310,11 @@ import org.batfish.representation.palo_alto.PaloAltoStructureType;
 import org.batfish.representation.palo_alto.PaloAltoStructureUsage;
 import org.batfish.representation.palo_alto.PolicyRule;
 import org.batfish.representation.palo_alto.PolicyRule.Action;
+import org.batfish.representation.palo_alto.PolicyRuleCommunityUpdate;
+import org.batfish.representation.palo_alto.PolicyRuleUpdateAsPath;
+import org.batfish.representation.palo_alto.PolicyRuleUpdateLocalPreference;
+import org.batfish.representation.palo_alto.PolicyRuleUpdateMetric;
+import org.batfish.representation.palo_alto.PolicyRuleUpdateNextHop;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateOrigin;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateWeight;
 import org.batfish.representation.palo_alto.RedistProfile;
@@ -1230,6 +1241,143 @@ final class PaloAltoGrammarTest {
   }
 
   @Test
+  void testBgpPolicyRuleUpdateExtraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("bgp-policy-rule-update");
+    BgpVr bgp = c.getVirtualRouters().get("vr1").getBgp();
+    Map<String, PolicyRule> imports = bgp.getImportPolicyRules();
+    Map<String, PolicyRule> exports = bgp.getExportPolicyRules();
+    assertThat(
+        imports.keySet(),
+        containsInAnyOrder(
+            "imp-lp",
+            "imp-nh",
+            "imp-c-append",
+            "imp-c-overwrite",
+            "imp-c-remove-all",
+            "imp-c-remove-regex",
+            "imp-ec-overwrite",
+            "imp-ec-remove-regex",
+            "imp-as-path",
+            "imp-no-action",
+            "imp-unused",
+            "imp-lp-only"));
+    assertThat(
+        exports.keySet(),
+        containsInAnyOrder("exp-prepend", "exp-remove-and-prepend", "exp-nh", "exp-bad-prepend"));
+    for (PolicyRule rule : imports.values()) {
+      String name = rule.getName();
+      assertThat(
+          rule.getUsedBy(),
+          contains(name.equals("imp-lp-only") ? "pg2" : name.equals("imp-unused") ? "pg9" : "pg1"));
+      assertThat(
+          rule.getAction(),
+          equalTo(name.equals("imp-no-action") || name.equals("imp-unused") ? null : Action.ALLOW));
+      assertThat(
+          rule.getMatchAddressPrefixSet() == null, equalTo(rule.getName().equals("imp-lp-only")));
+    }
+    for (PolicyRule rule : exports.values()) {
+      assertThat(
+          rule.getUsedBy(), contains(rule.getName().equals("exp-bad-prepend") ? "pg2" : "pg1"));
+      assertThat(rule.getAction(), equalTo(Action.ALLOW));
+    }
+
+    assertThat(
+        imports.get("imp-lp").getUpdateLocalPreference(),
+        equalTo(new PolicyRuleUpdateLocalPreference(300)));
+    assertThat(
+        imports.get("imp-lp").getMatchAddressPrefixSet().getAddressPrefixes(),
+        contains(new AddressPrefix(Prefix.parse("203.0.113.0/28"), true)));
+    assertThat(
+        imports.get("imp-nh").getUpdateNextHop(),
+        equalTo(new PolicyRuleUpdateNextHop(Ip.parse("192.0.2.254"))));
+    assertThat(
+        imports.get("imp-c-append").getUpdateCommunity(),
+        equalTo(
+            PolicyRuleCommunityUpdate.append(
+                ImmutableList.of(StandardCommunity.of(65001, 100), StandardCommunity.NO_EXPORT))));
+    assertThat(
+        imports.get("imp-c-append").getUpdateExtendedCommunity(),
+        equalTo(PolicyRuleCommunityUpdate.removeAll()));
+    assertThat(
+        imports.get("imp-c-overwrite").getUpdateCommunity(),
+        equalTo(
+            PolicyRuleCommunityUpdate.overwrite(
+                ImmutableList.of(
+                    StandardCommunity.of(65001, 200),
+                    StandardCommunity.NO_EXPORT_SUBCONFED,
+                    StandardCommunity.NO_PEER,
+                    StandardCommunity.NO_ADVERTISE))));
+    assertThat(
+        imports.get("imp-c-overwrite").getUpdateExtendedCommunity(),
+        equalTo(PolicyRuleCommunityUpdate.none()));
+    assertThat(
+        imports.get("imp-c-remove-all").getUpdateCommunity(),
+        equalTo(PolicyRuleCommunityUpdate.removeAll()));
+    assertThat(
+        imports.get("imp-c-remove-all").getUpdateExtendedCommunity(),
+        equalTo(
+            PolicyRuleCommunityUpdate.append(
+                ImmutableList.of(
+                    ExtendedCommunity.target(65001, 300),
+                    ExtendedCommunity.of(0x0103, Ip.parse("192.0.2.1"), 7)))));
+    assertThat(
+        imports.get("imp-c-remove-regex").getUpdateCommunity(),
+        equalTo(PolicyRuleCommunityUpdate.removeRegex("^65002:1_")));
+    assertThat(
+        imports.get("imp-ec-overwrite").getUpdateCommunity(),
+        equalTo(PolicyRuleCommunityUpdate.none()));
+    assertThat(
+        imports.get("imp-ec-overwrite").getUpdateExtendedCommunity(),
+        equalTo(
+            PolicyRuleCommunityUpdate.overwrite(
+                ImmutableList.of(
+                    ExtendedCommunity.target(65001, 400), ExtendedCommunity.target(65000, 100)))));
+    assertThat(
+        imports.get("imp-ec-remove-regex").getUpdateExtendedCommunity(),
+        equalTo(PolicyRuleCommunityUpdate.removeRegex("target:65001:.*")));
+    // as-path-limit and dampening are parsed and not modeled
+    assertThat(
+        imports.get("imp-as-path").getUpdateAsPath(), equalTo(PolicyRuleUpdateAsPath.remove()));
+    assertThat(imports.get("imp-no-action").getUpdates().count(), equalTo(0L));
+    // a rule used by no configured peer group is not converted, so it draws no warning
+    assertThat(imports.get("imp-unused").getUpdates().count(), equalTo(0L));
+    assertThat(
+        imports.get("imp-unused").getMatchAddressPrefixSet().getAddressPrefixes(),
+        contains(new AddressPrefix(Prefix.parse("203.0.113.160/28"), true)));
+    assertThat(
+        imports.get("imp-lp-only").getUpdateLocalPreference(),
+        equalTo(new PolicyRuleUpdateLocalPreference(90)));
+
+    assertThat(
+        exports.get("exp-prepend").getUpdateAsPath(), equalTo(PolicyRuleUpdateAsPath.prepend(2)));
+    assertThat(
+        exports.get("exp-remove-and-prepend").getUpdateAsPath(),
+        equalTo(PolicyRuleUpdateAsPath.removeAndPrepend(3)));
+    PolicyRule expNh = exports.get("exp-nh");
+    assertThat(
+        expNh.getUpdateNextHop(), equalTo(new PolicyRuleUpdateNextHop(Ip.parse("192.0.2.253"))));
+    assertThat(expNh.getUpdateLocalPreference(), equalTo(new PolicyRuleUpdateLocalPreference(200)));
+    assertThat(expNh.getUpdateMetric(), equalTo(new PolicyRuleUpdateMetric(50)));
+    assertThat(expNh.getUpdateAsPath(), equalTo(PolicyRuleUpdateAsPath.none()));
+    // out-of-range prepend count and invalid community values are dropped with a warning
+    PolicyRule expBad = exports.get("exp-bad-prepend");
+    assertThat(expBad.getUpdateAsPath(), nullValue());
+    assertThat(
+        expBad.getUpdateCommunity(),
+        equalTo(
+            PolicyRuleCommunityUpdate.append(ImmutableList.of(StandardCommunity.of(65001, 100)))));
+    assertThat(
+        expBad.getUpdateExtendedCommunity(),
+        equalTo(PolicyRuleCommunityUpdate.append(ImmutableList.of())));
+    assertThat(
+        c.getWarnings().getParseWarnings(),
+        containsInAnyOrder(
+            hasComment("Expected as-path prepend count in range 1-255, but got '0'"),
+            hasComment("Invalid community value: bogus"),
+            hasComment("Invalid extended-community value: bogus")));
+  }
+
+  @Test
   void testBgpPolicesExtraction() {
     PaloAltoConfiguration c = parsePaloAltoConfig("bgp-policies");
     VirtualRouter vr = c.getVirtualRouters().get("vr1");
@@ -1507,6 +1655,238 @@ final class PaloAltoGrammarTest {
     assertThat(
         c.getVrfs().get("vr1").getBgpProcess().getMedComparisonScope(),
         equalTo(MedComparisonScope.NEIGHBOR_AS));
+  }
+
+  @Test
+  void testBgpPolicyRuleUpdateConversion() {
+    Configuration c = parseConfig("bgp-policy-rule-update");
+    BgpActivePeerConfig peer1 =
+        c.getVrfs().get("vr1").getBgpProcess().getActiveNeighbors().get(Ip.parse("192.0.2.2"));
+    BgpActivePeerConfig peer2 =
+        c.getVrfs().get("vr1").getBgpProcess().getActiveNeighbors().get(Ip.parse("192.0.2.3"));
+    assertThat(peer1.getRemoteAsns(), equalTo(LongSpace.of(65002)));
+    assertThat(peer2.getRemoteAsns(), equalTo(LongSpace.of(65003)));
+    RoutingPolicy import1 =
+        c.getRoutingPolicies().get(peer1.getIpv4UnicastAddressFamily().getImportPolicy());
+    RoutingPolicy import2 =
+        c.getRoutingPolicies().get(peer2.getIpv4UnicastAddressFamily().getImportPolicy());
+
+    StandardCommunity std = StandardCommunity.of(65002, 1);
+    ExtendedCommunity ext = ExtendedCommunity.target(65002, 1);
+    Bgpv4Route.Builder in =
+        Bgpv4Route.testBuilder()
+            .setAsPath(AsPath.ofSingletonAsSets(65002L))
+            .setCommunities(CommunitySet.of(std, ext))
+            .setLocalPreference(100)
+            .setNextHopIp(Ip.parse("192.0.2.2"));
+    {
+      // local-preference is set
+      Bgpv4Route.Builder out = Bgpv4Route.testBuilder();
+      assertTrue(
+          import1.process(
+              in.setNetwork(Prefix.parse("203.0.113.0/28")).build(), out, Direction.IN));
+      assertThat(out.getLocalPreference(), equalTo(300L));
+    }
+    {
+      // next hop is set
+      Bgpv4Route.Builder out = Bgpv4Route.testBuilder();
+      assertTrue(
+          import1.process(
+              in.setNetwork(Prefix.parse("203.0.113.16/28")).build(), out, Direction.IN));
+      assertThat(out.getNextHopIp(), equalTo(Ip.parse("192.0.2.254")));
+    }
+    {
+      // community append, together with extended-community remove-all
+      Bgpv4Route.Builder out = Bgpv4Route.testBuilder();
+      assertTrue(
+          import1.process(
+              in.setNetwork(Prefix.parse("203.0.113.32/28")).build(), out, Direction.IN));
+      assertThat(
+          out.getCommunitiesAsSet(),
+          containsInAnyOrder(std, StandardCommunity.of(65001, 100), StandardCommunity.NO_EXPORT));
+    }
+    {
+      // community overwrite replaces standard communities and keeps extended communities
+      Bgpv4Route.Builder out = Bgpv4Route.testBuilder();
+      assertTrue(
+          import1.process(
+              in.setNetwork(Prefix.parse("203.0.113.48/28")).build(), out, Direction.IN));
+      assertThat(
+          out.getCommunitiesAsSet(),
+          containsInAnyOrder(
+              ext,
+              StandardCommunity.of(65001, 200),
+              StandardCommunity.NO_EXPORT_SUBCONFED,
+              StandardCommunity.NO_PEER,
+              StandardCommunity.NO_ADVERTISE));
+    }
+    {
+      // community remove-all, together with extended-community append
+      Bgpv4Route.Builder out = Bgpv4Route.testBuilder();
+      assertTrue(
+          import1.process(
+              in.setNetwork(Prefix.parse("203.0.113.64/28")).build(), out, Direction.IN));
+      assertThat(
+          out.getCommunitiesAsSet(),
+          containsInAnyOrder(
+              ext,
+              ExtendedCommunity.target(65001, 300),
+              ExtendedCommunity.of(0x0103, Ip.parse("192.0.2.1"), 7)));
+    }
+    {
+      // community remove-regex ^65002:1_ removes only 65002:1, since "_" matches the end
+      Bgpv4Route.Builder out = Bgpv4Route.testBuilder();
+      assertTrue(
+          import1.process(
+              in.setNetwork(Prefix.parse("203.0.113.80/28"))
+                  .setCommunities(
+                      CommunitySet.of(
+                          std,
+                          StandardCommunity.of(65002, 100),
+                          StandardCommunity.of(65002, 200),
+                          StandardCommunity.of(65003, 1),
+                          ext))
+                  .build(),
+              out,
+              Direction.IN));
+      assertThat(
+          out.getCommunitiesAsSet(),
+          containsInAnyOrder(
+              StandardCommunity.of(65002, 100),
+              StandardCommunity.of(65002, 200),
+              StandardCommunity.of(65003, 1),
+              ext));
+      in.setCommunities(CommunitySet.of(std, ext));
+    }
+    {
+      // extended-community overwrite replaces extended communities and keeps standard ones
+      Bgpv4Route.Builder out = Bgpv4Route.testBuilder();
+      assertTrue(
+          import1.process(
+              in.setNetwork(Prefix.parse("203.0.113.96/28")).build(), out, Direction.IN));
+      assertThat(
+          out.getCommunitiesAsSet(),
+          containsInAnyOrder(
+              std, ExtendedCommunity.target(65001, 400), ExtendedCommunity.target(65000, 100)));
+    }
+    {
+      // extended-community remove-regex is not modeled: route accepted unchanged
+      Bgpv4Route route = in.setNetwork(Prefix.parse("203.0.113.112/28")).build();
+      Bgpv4Route.Builder out = route.toBuilder();
+      assertTrue(import1.process(route, out, Direction.IN));
+      assertThat(out.getCommunitiesAsSet(), containsInAnyOrder(std, ext));
+    }
+    {
+      // as-path remove is not modeled: route accepted with its AS path unchanged
+      Bgpv4Route route = in.setNetwork(Prefix.parse("203.0.113.128/28")).build();
+      Bgpv4Route.Builder out = route.toBuilder();
+      assertTrue(import1.process(route, out, Direction.IN));
+      assertThat(out.getAsPath(), equalTo(AsPath.ofSingletonAsSets(65002L)));
+    }
+    // a rule with no action denies
+    assertFalse(
+        import1.process(
+            in.setNetwork(Prefix.parse("203.0.113.144/28")).build(),
+            Bgpv4Route.testBuilder(),
+            Direction.IN));
+    {
+      // a rule whose only line is an update accepts every route
+      Bgpv4Route.Builder out = Bgpv4Route.testBuilder();
+      assertTrue(
+          import2.process(in.setNetwork(Prefix.parse("192.0.2.0/24")).build(), out, Direction.IN));
+      assertThat(out.getLocalPreference(), equalTo(90L));
+    }
+
+    // export rules, evaluated on a session to peer1
+    RoutingPolicy export1 = c.getRoutingPolicies().get("~BGP_POLICY_RULE_EXPORT_POLICY:vr1:peer1~");
+    RoutingPolicy export2 = c.getRoutingPolicies().get("~BGP_POLICY_RULE_EXPORT_POLICY:vr1:peer2~");
+    BgpSessionProperties session =
+        BgpSessionProperties.builder()
+            .setLocalAs(65001L)
+            .setRemoteAs(65002L)
+            .setLocalIp(Ip.parse("192.0.2.1"))
+            .setRemoteIp(Ip.parse("192.0.2.2"))
+            .setSessionType(SessionType.EBGP_SINGLEHOP)
+            .build();
+    Bgpv4Route.Builder outRoute =
+        Bgpv4Route.testBuilder()
+            .setAsPath(AsPath.ofSingletonAsSets(65003L))
+            .setCommunities(CommunitySet.of(std));
+    {
+      // prepend 2 adds one copy of the local AS; eBGP export adds the second
+      Bgpv4Route route = outRoute.setNetwork(Prefix.parse("198.51.100.0/28")).build();
+      Bgpv4Route.Builder out = route.toBuilder();
+      assertTrue(export1.process(route, out, session, Direction.OUT, null, null));
+      assertThat(out.getAsPath(), equalTo(AsPath.ofSingletonAsSets(65001L, 65003L)));
+    }
+    {
+      // remove-and-prepend 3 still prepends, adding two copies
+      Bgpv4Route route = outRoute.setNetwork(Prefix.parse("198.51.100.16/28")).build();
+      Bgpv4Route.Builder out = route.toBuilder();
+      assertTrue(export1.process(route, out, session, Direction.OUT, null, null));
+      assertThat(out.getAsPath(), equalTo(AsPath.ofSingletonAsSets(65001L, 65001L, 65003L)));
+    }
+    {
+      // next hop, local preference, and MED are set; as-path none leaves the AS path alone
+      Bgpv4Route route = outRoute.setNetwork(Prefix.parse("198.51.100.32/28")).build();
+      Bgpv4Route.Builder out = route.toBuilder();
+      assertTrue(export1.process(route, out, session, Direction.OUT, null, null));
+      assertThat(out.getNextHopIp(), equalTo(Ip.parse("192.0.2.253")));
+      assertThat(out.getLocalPreference(), equalTo(200L));
+      assertThat(out.getMetric(), equalTo(50L));
+      assertThat(out.getAsPath(), equalTo(AsPath.ofSingletonAsSets(65003L)));
+    }
+    {
+      // invalid values are dropped: no prepend, and only the valid community is appended
+      Bgpv4Route route = outRoute.setNetwork(Prefix.parse("192.0.2.0/24")).build();
+      Bgpv4Route.Builder out = route.toBuilder();
+      assertTrue(export2.process(route, out, session, Direction.OUT, null, null));
+      assertThat(out.getAsPath(), equalTo(AsPath.ofSingletonAsSets(65003L)));
+      assertThat(
+          out.getCommunitiesAsSet(), containsInAnyOrder(std, StandardCommunity.of(65001, 100)));
+    }
+  }
+
+  @Test
+  void testBgpPolicyRuleUpdateWarnings() throws IOException {
+    String hostname = "bgp-policy-rule-update";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Warnings warnings =
+        batfish
+            .loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot())
+            .getWarnings()
+            .get(hostname);
+    assertThat(
+        warnings.getRedFlagWarnings().stream().map(Warning::getText).collect(Collectors.toList()),
+        containsInAnyOrder(
+            "virtual-router vr1 bgp import policy rule imp-no-action has no action; treating it as"
+                + " deny",
+            "virtual-router vr1 bgp import policy rule imp-as-path: removing matched AS numbers"
+                + " from the AS path is not supported",
+            "virtual-router vr1 bgp import policy rule imp-ec-remove-regex: extended-community"
+                + " remove-regex is not supported",
+            "virtual-router vr1 bgp export policy rule exp-remove-and-prepend: removing matched AS"
+                + " numbers from the AS path is not supported"));
+  }
+
+  @Test
+  void testBgpPolicyRulePrependEbgp() throws IOException {
+    // bgp-prepend-a (AS 65001) exports a connected route with "as-path prepend 2" and another with
+    // no prepend to bgp-prepend-b (AS 65002) over eBGP.
+    Batfish batfish = getBatfishForConfigurationNames("bgp-prepend-a", "bgp-prepend-b");
+    batfish.computeDataPlane(batfish.getSnapshot());
+    Set<Bgpv4Route> routes =
+        batfish.loadDataPlane(batfish.getSnapshot()).getBgpRoutes().get("bgp-prepend-b", "vr1");
+    Map<Prefix, AsPath> asPaths =
+        routes.stream().collect(Collectors.toMap(Bgpv4Route::getNetwork, Bgpv4Route::getAsPath));
+    // prepend 2 puts two copies of the local AS on the wire in total
+    assertThat(
+        asPaths.get(Prefix.parse("198.51.100.0/24")),
+        equalTo(AsPath.ofSingletonAsSets(65001L, 65001L)));
+    assertThat(
+        asPaths.get(Prefix.parse("203.0.113.0/24")), equalTo(AsPath.ofSingletonAsSets(65001L)));
+    // the session subnet matches no export rule, so it is not exported
+    assertThat(asPaths.keySet(), not(hasItem(Prefix.parse("192.0.2.0/30"))));
   }
 
   @Test

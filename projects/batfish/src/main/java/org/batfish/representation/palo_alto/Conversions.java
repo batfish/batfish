@@ -3,6 +3,7 @@ package org.batfish.representation.palo_alto;
 import static org.batfish.datamodel.Names.generatedBgpCommonExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerImportPolicyName;
+import static org.batfish.datamodel.routing_policy.Common.DEFAULT_UNDERSCORE_REPLACEMENT;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
@@ -24,6 +25,19 @@ import org.batfish.datamodel.PrefixSpace;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.communities.AllExtendedCommunities;
+import org.batfish.datamodel.routing_policy.communities.AllStandardCommunities;
+import org.batfish.datamodel.routing_policy.communities.ColonSeparatedRendering;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchAll;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchExpr;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchRegex;
+import org.batfish.datamodel.routing_policy.communities.CommunitySet;
+import org.batfish.datamodel.routing_policy.communities.CommunitySetDifference;
+import org.batfish.datamodel.routing_policy.communities.CommunitySetExpr;
+import org.batfish.datamodel.routing_policy.communities.CommunitySetUnion;
+import org.batfish.datamodel.routing_policy.communities.InputCommunities;
+import org.batfish.datamodel.routing_policy.communities.LiteralCommunitySet;
+import org.batfish.datamodel.routing_policy.communities.SetCommunities;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
@@ -31,13 +45,20 @@ import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.IpNextHop;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
+import org.batfish.datamodel.routing_policy.expr.LocalAs;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
+import org.batfish.datamodel.routing_policy.expr.MultipliedAs;
+import org.batfish.datamodel.routing_policy.statement.Comment;
 import org.batfish.datamodel.routing_policy.statement.If;
+import org.batfish.datamodel.routing_policy.statement.PrependAsPath;
+import org.batfish.datamodel.routing_policy.statement.SetLocalPreference;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
+import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
 import org.batfish.datamodel.routing_policy.statement.SetWeight;
 import org.batfish.datamodel.routing_policy.statement.Statement;
@@ -71,8 +92,9 @@ final class Conversions {
 
     // updates
     policyRule.getUpdates().map(Conversions::toStatement).forEach(trueStatements::add);
+    toSetCommunities(policyRule).ifPresent(trueStatements::add);
 
-    assert policyRule.getAction() != null;
+    // A rule with no action is treated as deny; PaloAltoConfiguration files a warning for it.
     trueStatements.add(
         policyRule.getAction() == Action.ALLOW
             ? ROUTE_MAP_PERMIT_STATEMENT
@@ -141,6 +163,45 @@ final class Conversions {
     return update.accept(
         new PolicyRuleUpdateVisitior<Statement>() {
           @Override
+          public Statement visitPolicyRuleUpdateAsPath(
+              PolicyRuleUpdateAsPath policyRuleUpdateAsPath) {
+            switch (policyRuleUpdateAsPath.getType()) {
+              case PREPEND:
+              case REMOVE_AND_PREPEND:
+                // Removing the matched AS numbers is not modeled; PaloAltoConfiguration warns.
+                // On an eBGP session, prepend N advertises N copies of the local AS in total, so
+                // the rule adds N - 1 to the copy that eBGP export adds. iBGP behavior is
+                // unverified; the same N - 1 copies are added there.
+                int extraCopies = policyRuleUpdateAsPath.getPrependCount() - 1;
+                if (extraCopies == 0) {
+                  return new Comment(
+                      String.format("as-path %s 1", policyRuleUpdateAsPath.getType()));
+                }
+                return new PrependAsPath(
+                    new MultipliedAs(LocalAs.instance(), new LiteralInt(extraCopies)));
+              case NONE:
+              case REMOVE:
+                return new Comment(String.format("as-path %s", policyRuleUpdateAsPath.getType()));
+            }
+            throw new IllegalStateException(
+                "Unhandled as-path update type " + policyRuleUpdateAsPath.getType());
+          }
+
+          @Override
+          public Statement visitPolicyRuleUpdateLocalPreference(
+              PolicyRuleUpdateLocalPreference policyRuleUpdateLocalPreference) {
+            return new SetLocalPreference(
+                new LiteralLong(policyRuleUpdateLocalPreference.getLocalPreference()));
+          }
+
+          @Override
+          public Statement visitPolicyRuleUpdateNextHop(
+              PolicyRuleUpdateNextHop policyRuleUpdateNextHop) {
+            return new SetNextHop(
+                new IpNextHop(ImmutableList.of(policyRuleUpdateNextHop.getNextHop())));
+          }
+
+          @Override
           public Statement visitPolicyRuleUpdateMetric(
               PolicyRuleUpdateMetric policyRuleUpdateMetric) {
             return new SetMetric(new LiteralLong(policyRuleUpdateMetric.getMetric()));
@@ -158,6 +219,75 @@ final class Conversions {
             return new SetWeight(new LiteralInt(policyRuleUpdateWeight.getWeight()));
           }
         });
+  }
+
+  /**
+   * Returns a statement that applies the rule's community and extended-community updates, or
+   * nothing if neither changes the route's communities. Both updates go into one {@link
+   * SetCommunities}, since each such statement computes the route's communities from the input
+   * route rather than from the output of an earlier statement.
+   */
+  private static @Nonnull Optional<Statement> toSetCommunities(PolicyRule policyRule) {
+    CommunitySetExpr communities = InputCommunities.instance();
+    PolicyRuleCommunityUpdate standard = policyRule.getUpdateCommunity();
+    if (standard != null) {
+      communities = applyCommunityUpdate(communities, standard, false);
+    }
+    PolicyRuleCommunityUpdate extended = policyRule.getUpdateExtendedCommunity();
+    if (extended != null) {
+      communities = applyCommunityUpdate(communities, extended, true);
+    }
+    return communities == InputCommunities.instance()
+        ? Optional.empty()
+        : Optional.of(new SetCommunities(communities));
+  }
+
+  /**
+   * Applies a {@code community} update, or an {@code extended-community} update if {@code
+   * extended}, to {@code communities}. Each kind of update replaces or removes only communities of
+   * its own kind.
+   */
+  private static @Nonnull CommunitySetExpr applyCommunityUpdate(
+      CommunitySetExpr communities, PolicyRuleCommunityUpdate update, boolean extended) {
+    CommunityMatchExpr kind =
+        extended ? AllExtendedCommunities.instance() : AllStandardCommunities.instance();
+    switch (update.getType()) {
+      case NONE:
+        return communities;
+      case REMOVE_ALL:
+        return new CommunitySetDifference(communities, kind);
+      case REMOVE_REGEX:
+        if (extended) {
+          // Extended communities have no regex rendering; PaloAltoConfiguration warns.
+          return communities;
+        }
+        assert update.getRegex() != null;
+        return new CommunitySetDifference(
+            communities,
+            CommunityMatchAll.matchAll(
+                ImmutableList.of(kind, toCommunityMatchRegex(update.getRegex()))));
+      case APPEND:
+        return CommunitySetUnion.of(
+            communities, new LiteralCommunitySet(CommunitySet.of(update.getCommunities())));
+      case OVERWRITE:
+        return CommunitySetUnion.of(
+            new CommunitySetDifference(communities, kind),
+            new LiteralCommunitySet(CommunitySet.of(update.getCommunities())));
+    }
+    throw new IllegalStateException("Unhandled community update type " + update.getType());
+  }
+
+  /**
+   * Converts a PAN-OS community regex to a match on a standard community rendered as {@code
+   * AS:VAL}. PAN-OS uses {@code _} as a delimiter that matches a boundary, as Cisco does.
+   */
+  private static @Nonnull CommunityMatchRegex toCommunityMatchRegex(String regex) {
+    return new CommunityMatchRegex(ColonSeparatedRendering.instance(), toJavaRegex(regex));
+  }
+
+  /** Converts a PAN-OS BGP regex to a Java regex, translating the {@code _} delimiter. */
+  private static @Nonnull String toJavaRegex(String regex) {
+    return regex.replaceAll("_", DEFAULT_UNDERSCORE_REPLACEMENT);
   }
 
   /** Returns a routing policy representing all the redist-rules at the BgpVr level */
@@ -332,7 +462,7 @@ final class Conversions {
    * Returns {@code false} only for a policy rule explicitly disabled with {@code enable no}. A rule
    * with no {@code enable} line is treated as enabled.
    */
-  private static boolean isPolicyRuleEnabled(PolicyRule rule) {
+  static boolean isPolicyRuleEnabled(PolicyRule rule) {
     return !Boolean.FALSE.equals(rule.getEnable());
   }
 

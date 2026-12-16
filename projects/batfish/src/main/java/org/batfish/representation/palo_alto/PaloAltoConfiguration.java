@@ -23,6 +23,7 @@ import static org.batfish.datamodel.bgp.NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP;
 import static org.batfish.representation.palo_alto.Conversions.computeAndSetPerPeerExportPolicy;
 import static org.batfish.representation.palo_alto.Conversions.computeAndSetPerPeerImportPolicy;
 import static org.batfish.representation.palo_alto.Conversions.getBgpCommonExportPolicy;
+import static org.batfish.representation.palo_alto.Conversions.isPolicyRuleEnabled;
 import static org.batfish.representation.palo_alto.OspfVr.DEFAULT_LOOPBACK_OSPF_COST;
 import static org.batfish.representation.palo_alto.PaloAltoStructureType.ADDRESS_GROUP;
 import static org.batfish.representation.palo_alto.PaloAltoStructureType.ADDRESS_OBJECT;
@@ -2760,9 +2761,47 @@ public class PaloAltoConfiguration extends VendorConfiguration {
     RoutingPolicy commonExportPolicy = getBgpCommonExportPolicy(bgp, vr, _w, _c);
     _c.getRoutingPolicies().put(commonExportPolicy.getName(), commonExportPolicy);
 
+    bgp.getImportPolicyRules().values().stream()
+        .filter(rule -> isPolicyRuleApplied(rule, bgp))
+        .forEach(rule -> warnUnsupportedPolicyRule(rule, "import", vr));
+    bgp.getExportPolicyRules().values().stream()
+        .filter(rule -> isPolicyRuleApplied(rule, bgp))
+        .forEach(rule -> warnUnsupportedPolicyRule(rule, "export", vr));
     bgp.getPeerGroups().forEach((name, pg) -> convertPeerGroup(pg, bgp, proc, vr));
 
     return Optional.of(proc);
+  }
+
+  /** Whether a BGP policy rule is enabled and used by at least one configured peer group. */
+  private static boolean isPolicyRuleApplied(PolicyRule rule, BgpVr bgp) {
+    return isPolicyRuleEnabled(rule)
+        && rule.getUsedBy().stream().anyMatch(bgp.getPeerGroups()::containsKey);
+  }
+
+  /** Files a warning for each part of a BGP policy rule that conversion does not model. */
+  private void warnUnsupportedPolicyRule(PolicyRule rule, String direction, VirtualRouter vr) {
+    if (rule.getAction() == null) {
+      _w.redFlagf(
+          "virtual-router %s bgp %s policy rule %s has no action; treating it as deny",
+          vr.getName(), direction, rule.getName());
+    }
+    PolicyRuleUpdateAsPath asPath = rule.getUpdateAsPath();
+    if (asPath != null
+        && (asPath.getType() == PolicyRuleUpdateAsPath.Type.REMOVE
+            || asPath.getType() == PolicyRuleUpdateAsPath.Type.REMOVE_AND_PREPEND)) {
+      _w.redFlagf(
+          "virtual-router %s bgp %s policy rule %s: removing matched AS numbers from the AS path"
+              + " is not supported",
+          vr.getName(), direction, rule.getName());
+    }
+    PolicyRuleCommunityUpdate extendedCommunity = rule.getUpdateExtendedCommunity();
+    if (extendedCommunity != null
+        && extendedCommunity.getType() == PolicyRuleCommunityUpdate.Type.REMOVE_REGEX) {
+      _w.redFlagf(
+          "virtual-router %s bgp %s policy rule %s: extended-community remove-regex is not"
+              + " supported",
+          vr.getName(), direction, rule.getName());
+    }
   }
 
   private Optional<OspfProcess> toOspfProcess(VirtualRouter vr, Vrf vrf) {
