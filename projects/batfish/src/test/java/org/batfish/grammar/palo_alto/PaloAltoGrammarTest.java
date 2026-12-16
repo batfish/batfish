@@ -1792,6 +1792,121 @@ final class PaloAltoGrammarTest {
   }
 
   @Test
+  void testBgpRedistProfilePriorityExtraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("bgp-redist-profile-priority");
+
+    VirtualRouter vr1 = c.getVirtualRouters().get("vr1");
+    assertThat(vr1.getRedistProfiles().get("A-redist").getPriority(), equalTo(2));
+    assertThat(vr1.getRedistProfiles().get("Z-block").getPriority(), equalTo(1));
+    assertThat(
+        vr1.getBgp().getRedistRules().keySet(),
+        contains(
+            new RedistRuleRefNameOrPrefix("A-redist"), new RedistRuleRefNameOrPrefix("Z-block")));
+
+    VirtualRouter vr2 = c.getVirtualRouters().get("vr2");
+    assertThat(vr2.getRedistProfiles().get("Z-redist").getPriority(), equalTo(2));
+    assertThat(vr2.getRedistProfiles().get("A-block").getPriority(), equalTo(1));
+    assertThat(
+        vr2.getBgp().getRedistRules().keySet(),
+        contains(
+            new RedistRuleRefNameOrPrefix("Z-redist"), new RedistRuleRefNameOrPrefix("A-block")));
+
+    VirtualRouter vr3 = c.getVirtualRouters().get("vr3");
+    assertThat(vr3.getRedistProfiles().get("Z-block").getPriority(), equalTo(1));
+    assertThat(vr3.getRedistProfiles().get("A-redist").getPriority(), equalTo(1));
+    assertThat(
+        vr3.getBgp().getRedistRules().keySet(),
+        contains(
+            new RedistRuleRefNameOrPrefix("Z-block"), new RedistRuleRefNameOrPrefix("A-redist")));
+  }
+
+  @Test
+  void testBgpRedistProfilePriorityConversion() {
+    Configuration c = parseConfig("bgp-redist-profile-priority");
+
+    // the priority 1 no-redist profile wins over the priority 2 redist profile, whatever the
+    // configuration order or names
+    assertFalse(redistributes(c, "vr1", redistConnectedRoute("10.20.1.0/24")));
+    assertTrue(redistributes(c, "vr1", redistConnectedRoute("192.168.50.0/24")));
+    assertFalse(redistributes(c, "vr2", redistConnectedRoute("10.20.1.0/24")));
+    assertTrue(redistributes(c, "vr2", redistConnectedRoute("192.168.50.0/24")));
+
+    // equal priorities: the tie-break is not documented; Batfish uses configuration order, so the
+    // first configured rule wins
+    assertFalse(redistributes(c, "vr3", redistConnectedRoute("10.20.1.0/24")));
+    assertTrue(redistributes(c, "vr3", redistConnectedRoute("192.168.50.0/24")));
+  }
+
+  @Test
+  void testBgpRedistRuleEnableExtraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("bgp-redist-rule-enable");
+    BgpVr bgp = c.getVirtualRouters().get("vr1").getBgp();
+
+    assertThat(
+        bgp.getRedistRules().get(new RedistRuleRefNameOrPrefix("p-on")).getEnable(),
+        equalTo(Boolean.TRUE));
+    assertThat(
+        bgp.getRedistRules().get(new RedistRuleRefNameOrPrefix("p-off")).getEnable(),
+        equalTo(Boolean.FALSE));
+    assertThat(
+        bgp.getRedistRules().get(new RedistRuleRefNameOrPrefix("p-unset")).getEnable(),
+        nullValue());
+  }
+
+  @Test
+  void testBgpRedistRuleEnableConversion() {
+    Configuration c = parseConfig("bgp-redist-rule-enable");
+
+    assertTrue(redistributes(c, "vr1", redistStaticRoute("10.20.1.0/24")));
+    // enable no: the rule is skipped
+    assertFalse(redistributes(c, "vr1", redistStaticRoute("10.30.1.0/24")));
+    // no enable line: the rule is used
+    assertTrue(redistributes(c, "vr1", redistStaticRoute("10.40.1.0/24")));
+  }
+
+  @Test
+  void testBgpAllowRedistDefaultRouteExtraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("bgp-allow-redist-default-route");
+
+    assertThat(
+        c.getVirtualRouters().get("vr1").getBgp().getAllowRedistDefaultRoute(),
+        equalTo(Boolean.TRUE));
+    assertThat(
+        c.getVirtualRouters().get("vr2").getBgp().getAllowRedistDefaultRoute(),
+        equalTo(Boolean.FALSE));
+    assertThat(c.getVirtualRouters().get("vr3").getBgp().getAllowRedistDefaultRoute(), nullValue());
+  }
+
+  @Test
+  void testBgpAllowRedistDefaultRouteConversion() {
+    Configuration c = parseConfig("bgp-allow-redist-default-route");
+    Bgpv4Route bgpDefault =
+        Bgpv4Route.testBuilder()
+            .setAsPath(AsPath.ofSingletonAsSets(65002L))
+            .setOriginatorIp(Ip.parse("192.0.2.254"))
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHopIp(Ip.parse("192.0.2.254"))
+            .setNetwork(Prefix.ZERO)
+            .build();
+
+    for (String vrName : ImmutableList.of("vr1", "vr2", "vr3")) {
+      // other routes are redistributed regardless of allow-redist-default-route
+      assertTrue(redistributes(c, vrName, redistStaticRoute("10.20.0.0/24")));
+      assertTrue(redistributes(c, vrName, redistConnectedRoute("10.20.1.0/24")));
+      // a BGP-learned default route is not redistributed, so the setting does not apply to it
+      assertTrue(redistributes(c, vrName, bgpDefault));
+    }
+
+    // yes: the default route is redistributed
+    assertTrue(redistributes(c, "vr1", redistStaticRoute("0.0.0.0/0")));
+    // no: the default route is not redistributed
+    assertFalse(redistributes(c, "vr2", redistStaticRoute("0.0.0.0/0")));
+    // not configured: the default route is redistributed
+    assertTrue(redistributes(c, "vr3", redistStaticRoute("0.0.0.0/0")));
+  }
+
+  @Test
   void testOspfExtraction() {
     PaloAltoConfiguration c = parsePaloAltoConfig("ospf");
     VirtualRouter vr = c.getVirtualRouters().get("vr1");

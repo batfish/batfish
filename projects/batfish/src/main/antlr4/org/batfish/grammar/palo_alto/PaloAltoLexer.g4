@@ -119,6 +119,8 @@ ALL: 'all';
 
 ALLOW: 'allow';
 
+ALLOW_REDIST_DEFAULT_ROUTE: 'allow-redist-default-route';
+
 ALWAYS_COMPARE_MED: 'always-compare-med';
 
 ANY: 'any';
