@@ -142,6 +142,7 @@ import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.iterableWithSize;
@@ -170,6 +171,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import org.antlr.v4.runtime.ParserRuleContext;
@@ -311,6 +315,13 @@ import org.batfish.representation.palo_alto.PaloAltoStructureUsage;
 import org.batfish.representation.palo_alto.PolicyRule;
 import org.batfish.representation.palo_alto.PolicyRule.Action;
 import org.batfish.representation.palo_alto.PolicyRuleCommunityUpdate;
+import org.batfish.representation.palo_alto.PolicyRuleMatchAsPathRegex;
+import org.batfish.representation.palo_alto.PolicyRuleMatchCommunityRegex;
+import org.batfish.representation.palo_alto.PolicyRuleMatchExtendedCommunityRegex;
+import org.batfish.representation.palo_alto.PolicyRuleMatchMed;
+import org.batfish.representation.palo_alto.PolicyRuleMatchNextHop;
+import org.batfish.representation.palo_alto.PolicyRuleMatchRouteTable;
+import org.batfish.representation.palo_alto.PolicyRuleMatchRouteTable.RouteTable;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateAsPath;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateLocalPreference;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateMetric;
@@ -1378,6 +1389,81 @@ final class PaloAltoGrammarTest {
   }
 
   @Test
+  void testBgpPolicyRuleMatchExtraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("bgp-policy-rule-match");
+    assertThat(c.getWarnings().getParseWarnings(), empty());
+    BgpVr bgp = c.getVirtualRouters().get("vr1").getBgp();
+    Map<String, PolicyRule> imports = bgp.getImportPolicyRules();
+    assertThat(
+        imports.keySet(),
+        containsInAnyOrder(
+            "m-as-path-start",
+            "m-as-path-transit",
+            "m-as-path-empty",
+            "m-as-path-alt",
+            "m-community",
+            "m-ext-community",
+            "m-med",
+            "m-nexthop",
+            "m-rt-multicast",
+            "m-rt-both",
+            "m-rt-unicast",
+            "m-from-peer"));
+    for (PolicyRule rule : imports.values()) {
+      assertThat(rule.getAction(), equalTo(Action.ALLOW));
+      assertThat(rule.getUsedBy(), contains("pg1"));
+      assertThat(rule.getMatchAddressPrefixSet().getAddressPrefixes(), hasSize(1));
+      assertThat(rule.getMatches().count(), equalTo(2L));
+    }
+    assertThat(
+        imports.get("m-as-path-start").getMatchAddressPrefixSet().getAddressPrefixes(),
+        contains(new AddressPrefix(Prefix.parse("203.0.113.0/28"), true)));
+    assertThat(
+        imports.get("m-as-path-start").getMatchAsPathRegex(),
+        equalTo(new PolicyRuleMatchAsPathRegex("^65002_")));
+    assertThat(
+        imports.get("m-as-path-transit").getMatchAsPathRegex(),
+        equalTo(new PolicyRuleMatchAsPathRegex("_65009_")));
+    assertThat(
+        imports.get("m-as-path-empty").getMatchAsPathRegex(),
+        equalTo(new PolicyRuleMatchAsPathRegex("^$")));
+    assertThat(
+        imports.get("m-as-path-alt").getMatchAsPathRegex(),
+        equalTo(new PolicyRuleMatchAsPathRegex("(65020|65030)$")));
+    assertThat(
+        imports.get("m-community").getMatchCommunityRegex(),
+        equalTo(new PolicyRuleMatchCommunityRegex("^65002:1$")));
+    assertThat(
+        imports.get("m-ext-community").getMatchExtendedCommunityRegex(),
+        equalTo(new PolicyRuleMatchExtendedCommunityRegex("target:65002:1")));
+    assertThat(imports.get("m-med").getMatchMed(), equalTo(new PolicyRuleMatchMed(50)));
+    assertThat(
+        imports.get("m-nexthop").getMatchNextHop(),
+        equalTo(
+            new PolicyRuleMatchNextHop(
+                ImmutableSet.of(Prefix.parse("192.0.2.0/28"), Prefix.parse("198.51.100.7/32")))));
+    assertThat(
+        imports.get("m-rt-multicast").getMatchRouteTable(),
+        equalTo(new PolicyRuleMatchRouteTable(RouteTable.MULTICAST)));
+    assertThat(
+        imports.get("m-rt-both").getMatchRouteTable(),
+        equalTo(new PolicyRuleMatchRouteTable(RouteTable.BOTH)));
+    assertThat(
+        imports.get("m-rt-unicast").getMatchRouteTable(),
+        equalTo(new PolicyRuleMatchRouteTable(RouteTable.UNICAST)));
+    assertThat(
+        imports.get("m-from-peer").getMatchFromPeerSet().getFromPeers(),
+        containsInAnyOrder("peer2", "peer3"));
+
+    PolicyRule export = bgp.getExportPolicyRules().get("e-from-peer");
+    assertThat(bgp.getExportPolicyRules().keySet(), contains("e-from-peer"));
+    assertThat(export.getAction(), equalTo(Action.ALLOW));
+    assertThat(export.getUsedBy(), contains("pg1"));
+    assertThat(export.getMatchFromPeerSet().getFromPeers(), contains("peer1"));
+    assertThat(export.getMatches().count(), equalTo(1L));
+  }
+
+  @Test
   void testBgpPolicesExtraction() {
     PaloAltoConfiguration c = parsePaloAltoConfig("bgp-policies");
     VirtualRouter vr = c.getVirtualRouters().get("vr1");
@@ -1887,6 +1973,157 @@ final class PaloAltoGrammarTest {
         asPaths.get(Prefix.parse("203.0.113.0/24")), equalTo(AsPath.ofSingletonAsSets(65001L)));
     // the session subnet matches no export rule, so it is not exported
     assertThat(asPaths.keySet(), not(hasItem(Prefix.parse("192.0.2.0/30"))));
+  }
+
+  @Test
+  void testBgpPolicyRuleMatchConversion() {
+    Configuration c = parseConfig("bgp-policy-rule-match");
+    Map<Ip, BgpActivePeerConfig> neighbors =
+        c.getVrfs().get("vr1").getBgpProcess().getActiveNeighbors();
+    assertThat(
+        neighbors.keySet(), containsInAnyOrder(Ip.parse("192.0.2.2"), Ip.parse("192.0.2.3")));
+    RoutingPolicy import1 =
+        c.getRoutingPolicies()
+            .get(
+                neighbors
+                    .get(Ip.parse("192.0.2.2"))
+                    .getIpv4UnicastAddressFamily()
+                    .getImportPolicy());
+    RoutingPolicy import2 =
+        c.getRoutingPolicies()
+            .get(
+                neighbors
+                    .get(Ip.parse("192.0.2.3"))
+                    .getIpv4UnicastAddressFamily()
+                    .getImportPolicy());
+    BiFunction<String, Consumer<Bgpv4Route.Builder>, Bgpv4Route> route =
+        (prefix, attributes) -> {
+          Bgpv4Route.Builder b =
+              Bgpv4Route.testBuilder()
+                  .setNetwork(Prefix.parse(prefix))
+                  .setAsPath(AsPath.ofSingletonAsSets(65002L))
+                  .setNextHopIp(Ip.parse("192.0.2.2"));
+          attributes.accept(b);
+          return b.build();
+        };
+    Predicate<Bgpv4Route> accepted1 =
+        r -> import1.process(r, Bgpv4Route.testBuilder(), Direction.IN);
+
+    // as-path regex ^65002_: the first AS is 65002
+    String p = "203.0.113.0/28";
+    assertTrue(accepted1.test(route.apply(p, b -> b.setAsPath(AsPath.ofSingletonAsSets(65002L)))));
+    assertTrue(
+        accepted1.test(route.apply(p, b -> b.setAsPath(AsPath.ofSingletonAsSets(65002L, 65010L)))));
+    assertFalse(
+        accepted1.test(route.apply(p, b -> b.setAsPath(AsPath.ofSingletonAsSets(65010L, 65002L)))));
+    assertFalse(
+        accepted1.test(route.apply(p, b -> b.setAsPath(AsPath.ofSingletonAsSets(650021L)))));
+
+    // as-path regex _65009_: 65009 anywhere in the path, as a whole AS number
+    p = "203.0.113.16/28";
+    assertTrue(
+        accepted1.test(
+            route.apply(p, b -> b.setAsPath(AsPath.ofSingletonAsSets(65002L, 65009L, 65010L)))));
+    assertTrue(
+        accepted1.test(route.apply(p, b -> b.setAsPath(AsPath.ofSingletonAsSets(65002L, 65009L)))));
+    assertFalse(
+        accepted1.test(
+            route.apply(p, b -> b.setAsPath(AsPath.ofSingletonAsSets(65002L, 165009L)))));
+
+    // as-path regex ^$: empty AS path only
+    p = "203.0.113.32/28";
+    assertTrue(accepted1.test(route.apply(p, b -> b.setAsPath(AsPath.empty()))));
+    assertFalse(accepted1.test(route.apply(p, b -> {})));
+
+    // as-path regex (65020|65030)$: alternation, anchored at the origin AS
+    p = "203.0.113.48/28";
+    assertTrue(
+        accepted1.test(route.apply(p, b -> b.setAsPath(AsPath.ofSingletonAsSets(65002L, 65030L)))));
+    assertFalse(
+        accepted1.test(route.apply(p, b -> b.setAsPath(AsPath.ofSingletonAsSets(65020L, 65002L)))));
+
+    // community regex ^65002:1$ is anchored to each community's AS:VAL text
+    p = "203.0.113.64/28";
+    assertTrue(
+        accepted1.test(
+            route.apply(
+                p,
+                b ->
+                    b.setCommunities(
+                        CommunitySet.of(
+                            StandardCommunity.of(65003, 5), StandardCommunity.of(65002, 1))))));
+    assertFalse(
+        accepted1.test(
+            route.apply(
+                p, b -> b.setCommunities(CommunitySet.of(StandardCommunity.of(65002, 10))))));
+    assertFalse(
+        accepted1.test(
+            route.apply(
+                p, b -> b.setCommunities(CommunitySet.of(ExtendedCommunity.target(65002, 1))))));
+    assertFalse(accepted1.test(route.apply(p, b -> {})));
+
+    // extended-community regex is not modeled: the rule never matches
+    p = "203.0.113.96/28";
+    assertFalse(
+        accepted1.test(
+            route.apply(
+                p, b -> b.setCommunities(CommunitySet.of(ExtendedCommunity.target(65002, 1))))));
+
+    // med
+    p = "203.0.113.112/28";
+    assertTrue(accepted1.test(route.apply(p, b -> b.setMetric(50L))));
+    assertFalse(accepted1.test(route.apply(p, b -> b.setMetric(51L))));
+
+    // next hop within one of the listed prefixes
+    p = "203.0.113.128/28";
+    assertTrue(accepted1.test(route.apply(p, b -> b.setNextHopIp(Ip.parse("192.0.2.5")))));
+    assertTrue(accepted1.test(route.apply(p, b -> b.setNextHopIp(Ip.parse("198.51.100.7")))));
+    assertFalse(accepted1.test(route.apply(p, b -> b.setNextHopIp(Ip.parse("192.0.2.20")))));
+
+    // route-table: multicast never matches unicast routes; both and unicast do
+    assertFalse(accepted1.test(route.apply("203.0.113.144/28", b -> {})));
+    assertTrue(accepted1.test(route.apply("203.0.113.160/28", b -> {})));
+    assertTrue(accepted1.test(route.apply("203.0.113.176/28", b -> {})));
+
+    // from-peer peer2: matches routes from peer2 only
+    Bgpv4Route fromPeer = route.apply("203.0.113.192/28", b -> {});
+    assertFalse(accepted1.test(fromPeer));
+    assertTrue(import2.process(fromPeer, Bgpv4Route.testBuilder(), Direction.IN));
+
+    // export from-peer: a BGP route matches, a locally originated route never does
+    RoutingPolicy export1 = c.getRoutingPolicies().get("~BGP_POLICY_RULE_EXPORT_POLICY:vr1:peer1~");
+    Bgpv4Route bgpRoute =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("198.51.100.0/24"))
+            .setProtocol(RoutingProtocol.BGP)
+            .build();
+    assertTrue(export1.process(bgpRoute, bgpRoute.toBuilder(), Direction.OUT));
+    assertFalse(
+        export1.process(
+            ConnectedRoute.builder()
+                .setNetwork(Prefix.parse("198.51.100.0/24"))
+                .setNextHopInterface("ethernet1/1")
+                .build(),
+            Bgpv4Route.testBuilder(),
+            Direction.OUT));
+  }
+
+  @Test
+  void testBgpPolicyRuleMatchWarnings() throws IOException {
+    String hostname = "bgp-policy-rule-match";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Warnings warnings =
+        batfish
+            .loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot())
+            .getWarnings()
+            .get(hostname);
+    assertThat(
+        warnings.getRedFlagWarnings().stream().map(Warning::getText).collect(Collectors.toList()),
+        containsInAnyOrder(
+            "virtual-router vr1 bgp import policy rule m-ext-community: extended-community regex"
+                + " match is not supported; the rule will never match",
+            "virtual-router vr1 bgp export policy rule e-from-peer: from-peer cannot be checked"
+                + " in export rules; it matches every BGP route"));
   }
 
   @Test

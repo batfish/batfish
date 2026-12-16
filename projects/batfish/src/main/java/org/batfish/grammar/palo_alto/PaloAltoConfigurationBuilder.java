@@ -262,6 +262,12 @@ import org.batfish.grammar.palo_alto.PaloAltoParser.Praauec_remove_allContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Praauec_remove_regexContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Prm_address_prefixContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Prm_from_peerContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Prm_medContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Prm_nexthopContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Prm_route_tableContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Prmap_regexContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Prmc_regexContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Prmec_regexContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Protocol_adContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.S_address_definitionContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.S_address_group_definitionContext;
@@ -501,7 +507,14 @@ import org.batfish.representation.palo_alto.PaloAltoStructureUsage;
 import org.batfish.representation.palo_alto.PolicyRule;
 import org.batfish.representation.palo_alto.PolicyRule.Action;
 import org.batfish.representation.palo_alto.PolicyRuleCommunityUpdate;
+import org.batfish.representation.palo_alto.PolicyRuleMatchAsPathRegex;
+import org.batfish.representation.palo_alto.PolicyRuleMatchCommunityRegex;
+import org.batfish.representation.palo_alto.PolicyRuleMatchExtendedCommunityRegex;
 import org.batfish.representation.palo_alto.PolicyRuleMatchFromPeerSet;
+import org.batfish.representation.palo_alto.PolicyRuleMatchMed;
+import org.batfish.representation.palo_alto.PolicyRuleMatchNextHop;
+import org.batfish.representation.palo_alto.PolicyRuleMatchRouteTable;
+import org.batfish.representation.palo_alto.PolicyRuleMatchRouteTable.RouteTable;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateAsPath;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateLocalPreference;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateMetric;
@@ -1238,12 +1251,65 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
 
   @Override
   public void exitPrm_from_peer(Prm_from_peerContext ctx) {
+    // A nested config puts each peer of the list on its own set line.
     ImmutableSet.Builder<String> peers = ImmutableSet.builder();
+    Optional.ofNullable(_currentPolicyRule.getMatchFromPeerSet())
+        .map(PolicyRuleMatchFromPeerSet::getFromPeers)
+        .ifPresent(peers::addAll);
     for (Variable_list_itemContext var : variables(ctx.variable_list())) {
       String peerName = getText(var);
       peers.add(peerName);
     }
     _currentPolicyRule.setMatchFromPeerSet(new PolicyRuleMatchFromPeerSet(peers.build()));
+  }
+
+  @Override
+  public void exitPrmap_regex(Prmap_regexContext ctx) {
+    _currentPolicyRule.setMatchAsPathRegex(new PolicyRuleMatchAsPathRegex(getText(ctx.regex)));
+  }
+
+  @Override
+  public void exitPrmc_regex(Prmc_regexContext ctx) {
+    _currentPolicyRule.setMatchCommunityRegex(
+        new PolicyRuleMatchCommunityRegex(getText(ctx.regex)));
+  }
+
+  @Override
+  public void exitPrmec_regex(Prmec_regexContext ctx) {
+    _currentPolicyRule.setMatchExtendedCommunityRegex(
+        new PolicyRuleMatchExtendedCommunityRegex(getText(ctx.regex)));
+  }
+
+  @Override
+  public void exitPrm_med(Prm_medContext ctx) {
+    _currentPolicyRule.setMatchMed(new PolicyRuleMatchMed(toLong(ctx.val.uint32())));
+  }
+
+  @Override
+  public void exitPrm_nexthop(Prm_nexthopContext ctx) {
+    // A nested config puts each prefix of the list on its own set line.
+    ImmutableSet.Builder<Prefix> nextHops = ImmutableSet.builder();
+    Optional.ofNullable(_currentPolicyRule.getMatchNextHop())
+        .map(PolicyRuleMatchNextHop::getNextHops)
+        .ifPresent(nextHops::addAll);
+    prefixes(ctx.ip_prefix_list()).stream()
+        .map(PaloAltoConfigurationBuilder::toPrefix)
+        .forEach(nextHops::add);
+    _currentPolicyRule.setMatchNextHop(new PolicyRuleMatchNextHop(nextHops.build()));
+  }
+
+  @Override
+  public void exitPrm_route_table(Prm_route_tableContext ctx) {
+    RouteTable routeTable;
+    if (ctx.BOTH() != null) {
+      routeTable = RouteTable.BOTH;
+    } else if (ctx.MULTICAST() != null) {
+      routeTable = RouteTable.MULTICAST;
+    } else {
+      assert ctx.UNICAST() != null;
+      routeTable = RouteTable.UNICAST;
+    }
+    _currentPolicyRule.setMatchRouteTable(new PolicyRuleMatchRouteTable(routeTable));
   }
 
   @Override

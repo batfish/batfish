@@ -665,6 +665,17 @@ REFLECTOR_CLIENT: 'reflector-client';
 
 REFLECTOR_CLUSTER_ID: 'reflector-cluster-id';
 
+REGEX
+:
+    'regex'
+    {
+        lastTokenType() == AS_PATH
+        || lastTokenType() == COMMUNITY
+        || lastTokenType() == EXTENDED_COMMUNITY
+    }?
+    -> pushMode(M_Value)
+;
+
 REJECT_DEFAULT_ROUTE: 'reject-default-route';
 
 REMOTE_PORT: 'remote-port';

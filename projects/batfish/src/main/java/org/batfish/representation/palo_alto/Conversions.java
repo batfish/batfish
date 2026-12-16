@@ -25,6 +25,9 @@ import org.batfish.datamodel.PrefixSpace;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchRegex;
+import org.batfish.datamodel.routing_policy.as_path.InputAsPath;
+import org.batfish.datamodel.routing_policy.as_path.MatchAsPath;
 import org.batfish.datamodel.routing_policy.communities.AllExtendedCommunities;
 import org.batfish.datamodel.routing_policy.communities.AllStandardCommunities;
 import org.batfish.datamodel.routing_policy.communities.ColonSeparatedRendering;
@@ -35,8 +38,10 @@ import org.batfish.datamodel.routing_policy.communities.CommunitySet;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetDifference;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetExpr;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetUnion;
+import org.batfish.datamodel.routing_policy.communities.HasCommunity;
 import org.batfish.datamodel.routing_policy.communities.InputCommunities;
 import org.batfish.datamodel.routing_policy.communities.LiteralCommunitySet;
+import org.batfish.datamodel.routing_policy.communities.MatchCommunities;
 import org.batfish.datamodel.routing_policy.communities.SetCommunities;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
@@ -45,14 +50,18 @@ import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.IntComparator;
 import org.batfish.datamodel.routing_policy.expr.IpNextHop;
+import org.batfish.datamodel.routing_policy.expr.IpPrefix;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.LocalAs;
+import org.batfish.datamodel.routing_policy.expr.MatchMetric;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.MultipliedAs;
+import org.batfish.datamodel.routing_policy.expr.NextHopIp;
 import org.batfish.datamodel.routing_policy.statement.Comment;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.PrependAsPath;
@@ -64,6 +73,7 @@ import org.batfish.datamodel.routing_policy.statement.SetWeight;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 import org.batfish.datamodel.routing_policy.statement.Statements;
 import org.batfish.representation.palo_alto.PolicyRule.Action;
+import org.batfish.representation.palo_alto.PolicyRuleMatchRouteTable.RouteTable;
 import org.batfish.representation.palo_alto.RedistRule.AddressFamilyIdentifier;
 import org.batfish.representation.palo_alto.application_definitions.ApplicationDefinition;
 import org.batfish.representation.palo_alto.application_definitions.Default;
@@ -83,12 +93,19 @@ final class Conversions {
           ImmutableList.of(Statements.ReturnFalse.toStaticStatement()),
           ImmutableList.of(Statements.ExitReject.toStaticStatement()));
 
-  static @Nonnull Statement toStatement(PolicyRule policyRule) {
+  /**
+   * Converts a policy rule. {@code importPeerName} is the peer whose import policy the statement is
+   * for, or {@code null} for an export policy.
+   */
+  static @Nonnull Statement toStatement(PolicyRule policyRule, @Nullable String importPeerName) {
     ImmutableList.Builder<Statement> trueStatements = ImmutableList.builder();
     ImmutableList.Builder<BooleanExpr> conjuncts = ImmutableList.builder();
 
     // matches
-    policyRule.getMatches().map(Conversions::toBooleanExpr).forEach(conjuncts::add);
+    policyRule
+        .getMatches()
+        .map(match -> toBooleanExpr(match, importPeerName))
+        .forEach(conjuncts::add);
 
     // updates
     policyRule.getUpdates().map(Conversions::toStatement).forEach(trueStatements::add);
@@ -114,7 +131,8 @@ final class Conversions {
         .build();
   }
 
-  private static @Nonnull BooleanExpr toBooleanExpr(PolicyRuleMatch match) {
+  private static @Nonnull BooleanExpr toBooleanExpr(
+      PolicyRuleMatch match, @Nullable String importPeerName) {
     return match.accept(
         new PolicyRuleMatchVisitor<BooleanExpr>() {
           @Override
@@ -151,10 +169,76 @@ final class Conversions {
           }
 
           @Override
+          public BooleanExpr visitPolicyRuleMatchAsPathRegex(
+              PolicyRuleMatchAsPathRegex policyRuleMatchAsPathRegex) {
+            return MatchAsPath.of(
+                InputAsPath.instance(),
+                AsPathMatchRegex.of(toJavaRegex(policyRuleMatchAsPathRegex.getRegex())));
+          }
+
+          @Override
+          public BooleanExpr visitPolicyRuleMatchCommunityRegex(
+              PolicyRuleMatchCommunityRegex policyRuleMatchCommunityRegex) {
+            return new MatchCommunities(
+                InputCommunities.instance(),
+                new HasCommunity(
+                    CommunityMatchAll.matchAll(
+                        ImmutableList.of(
+                            AllStandardCommunities.instance(),
+                            toCommunityMatchRegex(policyRuleMatchCommunityRegex.getRegex())))));
+          }
+
+          @Override
+          public BooleanExpr visitPolicyRuleMatchExtendedCommunityRegex(
+              PolicyRuleMatchExtendedCommunityRegex policyRuleMatchExtendedCommunityRegex) {
+            // Extended communities have no regex rendering; PaloAltoConfiguration warns.
+            return BooleanExprs.FALSE;
+          }
+
+          @Override
           public BooleanExpr visitPolicyRuleMatchFromPeerSet(
               PolicyRuleMatchFromPeerSet policyRuleMatchFromPeerSet) {
-            // Cannot be currently represented by any match boolean expressions
-            return BooleanExprs.TRUE;
+            if (importPeerName == null) {
+              // Locally originated routes have no originating peer and never match. An export
+              // policy cannot tell which peer a BGP route came from, so any BGP route matches;
+              // PaloAltoConfiguration warns.
+              return new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP);
+            }
+            // An import policy is built for a single peer, so the condition is known statically.
+            return policyRuleMatchFromPeerSet.getFromPeers().contains(importPeerName)
+                ? BooleanExprs.TRUE
+                : BooleanExprs.FALSE;
+          }
+
+          @Override
+          public BooleanExpr visitPolicyRuleMatchMed(PolicyRuleMatchMed policyRuleMatchMed) {
+            return new MatchMetric(IntComparator.EQ, new LiteralLong(policyRuleMatchMed.getMed()));
+          }
+
+          @Override
+          public BooleanExpr visitPolicyRuleMatchNextHop(
+              PolicyRuleMatchNextHop policyRuleMatchNextHop) {
+            // Match a next hop anywhere in each configured prefix.
+            PrefixSpace nextHops = new PrefixSpace();
+            policyRuleMatchNextHop
+                .getNextHops()
+                .forEach(prefix ->
+                    nextHops.addPrefixRange(
+                        new PrefixRange(
+                            prefix,
+                            new SubRange(prefix.getPrefixLength(), Prefix.MAX_PREFIX_LENGTH))));
+            return new MatchPrefixSet(
+                new IpPrefix(NextHopIp.instance(), new LiteralInt(Prefix.MAX_PREFIX_LENGTH)),
+                new ExplicitPrefixSet(nextHops));
+          }
+
+          @Override
+          public BooleanExpr visitPolicyRuleMatchRouteTable(
+              PolicyRuleMatchRouteTable policyRuleMatchRouteTable) {
+            // Batfish models only the unicast table.
+            return policyRuleMatchRouteTable.getRouteTable() == RouteTable.MULTICAST
+                ? BooleanExprs.FALSE
+                : BooleanExprs.TRUE;
           }
         });
   }
@@ -394,7 +478,7 @@ final class Conversions {
 
     List<Statement> statementsForExportPolicyRules =
         exportPolicyRulesUsedByThisPeer.stream()
-            .map(Conversions::toStatement)
+            .map(rule -> toStatement(rule, null))
             .collect(ImmutableList.toImmutableList());
 
     // making a routing policy for the above statements so we can use it later in a CallExpr (we
@@ -445,7 +529,8 @@ final class Conversions {
 
     List<Statement> statementsForImportPolicyRules =
         Stream.concat(
-                importPolicyRulesUsedByThisPeer.stream().map(Conversions::toStatement),
+                importPolicyRulesUsedByThisPeer.stream()
+                    .map(rule -> toStatement(rule, peer.getName())),
                 // adding a final false statement to reject anything which didn't match any of the
                 // above policy rules
                 Stream.of(Statements.ReturnFalse.toStaticStatement()))

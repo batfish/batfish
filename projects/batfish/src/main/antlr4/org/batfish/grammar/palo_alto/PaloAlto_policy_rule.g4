@@ -55,7 +55,13 @@ pr_match
     MATCH
     (
         prm_address_prefix
+        | prm_as_path
+        | prm_community
+        | prm_extended_community
         | prm_from_peer
+        | prm_med
+        | prm_nexthop
+        | prm_route_table
     )
 ;
 
@@ -240,7 +246,57 @@ prm_address_prefix
     ADDRESS_PREFIX ip_prefix EXACT yn = yes_or_no
 ;
 
+prm_as_path
+:
+    AS_PATH prmap_regex
+;
+
+prm_community
+:
+    COMMUNITY prmc_regex
+;
+
+prm_extended_community
+:
+    EXTENDED_COMMUNITY prmec_regex
+;
+
 prm_from_peer
 :
     FROM_PEER variable_list
+;
+
+prm_med
+:
+    MED val = bgp_med
+;
+
+prm_nexthop
+:
+    NEXTHOP ip_prefix_list
+;
+
+prm_route_table
+:
+    ROUTE_TABLE
+    (
+        BOTH
+        | MULTICAST
+        | UNICAST
+    )
+;
+
+prmap_regex
+:
+    REGEX regex = value
+;
+
+prmc_regex
+:
+    REGEX regex = value
+;
+
+prmec_regex
+:
+    REGEX regex = value
 ;

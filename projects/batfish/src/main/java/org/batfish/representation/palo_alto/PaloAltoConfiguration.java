@@ -2794,6 +2794,18 @@ public class PaloAltoConfiguration extends VendorConfiguration {
               + " is not supported",
           vr.getName(), direction, rule.getName());
     }
+    if (rule.getMatchExtendedCommunityRegex() != null) {
+      _w.redFlagf(
+          "virtual-router %s bgp %s policy rule %s: extended-community regex match is not"
+              + " supported; the rule will never match",
+          vr.getName(), direction, rule.getName());
+    }
+    if (rule.getMatchFromPeerSet() != null && direction.equals("export")) {
+      _w.redFlagf(
+          "virtual-router %s bgp %s policy rule %s: from-peer cannot be checked in export rules;"
+              + " it matches every BGP route",
+          vr.getName(), direction, rule.getName());
+    }
     PolicyRuleCommunityUpdate extendedCommunity = rule.getUpdateExtendedCommunity();
     if (extendedCommunity != null
         && extendedCommunity.getType() == PolicyRuleCommunityUpdate.Type.REMOVE_REGEX) {

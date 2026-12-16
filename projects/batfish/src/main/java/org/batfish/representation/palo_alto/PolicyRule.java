@@ -29,6 +29,12 @@ public final class PolicyRule implements Serializable {
   private @Nonnull Set<String> _usedBy;
   private @Nullable PolicyRuleMatchFromPeerSet _matchFromPeerSet;
   private @Nullable PolicyRuleMatchAddressPrefixSet _matchAddressPrefixSet;
+  private @Nullable PolicyRuleMatchAsPathRegex _matchAsPathRegex;
+  private @Nullable PolicyRuleMatchCommunityRegex _matchCommunityRegex;
+  private @Nullable PolicyRuleMatchExtendedCommunityRegex _matchExtendedCommunityRegex;
+  private @Nullable PolicyRuleMatchMed _matchMed;
+  private @Nullable PolicyRuleMatchNextHop _matchNextHop;
+  private @Nullable PolicyRuleMatchRouteTable _matchRouteTable;
 
   public PolicyRule(String name) {
     _name = name;
@@ -121,7 +127,16 @@ public final class PolicyRule implements Serializable {
   }
 
   public @Nonnull Stream<PolicyRuleMatch> getMatches() {
-    return Stream.of(_matchAddressPrefixSet, _matchFromPeerSet).filter(Objects::nonNull);
+    return Stream.of(
+            _matchAddressPrefixSet,
+            _matchFromPeerSet,
+            _matchAsPathRegex,
+            _matchCommunityRegex,
+            _matchExtendedCommunityRegex,
+            _matchMed,
+            _matchNextHop,
+            _matchRouteTable)
+        .filter(Objects::nonNull);
   }
 
   public @Nullable Boolean getEnable() {
@@ -165,5 +180,54 @@ public final class PolicyRule implements Serializable {
 
   public @Nullable PolicyRuleMatchAddressPrefixSet getMatchAddressPrefixSet() {
     return _matchAddressPrefixSet;
+  }
+
+  public @Nullable PolicyRuleMatchAsPathRegex getMatchAsPathRegex() {
+    return _matchAsPathRegex;
+  }
+
+  public void setMatchAsPathRegex(@Nullable PolicyRuleMatchAsPathRegex matchAsPathRegex) {
+    _matchAsPathRegex = matchAsPathRegex;
+  }
+
+  public @Nullable PolicyRuleMatchCommunityRegex getMatchCommunityRegex() {
+    return _matchCommunityRegex;
+  }
+
+  public void setMatchCommunityRegex(@Nullable PolicyRuleMatchCommunityRegex matchCommunityRegex) {
+    _matchCommunityRegex = matchCommunityRegex;
+  }
+
+  public @Nullable PolicyRuleMatchExtendedCommunityRegex getMatchExtendedCommunityRegex() {
+    return _matchExtendedCommunityRegex;
+  }
+
+  public void setMatchExtendedCommunityRegex(
+      @Nullable PolicyRuleMatchExtendedCommunityRegex matchExtendedCommunityRegex) {
+    _matchExtendedCommunityRegex = matchExtendedCommunityRegex;
+  }
+
+  public @Nullable PolicyRuleMatchMed getMatchMed() {
+    return _matchMed;
+  }
+
+  public void setMatchMed(@Nullable PolicyRuleMatchMed matchMed) {
+    _matchMed = matchMed;
+  }
+
+  public @Nullable PolicyRuleMatchNextHop getMatchNextHop() {
+    return _matchNextHop;
+  }
+
+  public void setMatchNextHop(@Nullable PolicyRuleMatchNextHop matchNextHop) {
+    _matchNextHop = matchNextHop;
+  }
+
+  public @Nullable PolicyRuleMatchRouteTable getMatchRouteTable() {
+    return _matchRouteTable;
+  }
+
+  public void setMatchRouteTable(@Nullable PolicyRuleMatchRouteTable matchRouteTable) {
+    _matchRouteTable = matchRouteTable;
   }
 }
