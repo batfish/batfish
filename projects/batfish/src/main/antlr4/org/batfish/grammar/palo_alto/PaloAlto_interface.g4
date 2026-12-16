@@ -172,7 +172,13 @@ sniel2_unit
     (
         if_common
         | if_tag
+        | sniel2_netflow_profile_null
     )
+;
+
+sniel2_netflow_profile_null
+:
+    NETFLOW_PROFILE null_rest_of_line
 ;
 
 sniel2_units
@@ -185,12 +191,19 @@ sniel3_common
 :
     (
         sniel3_adjust_tcp_mss_null
+        | sniel3_arp_null
+        | sniel3_bonjour_null
+        | sniel3_ddns_config_null
+        | sniel3_dhcp_client_null
+        | sniel3_interface_management_profile_null
         | sniel3_ip
         | sniel3_ipv6_null
         | sniel3_lldp_null
         | sniel3_mtu
         | sniel3_ndp_proxy_null
         | sniel3_netflow_profile_null
+        | sniel3_pppoe_null
+        | sniel3_sdwan_link_settings_null
     )
 ;
 
@@ -220,6 +233,26 @@ sniel3_adjust_tcp_mss_null
 :
    ADJUST_TCP_MSS null_rest_of_line
 ;
+sniel3_arp_null
+:
+   ARP null_rest_of_line
+;
+sniel3_bonjour_null
+:
+   BONJOUR null_rest_of_line
+;
+sniel3_ddns_config_null
+:
+   DDNS_CONFIG null_rest_of_line
+;
+sniel3_dhcp_client_null
+:
+   DHCP_CLIENT null_rest_of_line
+;
+sniel3_interface_management_profile_null
+:
+   INTERFACE_MANAGEMENT_PROFILE null_rest_of_line
+;
 sniel3_lldp_null
 :
    LLDP null_rest_of_line
@@ -235,6 +268,14 @@ sniel3_ndp_proxy_null
 sniel3_netflow_profile_null
 :
    NETFLOW_PROFILE null_rest_of_line
+;
+sniel3_pppoe_null
+:
+   PPPOE null_rest_of_line
+;
+sniel3_sdwan_link_settings_null
+:
+   SDWAN_LINK_SETTINGS null_rest_of_line
 ;
 
 sniel3_unit
@@ -252,9 +293,34 @@ sniel3_units
     UNITS sniel3_unit?
 ;
 
+snil_adjust_tcp_mss_null
+:
+    ADJUST_TCP_MSS null_rest_of_line
+;
+
+snil_interface_management_profile_null
+:
+    INTERFACE_MANAGEMENT_PROFILE null_rest_of_line
+;
+
 snil_ip
 :
     IP address = interface_address_or_reference
+;
+
+snil_ipv6_null
+:
+    IPV6 null_rest_of_line
+;
+
+snil_mtu
+:
+    MTU mtu = uint32
+;
+
+snil_netflow_profile_null
+:
+    NETFLOW_PROFILE null_rest_of_line
 ;
 
 snil_unit
@@ -262,7 +328,12 @@ snil_unit
     name = variable
     (
         if_common
+        | snil_adjust_tcp_mss_null
+        | snil_interface_management_profile_null
         | snil_ip
+        | snil_ipv6_null
+        | snil_mtu
+        | snil_netflow_profile_null
     )?
 ;
 
@@ -271,9 +342,19 @@ snil_units
     UNITS snil_unit?
 ;
 
+snit_interface_management_profile_null
+:
+    INTERFACE_MANAGEMENT_PROFILE null_rest_of_line
+;
+
 snit_ip
 :
     IP address = interface_address_or_reference
+;
+
+snit_ipv6_null
+:
+    IPV6 null_rest_of_line
 ;
 
 snit_mtu
@@ -281,13 +362,21 @@ snit_mtu
     MTU mtu = uint32
 ;
 
+snit_netflow_profile_null
+:
+    NETFLOW_PROFILE null_rest_of_line
+;
+
 snit_unit
 :
     name = variable
     (
         if_common
+        | snit_interface_management_profile_null
         | snit_ip
+        | snit_ipv6_null
         | snit_mtu
+        | snit_netflow_profile_null
     )?
 ;
 
@@ -296,9 +385,39 @@ snit_units
     UNITS snit_unit?
 ;
 
+snivu_adjust_tcp_mss_null
+:
+    ADJUST_TCP_MSS null_rest_of_line
+;
+
+snivu_arp_null
+:
+    ARP null_rest_of_line
+;
+
+snivu_ddns_config_null
+:
+    DDNS_CONFIG null_rest_of_line
+;
+
+snivu_dhcp_client_null
+:
+    DHCP_CLIENT null_rest_of_line
+;
+
+snivu_interface_management_profile_null
+:
+    INTERFACE_MANAGEMENT_PROFILE null_rest_of_line
+;
+
 snivu_ip
 :
     IP address = interface_address_or_reference
+;
+
+snivu_ipv6_null
+:
+    IPV6 null_rest_of_line
 ;
 
 snivu_mtu
@@ -306,13 +425,31 @@ snivu_mtu
     MTU mtu = uint32
 ;
 
+snivu_ndp_proxy_null
+:
+    NDP_PROXY null_rest_of_line
+;
+
+snivu_netflow_profile_null
+:
+    NETFLOW_PROFILE null_rest_of_line
+;
+
 sniv_unit
 :
     name = variable
     (
         if_common
+        | snivu_adjust_tcp_mss_null
+        | snivu_arp_null
+        | snivu_ddns_config_null
+        | snivu_dhcp_client_null
+        | snivu_interface_management_profile_null
         | snivu_ip
+        | snivu_ipv6_null
         | snivu_mtu
+        | snivu_ndp_proxy_null
+        | snivu_netflow_profile_null
     )?
 ;
 

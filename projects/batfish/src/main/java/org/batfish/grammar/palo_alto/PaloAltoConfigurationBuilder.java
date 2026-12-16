@@ -320,6 +320,7 @@ import org.batfish.grammar.palo_alto.PaloAltoParser.Snikegpa_ipContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snikegpv1_ike_crypto_profileContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snikegpv2_ike_crypto_profileContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snil_ipContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Snil_mtuContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snil_unitContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snit_ipContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snit_mtuContext;
@@ -2469,6 +2470,11 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
     InterfaceAddress address = toInterfaceAddress(ctx.address);
     _currentInterface.addAddress(address);
     referenceInterfaceAddress(ctx.address, LOOPBACK_INTERFACE_ADDRESS);
+  }
+
+  @Override
+  public void exitSnil_mtu(Snil_mtuContext ctx) {
+    _currentInterface.setMtu(Integer.parseInt(getText(ctx.mtu)));
   }
 
   @Override
