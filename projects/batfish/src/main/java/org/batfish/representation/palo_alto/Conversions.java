@@ -227,11 +227,12 @@ final class Conversions {
     }
     redistConditions.add(new MatchProtocol(protocolConditions.build()));
 
-    // If prefixes are specified, match them. If not, any prefix is allowed.
+    // If prefixes are specified, match routes within them (the prefix itself or anything longer).
+    // If not, any prefix is allowed.
     if (!filter.getDestinationPrefixes().isEmpty()) {
       PrefixSpace prefixSpace = new PrefixSpace();
       for (Prefix prefix : filter.getDestinationPrefixes()) {
-        prefixSpace.addPrefix(prefix);
+        prefixSpace.addPrefixRange(PrefixRange.sameAsOrMoreSpecificThan(prefix));
       }
       MatchPrefixSet matchPrefixSet =
           new MatchPrefixSet(DestinationNetwork.instance(), new ExplicitPrefixSet(prefixSpace));

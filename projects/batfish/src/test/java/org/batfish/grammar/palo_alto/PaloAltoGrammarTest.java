@@ -186,6 +186,7 @@ import org.batfish.common.runtime.SnapshotRuntimeData;
 import org.batfish.common.topology.L3Adjacencies;
 import org.batfish.common.util.IpsecUtil;
 import org.batfish.config.Settings;
+import org.batfish.datamodel.AbstractRoute;
 import org.batfish.datamodel.AclIpSpace;
 import org.batfish.datamodel.AclLine;
 import org.batfish.datamodel.AsPath;
@@ -1671,6 +1672,46 @@ final class PaloAltoGrammarTest {
       boolean accepted = bgpCommonExportPolicy.process(connectedRoute, bgpBuilder, Direction.OUT);
       assertTrue(accepted);
     }
+  }
+
+  private static @Nonnull AbstractRoute redistConnectedRoute(String prefix) {
+    return ConnectedRoute.builder()
+        .setNetwork(Prefix.parse(prefix))
+        .setNextHopInterface("iface")
+        .build();
+  }
+
+  private static @Nonnull AbstractRoute redistStaticRoute(String prefix) {
+    return org.batfish.datamodel.StaticRoute.testBuilder()
+        .setNetwork(Prefix.parse(prefix))
+        .setAdmin(10)
+        .build();
+  }
+
+  private static boolean redistributes(Configuration c, String vrName, AbstractRoute route) {
+    RoutingPolicy policy =
+        c.getRoutingPolicies().get(String.format("~BGP_COMMON_EXPORT_POLICY:%s~", vrName));
+    assertThat(policy, notNullValue());
+    return policy.process(route, Bgpv4Route.testBuilder(), Direction.OUT);
+  }
+
+  @Test
+  void testBgpRedistProfileDestinationConversion() {
+    Configuration c = parseConfig("bgp-redist-profile-destination");
+
+    // destination 0.0.0.0/0 matches routes of any length
+    assertTrue(redistributes(c, "vr1", redistStaticRoute("10.20.0.0/24")));
+    assertTrue(redistributes(c, "vr1", redistConnectedRoute("10.20.1.0/24")));
+
+    // each destination matches the prefix itself and longer prefixes within it
+    assertTrue(redistributes(c, "vr2", redistConnectedRoute("10.20.0.0/16")));
+    assertTrue(redistributes(c, "vr2", redistConnectedRoute("10.20.1.0/24")));
+    assertTrue(redistributes(c, "vr2", redistConnectedRoute("172.20.0.0/24")));
+    // shorter covering prefix and prefixes outside the destinations do not match
+    assertFalse(redistributes(c, "vr2", redistConnectedRoute("172.20.0.0/22")));
+    assertFalse(redistributes(c, "vr2", redistConnectedRoute("192.168.50.0/24")));
+    // type still applies
+    assertFalse(redistributes(c, "vr2", redistStaticRoute("10.20.5.0/24")));
   }
 
   @Test
