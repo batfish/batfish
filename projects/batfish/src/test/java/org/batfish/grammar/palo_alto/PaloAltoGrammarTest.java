@@ -1642,6 +1642,83 @@ final class PaloAltoGrammarTest {
   }
 
   @Test
+  void testBgpPolicyRuleEnableExtraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("bgp-policy-rule-enable");
+
+    BgpVr disabled = c.getVirtualRouters().get("vr_disabled").getBgp();
+    assertThat(disabled.getExportPolicyRules().get("block_rfc1918").getEnable(), equalTo(false));
+    assertThat(disabled.getImportPolicyRules().get("block_rfc1918").getEnable(), equalTo(false));
+
+    BgpVr enabled = c.getVirtualRouters().get("vr_enabled").getBgp();
+    assertThat(enabled.getExportPolicyRules().get("block_rfc1918").getEnable(), equalTo(true));
+    assertThat(enabled.getImportPolicyRules().get("block_rfc1918").getEnable(), equalTo(true));
+
+    BgpVr unset = c.getVirtualRouters().get("vr_default").getBgp();
+    assertThat(unset.getExportPolicyRules().get("block_rfc1918").getEnable(), nullValue());
+    assertThat(unset.getImportPolicyRules().get("block_rfc1918").getEnable(), nullValue());
+  }
+
+  @Test
+  void testBgpPolicyRuleEnableConversion() {
+    Configuration c = parseConfig("bgp-policy-rule-enable");
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setAsPath(AsPath.ofSingletonAsSets(2345L))
+            .setOriginatorIp(Ip.ZERO)
+            .setOriginType(OriginType.INCOMPLETE)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHopIp(Ip.parse("192.0.2.4"))
+            .setNetwork(Prefix.parse("10.1.0.0/16"))
+            .setTag(0L)
+            .build();
+
+    {
+      // Disabled rules are skipped: peer1 behaves as if pg1 used no rules
+      BgpActivePeerConfig peer =
+          c.getVrfs()
+              .get("vr_disabled")
+              .getBgpProcess()
+              .getActiveNeighbors()
+              .get(Ip.parse("192.0.2.4"));
+      assertThat(peer.getIpv4UnicastAddressFamily().getImportPolicy(), nullValue());
+      assertThat(c.getRoutingPolicies(), not(hasKey("~BGP_PEER_IMPORT_POLICY:vr_disabled:peer1~")));
+      RoutingPolicy export =
+          c.getRoutingPolicies().get(peer.getIpv4UnicastAddressFamily().getExportPolicy());
+      assertTrue(export.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+    {
+      // Enabled rules deny 10.0.0.0/8 and longer in both directions
+      BgpActivePeerConfig peer =
+          c.getVrfs()
+              .get("vr_enabled")
+              .getBgpProcess()
+              .getActiveNeighbors()
+              .get(Ip.parse("198.51.100.4"));
+      RoutingPolicy importPolicy =
+          c.getRoutingPolicies().get(peer.getIpv4UnicastAddressFamily().getImportPolicy());
+      assertFalse(importPolicy.process(route, Bgpv4Route.testBuilder(), Direction.IN));
+      RoutingPolicy export =
+          c.getRoutingPolicies().get(peer.getIpv4UnicastAddressFamily().getExportPolicy());
+      assertFalse(export.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+    {
+      // Rules with no enable line are applied
+      BgpActivePeerConfig peer =
+          c.getVrfs()
+              .get("vr_default")
+              .getBgpProcess()
+              .getActiveNeighbors()
+              .get(Ip.parse("203.0.113.4"));
+      RoutingPolicy importPolicy =
+          c.getRoutingPolicies().get(peer.getIpv4UnicastAddressFamily().getImportPolicy());
+      assertFalse(importPolicy.process(route, Bgpv4Route.testBuilder(), Direction.IN));
+      RoutingPolicy export =
+          c.getRoutingPolicies().get(peer.getIpv4UnicastAddressFamily().getExportPolicy());
+      assertFalse(export.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+  }
+
+  @Test
   void testBgpRedistributeConversion() {
     Configuration c = parseConfig("bgp-redistribute");
 

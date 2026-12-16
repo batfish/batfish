@@ -258,6 +258,7 @@ final class Conversions {
       BgpPeer peer, Configuration c, VirtualRouter vr, BgpVr bgpVr, String peerGroupName) {
     List<PolicyRule> exportPolicyRulesUsedByThisPeer =
         bgpVr.getExportPolicyRules().values().stream()
+            .filter(Conversions::isPolicyRuleEnabled)
             .filter(ep -> ep.getUsedBy().contains(peerGroupName))
             .collect(ImmutableList.toImmutableList());
 
@@ -304,6 +305,7 @@ final class Conversions {
       BgpPeer peer, Configuration c, VirtualRouter vr, BgpVr bgpVr, String peerGroupName) {
     List<PolicyRule> importPolicyRulesUsedByThisPeer =
         bgpVr.getImportPolicyRules().values().stream()
+            .filter(Conversions::isPolicyRuleEnabled)
             .filter(ep -> ep.getUsedBy().contains(peerGroupName))
             .collect(ImmutableList.toImmutableList());
 
@@ -324,6 +326,14 @@ final class Conversions {
         .setName(generatedBgpPeerImportPolicyName(vr.getName(), peer.getName()))
         .setStatements(statementsForImportPolicyRules)
         .build();
+  }
+
+  /**
+   * Returns {@code false} only for a policy rule explicitly disabled with {@code enable no}. A rule
+   * with no {@code enable} line is treated as enabled.
+   */
+  private static boolean isPolicyRuleEnabled(PolicyRule rule) {
+    return !Boolean.FALSE.equals(rule.getEnable());
   }
 
   static String getRoutingPolicyNameForExportPolicyRulesForPeer(String vrName, String peerName) {
