@@ -85,6 +85,7 @@ import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.DataPlane;
 import org.batfish.datamodel.ForwardingAnalysis;
 import org.batfish.datamodel.ForwardingAnalysisImpl;
+import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.SnapshotMetadata;
 import org.batfish.datamodel.Topology;
 import org.batfish.datamodel.answers.AnswerMetadata;
@@ -150,6 +151,7 @@ public class FileBasedStorage implements StorageProvider {
   private static final String RELPATH_BATFISH_CONFIGS_DIR = "batfish";
   private static final String RELPATH_SNAPSHOT_ZIP_FILE = "snapshot.zip";
   private static final String RELPATH_DATA_PLANE = "dp";
+  private static final String RELPATH_DATA_PLANE_NAMED_IP_SPACES = "dp_named_ip_spaces";
   private static final String RELPATH_SERIALIZED_ENVIRONMENT_BGP_TABLES = "bgp_processed";
   private static final String RELPATH_ENVIRONMENT_BGP_TABLES_ANSWER = "bgp_answer";
   private static final String RELPATH_PARSE_ANSWER_PATH = "parse_answer";
@@ -1561,10 +1563,18 @@ public class FileBasedStorage implements StorageProvider {
     }
     Map<String, PerHostDataPlane> perNodeDataPlanes =
         deserializeObjects(namesByPath, PerHostDataPlane.class);
+    // A dataplane stored before its spaces referred to any has none.
+    Path namedIpSpacesPath = getDataPlaneNamedIpSpacesPath(snapshot);
+    @SuppressWarnings("unchecked")
+    Map<String, IpSpace> namedIpSpaces =
+        Files.exists(namedIpSpacesPath)
+            ? deserializeObject(namedIpSpacesPath, ImmutableMap.class)
+            : ImmutableMap.of();
     ForwardingAnalysis forwardingAnalysis =
         ForwardingAnalysisImpl.of(
             Maps.transformValues(perNodeDataPlanes, PerHostDataPlane::getArpReplies),
-            Maps.transformValues(perNodeDataPlanes, PerHostDataPlane::getVrfForwardingBehavior));
+            Maps.transformValues(perNodeDataPlanes, PerHostDataPlane::getVrfForwardingBehavior),
+            namedIpSpaces);
     return new SimpleFieldsDataPlane(perNodeDataPlanes, forwardingAnalysis);
   }
 
@@ -1575,6 +1585,10 @@ public class FileBasedStorage implements StorageProvider {
     assert fibHosts.containsAll(forwardingAnalysis.getArpReplies().keySet());
     assert fibHosts.containsAll(forwardingAnalysis.getVrfForwardingBehavior().keySet());
     ImmutableList<String> hostnames = ImmutableList.copyOf(fibHosts);
+    // The hosts' spaces refer to these by name. They are of the whole snapshot, not of a host.
+    serializeObject(
+        ImmutableMap.copyOf(forwardingAnalysis.getNamedIpSpaces()),
+        getDataPlaneNamedIpSpacesPath(snapshot));
     hostnames.parallelStream()
         .forEach(hostname -> {
           PerHostDataPlane dp =
@@ -1712,6 +1726,11 @@ public class FileBasedStorage implements StorageProvider {
   private @Nonnull Path getDataPlanePath(NetworkSnapshot snapshot) {
     return getSnapshotOutputDir(snapshot.getNetwork(), snapshot.getSnapshot())
         .resolve(RELPATH_DATA_PLANE);
+  }
+
+  private @Nonnull Path getDataPlaneNamedIpSpacesPath(NetworkSnapshot snapshot) {
+    return getSnapshotOutputDir(snapshot.getNetwork(), snapshot.getSnapshot())
+        .resolve(RELPATH_DATA_PLANE_NAMED_IP_SPACES);
   }
 
   private @Nonnull Path getDataPlaneHostPath(NetworkSnapshot snapshot, String hostname) {
