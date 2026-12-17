@@ -2,8 +2,10 @@ package org.batfish.datamodel;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.sameInstance;
 
 import com.google.common.collect.ImmutableList;
+import org.apache.commons.lang3.SerializationUtils;
 import org.junit.jupiter.api.Test;
 
 /** Tests of {@link AsPath} */
@@ -69,6 +71,23 @@ class AsPathTest {
     path = AsPath.of(ImmutableList.of(AsSet.confed(1L), AsSet.of(2L, 3L), AsSet.confed(3L)));
     assertThat(path.length(), equalTo(1));
     assertThat(path.size(), equalTo(3));
+  }
+
+  @Test
+  void testHashCode() {
+    ImmutableList<AsSet> asSets = ImmutableList.of(AsSet.confed(1L), AsSet.of(2L, 3L));
+    AsPath path = AsPath.of(asSets);
+    assertThat(path.hashCode(), equalTo(asSets.hashCode()));
+    assertThat(path.hashCode(), equalTo(asSets.hashCode()));
+  }
+
+  @Test
+  void testJavaSerialization() {
+    AsPath path = AsPath.of(ImmutableList.of(AsSet.confed(1L), AsSet.of(2L), AsSet.of(3L)));
+    AsPath clone = SerializationUtils.clone(path);
+    assertThat(clone, sameInstance(path));
+    assertThat(clone.length(), equalTo(2));
+    assertThat(clone.hashCode(), equalTo(path.getAsSets().hashCode()));
   }
 
   @Test
