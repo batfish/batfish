@@ -39,8 +39,10 @@ import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.Not;
+import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
 import org.batfish.datamodel.routing_policy.expr.WithEnvironmentExpr;
 import org.batfish.datamodel.routing_policy.statement.If;
+import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 import org.batfish.datamodel.routing_policy.statement.Statements;
@@ -283,9 +285,11 @@ public final class FortiosBgpConversions {
     String policyName = generatedBgpPeerExportPolicyName(vrf, neighbor.getIp().toString());
     BooleanExpr matchCommonExportPolicy = new CallExpr(BGP_COMMON_EXPORT_POLICY_NAME);
     String exportRm = neighbor.getRouteMapOut();
-    RoutingPolicy.builder()
-        .setName(policyName)
-        .setOwner(c)
+    RoutingPolicy.Builder policy = RoutingPolicy.builder().setName(policyName).setOwner(c);
+    if (neighbor.getNextHopSelfEffective()) {
+      policy.addStatement(new SetNextHop(SelfNextHop.getInstance()));
+    }
+    policy
         // TODO If default-originate is configured, regular export policies probably don't apply to
         //  the default route. (But default-originate is not yet parsed/extracted.)
         .addStatement(
@@ -323,7 +327,7 @@ public final class FortiosBgpConversions {
                     new MatchPrefixSet(DestinationNetwork.instance(), new NamedPrefixSet(listName));
                 statement = new If(guard, ImmutableList.of(action));
               } else {
-                // Rule matches unconditionally. TODO Confirm behavior
+                // Rule matches unconditionally
                 statement = new If(BooleanExprs.TRUE, ImmutableList.of(action));
               }
               statement.setComment(String.format("Match rule %s", rule.getNumber()));

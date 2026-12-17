@@ -1,0 +1,74 @@
+config system global
+    set hostname "prefix_list_warnings"
+end
+config router access-list
+    edit "acl_first"
+    next
+end
+config router prefix-list
+    edit "longer_than_longest_prefix_list_name_possible"
+    next
+    # FortiOS rejects a prefix-list with the same name as an access-list
+    edit "acl_first"
+    next
+    edit "pl_first"
+    next
+    edit "pl1"
+        config rule
+            edit 1
+                # Must set prefix
+                set ge 25
+            next
+            edit 4294967296
+                set prefix 192.0.2.0/24
+            next
+            edit 2
+                # ge and le out of range are discarded, but the rule is kept
+                set prefix 192.0.2.0/24
+                set ge 33
+                set le 33
+            next
+            edit 3
+                # le must be longer than the prefix
+                set prefix 203.0.113.0/24
+                set le 24
+            next
+            edit 4
+                # ge must be longer than the prefix
+                set prefix 203.0.113.0/24
+                set ge 24
+            next
+            edit 5
+                # ge must not exceed le
+                set prefix 203.0.113.0/24
+                set ge 28
+                set le 26
+            next
+            edit 6
+                # any does not take ge or le
+                set prefix any
+                set le 24
+            next
+        end
+    next
+end
+config router access-list
+    # FortiOS rejects an access-list with the same name as a prefix-list
+    edit "pl_first"
+    next
+end
+config router route-map
+    edit "route_map1"
+        config rule
+            edit 1
+                set action deny
+                set match-ip-address "pl1"
+            next
+            edit 2
+                # FortiOS rejects the undefined reference but keeps the rule, which then
+                # matches every route
+                set match-ip-address "pl_undefined"
+            next
+        end
+    next
+end
