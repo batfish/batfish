@@ -8,6 +8,7 @@ import org.batfish.datamodel.AclIpSpaceLine;
 import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.HeaderSpace;
 import org.batfish.datamodel.IpIpSpace;
+import org.batfish.datamodel.IpRangeSetIpSpace;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcardIpSpace;
@@ -130,6 +131,11 @@ public class IpSpaceDereferencer implements GenericIpSpaceVisitor<IpSpace> {
     IpSpace dereferenced = referenced.accept(this);
     _referencedIpSpaces.remove(name);
     return dereferenced;
+  }
+
+  @Override
+  public IpSpace visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
+    return ipRangeSetIpSpace;
   }
 
   @Override

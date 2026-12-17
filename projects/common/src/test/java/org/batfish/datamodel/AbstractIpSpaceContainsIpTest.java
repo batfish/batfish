@@ -41,6 +41,14 @@ class AbstractIpSpaceContainsIpTest {
   }
 
   @Test
+  void testVisitIpRangeSetIpSpace() {
+    IpRangeSetIpSpace ipSpace =
+        (IpRangeSetIpSpace) IpRangeSet.range(IP1, Ip.parse("1.1.1.3")).toIpSpace();
+    assertTrue(containsIp(IP1).visitIpRangeSetIpSpace(ipSpace));
+    assertFalse(containsIp(IP2).visitIpRangeSetIpSpace(ipSpace));
+  }
+
+  @Test
   void testVisitIpWildcardIpSpace() {
     IpWildcardIpSpace ipSpace = IpWildcard.create(IP1).toIpSpace();
     assertTrue(containsIp(IP1).visitIpWildcardIpSpace(ipSpace));

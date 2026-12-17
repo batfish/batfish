@@ -4,6 +4,7 @@ import static com.google.common.base.MoreObjects.firstNonNull;
 import static com.google.common.base.Preconditions.checkArgument;
 import static org.batfish.common.util.CollectionUtil.toImmutableMap;
 import static org.batfish.common.util.CollectionUtil.toImmutableMapParallel;
+import static org.batfish.datamodel.visitors.IpSpaceToIpRangeSet.toIpRangeSet;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
@@ -33,6 +34,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import net.sf.javabdd.BDD;
 import org.apache.logging.log4j.LogManager;
@@ -54,18 +56,39 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
   // node -> vrf -> forwarding behavior for that VRF.
   private final Map<String, Map<String, VrfForwardingBehavior>> _vrfForwardingBehavior;
 
+  // The owned and internal IPs of the snapshot and their complements, where large.
+  private final List<IpSpace> _snapshotIpSpaces;
+
+  /**
+   * An evaluated disposition with more ranges than this is left as the expression.
+   *
+   * <p>A route toward a device missing from the snapshot, a default route for one, exits the
+   * network for every address it matches that is not internal. Evaluated, that has about as many
+   * ranges as the snapshot has subnets, and each interface with such a route would hold its own.
+   * The expression holds the internal IPs of the snapshot, which is one object for all of them.
+   */
+  private static final int MAX_EVALUATED_RANGES = 8;
+
   /** A forwarding analysis with the given, already computed, contents, as read from storage. */
   public static ForwardingAnalysisImpl of(
       Map<String, Map<String, IpSpace>> arpReplies,
-      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior) {
-    return new ForwardingAnalysisImpl(arpReplies, vrfForwardingBehavior);
+      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior,
+      List<IpSpace> snapshotIpSpaces) {
+    return new ForwardingAnalysisImpl(arpReplies, vrfForwardingBehavior, snapshotIpSpaces);
   }
 
   private ForwardingAnalysisImpl(
       Map<String, Map<String, IpSpace>> arpReplies,
-      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior) {
+      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior,
+      List<IpSpace> snapshotIpSpaces) {
     _arpReplies = ImmutableMap.copyOf(arpReplies);
     _vrfForwardingBehavior = ImmutableMap.copyOf(vrfForwardingBehavior);
+    _snapshotIpSpaces = ImmutableList.copyOf(snapshotIpSpaces);
+  }
+
+  @Override
+  public @Nonnull List<IpSpace> getSnapshotIpSpaces() {
+    return _snapshotIpSpaces;
   }
 
   /** Helper function to materialize in random order the list of keys in Map of Maps. */
@@ -99,9 +122,11 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
     Map<String, Map<String, Set<Ip>>> interfaceOwnedIps = ipOwners.getInterfaceOwners(false);
 
     // Owned (i.e., internal to the network) IPs
-    IpSpace ownedIps = computeOwnedIps(interfaceOwnedIps);
+    IpRangeSet ownedIpSet = computeOwnedIps(interfaceOwnedIps);
+    IpSpace ownedIps = ownedIpSet.toIpSpace();
     // Unowned (i.e., external to the network) IPs
-    BDD unownedIpsBDD = ipSpaceToBDD.visit(ownedIps).not();
+    IpSpace unownedIps = ownedIpSet.complement().toIpSpace();
+    BDD unownedIpsBDD = ipSpaceToBDD.visit(unownedIps);
 
     // ARP ips not belonging to any subnet in the network
     Set<Ip> unownedArpIps = computeUnownedArpIps(fibs, ipSpaceToBDD, unownedIpsBDD);
@@ -120,8 +145,16 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
       Map<String, Map<String, Map<String, IpSpace>>> ipsRoutedOutInterfaces =
           computeIpsRoutedOutInterfaces(fibs, allVrfs);
       LOGGER.info("Computing ARP replies");
+      // Evaluated like the dispositions below. An interface with proxy ARP replies for what its
+      // VRF routes less what is routed through it, which stays an expression when that is many
+      // ranges.
       _arpReplies =
-          computeArpReplies(configurations, ipsRoutedOutInterfaces, interfaceOwnedIps, routableIps);
+          toImmutableMapParallel(
+              computeArpReplies(
+                  configurations, ipsRoutedOutInterfaces, interfaceOwnedIps, routableIps),
+              Entry::getKey,
+              nodeEntry ->
+                  toImmutableMap(nodeEntry.getValue(), Entry::getKey, e -> evaluate(e.getValue())));
     }
 
     // hostname -> interfaces that are not full. I.e. could have neighbors not present in snapshot
@@ -134,7 +167,16 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
     IpSpace internalIps = computeInternalIps(ipOwners.getAllInterfaceHostIps());
 
     // ips not belonging to any subnet in the network, including inactive interfaces.
-    IpSpace externalIps = internalIps.complement();
+    IpSpace externalIps =
+        toIpRangeSet(internalIps)
+            .map(ranges -> ranges.complement().toIpSpace())
+            .orElseGet(internalIps::complement);
+
+    // Not one that is a single address or prefix, or empty or universe: those are small.
+    _snapshotIpSpaces =
+        Stream.of(ownedIps, unownedIps, internalIps, externalIps)
+            .filter(space -> space instanceof IpRangeSetIpSpace || space instanceof AclIpSpace)
+            .collect(ImmutableList.toImmutableList());
 
     // Compute VrfForwardingBehavior, parallelizing across all VRFs.
     LOGGER.info("Computing VRF forwarding behavior for {} VRFs", allVrfs.size());
@@ -159,6 +201,7 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
                               fibs.get(node).get(vrf),
                               unownedArpIps,
                               ownedIps,
+                              unownedIps,
                               interfacesWithMissingDevices,
                               internalIps,
                               externalIps,
@@ -191,6 +234,7 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
       Fib fib,
       Set<Ip> unownedArpIps,
       IpSpace ownedIps,
+      IpSpace unownedIps,
       Multimap<String, String> interfacesWithMissingDevices,
       IpSpace internalIps,
       IpSpace externalIps,
@@ -230,7 +274,11 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
     Map<Edge, IpSpace> arpTrueEdgeNextHopIp =
         computeArpTrueEdgeNextHopIp(node, index, topology, _arpReplies);
 
-    Map<Edge, IpSpace> arpTrueEdge = computeArpTrueEdge(arpTrueEdgeDestIp, arpTrueEdgeNextHopIp);
+    Map<Edge, IpSpace> arpTrueEdge =
+        toImmutableMap(
+            computeArpTrueEdge(arpTrueEdgeDestIp, arpTrueEdgeNextHopIp),
+            Entry::getKey,
+            e -> evaluate(e.getValue()));
 
     Map<String, InterfaceForwardingBehavior> interfaceForwardingBehavior =
         toImmutableMap(
@@ -290,30 +338,36 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
               IpSpace dstIpsWithOwnedNextHopIpArpFalse =
                   index.matchingIps(arpFalseNhipRoutesWithOwnedArpIp);
 
+              // Each disposition below is computed from a space of the whole network, but its
+              // addresses are among those of this interface's routes. Evaluate it to keep only
+              // those, unless they are many.
               IpSpace deliveredToSubnet =
-                  computeDeliveredToSubnet(arpFalseDestIp, externalArpIps, ownedIps);
+                  evaluate(computeDeliveredToSubnet(arpFalseDestIp, externalArpIps, ownedIps));
 
               boolean hasMissingDevices = interfacesWithMissingDevices.containsEntry(node, iface);
 
               IpSpace exitsNetwork =
-                  computeExitsNetwork(
-                      hasMissingDevices,
-                      dstIpsWithUnownedNextHopIpArpFalse,
-                      arpFalseDestIp,
-                      externalIps);
+                  evaluate(
+                      computeExitsNetwork(
+                          hasMissingDevices,
+                          dstIpsWithUnownedNextHopIpArpFalse,
+                          arpFalseDestIp,
+                          internalIps));
 
               IpSpace insufficientInfo =
-                  computeInsufficientInfo(
-                      externalArpIps,
-                      hasMissingDevices,
-                      arpFalseDestIp,
-                      dstIpsWithUnownedNextHopIpArpFalse,
-                      dstIpsWithOwnedNextHopIpArpFalse,
-                      internalIps);
+                  evaluate(
+                      computeInsufficientInfo(
+                          externalArpIps,
+                          hasMissingDevices,
+                          arpFalseDestIp,
+                          dstIpsWithUnownedNextHopIpArpFalse,
+                          dstIpsWithOwnedNextHopIpArpFalse,
+                          externalIps));
 
               IpSpace neighborUnreachable =
-                  computeNeighborUnreachable(
-                      arpFalse, hasMissingDevices, arpFalseDestIp, externalArpIps, ownedIps);
+                  evaluate(
+                      computeNeighborUnreachable(
+                          arpFalse, hasMissingDevices, arpFalseDestIp, externalArpIps, unownedIps));
 
               InterfaceForwardingBehavior ifb =
                   InterfaceForwardingBehavior.builder()
@@ -974,12 +1028,28 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
 
   private static IpSpace computeInternalIps(
       Map<String, Map<String, IpSpace>> interfaceHostSubnetIps) {
-    return firstNonNull(
-        AclIpSpace.union(
-            interfaceHostSubnetIps.values().parallelStream()
-                .flatMap(ifaceSubnetIps -> ifaceSubnetIps.values().parallelStream())
-                .collect(Collectors.toList())),
-        EmptyIpSpace.INSTANCE);
+    IpSpace internalIps =
+        firstNonNull(
+            AclIpSpace.union(
+                interfaceHostSubnetIps.values().parallelStream()
+                    .flatMap(ifaceSubnetIps -> ifaceSubnetIps.values().parallelStream())
+                    .collect(Collectors.toList())),
+            EmptyIpSpace.INSTANCE);
+    return toIpRangeSet(internalIps).map(IpRangeSet::toIpSpace).orElse(internalIps);
+  }
+
+  /**
+   * The addresses in {@code space} as an {@link IpRangeSetIpSpace}, or {@code space} itself if it
+   * cannot be evaluated or has more than {@link #MAX_EVALUATED_RANGES} ranges.
+   *
+   * <p>An {@link AclIpSpace} holds every space it was built from. One built from a space of the
+   * whole network holds that space, though its addresses may be a few of one interface's routes.
+   */
+  private static @Nonnull IpSpace evaluate(IpSpace space) {
+    Optional<IpRangeSet> ranges = toIpRangeSet(space);
+    return ranges.isPresent() && ranges.get().getRanges().size() <= MAX_EVALUATED_RANGES
+        ? ranges.get().toIpSpace()
+        : space;
   }
 
   /*
@@ -995,12 +1065,18 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
   /**
    * Necessary and sufficient: The connected subnet is not full, the dest IP is external, and path
    * is not expected to come back into network (i.e. the ARP IP is also external).
+   *
+   * <p>This and the dispositions below subtract a space of the whole network from a space of this
+   * interface's routes. Intersecting with the complement instead is the same set, but {@link
+   * #evaluate} would then take time in the size of the network's space.
+   *
+   * @param internalIps IPs owned by devices in the snapshot or in connected subnets.
    */
-  static IpSpace computeExitsNetwork(
+  static @Nonnull IpSpace computeExitsNetwork(
       boolean hasMissingDevices,
       IpSpace dstIpsWithUnownedNextHopIpArpFalse,
       IpSpace arpFalseDstIp,
-      IpSpace externalIps) {
+      IpSpace internalIps) {
     // the connected subnet is full
     if (!hasMissingDevices) {
       return EmptyIpSpace.INSTANCE;
@@ -1010,11 +1086,13 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
     // 1. Arp for dst ip and dst ip is external
     // 2. Arp for next hop ip, next hop ip is not owned by any interfaces,
     // and dst ip is external
-    return AclIpSpace.intersection(
-        // dest ip is external
-        externalIps,
-        // arp for dst Ip OR arp for external next-hop IP
-        AclIpSpace.union(arpFalseDstIp, dstIpsWithUnownedNextHopIpArpFalse));
+    return firstNonNull(
+        AclIpSpace.difference(
+            // arp for dst Ip OR arp for external next-hop IP
+            AclIpSpace.union(arpFalseDstIp, dstIpsWithUnownedNextHopIpArpFalse),
+            // dest ip is external
+            internalIps),
+        EmptyIpSpace.INSTANCE);
   }
 
   /**
@@ -1032,7 +1110,7 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
    *     the interface, ARPing for some unowned next-hop IP and not receiving a reply.
    * @param dstIpsWithOwnedNextHopIpArpFalse node -> vrf -> iface -> dst IPs the vrf forwards out
    *     the interface, ARPing for some owned next-hop IP and not receiving a reply.
-   * @param internalIps IPs owned by devices in the snapshot or in connected subnets.
+   * @param externalIps IPs neither owned by devices in the snapshot nor in connected subnets.
    */
   @VisibleForTesting
   static @Nonnull IpSpace computeInsufficientInfo(
@@ -1041,23 +1119,22 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
       IpSpace arpFalseDestIp,
       IpSpace dstIpsWithUnownedNextHopIpArpFalse,
       IpSpace dstIpsWithOwnedNextHopIpArpFalse,
-      IpSpace internalIps) {
+      IpSpace externalIps) {
     // If interface is full (no missing devices), it cannot be insufficient
     // info
     if (!hasMissingDevices) {
       return EmptyIpSpace.INSTANCE;
     }
 
-    IpSpace ipSpaceElsewhere = AclIpSpace.difference(internalIps, externalArpIps);
-
     return firstNonNull(
         AclIpSpace.union(
             // case 1: arp for dst ip, dst ip is internal but not in any subnet of
             // the interface
-            AclIpSpace.intersection(arpFalseDestIp, ipSpaceElsewhere),
+            AclIpSpace.difference(
+                AclIpSpace.difference(arpFalseDestIp, externalArpIps), externalIps),
             // case 2: arp for nhip, nhip is not owned by interfaces, dst ip is
             // internal
-            AclIpSpace.intersection(dstIpsWithUnownedNextHopIpArpFalse, internalIps),
+            AclIpSpace.difference(dstIpsWithUnownedNextHopIpArpFalse, externalIps),
             // case 3: arp for nhip, nhip is owned by some interfaces
             dstIpsWithOwnedNextHopIpArpFalse),
         EmptyIpSpace.INSTANCE);
@@ -1068,16 +1145,19 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
    * for a dest IP that is in a connected subnet and is owned in the snapshot.
    *
    * <p>An interface is full if all subnets connected to it are full.
+   *
+   * @param unownedIps IPs not owned by any device in the snapshot.
    */
   static @Nonnull IpSpace computeNeighborUnreachable(
       IpSpace arpFalse,
       boolean hasMissingDevices,
       IpSpace arpFalseDestIp,
       IpSpace externalArpIps,
-      IpSpace ownedIps) {
+      IpSpace unownedIps) {
     return hasMissingDevices
         ? firstNonNull(
-            AclIpSpace.intersection(arpFalseDestIp, externalArpIps, ownedIps),
+            AclIpSpace.difference(
+                AclIpSpace.intersection(arpFalseDestIp, externalArpIps), unownedIps),
             EmptyIpSpace.INSTANCE)
         : arpFalse;
   }
@@ -1097,15 +1177,12 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
     return builder.build();
   }
 
-  private static IpSpace computeOwnedIps(Map<String, Map<String, Set<Ip>>> interfaceOwnedIps) {
-    return IpWildcardSetIpSpace.builder()
-        .including(
-            interfaceOwnedIps.values().stream()
-                .flatMap(ifaceMap -> ifaceMap.values().stream())
-                .flatMap(Collection::stream)
-                .map(IpWildcard::create)
-                .collect(Collectors.toList()))
-        .build();
+  private static IpRangeSet computeOwnedIps(Map<String, Map<String, Set<Ip>>> interfaceOwnedIps) {
+    IpRangeSet.Builder ownedIps = IpRangeSet.builder();
+    interfaceOwnedIps
+        .values()
+        .forEach(ifaceMap -> ifaceMap.values().forEach(ips -> ips.forEach(ownedIps::add)));
+    return ownedIps.build();
   }
 
   /**

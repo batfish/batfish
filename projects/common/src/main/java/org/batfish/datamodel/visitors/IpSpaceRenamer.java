@@ -5,6 +5,7 @@ import javax.annotation.Nonnull;
 import org.batfish.datamodel.AclIpSpace;
 import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.IpIpSpace;
+import org.batfish.datamodel.IpRangeSetIpSpace;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcardIpSpace;
@@ -39,6 +40,11 @@ public class IpSpaceRenamer implements Function<IpSpace, IpSpace> {
     @Override
     public IpSpace visitIpIpSpace(IpIpSpace ipIpSpace) {
       return ipIpSpace;
+    }
+
+    @Override
+    public IpSpace visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
+      return ipRangeSetIpSpace;
     }
 
     @Override

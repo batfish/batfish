@@ -31,6 +31,8 @@ import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.datamodel.AclIpSpace;
 import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.IpRange;
+import org.batfish.datamodel.IpRangeSet;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
@@ -278,6 +280,34 @@ class IpSpaceToBDDTest {
             .diff(exclude2Bdd)
             .diff(exclude3Bdd)
             .diff(exclude4Bdd);
+    BDD actual = _ipSpaceToBdd.visit(ipSpace);
+    assertEquals(expected, actual);
+    BDD actual2 = _ipSpaceToBdd.visit(ipSpace);
+    assertThat(actual2, allOf(equalTo(actual), not(sameInstance(actual))));
+  }
+
+  @Test
+  void testIpRangeSetIpSpace() {
+    Ip low1 = Ip.parse("1.1.1.3");
+    Ip high1 = Ip.parse("1.1.2.9");
+    Ip low2 = Ip.parse("127.255.255.255");
+    Ip high2 = Ip.parse("128.0.0.0");
+    IpSpace ipSpace =
+        IpRangeSet.builder()
+            .add(Ip.ZERO)
+            .addRange(low1, high1)
+            .addRange(low2, high2)
+            .add(Ip.MAX)
+            .build()
+            .toIpSpace();
+
+    // IpRange.range is the same addresses as a union of prefixes.
+    BDD expected =
+        _ipSpaceToBdd
+            .toBDD(Ip.ZERO)
+            .or(_ipSpaceToBdd.visit(IpRange.range(low1, high1)))
+            .or(_ipSpaceToBdd.visit(IpRange.range(low2, high2)))
+            .or(_ipSpaceToBdd.toBDD(Ip.MAX));
     BDD actual = _ipSpaceToBdd.visit(ipSpace);
     assertEquals(expected, actual);
     BDD actual2 = _ipSpaceToBdd.visit(ipSpace);

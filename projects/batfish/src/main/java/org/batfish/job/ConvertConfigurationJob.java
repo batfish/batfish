@@ -58,6 +58,7 @@ import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.IpIpSpace;
+import org.batfish.datamodel.IpRangeSetIpSpace;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcardIpSpace;
@@ -312,6 +313,11 @@ public class ConvertConfigurationJob extends BatfishJob<ConvertConfigurationResu
 
     @Override
     public Void visitIpIpSpace(IpIpSpace ipIpSpace) {
+      return null;
+    }
+
+    @Override
+    public Void visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
       return null;
     }
 

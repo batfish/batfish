@@ -24,6 +24,7 @@ import org.batfish.datamodel.AclIpSpaceLine;
 import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpIpSpace;
+import org.batfish.datamodel.IpRangeSetIpSpace;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
@@ -152,6 +153,13 @@ public final class IpSpaceToBDD implements GenericIpSpaceVisitor<BDD> {
   @Override
   public BDD visitIpIpSpace(IpIpSpace ipIpSpace) {
     return _bddInteger.toBDD(ipIpSpace.getIp());
+  }
+
+  @Override
+  public BDD visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
+    return _bddOps.mapAndOrAll(
+        ipRangeSetIpSpace.getIpRangeSet().getRanges(),
+        range -> _bddInteger.range(range.lowerEndpoint().asLong(), range.upperEndpoint().asLong()));
   }
 
   @Override

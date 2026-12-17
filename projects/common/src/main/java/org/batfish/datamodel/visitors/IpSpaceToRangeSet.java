@@ -10,6 +10,7 @@ import org.batfish.datamodel.AclIpSpaceLine;
 import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpIpSpace;
+import org.batfish.datamodel.IpRangeSetIpSpace;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
@@ -21,9 +22,9 @@ import org.batfish.datamodel.UniverseIpSpace;
 
 /**
  * Convert (some) {@link IpSpace IpSpaces} to an equivalent {@link RangeSet}. Supported IpSpaces are
- * {@link AclIpSpace}, {@link EmptyIpSpace}, {@link IpIpSpace}, {@link PrefixIpSpace}, and {@link
- * UniverseIpSpace}. Other IpSpaces are excluded, in particular {@link IpWildcardIpSpace} and {@link
- * IpWildcardSetIpSpace}.
+ * {@link AclIpSpace}, {@link EmptyIpSpace}, {@link IpIpSpace}, {@link IpRangeSetIpSpace}, {@link
+ * PrefixIpSpace}, and {@link UniverseIpSpace}. Other IpSpaces are excluded, in particular {@link
+ * IpWildcardIpSpace} and {@link IpWildcardSetIpSpace}.
  */
 public final class IpSpaceToRangeSet implements GenericIpSpaceVisitor<RangeSet<Ip>> {
   private IpSpaceToRangeSet() {}
@@ -67,6 +68,11 @@ public final class IpSpaceToRangeSet implements GenericIpSpaceVisitor<RangeSet<I
   public RangeSet<Ip> visitIpIpSpace(IpIpSpace ipIpSpace) {
     Ip ip = ipIpSpace.getIp();
     return ImmutableRangeSet.of(Range.closed(ip, ip));
+  }
+
+  @Override
+  public RangeSet<Ip> visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
+    return ImmutableRangeSet.copyOf(ipRangeSetIpSpace.getIpRangeSet().getRanges());
   }
 
   @Override

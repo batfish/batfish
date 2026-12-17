@@ -34,6 +34,11 @@ public abstract class AbstractIpSpaceContainsIp implements GenericIpSpaceVisitor
   }
 
   @Override
+  public final Boolean visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
+    return ipRangeSetIpSpace.getIpRangeSet().containsIp(_ip);
+  }
+
+  @Override
   public final Boolean visitIpWildcardIpSpace(IpWildcardIpSpace ipWildcardIpSpace) {
     return ipWildcardIpSpace.getIpWildcard().containsIp(_ip);
   }

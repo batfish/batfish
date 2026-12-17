@@ -10,6 +10,7 @@ import com.google.common.collect.TreeRangeSet;
 import org.batfish.datamodel.AclIpSpace;
 import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.IpRangeSet;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.IpWildcardSetIpSpace;
@@ -28,6 +29,16 @@ final class IpSpaceToRangeSetTest {
   void testIp() {
     Ip ip = Ip.parse("1.2.3.4");
     assertEquals(ImmutableRangeSet.of(Range.closed(ip, ip)), toRangeSet(ip.toIpSpace()));
+  }
+
+  @Test
+  void testIpRangeSet() {
+    Ip low = Ip.parse("1.2.3.4");
+    Ip high = Ip.parse("1.2.4.5");
+    Ip ip = Ip.parse("9.9.9.9");
+    assertEquals(
+        ImmutableRangeSet.builder().add(Range.closed(low, high)).add(Range.closed(ip, ip)).build(),
+        toRangeSet(IpRangeSet.builder().addRange(low, high).add(ip).build().toIpSpace()));
   }
 
   @Test

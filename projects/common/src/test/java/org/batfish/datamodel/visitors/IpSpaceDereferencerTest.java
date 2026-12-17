@@ -8,6 +8,7 @@ import java.util.Map;
 import org.batfish.datamodel.AclIpSpace;
 import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.IpRangeSet;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.Prefix;
@@ -46,5 +47,11 @@ class IpSpaceDereferencerTest {
             .thenRejecting(UniverseIpSpace.INSTANCE)
             .build();
     assertThat(dereferencer.visitAclIpSpace(input), equalTo(expected));
+  }
+
+  @Test
+  void testIpRangeSetIpSpace() {
+    IpSpace input = IpRangeSet.range(Ip.parse("1.1.1.1"), Ip.parse("1.1.1.9")).toIpSpace();
+    assertThat(input.accept(new IpSpaceDereferencer(NAMED_IP_SPACES)), equalTo(input));
   }
 }

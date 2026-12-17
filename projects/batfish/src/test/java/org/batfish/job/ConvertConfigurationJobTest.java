@@ -50,6 +50,7 @@ import org.batfish.datamodel.InterfaceAddress;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpAccessList;
+import org.batfish.datamodel.IpRangeSet;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.Prefix;
@@ -100,6 +101,8 @@ final class ConvertConfigurationJobTest {
     Configuration c = new Configuration("c", ConfigurationFormat.CISCO_IOS);
     c.getIpSpaces().put("ref", new IpSpaceReference("InIpSpaces"));
     c.getIpSpaces().put("SelfRefInIpSpaces", new IpSpaceReference("SelfRefInIpSpaces"));
+    c.getIpSpaces()
+        .put("ranges", IpRangeSet.range(Ip.parse("1.1.1.1"), Ip.parse("1.1.1.9")).toIpSpace());
     IpAccessList acl =
         IpAccessList.builder()
             .setName("acl")

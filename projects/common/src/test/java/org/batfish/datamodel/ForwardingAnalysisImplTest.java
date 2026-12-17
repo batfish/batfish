@@ -34,7 +34,10 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasEntry;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -1417,7 +1420,7 @@ class ForwardingAnalysisImplTest {
         computeDeliveredToSubnet(arpFalseDestIp, interfaceHostSubnetIps, ownedIps);
     IpSpace exitsNetworkIpSpace =
         computeExitsNetwork(
-            hasMissingDevices, dstIpsWithUnownedNextHopIpArpFalse, arpFalseDestIp, externalIps);
+            hasMissingDevices, dstIpsWithUnownedNextHopIpArpFalse, arpFalseDestIp, internalIps);
 
     IpSpace insufficientInfoIpSpace =
         computeInsufficientInfo(
@@ -1426,10 +1429,14 @@ class ForwardingAnalysisImplTest {
             arpFalseDestIp,
             dstIpsWithUnownedNextHopIpArpFalse,
             dstIpsWithOwnedNextHopIpArpFalse,
-            internalIps);
+            externalIps);
     IpSpace neighborUnreachableIpSpace =
         computeNeighborUnreachable(
-            arpFalse, hasMissingDevices, arpFalseDestIp, interfaceHostSubnetIps, ownedIps);
+            arpFalse,
+            hasMissingDevices,
+            arpFalseDestIp,
+            interfaceHostSubnetIps,
+            ownedIps.complement());
 
     if (expectedDisposition == FlowDisposition.EXITS_NETWORK) {
       assertThat(exitsNetworkIpSpace, containsIp(dstPrefix.getStartIp()));
@@ -1590,6 +1597,223 @@ class ForwardingAnalysisImplTest {
     assertThat(ifb.getExitsNetwork(), containsIp(route.getNetwork().getStartIp()));
   }
 
+  /**
+   * A default route toward a device missing from the snapshot exits the network for every address
+   * that is not internal. That is not evaluated, since it has a range per subnet of the snapshot,
+   * and it holds the internal IPs of the snapshot rather than a copy of them.
+   */
+  @Test
+  void testLargeDispositionNotEvaluated() {
+    Configuration n1 = _cb.setHostname("n1").build();
+    Vrf v1 = _vb.setOwner(n1).build();
+    Interface i1 =
+        _ib.setOwner(n1)
+            .setVrf(v1)
+            .setAddress(ConcreteInterfaceAddress.parse("10.0.1.0/31"))
+            .build();
+    // A device with more subnets, none adjacent to another, than an evaluated disposition has
+    // ranges.
+    Configuration n2 = _cb.setHostname("n2").build();
+    Vrf v2 = _vb.setOwner(n2).build();
+    for (int i = 0; i < 70; i++) {
+      _ib.setOwner(n2)
+          .setVrf(v2)
+          .setAddress(ConcreteInterfaceAddress.parse(String.format("20.0.%d.1/24", i)))
+          .build();
+    }
+
+    Ip arpIp = Ip.parse("10.0.1.1"); // on i1's subnet, and no device in the snapshot owns it
+    StaticRoute route =
+        StaticRoute.testBuilder().setNetwork(Prefix.ZERO).setNextHopIp(arpIp).setAdmin(1).build();
+    MockFib fib1 =
+        MockFib.builder()
+            .setMatchingIps(ImmutableMap.of(Prefix.ZERO, UniverseIpSpace.INSTANCE))
+            .setFibEntries(
+                ImmutableMap.of(
+                    arpIp,
+                    ImmutableSet.of(
+                        new FibEntry(FibForward.of(arpIp, i1.getName()), ImmutableList.of(route)))))
+            .build();
+
+    Map<String, Configuration> configs =
+        ImmutableMap.of(n1.getHostname(), n1, n2.getHostname(), n2);
+    Map<String, Map<String, Fib>> fibs =
+        ImmutableMap.of(
+            n1.getHostname(), ImmutableMap.of(v1.getName(), fib1),
+            n2.getHostname(), ImmutableMap.of(v2.getName(), MockFib.builder().build()));
+    IpOwners ipOwners = new TestIpOwners(configs);
+    ForwardingAnalysis fa =
+        new ForwardingAnalysisImpl(
+            configs, fibs, Topology.EMPTY, computeLocationInfo(ipOwners, configs), ipOwners);
+
+    InterfaceForwardingBehavior ifb =
+        fa.getVrfForwardingBehavior()
+            .get(n1.getHostname())
+            .get(v1.getName())
+            .getInterfaceForwardingBehavior()
+            .get(i1.getName());
+    Ip external = Ip.parse("8.8.8.8");
+    Ip internal = Ip.parse("20.0.5.7");
+    assertThat(ifb.getExitsNetwork(), containsIp(external));
+    assertThat(ifb.getExitsNetwork(), not(containsIp(internal)));
+    assertThat(ifb.getInsufficientInfo(), containsIp(internal));
+    assertThat(ifb.getInsufficientInfo(), not(containsIp(external)));
+
+    // Each is the route's space less a space of the whole snapshot, which it holds.
+    for (IpSpace disposition : ImmutableList.of(ifb.getExitsNetwork(), ifb.getInsufficientInfo())) {
+      assertThat(disposition, instanceOf(AclIpSpace.class));
+      IpSpace subtracted = ((AclIpSpace) disposition).getLines().get(0).getIpSpace();
+      assertThat(fa.getSnapshotIpSpaces(), hasItem(subtracted));
+    }
+    // The owned and internal IPs and the complement of each.
+    assertThat(fa.getSnapshotIpSpaces(), hasSize(4));
+  }
+
+  /** A disposition over a wildcard that is not a prefix is left as an expression. */
+  @Test
+  void testDispositionNotEvaluated() {
+    Configuration n1 = _cb.setHostname("n1").build();
+    Vrf v1 = _vb.setOwner(n1).build();
+    Interface i1 =
+        _ib.setOwner(n1)
+            .setVrf(v1)
+            .setAddress(ConcreteInterfaceAddress.parse("10.0.1.0/31"))
+            .build();
+
+    Ip arpIp = Ip.parse("3.3.3.3"); // unowned
+
+    StaticRoute route =
+        StaticRoute.testBuilder()
+            .setNetwork(Prefix.parse("1.1.0.0/16"))
+            .setNextHopIp(Ip.parse("2.2.2.2"))
+            .setAdmin(1)
+            .build();
+
+    // every 1.1.x.1
+    IpSpace matchingIps = IpWildcard.parse("1.1.0.1:0.0.255.0").toIpSpace();
+    MockFib fib1 =
+        MockFib.builder()
+            .setMatchingIps(ImmutableMap.of(route.getNetwork(), matchingIps))
+            .setFibEntries(
+                ImmutableMap.of(
+                    arpIp,
+                    ImmutableSet.of(
+                        new FibEntry(FibForward.of(arpIp, i1.getName()), ImmutableList.of(route)))))
+            .build();
+
+    Map<String, Configuration> configs = ImmutableMap.of(n1.getHostname(), n1);
+    Map<String, Map<String, Fib>> fibs =
+        ImmutableMap.of(n1.getHostname(), ImmutableMap.of(v1.getName(), fib1));
+
+    IpOwners ipOwners = new TestIpOwners(configs);
+
+    ForwardingAnalysis fa =
+        new ForwardingAnalysisImpl(
+            configs, fibs, Topology.EMPTY, computeLocationInfo(ipOwners, configs), ipOwners);
+
+    InterfaceForwardingBehavior ifb =
+        fa.getVrfForwardingBehavior()
+            .get(n1.getHostname())
+            .get(v1.getName())
+            .getInterfaceForwardingBehavior()
+            .get(i1.getName());
+    assertThat(ifb.getExitsNetwork(), instanceOf(AclIpSpace.class));
+    assertThat(ifb.getExitsNetwork(), containsIp(Ip.parse("1.1.0.1")));
+    assertThat(ifb.getExitsNetwork(), containsIp(Ip.parse("1.1.77.1")));
+    assertThat(ifb.getExitsNetwork(), not(containsIp(Ip.parse("1.1.77.2"))));
+    assertThat(ifb.getInsufficientInfo(), not(containsIp(Ip.parse("1.1.77.1"))));
+    assertThat(ifb.getDeliveredToSubnet(), equalTo(EmptyIpSpace.INSTANCE));
+    assertThat(ifb.getNeighborUnreachable(), equalTo(EmptyIpSpace.INSTANCE));
+  }
+
+  /** The spaces of ARP replies, and of what is forwarded across an edge, are evaluated. */
+  @Test
+  void testArpSpacesEvaluated() {
+    Prefix prefix1 = Prefix.parse("1.0.0.0/24");
+    Prefix prefix2 = Prefix.parse("2.0.0.0/24");
+
+    Configuration c1 = _cb.setHostname("c1").build();
+    Configuration c2 = _cb.setHostname("c2").build();
+    Vrf v1 = _vb.setName("v1").setOwner(c1).build();
+    Vrf v2 = _vb.setName("v2").setOwner(c2).build();
+    Interface i1 =
+        _ib.setAddresses(ConcreteInterfaceAddress.parse("1.0.0.1/24"))
+            .setName("i1")
+            .setOwner(c1)
+            .setVrf(v1)
+            .build();
+    // Replies for its own address, and by proxy for what c2 routes other than through it.
+    Interface i2 =
+        _ib.setAddresses(ConcreteInterfaceAddress.parse("1.0.0.2/24"))
+            .setName("i2")
+            .setOwner(c2)
+            .setVrf(v2)
+            .setProxyArp(true)
+            .build();
+    Interface i3 =
+        _ib.setAddresses(ConcreteInterfaceAddress.parse("2.0.0.1/24"))
+            .setName("i3")
+            .setOwner(c2)
+            .setVrf(v2)
+            .setProxyArp(false)
+            .build();
+
+    MockFib fib1 =
+        MockFib.builder()
+            .setMatchingIps(ImmutableMap.of(prefix1, prefix1.toIpSpace()))
+            .setFibEntries(
+                ImmutableMap.of(
+                    prefix1.getStartIp(),
+                    ImmutableSet.of(
+                        new FibEntry(
+                            FibForward.of(null, i1.getName()),
+                            ImmutableList.of(new ConnectedRoute(prefix1, i1.getName()))))))
+            .build();
+    MockFib fib2 =
+        MockFib.builder()
+            .setMatchingIps(
+                ImmutableMap.of(prefix1, prefix1.toIpSpace(), prefix2, prefix2.toIpSpace()))
+            .setFibEntries(
+                ImmutableMap.of(
+                    prefix1.getStartIp(),
+                    ImmutableSet.of(
+                        new FibEntry(
+                            FibForward.of(null, i2.getName()),
+                            ImmutableList.of(new ConnectedRoute(prefix1, i2.getName())))),
+                    prefix2.getStartIp(),
+                    ImmutableSet.of(
+                        new FibEntry(
+                            FibForward.of(null, i3.getName()),
+                            ImmutableList.of(new ConnectedRoute(prefix2, i3.getName()))))))
+            .build();
+
+    Map<String, Configuration> configs =
+        ImmutableMap.of(c1.getHostname(), c1, c2.getHostname(), c2);
+    Map<String, Map<String, Fib>> fibs =
+        ImmutableMap.of(
+            c1.getHostname(), ImmutableMap.of(v1.getName(), fib1),
+            c2.getHostname(), ImmutableMap.of(v2.getName(), fib2));
+    Edge edge = Edge.of(c1.getHostname(), i1.getName(), c2.getHostname(), i2.getName());
+    Topology topology = new Topology(ImmutableSortedSet.of(edge, edge.reverse()));
+    IpOwners ipOwners = new TestIpOwners(configs);
+    ForwardingAnalysis analysis =
+        new ForwardingAnalysisImpl(
+            configs, fibs, topology, computeLocationInfo(ipOwners, configs), ipOwners);
+
+    // i2's own address, and all of prefix2: the set, not an AclIpSpace of how it was computed.
+    assertThat(
+        analysis.getArpReplies().get(c2.getHostname()).get(i2.getName()),
+        equalTo(IpRangeSet.builder().add(Ip.parse("1.0.0.2")).add(prefix2).build().toIpSpace()));
+    // c1 ARPs out i1 for prefix1, and of that i2 replies for its own address.
+    assertThat(
+        analysis
+            .getVrfForwardingBehavior()
+            .get(c1.getHostname())
+            .get(v1.getName())
+            .getArpTrueEdge(),
+        equalTo(ImmutableMap.of(edge, Ip.parse("1.0.0.2").toIpSpace())));
+  }
+
   // If two nodes are in the same subnet but not connected per the given topology,
   // sending packets from one to the other should result in Neighbor Unreachable.
   @Test
@@ -1677,6 +1901,24 @@ class ForwardingAnalysisImplTest {
     assertTrue(i1ForwardingBehavior.getNeighborUnreachable().containsIp(ip2, c1.getIpSpaces()));
 
     assertFalse(i1ForwardingBehavior.getInsufficientInfo().containsIp(ip2, c1.getIpSpaces()));
+
+    // Each disposition is the set of its addresses. None holds the owned or internal IPs of the
+    // snapshot that it was computed from.
+    assertThat(
+        i1ForwardingBehavior.getDeliveredToSubnet(),
+        equalTo(IpRangeSet.range(Ip.parse("1.0.0.3"), Ip.parse("1.0.0.254")).toIpSpace()));
+    assertThat(
+        i1ForwardingBehavior.getNeighborUnreachable(),
+        equalTo(IpRangeSet.range(Ip.parse("1.0.0.1"), ip2).toIpSpace()));
+    assertThat(
+        i1ForwardingBehavior.getExitsNetwork(),
+        equalTo(
+            IpRangeSet.builder()
+                .add(prefix.getStartIp())
+                .add(prefix.getEndIp())
+                .build()
+                .toIpSpace()));
+    assertThat(i1ForwardingBehavior.getInsufficientInfo(), equalTo(EmptyIpSpace.INSTANCE));
   }
 
   private static class MockIpSpace extends IpSpace {

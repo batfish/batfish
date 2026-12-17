@@ -3,6 +3,7 @@ package org.batfish.datamodel.visitors;
 import org.batfish.datamodel.AclIpSpace;
 import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.IpIpSpace;
+import org.batfish.datamodel.IpRangeSetIpSpace;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcardIpSpace;
@@ -29,6 +30,11 @@ public final class IpSpaceCanContainReferences implements GenericIpSpaceVisitor<
 
   @Override
   public Boolean visitIpIpSpace(IpIpSpace ipIpSpace) {
+    return false;
+  }
+
+  @Override
+  public Boolean visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
     return false;
   }
 

@@ -3,6 +3,7 @@ package org.batfish.datamodel.visitors;
 import org.batfish.datamodel.AclIpSpace;
 import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.IpIpSpace;
+import org.batfish.datamodel.IpRangeSetIpSpace;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcardIpSpace;
@@ -21,6 +22,8 @@ public interface GenericIpSpaceVisitor<R> {
   R visitEmptyIpSpace(EmptyIpSpace emptyIpSpace);
 
   R visitIpIpSpace(IpIpSpace ipIpSpace);
+
+  R visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace);
 
   R visitIpSpaceReference(IpSpaceReference ipSpaceReference);
 

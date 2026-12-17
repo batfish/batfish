@@ -332,6 +332,27 @@ Represents sets of IP addresses efficiently using:
 - Complements
 - BDD-backed representations
 
+### IpRangeSet
+
+**Location:** `projects/common/src/main/java/org/batfish/datamodel/IpRangeSet.java`
+
+A set of IP addresses held as its ranges of consecutive addresses. Union, intersection, difference,
+and complement return the resulting set. The same operations on `AclIpSpace` return an expression
+that holds each operand, so a space computed from a space of the whole snapshot is as large as that
+space.
+
+`ForwardingAnalysisImpl` computes each disposition at an interface from the IPs owned by, or
+internal to, the whole snapshot, then evaluates the result to an `IpRangeSet`. The interface then
+holds the addresses of that disposition, which are usually a few ranges. It evaluates the ARP
+replies of each interface and the ARP-true space of each edge the same way.
+
+Two kinds of space are left as the expression. One has a wildcard that is not a prefix. The other
+has more than a few ranges: a default route toward a device missing from the snapshot exits the
+network for every address that is not internal, which is a range per subnet of the snapshot. Such
+an expression holds a space of the whole snapshot. `ForwardingAnalysis.getSnapshotIpSpaces()` lists
+those spaces, and `FileBasedStorage` writes each once for the snapshot rather than once for every
+host that holds it.
+
 ### Edge
 
 **Location:** `projects/common/src/main/java/org/batfish/datamodel/Edge.java`

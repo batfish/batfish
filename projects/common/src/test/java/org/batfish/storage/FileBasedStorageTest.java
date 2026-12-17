@@ -16,9 +16,11 @@ import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
+import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.hamcrest.io.FileMatchers.anExistingDirectory;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -56,6 +58,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import org.apache.commons.io.FileUtils;
@@ -72,6 +75,7 @@ import org.batfish.common.topology.Layer1Topology;
 import org.batfish.common.util.BatfishObjectMapper;
 import org.batfish.common.util.CommonUtil;
 import org.batfish.common.util.UnzipUtility;
+import org.batfish.datamodel.AclIpSpace;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
@@ -82,6 +86,9 @@ import org.batfish.datamodel.FinalMainRib;
 import org.batfish.datamodel.ForwardingAnalysis;
 import org.batfish.datamodel.InterfaceForwardingBehavior;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.IpRangeSet;
+import org.batfish.datamodel.IpRangeSetIpSpace;
+import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.MockDataPlane;
 import org.batfish.datamodel.MockFib;
 import org.batfish.datamodel.MockForwardingAnalysis;
@@ -1367,6 +1374,94 @@ final class FileBasedStorageTest {
     assertThat(dp2.getLayer3Vnis().rowMap(), hasEntry(equalTo("n"), hasKey("v3")));
     assertThat(dp2.getPrefixTracingInfoSummary(), hasEntry(equalTo("n"), hasKey("vp")));
     assertThat(dp2.getRibs().rowMap(), hasEntry(equalTo("n"), hasKey("vr")));
+  }
+
+  /**
+   * The spaces of the whole snapshot are stored once. Each host that held one, or a space equal to
+   * one, holds the one that was loaded.
+   */
+  @Test
+  void testDataplaneSnapshotIpSpaces() throws IOException {
+    NetworkSnapshot snapshot =
+        new NetworkSnapshot(new NetworkId("network"), new SnapshotId("snapshot"));
+
+    // Large next to everything else in a host, and not compressible.
+    Random random = new Random(49);
+    IpRangeSet.Builder ranges = IpRangeSet.builder();
+    for (int i = 0; i < 5000; i++) {
+      ranges.add(Ip.create(Integer.toUnsignedLong(random.nextInt())));
+    }
+    IpSpace snapshotIps = ranges.build().toIpSpace();
+    // The same addresses in another object, as an interning cache may give a host.
+    IpSpace equalIps = ((IpRangeSetIpSpace) snapshotIps).getIpRangeSet().toIpSpace();
+    assertThat(equalIps, not(sameInstance(snapshotIps)));
+
+    Function<IpSpace, Map<String, VrfForwardingBehavior>> vfbs =
+        held ->
+            ImmutableMap.of(
+                "v",
+                VrfForwardingBehavior.withInterfaceForwardingBehavior(
+                    ImmutableMap.of(
+                        "i",
+                        InterfaceForwardingBehavior.builder()
+                            .setExitsNetwork(
+                                AclIpSpace.difference(Prefix.parse("10.0.0.0/8").toIpSpace(), held))
+                            // twice in one host
+                            .setInsufficientInfo(held)
+                            .build())));
+    ForwardingAnalysis fa =
+        MockForwardingAnalysis.builder()
+            .setVrfForwardingBehavior(
+                ImmutableMap.of(
+                    "n1", vfbs.apply(snapshotIps),
+                    "n2", vfbs.apply(snapshotIps),
+                    "n3", vfbs.apply(equalIps)))
+            .setSnapshotIpSpaces(ImmutableList.of(snapshotIps))
+            .build();
+    DataPlane dp =
+        MockDataPlane.builder()
+            .setForwardingAnalysis(fa)
+            .setFibs(
+                ImmutableMap.of(
+                    "n1", ImmutableMap.of(), "n2", ImmutableMap.of(), "n3", ImmutableMap.of()))
+            .setPrefixTracingInfoSummary(
+                ImmutableSortedMap.of(
+                    "n1", ImmutableSortedMap.of(),
+                    "n2", ImmutableSortedMap.of(),
+                    "n3", ImmutableSortedMap.of()))
+            .build();
+
+    _storage.storeDataPlane(dp, snapshot);
+
+    // No host's file holds the space, which is 8 bytes for each of its ranges.
+    List<Path> stored;
+    try (Stream<Path> files = Files.walk(_containerDir.getParent())) {
+      stored = files.filter(Files::isRegularFile).collect(ImmutableList.toImmutableList());
+    }
+    List<Path> hostFiles =
+        stored.stream()
+            .filter(file -> file.getParent().getFileName().toString().equals("dp"))
+            .collect(ImmutableList.toImmutableList());
+    assertThat(hostFiles, hasSize(3));
+    for (Path hostFile : hostFiles) {
+      assertThat(Files.size(hostFile), lessThan(10_000L));
+    }
+    assertThat(stored, hasSize(4));
+
+    ForwardingAnalysis loaded = _storage.loadDataPlane(snapshot).getForwardingAnalysis();
+    assertThat(loaded.getVrfForwardingBehavior(), equalTo(fa.getVrfForwardingBehavior()));
+    assertThat(loaded.getSnapshotIpSpaces(), contains(snapshotIps));
+    IpSpace loadedSnapshotIps = loaded.getSnapshotIpSpaces().get(0);
+    for (String host : ImmutableList.of("n1", "n2", "n3")) {
+      InterfaceForwardingBehavior ifb =
+          loaded
+              .getVrfForwardingBehavior()
+              .get(host)
+              .get("v")
+              .getInterfaceForwardingBehavior()
+              .get("i");
+      assertThat(ifb.getInsufficientInfo(), sameInstance(loadedSnapshotIps));
+    }
   }
 
   private static File newFolder(File root, String... subDirs) throws IOException {
