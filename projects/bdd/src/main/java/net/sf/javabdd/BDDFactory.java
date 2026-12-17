@@ -317,6 +317,20 @@ public abstract class BDDFactory {
   public abstract BDD andLiterals(BDD... literals);
 
   /**
+   * Returns the conjunction of literals over a subset of {@code vars}, selected and assigned by bit
+   * masks. Bit {@code vars.length - 1 - i} of {@code mask} selects {@code vars[i]}, and the same bit
+   * of {@code value} determines whether {@code vars[i]} must be true (1) or false (0); i.e., {@code
+   * vars[0]} corresponds to the most significant bit. Equivalent to {@link #andLiterals(BDD...)}
+   * on the selected literals, without allocating intermediate arrays or BDDs. Does not consume any
+   * inputs, and returns a fresh BDD.
+   *
+   * <p>Preconditions: {@code vars.length <= 64}, each selected element of {@code vars} is a
+   * variable (see {@link BDD#isVar()}), and the selected variables' levels are strictly
+   * increasing.
+   */
+  public abstract BDD cube(BDD[] vars, long mask, long value);
+
+  /**
    * Returns the logical 'and' of zero or more BDDs. None of the input BDDs are consumed or mutated.
    * More efficient than using {@link BDD::and} or {@link BDD::andWith} iteratively, especially for
    * large numbers of operands, because it creates fewer intermediate BDDs.
