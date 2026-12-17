@@ -2109,22 +2109,40 @@ public final class JFactory extends BDDFactory implements Serializable {
        * short-circuit to 0. Allocate and build the array of operands, then make the call and push
        * the result onto the stack.
        */
-      int[] lowOperands = new int[nodesWithMinLevelLowNonOne + nodesWithoutMinLevel];
-      int i = 0;
-      for (int operand : operands) {
-        if (LEVEL(operand) == minLevel) {
-          int l = LOW(operand);
+      int size = nodesWithMinLevelLowNonOne + nodesWithoutMinLevel;
+      if (size <= 2) {
+        // Avoid allocating an operand array for small cases.
+        int first = BDDONE;
+        int second = BDDONE;
+        for (int operand : operands) {
+          int l = LEVEL(operand) == minLevel ? LOW(operand) : operand;
           if (!ISONE(l)) {
-            assert !ISCONST(l);
-            lowOperands[i++] = l;
+            if (first == BDDONE) {
+              first = l;
+            } else {
+              second = l;
+            }
           }
-        } else {
-          assert !ISCONST(operand);
-          lowOperands[i++] = operand;
         }
+        low = second == BDDONE ? first : and_rec(first, second);
+      } else {
+        int[] lowOperands = new int[size];
+        int i = 0;
+        for (int operand : operands) {
+          if (LEVEL(operand) == minLevel) {
+            int l = LOW(operand);
+            if (!ISONE(l)) {
+              assert !ISCONST(l);
+              lowOperands[i++] = l;
+            }
+          } else {
+            assert !ISCONST(operand);
+            lowOperands[i++] = operand;
+          }
+        }
+        assert i == lowOperands.length;
+        low = andAll_rec(lowOperands);
       }
-      assert i == lowOperands.length;
-      low = andAll_rec(lowOperands);
       PUSHREF(low); // make sure low isn't garbage collected.
     } else {
       low = BDDZERO;
@@ -2136,22 +2154,40 @@ public final class JFactory extends BDDFactory implements Serializable {
        * short-circuit to 0. Allocate and build the array of operands, then make the call and push
        * the result onto the stack.
        */
-      int[] highOperands = new int[nodesWithMinLevelHighNonOne + nodesWithoutMinLevel];
-      int i = 0;
-      for (int operand : operands) {
-        if (LEVEL(operand) == minLevel) {
-          int h = HIGH(operand);
+      int size = nodesWithMinLevelHighNonOne + nodesWithoutMinLevel;
+      if (size <= 2) {
+        // Avoid allocating an operand array for small cases.
+        int first = BDDONE;
+        int second = BDDONE;
+        for (int operand : operands) {
+          int h = LEVEL(operand) == minLevel ? HIGH(operand) : operand;
           if (!ISONE(h)) {
-            assert !ISCONST(h);
-            highOperands[i++] = h;
+            if (first == BDDONE) {
+              first = h;
+            } else {
+              second = h;
+            }
           }
-        } else {
-          assert !ISCONST(operand);
-          highOperands[i++] = operand;
         }
+        high = second == BDDONE ? first : and_rec(first, second);
+      } else {
+        int[] highOperands = new int[size];
+        int i = 0;
+        for (int operand : operands) {
+          if (LEVEL(operand) == minLevel) {
+            int h = HIGH(operand);
+            if (!ISONE(h)) {
+              assert !ISCONST(h);
+              highOperands[i++] = h;
+            }
+          } else {
+            assert !ISCONST(operand);
+            highOperands[i++] = operand;
+          }
+        }
+        assert i == highOperands.length;
+        high = andAll_rec(highOperands);
       }
-      assert i == highOperands.length;
-      high = andAll_rec(highOperands);
       PUSHREF(high); // make sure high isn't garbage collected.
     } else {
       high = BDDZERO;
@@ -2256,22 +2292,40 @@ public final class JFactory extends BDDFactory implements Serializable {
        * short-circuit to 1. Allocate and build the array of operands, then make the call and push
        * the result onto the stack.
        */
-      int[] lowOperands = new int[nodesWithMinLevelLowNonZero + nodesWithoutMinLevel];
-      int i = 0;
-      for (int operand : operands) {
-        if (LEVEL(operand) == minLevel) {
-          int l = LOW(operand);
+      int size = nodesWithMinLevelLowNonZero + nodesWithoutMinLevel;
+      if (size <= 2) {
+        // Avoid allocating an operand array for small cases.
+        int first = BDDZERO;
+        int second = BDDZERO;
+        for (int operand : operands) {
+          int l = LEVEL(operand) == minLevel ? LOW(operand) : operand;
           if (!ISZERO(l)) {
-            assert !ISCONST(l);
-            lowOperands[i++] = l;
+            if (first == BDDZERO) {
+              first = l;
+            } else {
+              second = l;
+            }
           }
-        } else {
-          assert !ISCONST(operand);
-          lowOperands[i++] = operand;
         }
+        low = second == BDDZERO ? first : or_rec(first, second);
+      } else {
+        int[] lowOperands = new int[size];
+        int i = 0;
+        for (int operand : operands) {
+          if (LEVEL(operand) == minLevel) {
+            int l = LOW(operand);
+            if (!ISZERO(l)) {
+              assert !ISCONST(l);
+              lowOperands[i++] = l;
+            }
+          } else {
+            assert !ISCONST(operand);
+            lowOperands[i++] = operand;
+          }
+        }
+        assert i == lowOperands.length;
+        low = orAll_rec(lowOperands);
       }
-      assert i == lowOperands.length;
-      low = orAll_rec(lowOperands);
       PUSHREF(low); // make sure low isn't garbage collected.
     } else {
       low = BDDONE;
@@ -2283,22 +2337,40 @@ public final class JFactory extends BDDFactory implements Serializable {
        * short-circuit to 1. Allocate and build the array of operands, then make the call and push
        * the result onto the stack.
        */
-      int[] highOperands = new int[nodesWithMinLevelHighNonZero + nodesWithoutMinLevel];
-      int i = 0;
-      for (int operand : operands) {
-        if (LEVEL(operand) == minLevel) {
-          int h = HIGH(operand);
+      int size = nodesWithMinLevelHighNonZero + nodesWithoutMinLevel;
+      if (size <= 2) {
+        // Avoid allocating an operand array for small cases.
+        int first = BDDZERO;
+        int second = BDDZERO;
+        for (int operand : operands) {
+          int h = LEVEL(operand) == minLevel ? HIGH(operand) : operand;
           if (!ISZERO(h)) {
-            assert !ISCONST(h);
-            highOperands[i++] = h;
+            if (first == BDDZERO) {
+              first = h;
+            } else {
+              second = h;
+            }
           }
-        } else {
-          assert !ISCONST(operand);
-          highOperands[i++] = operand;
         }
+        high = second == BDDZERO ? first : or_rec(first, second);
+      } else {
+        int[] highOperands = new int[size];
+        int i = 0;
+        for (int operand : operands) {
+          if (LEVEL(operand) == minLevel) {
+            int h = HIGH(operand);
+            if (!ISZERO(h)) {
+              assert !ISCONST(h);
+              highOperands[i++] = h;
+            }
+          } else {
+            assert !ISCONST(operand);
+            highOperands[i++] = operand;
+          }
+        }
+        assert i == highOperands.length;
+        high = orAll_rec(highOperands);
       }
-      assert i == highOperands.length;
-      high = orAll_rec(highOperands);
       PUSHREF(high); // make sure high isn't garbage collected.
     } else {
       high = BDDONE;
