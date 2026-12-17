@@ -16,6 +16,7 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -378,11 +379,16 @@ public class FortiosConfiguration extends VendorConfiguration {
     };
   }
 
+  /**
+   * Converts an access-list to a {@link RouteFilterList}. FortiOS applies rules in rule number
+   * order, not configuration order.
+   */
   @VisibleForTesting
   static @Nonnull RouteFilterList convertAccessList(
       AccessList accessList, String vendorConfigFilename) {
     List<RouteFilterLine> lines =
         accessList.getRules().values().stream()
+            .sorted(Comparator.comparingLong(rule -> Long.parseLong(rule.getNumber())))
             .map(rule -> {
               LineAction action =
                   rule.getActionEffective() == AccessListRule.Action.PERMIT

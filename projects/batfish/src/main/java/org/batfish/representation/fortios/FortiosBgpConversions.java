@@ -6,6 +6,7 @@ import static org.batfish.datamodel.bgp.NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -300,10 +301,15 @@ public final class FortiosBgpConversions {
     return policyName;
   }
 
+  /**
+   * Converts a route-map to a {@link RoutingPolicy}. FortiOS applies rules in rule number order,
+   * not configuration order.
+   */
   public static void convertRouteMap(RouteMap routeMap, Configuration c, Warnings w) {
     String rmName = routeMap.getName();
     List<Statement> statements =
         routeMap.getRules().values().stream()
+            .sorted(Comparator.comparingLong(rule -> Long.parseLong(rule.getNumber())))
             .map(rule -> {
               String listName = rule.getMatchIpAddress();
               Statement action =
