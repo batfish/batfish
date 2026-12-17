@@ -106,6 +106,7 @@ import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.UniverseIpSpace;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.AddressFamily;
+import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
 import org.batfish.datamodel.routing_policy.Environment;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
@@ -1009,6 +1010,20 @@ final class FortiosGrammarTest {
     assertThat(
         warnings.getRedFlagWarnings(),
         contains(WarningMatchers.hasText("Ignoring BGP process: No router ID configured")));
+  }
+
+  @Test
+  void testInterfaceIpv6Extraction() {
+    String hostname = "iface_ipv6";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    // The ipv6 block is ignored, and the rest of the interface config is kept.
+    Map<String, Interface> ifaces = vc.getInterfaces();
+    assertThat(ifaces, hasKeys("port1", "port2"));
+    assertThat(
+        ifaces.get("port1").getIp(), equalTo(ConcreteInterfaceAddress.parse("192.0.2.2/24")));
+    assertThat(
+        ifaces.get("port2").getIp(), equalTo(ConcreteInterfaceAddress.parse("198.51.100.1/24")));
   }
 
   @Test
@@ -2383,6 +2398,40 @@ final class FortiosGrammarTest {
 
     // Route 4294967295 doesn't get converted because it's disabled
     assertThat(staticRoutes, containsInAnyOrder(expected0, expected1, expected2));
+  }
+
+  @Test
+  void testStaticRouteBlackholeExtraction() {
+    String hostname = "static_route_blackhole";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    // Route 3 has no device and is not a blackhole route, so it is ignored.
+    assertThat(vc.getStaticRoutes(), hasKeys("1", "2"));
+    StaticRoute r1 = vc.getStaticRoutes().get("1");
+    assertThat(r1.getBlackhole(), equalTo(true));
+    assertTrue(r1.getBlackholeEffective());
+    assertNull(r1.getDevice());
+    assertThat(r1.getDistanceEffective(), equalTo(StaticRoute.DEFAULT_DISTANCE));
+  }
+
+  @Test
+  void testStaticRouteBlackholeConversion() throws IOException {
+    String hostname = "static_route_blackhole";
+    Configuration c = parseConfig(hostname);
+
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", Interface.DEFAULT_VRF)).getStaticRoutes(),
+        containsInAnyOrder(
+            org.batfish.datamodel.StaticRoute.builder()
+                .setAdmin(StaticRoute.DEFAULT_DISTANCE)
+                .setNetwork(Prefix.parse("192.0.2.0/24"))
+                .setNextHop(NextHopDiscard.instance())
+                .build(),
+            org.batfish.datamodel.StaticRoute.builder()
+                .setAdmin(254)
+                .setNetwork(Prefix.parse("198.51.100.0/24"))
+                .setNextHop(NextHopDiscard.instance())
+                .build()));
   }
 
   @Test

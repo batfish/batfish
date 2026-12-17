@@ -14,6 +14,7 @@ public class StaticRoute implements Serializable {
     DISABLE
   }
 
+  private @Nullable Boolean _blackhole;
   private @Nullable String _device;
   private @Nullable Integer _distance;
   private @Nullable Prefix _dst;
@@ -22,6 +23,7 @@ public class StaticRoute implements Serializable {
   private final @Nonnull String _seqNum;
   private @Nullable Status _status;
 
+  public static final boolean DEFAULT_BLACKHOLE = false;
   public static final int DEFAULT_DISTANCE = 10; // for non-SD-WAN routes only
   public static final int DEFAULT_DISTANCE_SDWAN = 1;
   public static final Prefix DEFAULT_DST = Prefix.ZERO;
@@ -30,6 +32,14 @@ public class StaticRoute implements Serializable {
 
   public StaticRoute(String seqNum) {
     _seqNum = seqNum;
+  }
+
+  public @Nullable Boolean getBlackhole() {
+    return _blackhole;
+  }
+
+  public boolean getBlackholeEffective() {
+    return firstNonNull(_blackhole, DEFAULT_BLACKHOLE);
   }
 
   public @Nullable String getDevice() {
@@ -77,6 +87,10 @@ public class StaticRoute implements Serializable {
   /** Effective status: {@code true} if route is enabled. */
   public boolean getStatusEffective() {
     return firstNonNull(_status, DEFAULT_STATUS) == Status.ENABLE;
+  }
+
+  public void setBlackhole(Boolean blackhole) {
+    _blackhole = blackhole;
   }
 
   public void setDevice(String device) {

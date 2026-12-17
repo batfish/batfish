@@ -95,6 +95,7 @@ AUTOMATION_TRIGGER: 'automation-trigger' {
 };
 BEFORE: 'before' -> pushMode(M_SingleStr);
 BGP: 'bgp';
+BLACKHOLE: 'blackhole';
 BUFFER: 'buffer' -> pushMode(M_Str);
 CATEGORY: 'category' {
   // ignore config firewall service category
@@ -191,6 +192,13 @@ INTRAZONE: 'intrazone';
 IP: 'ip';
 IPMASK: 'ipmask';
 IPRANGE: 'iprange';
+IPV6: 'ipv6' {
+  // ignore config ipv6 inside config system interface edit blocks
+  if (lastTokenType() == CONFIG) {
+    setType(IGNORED_CONFIG_BLOCK);
+    pushMode(M_IgnoredConfigBlock);
+  }
+};
 IP_UPPER: 'IP';
 IPSEC: 'ipsec';
 LOCATION: 'location';

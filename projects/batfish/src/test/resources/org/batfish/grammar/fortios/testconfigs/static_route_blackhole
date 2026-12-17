@@ -1,0 +1,24 @@
+config system global
+    set hostname "static_route_blackhole"
+end
+config system interface
+    edit "port1"
+        set vdom "root"
+        set type physical
+    next
+end
+config router static
+    edit 1
+        set dst 192.0.2.0 255.255.255.0
+        set blackhole enable
+    next
+    edit 2
+        set dst 198.51.100.0 255.255.255.0
+        set blackhole enable
+        set distance 254
+    next
+    edit 3
+        set dst 203.0.113.0 255.255.255.0
+        set blackhole disable
+    next
+end

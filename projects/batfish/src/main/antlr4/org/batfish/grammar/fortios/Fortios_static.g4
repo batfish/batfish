@@ -13,13 +13,16 @@ crse: crs_set;
 crs_set: SET crs_set_singletons;
 
 crs_set_singletons:
-    crs_set_device
+    crs_set_blackhole
+    | crs_set_device
     | crs_set_distance
     | crs_set_dst
     | crs_set_gateway
     | crs_set_sdwan
     | crs_set_status
 ;
+
+crs_set_blackhole: BLACKHOLE enabled = enable_or_disable newline;
 
 crs_set_device: DEVICE iface = interface_name newline;
 

@@ -130,6 +130,7 @@ import org.batfish.grammar.fortios.FortiosParser.Crrmecr_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Crrmecre_set_actionContext;
 import org.batfish.grammar.fortios.FortiosParser.Crrmecre_set_match_ip_addressContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Crs_set_blackholeContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_deviceContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_distanceContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_dstContext;
@@ -1158,6 +1159,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       warn(ctx, String.format("Static route edit block ignored: %s", invalidReason));
     }
     _currentStaticRoute = null;
+  }
+
+  @Override
+  public void exitCrs_set_blackhole(Crs_set_blackholeContext ctx) {
+    _currentStaticRoute.setBlackhole(toBoolean(ctx.enabled));
   }
 
   @Override
@@ -3084,7 +3090,7 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private static @Nullable String staticRouteValid(StaticRoute staticRoute, boolean seqNumValid) {
     if (!seqNumValid) {
       return "sequence number is invalid";
-    } else if (staticRoute.getDevice() == null) {
+    } else if (staticRoute.getDevice() == null && !staticRoute.getBlackholeEffective()) {
       return "device must be set";
     }
     return null;
