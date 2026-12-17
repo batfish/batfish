@@ -1,13 +1,13 @@
 package org.batfish.representation.fortios;
 
-import static com.google.common.base.Preconditions.checkArgument;
-
 import com.google.common.collect.ImmutableSortedSet;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.SortedSet;
 import javax.annotation.Nonnull;
+import org.batfish.datamodel.route.nh.NextHop;
+import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
 
 public class FortiosRouteConversions {
@@ -26,14 +26,20 @@ public class FortiosRouteConversions {
       return Optional.empty();
     }
     // TODO Should SD-WAN routes be converted? If so how should that affect the VI route?
-    checkArgument(route.getDevice() != null, "Route device must be set during extraction");
+    NextHop nextHop;
+    if (route.getBlackholeEffective()) {
+      nextHop = NextHopDiscard.instance();
+    } else {
+      assert route.getDevice() != null : "Route device must be set during extraction";
+      nextHop =
+          route.getGateway() == null
+              ? NextHopInterface.of(route.getDevice())
+              : NextHopInterface.of(route.getDevice(), route.getGateway());
+    }
     return Optional.of(
         org.batfish.datamodel.StaticRoute.builder()
             .setNetwork(route.getDstEffective())
-            .setNextHop(
-                route.getGateway() == null
-                    ? NextHopInterface.of(route.getDevice())
-                    : NextHopInterface.of(route.getDevice(), route.getGateway()))
+            .setNextHop(nextHop)
             .setAdmin(route.getDistanceEffective())
             .build());
   }

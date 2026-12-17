@@ -10,7 +10,9 @@ csi_edit: EDIT interface_name newline csie* NEXT newline;
 
 csie: csie_config | csie_set;
 
-csie_config: CONFIG csiec_secondaryip;
+csie_config: CONFIG (csiec_secondaryip | csiec_ignored);
+
+csiec_ignored: IGNORED_CONFIG_BLOCK END newline;
 
 csiec_secondaryip: SECONDARYIP newline csiecsip_edit* END newline;
 
