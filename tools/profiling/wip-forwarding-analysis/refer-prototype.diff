@@ -1,0 +1,960 @@
+diff --git a/docs/forwarding_analysis/README.md b/docs/forwarding_analysis/README.md
+index 7f852e66c8..40725587fb 100644
+--- a/docs/forwarding_analysis/README.md
++++ b/docs/forwarding_analysis/README.md
+@@ -332,6 +332,20 @@ Represents sets of IP addresses efficiently using:
+ - Complements
+ - BDD-backed representations
+ 
++### IpRangeSet
++
++**Location:** `projects/common/src/main/java/org/batfish/datamodel/IpRangeSet.java`
++
++A set of IP addresses held as its ranges of consecutive addresses. Union, intersection, difference,
++and complement return the resulting set. The same operations on `AclIpSpace` return an expression
++that holds each operand, so a space computed from a space of the whole snapshot is as large as that
++space.
++
++`ForwardingAnalysisImpl` computes each disposition at an interface from the IPs owned by, or
++internal to, the whole snapshot, then evaluates the result to an `IpRangeSet`. What is stored for
++the interface is the addresses of that disposition. A space with a wildcard that is not a prefix is
++not evaluated, and is stored as the expression.
++
+ ### Edge
+ 
+ **Location:** `projects/common/src/main/java/org/batfish/datamodel/Edge.java`
+diff --git a/projects/batfish/src/main/java/org/batfish/bddreachability/BDDReachabilityAnalysisFactory.java b/projects/batfish/src/main/java/org/batfish/bddreachability/BDDReachabilityAnalysisFactory.java
+index d53ba826f5..c45cf53a82 100644
+--- a/projects/batfish/src/main/java/org/batfish/bddreachability/BDDReachabilityAnalysisFactory.java
++++ b/projects/batfish/src/main/java/org/batfish/bddreachability/BDDReachabilityAnalysisFactory.java
+@@ -278,7 +278,9 @@ public final class BDDReachabilityAnalysisFactory {
+     _bddSourceManagers = BDDSourceManager.forNetwork(_bddPacket, configs, initializeSessions);
+ 
+     _configs = configs;
+-    _dstIpSpaceToBDD = _bddPacket.getDstIpSpaceToBDD();
++    _dstIpSpaceToBDD =
++        new IpSpaceToBDD(
++            _bddPacket.getDstIpSpaceToBDD(), forwardingAnalysis.getNamedIpSpaces());
+     _srcIpSpaceToBDD = _bddPacket.getSrcIpSpaceToBDD();
+ 
+     _aclPermitBDDs = computeAclBDDs(this::ipAccessListToBddForNode, configs);
+diff --git a/projects/batfish/src/main/java/org/batfish/dataplane/traceroute/TracerouteEngineImplContext.java b/projects/batfish/src/main/java/org/batfish/dataplane/traceroute/TracerouteEngineImplContext.java
+index 50f503557a..5681a2a48d 100644
+--- a/projects/batfish/src/main/java/org/batfish/dataplane/traceroute/TracerouteEngineImplContext.java
++++ b/projects/batfish/src/main/java/org/batfish/dataplane/traceroute/TracerouteEngineImplContext.java
+@@ -137,7 +137,7 @@ public class TracerouteEngineImplContext {
+    */
+   FlowDisposition computeDisposition(String hostname, String outgoingInterfaceName, Ip dstIp) {
+     IpSpaceContainsIp containsIp =
+-        _containsIp.computeIfAbsent(dstIp, ip -> new IpSpaceContainsIp(ip, ImmutableMap.of()));
++        _containsIp.computeIfAbsent(dstIp, ip -> new IpSpaceContainsIp(ip, _forwardingAnalysis.getNamedIpSpaces()));
+     String vrfName =
+         _configurations.get(hostname).getAllInterfaces().get(outgoingInterfaceName).getVrfName();
+     InterfaceForwardingBehavior interfaceForwardingBehavior =
+@@ -203,7 +203,7 @@ public class TracerouteEngineImplContext {
+   @Nonnull
+   Optional<String> interfaceAcceptingIp(String node, String vrf, Ip ip) {
+     IpSpaceContainsIp containsIp =
+-        _containsIp.computeIfAbsent(ip, i -> new IpSpaceContainsIp(i, ImmutableMap.of()));
++        _containsIp.computeIfAbsent(ip, i -> new IpSpaceContainsIp(i, _forwardingAnalysis.getNamedIpSpaces()));
+     return _forwardingAnalysis
+         .getVrfForwardingBehavior()
+         .get(node)
+@@ -231,7 +231,7 @@ public class TracerouteEngineImplContext {
+    */
+   boolean repliesToArp(String node, String iface, Ip arpIp) {
+     IpSpaceContainsIp containsIp =
+-        _containsIp.computeIfAbsent(arpIp, ip -> new IpSpaceContainsIp(ip, ImmutableMap.of()));
++        _containsIp.computeIfAbsent(arpIp, ip -> new IpSpaceContainsIp(ip, _forwardingAnalysis.getNamedIpSpaces()));
+     return containsIp.visit(_forwardingAnalysis.getArpReplies().get(node).get(iface));
+   }
+ 
+diff --git a/projects/batfish/src/main/java/org/batfish/job/ConvertConfigurationJob.java b/projects/batfish/src/main/java/org/batfish/job/ConvertConfigurationJob.java
+index 07ae175387..3f0c59eba2 100644
+--- a/projects/batfish/src/main/java/org/batfish/job/ConvertConfigurationJob.java
++++ b/projects/batfish/src/main/java/org/batfish/job/ConvertConfigurationJob.java
+@@ -58,6 +58,7 @@ import org.batfish.datamodel.InterfaceType;
+ import org.batfish.datamodel.Ip;
+ import org.batfish.datamodel.IpAccessList;
+ import org.batfish.datamodel.IpIpSpace;
++import org.batfish.datamodel.IpRangeSetIpSpace;
+ import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.IpSpaceReference;
+ import org.batfish.datamodel.IpWildcardIpSpace;
+@@ -315,6 +316,11 @@ public class ConvertConfigurationJob extends BatfishJob<ConvertConfigurationResu
+       return null;
+     }
+ 
++    @Override
++    public Void visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
++      return null;
++    }
++
+     @Override
+     public Void visitIpSpaceReference(IpSpaceReference ipSpaceReference) {
+       _set.add(ipSpaceReference.getName());
+diff --git a/projects/batfish/src/test/java/org/batfish/job/ConvertConfigurationJobTest.java b/projects/batfish/src/test/java/org/batfish/job/ConvertConfigurationJobTest.java
+index 52e2241c66..473297aa8b 100644
+--- a/projects/batfish/src/test/java/org/batfish/job/ConvertConfigurationJobTest.java
++++ b/projects/batfish/src/test/java/org/batfish/job/ConvertConfigurationJobTest.java
+@@ -50,6 +50,7 @@ import org.batfish.datamodel.InterfaceAddress;
+ import org.batfish.datamodel.InterfaceType;
+ import org.batfish.datamodel.Ip;
+ import org.batfish.datamodel.IpAccessList;
++import org.batfish.datamodel.IpRangeSet;
+ import org.batfish.datamodel.IpSpaceReference;
+ import org.batfish.datamodel.LineAction;
+ import org.batfish.datamodel.Prefix;
+@@ -100,6 +101,8 @@ final class ConvertConfigurationJobTest {
+     Configuration c = new Configuration("c", ConfigurationFormat.CISCO_IOS);
+     c.getIpSpaces().put("ref", new IpSpaceReference("InIpSpaces"));
+     c.getIpSpaces().put("SelfRefInIpSpaces", new IpSpaceReference("SelfRefInIpSpaces"));
++    c.getIpSpaces()
++        .put("ranges", IpRangeSet.range(Ip.parse("1.1.1.1"), Ip.parse("1.1.1.9")).toIpSpace());
+     IpAccessList acl =
+         IpAccessList.builder()
+             .setName("acl")
+diff --git a/projects/common/src/main/java/org/batfish/common/bdd/IpSpaceToBDD.java b/projects/common/src/main/java/org/batfish/common/bdd/IpSpaceToBDD.java
+index ea0fbecbeb..db235a0afd 100644
+--- a/projects/common/src/main/java/org/batfish/common/bdd/IpSpaceToBDD.java
++++ b/projects/common/src/main/java/org/batfish/common/bdd/IpSpaceToBDD.java
+@@ -24,6 +24,7 @@ import org.batfish.datamodel.AclIpSpaceLine;
+ import org.batfish.datamodel.EmptyIpSpace;
+ import org.batfish.datamodel.Ip;
+ import org.batfish.datamodel.IpIpSpace;
++import org.batfish.datamodel.IpRangeSetIpSpace;
+ import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.IpSpaceReference;
+ import org.batfish.datamodel.IpWildcard;
+@@ -154,6 +155,13 @@ public final class IpSpaceToBDD implements GenericIpSpaceVisitor<BDD> {
+     return _bddInteger.toBDD(ipIpSpace.getIp());
+   }
+ 
++  @Override
++  public BDD visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
++    return _bddOps.mapAndOrAll(
++        ipRangeSetIpSpace.getIpRangeSet().getRanges(),
++        range -> _bddInteger.range(range.lowerEndpoint().asLong(), range.upperEndpoint().asLong()));
++  }
++
+   @Override
+   public BDD visitIpWildcardIpSpace(IpWildcardIpSpace ipWildcardIpSpace) {
+     return _bddInteger.toBDD(ipWildcardIpSpace.getIpWildcard());
+diff --git a/projects/common/src/main/java/org/batfish/datamodel/AbstractIpSpaceContainsIp.java b/projects/common/src/main/java/org/batfish/datamodel/AbstractIpSpaceContainsIp.java
+index caa52c605d..e352f293d4 100644
+--- a/projects/common/src/main/java/org/batfish/datamodel/AbstractIpSpaceContainsIp.java
++++ b/projects/common/src/main/java/org/batfish/datamodel/AbstractIpSpaceContainsIp.java
+@@ -33,6 +33,11 @@ public abstract class AbstractIpSpaceContainsIp implements GenericIpSpaceVisitor
+     return _ip.equals(ipIpSpace.getIp());
+   }
+ 
++  @Override
++  public final Boolean visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
++    return ipRangeSetIpSpace.getIpRangeSet().containsIp(_ip);
++  }
++
+   @Override
+   public final Boolean visitIpWildcardIpSpace(IpWildcardIpSpace ipWildcardIpSpace) {
+     return ipWildcardIpSpace.getIpWildcard().containsIp(_ip);
+diff --git a/projects/common/src/main/java/org/batfish/datamodel/ForwardingAnalysis.java b/projects/common/src/main/java/org/batfish/datamodel/ForwardingAnalysis.java
+index 7b970c11f7..8c11071084 100644
+--- a/projects/common/src/main/java/org/batfish/datamodel/ForwardingAnalysis.java
++++ b/projects/common/src/main/java/org/batfish/datamodel/ForwardingAnalysis.java
+@@ -1,5 +1,6 @@
+ package org.batfish.datamodel;
+ 
++import com.google.common.collect.ImmutableMap;
+ import java.io.Serializable;
+ import java.util.Map;
+ import javax.annotation.Nonnull;
+@@ -14,4 +15,13 @@ public interface ForwardingAnalysis extends Serializable {
+    */
+   @Nonnull
+   Map<String, Map<String, VrfForwardingBehavior>> getVrfForwardingBehavior();
++
++  /**
++   * The spaces that the spaces of this analysis refer to by name, with an {@link
++   * IpSpaceReference}. A space of the whole snapshot is here once, and not in each space computed
++   * from it.
++   */
++  default @Nonnull Map<String, IpSpace> getNamedIpSpaces() {
++    return ImmutableMap.of();
++  }
+ }
+diff --git a/projects/common/src/main/java/org/batfish/datamodel/ForwardingAnalysisImpl.java b/projects/common/src/main/java/org/batfish/datamodel/ForwardingAnalysisImpl.java
+index 6abdcff576..1ba0e3c314 100644
+--- a/projects/common/src/main/java/org/batfish/datamodel/ForwardingAnalysisImpl.java
++++ b/projects/common/src/main/java/org/batfish/datamodel/ForwardingAnalysisImpl.java
+@@ -4,6 +4,7 @@ import static com.google.common.base.MoreObjects.firstNonNull;
+ import static com.google.common.base.Preconditions.checkArgument;
+ import static org.batfish.common.util.CollectionUtil.toImmutableMap;
+ import static org.batfish.common.util.CollectionUtil.toImmutableMapParallel;
++import static org.batfish.datamodel.visitors.IpSpaceToIpRangeSet.toIpRangeSet;
+ 
+ import com.google.common.annotations.VisibleForTesting;
+ import com.google.common.collect.ImmutableList;
+@@ -54,18 +55,38 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+   // node -> vrf -> forwarding behavior for that VRF.
+   private final Map<String, Map<String, VrfForwardingBehavior>> _vrfForwardingBehavior;
+ 
++  // The spaces of the whole snapshot that a disposition refers to rather than holds.
++  private final Map<String, IpSpace> _namedIpSpaces;
++
++  private static final String OWNED_IPS = "~FORWARDING_ANALYSIS_OWNED_IPS~";
++  private static final String UNOWNED_IPS = "~FORWARDING_ANALYSIS_UNOWNED_IPS~";
++  private static final String INTERNAL_IPS = "~FORWARDING_ANALYSIS_INTERNAL_IPS~";
++  private static final String EXTERNAL_IPS = "~FORWARDING_ANALYSIS_EXTERNAL_IPS~";
++
++  /** An evaluated disposition with more ranges than this is left referring to the named spaces. */
++  private static final int MAX_EVALUATED_RANGES =
++      Integer.getInteger("batfish.fa.maxEvaluatedRanges", 64);
++
+   /** A forwarding analysis with the given, already computed, contents, as read from storage. */
+   public static ForwardingAnalysisImpl of(
+       Map<String, Map<String, IpSpace>> arpReplies,
+-      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior) {
+-    return new ForwardingAnalysisImpl(arpReplies, vrfForwardingBehavior);
++      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior,
++      Map<String, IpSpace> namedIpSpaces) {
++    return new ForwardingAnalysisImpl(arpReplies, vrfForwardingBehavior, namedIpSpaces);
+   }
+ 
+   private ForwardingAnalysisImpl(
+       Map<String, Map<String, IpSpace>> arpReplies,
+-      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior) {
++      Map<String, Map<String, VrfForwardingBehavior>> vrfForwardingBehavior,
++      Map<String, IpSpace> namedIpSpaces) {
+     _arpReplies = ImmutableMap.copyOf(arpReplies);
+     _vrfForwardingBehavior = ImmutableMap.copyOf(vrfForwardingBehavior);
++    _namedIpSpaces = ImmutableMap.copyOf(namedIpSpaces);
++  }
++
++  @Override
++  public @Nonnull Map<String, IpSpace> getNamedIpSpaces() {
++    return _namedIpSpaces;
+   }
+ 
+   /** Helper function to materialize in random order the list of keys in Map of Maps. */
+@@ -99,9 +120,11 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+     Map<String, Map<String, Set<Ip>>> interfaceOwnedIps = ipOwners.getInterfaceOwners(false);
+ 
+     // Owned (i.e., internal to the network) IPs
+-    IpSpace ownedIps = computeOwnedIps(interfaceOwnedIps);
++    IpRangeSet ownedIpSet = computeOwnedIps(interfaceOwnedIps);
++    IpSpace ownedIps = ownedIpSet.toIpSpace();
+     // Unowned (i.e., external to the network) IPs
+-    BDD unownedIpsBDD = ipSpaceToBDD.visit(ownedIps).not();
++    IpSpace unownedIps = ownedIpSet.complement().toIpSpace();
++    BDD unownedIpsBDD = ipSpaceToBDD.visit(unownedIps);
+ 
+     // ARP ips not belonging to any subnet in the network
+     Set<Ip> unownedArpIps = computeUnownedArpIps(fibs, ipSpaceToBDD, unownedIpsBDD);
+@@ -136,6 +159,14 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+     // ips not belonging to any subnet in the network, including inactive interfaces.
+     IpSpace externalIps = internalIps.complement();
+ 
++    _namedIpSpaces =
++        ImmutableMap.of(
++            OWNED_IPS, ownedIps,
++            UNOWNED_IPS, unownedIps,
++            INTERNAL_IPS, internalIps,
++            EXTERNAL_IPS, externalIps);
++    IpSpaceToBDD namedIpSpaceToBDD = new IpSpaceToBDD(ipSpaceToBDD, _namedIpSpaces);
++
+     // Compute VrfForwardingBehavior, parallelizing across all VRFs.
+     LOGGER.info("Computing VRF forwarding behavior for {} VRFs", allVrfs.size());
+     AtomicInteger done = new AtomicInteger();
+@@ -154,14 +185,15 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+                               vrf,
+                               topology,
+                               locationInfo,
+-                              ipSpaceToBDD,
++                              namedIpSpaceToBDD,
+                               ipOwners,
+                               fibs.get(node).get(vrf),
+                               unownedArpIps,
+-                              ownedIps,
++                              new IpSpaceReference(OWNED_IPS),
++                              new IpSpaceReference(UNOWNED_IPS),
+                               interfacesWithMissingDevices,
+-                              internalIps,
+-                              externalIps,
++                              new IpSpaceReference(INTERNAL_IPS),
++                              new IpSpaceReference(EXTERNAL_IPS),
+                               routableIps);
+                       int processed = done.incrementAndGet();
+                       if (processed % 100 == 0) {
+@@ -191,6 +223,7 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+       Fib fib,
+       Set<Ip> unownedArpIps,
+       IpSpace ownedIps,
++      IpSpace unownedIps,
+       Multimap<String, String> interfacesWithMissingDevices,
+       IpSpace internalIps,
+       IpSpace externalIps,
+@@ -290,30 +323,36 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+               IpSpace dstIpsWithOwnedNextHopIpArpFalse =
+                   index.matchingIps(arpFalseNhipRoutesWithOwnedArpIp);
+ 
++              // Each disposition below is computed from a space of the whole network, but its
++              // addresses are among those of this interface's routes. Evaluate it to keep only
++              // those.
+               IpSpace deliveredToSubnet =
+-                  computeDeliveredToSubnet(arpFalseDestIp, externalArpIps, ownedIps);
++                  evaluate(computeDeliveredToSubnet(arpFalseDestIp, externalArpIps, ownedIps));
+ 
+               boolean hasMissingDevices = interfacesWithMissingDevices.containsEntry(node, iface);
+ 
+               IpSpace exitsNetwork =
+-                  computeExitsNetwork(
+-                      hasMissingDevices,
+-                      dstIpsWithUnownedNextHopIpArpFalse,
+-                      arpFalseDestIp,
+-                      externalIps);
++                  evaluate(
++                      computeExitsNetwork(
++                          hasMissingDevices,
++                          dstIpsWithUnownedNextHopIpArpFalse,
++                          arpFalseDestIp,
++                          internalIps));
+ 
+               IpSpace insufficientInfo =
+-                  computeInsufficientInfo(
+-                      externalArpIps,
+-                      hasMissingDevices,
+-                      arpFalseDestIp,
+-                      dstIpsWithUnownedNextHopIpArpFalse,
+-                      dstIpsWithOwnedNextHopIpArpFalse,
+-                      internalIps);
++                  evaluate(
++                      computeInsufficientInfo(
++                          externalArpIps,
++                          hasMissingDevices,
++                          arpFalseDestIp,
++                          dstIpsWithUnownedNextHopIpArpFalse,
++                          dstIpsWithOwnedNextHopIpArpFalse,
++                          externalIps));
+ 
+               IpSpace neighborUnreachable =
+-                  computeNeighborUnreachable(
+-                      arpFalse, hasMissingDevices, arpFalseDestIp, externalArpIps, ownedIps);
++                  evaluate(
++                      computeNeighborUnreachable(
++                          arpFalse, hasMissingDevices, arpFalseDestIp, externalArpIps, unownedIps));
+ 
+               InterfaceForwardingBehavior ifb =
+                   InterfaceForwardingBehavior.builder()
+@@ -974,12 +1013,28 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+ 
+   private static IpSpace computeInternalIps(
+       Map<String, Map<String, IpSpace>> interfaceHostSubnetIps) {
+-    return firstNonNull(
+-        AclIpSpace.union(
+-            interfaceHostSubnetIps.values().parallelStream()
+-                .flatMap(ifaceSubnetIps -> ifaceSubnetIps.values().parallelStream())
+-                .collect(Collectors.toList())),
+-        EmptyIpSpace.INSTANCE);
++    IpSpace internalIps =
++        firstNonNull(
++            AclIpSpace.union(
++                interfaceHostSubnetIps.values().parallelStream()
++                    .flatMap(ifaceSubnetIps -> ifaceSubnetIps.values().parallelStream())
++                    .collect(Collectors.toList())),
++            EmptyIpSpace.INSTANCE);
++    return toIpRangeSet(internalIps).map(IpRangeSet::toIpSpace).orElse(internalIps);
++  }
++
++  /**
++   * The addresses in {@code space} as an {@link IpRangeSetIpSpace}, or {@code space} itself if it
++   * cannot be evaluated.
++   *
++   * <p>An {@link AclIpSpace} holds every space it was built from. One built from a space of the
++   * whole network holds that space, though its addresses may be a few of one interface's routes.
++   */
++  private @Nonnull IpSpace evaluate(IpSpace space) {
++    Optional<IpRangeSet> ranges = toIpRangeSet(space, _namedIpSpaces);
++    return ranges.isPresent() && ranges.get().getRanges().size() <= MAX_EVALUATED_RANGES
++        ? ranges.get().toIpSpace()
++        : space;
+   }
+ 
+   /*
+@@ -995,12 +1050,18 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+   /**
+    * Necessary and sufficient: The connected subnet is not full, the dest IP is external, and path
+    * is not expected to come back into network (i.e. the ARP IP is also external).
++   *
++   * <p>This and the dispositions below subtract a space of the whole network from a space of this
++   * interface's routes. Intersecting with the complement instead is the same set, but {@link
++   * #evaluate} would then take time in the size of the network's space.
++   *
++   * @param internalIps IPs owned by devices in the snapshot or in connected subnets.
+    */
+-  static IpSpace computeExitsNetwork(
++  static @Nonnull IpSpace computeExitsNetwork(
+       boolean hasMissingDevices,
+       IpSpace dstIpsWithUnownedNextHopIpArpFalse,
+       IpSpace arpFalseDstIp,
+-      IpSpace externalIps) {
++      IpSpace internalIps) {
+     // the connected subnet is full
+     if (!hasMissingDevices) {
+       return EmptyIpSpace.INSTANCE;
+@@ -1010,11 +1071,13 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+     // 1. Arp for dst ip and dst ip is external
+     // 2. Arp for next hop ip, next hop ip is not owned by any interfaces,
+     // and dst ip is external
+-    return AclIpSpace.intersection(
+-        // dest ip is external
+-        externalIps,
+-        // arp for dst Ip OR arp for external next-hop IP
+-        AclIpSpace.union(arpFalseDstIp, dstIpsWithUnownedNextHopIpArpFalse));
++    return firstNonNull(
++        AclIpSpace.difference(
++            // arp for dst Ip OR arp for external next-hop IP
++            AclIpSpace.union(arpFalseDstIp, dstIpsWithUnownedNextHopIpArpFalse),
++            // dest ip is external
++            internalIps),
++        EmptyIpSpace.INSTANCE);
+   }
+ 
+   /**
+@@ -1032,7 +1095,7 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+    *     the interface, ARPing for some unowned next-hop IP and not receiving a reply.
+    * @param dstIpsWithOwnedNextHopIpArpFalse node -> vrf -> iface -> dst IPs the vrf forwards out
+    *     the interface, ARPing for some owned next-hop IP and not receiving a reply.
+-   * @param internalIps IPs owned by devices in the snapshot or in connected subnets.
++   * @param externalIps IPs neither owned by devices in the snapshot nor in connected subnets.
+    */
+   @VisibleForTesting
+   static @Nonnull IpSpace computeInsufficientInfo(
+@@ -1041,23 +1104,22 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+       IpSpace arpFalseDestIp,
+       IpSpace dstIpsWithUnownedNextHopIpArpFalse,
+       IpSpace dstIpsWithOwnedNextHopIpArpFalse,
+-      IpSpace internalIps) {
++      IpSpace externalIps) {
+     // If interface is full (no missing devices), it cannot be insufficient
+     // info
+     if (!hasMissingDevices) {
+       return EmptyIpSpace.INSTANCE;
+     }
+ 
+-    IpSpace ipSpaceElsewhere = AclIpSpace.difference(internalIps, externalArpIps);
+-
+     return firstNonNull(
+         AclIpSpace.union(
+             // case 1: arp for dst ip, dst ip is internal but not in any subnet of
+             // the interface
+-            AclIpSpace.intersection(arpFalseDestIp, ipSpaceElsewhere),
++            AclIpSpace.difference(
++                AclIpSpace.difference(arpFalseDestIp, externalArpIps), externalIps),
+             // case 2: arp for nhip, nhip is not owned by interfaces, dst ip is
+             // internal
+-            AclIpSpace.intersection(dstIpsWithUnownedNextHopIpArpFalse, internalIps),
++            AclIpSpace.difference(dstIpsWithUnownedNextHopIpArpFalse, externalIps),
+             // case 3: arp for nhip, nhip is owned by some interfaces
+             dstIpsWithOwnedNextHopIpArpFalse),
+         EmptyIpSpace.INSTANCE);
+@@ -1068,16 +1130,19 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+    * for a dest IP that is in a connected subnet and is owned in the snapshot.
+    *
+    * <p>An interface is full if all subnets connected to it are full.
++   *
++   * @param unownedIps IPs not owned by any device in the snapshot.
+    */
+   static @Nonnull IpSpace computeNeighborUnreachable(
+       IpSpace arpFalse,
+       boolean hasMissingDevices,
+       IpSpace arpFalseDestIp,
+       IpSpace externalArpIps,
+-      IpSpace ownedIps) {
++      IpSpace unownedIps) {
+     return hasMissingDevices
+         ? firstNonNull(
+-            AclIpSpace.intersection(arpFalseDestIp, externalArpIps, ownedIps),
++            AclIpSpace.difference(
++                AclIpSpace.intersection(arpFalseDestIp, externalArpIps), unownedIps),
+             EmptyIpSpace.INSTANCE)
+         : arpFalse;
+   }
+@@ -1097,15 +1162,12 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
+     return builder.build();
+   }
+ 
+-  private static IpSpace computeOwnedIps(Map<String, Map<String, Set<Ip>>> interfaceOwnedIps) {
+-    return IpWildcardSetIpSpace.builder()
+-        .including(
+-            interfaceOwnedIps.values().stream()
+-                .flatMap(ifaceMap -> ifaceMap.values().stream())
+-                .flatMap(Collection::stream)
+-                .map(IpWildcard::create)
+-                .collect(Collectors.toList()))
+-        .build();
++  private static IpRangeSet computeOwnedIps(Map<String, Map<String, Set<Ip>>> interfaceOwnedIps) {
++    IpRangeSet.Builder ownedIps = IpRangeSet.builder();
++    interfaceOwnedIps
++        .values()
++        .forEach(ifaceMap -> ifaceMap.values().forEach(ips -> ips.forEach(ownedIps::add)));
++    return ownedIps.build();
+   }
+ 
+   /**
+diff --git a/projects/common/src/main/java/org/batfish/datamodel/visitors/GenericIpSpaceVisitor.java b/projects/common/src/main/java/org/batfish/datamodel/visitors/GenericIpSpaceVisitor.java
+index 575e1c10aa..160ec00ac4 100644
+--- a/projects/common/src/main/java/org/batfish/datamodel/visitors/GenericIpSpaceVisitor.java
++++ b/projects/common/src/main/java/org/batfish/datamodel/visitors/GenericIpSpaceVisitor.java
+@@ -3,6 +3,7 @@ package org.batfish.datamodel.visitors;
+ import org.batfish.datamodel.AclIpSpace;
+ import org.batfish.datamodel.EmptyIpSpace;
+ import org.batfish.datamodel.IpIpSpace;
++import org.batfish.datamodel.IpRangeSetIpSpace;
+ import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.IpSpaceReference;
+ import org.batfish.datamodel.IpWildcardIpSpace;
+@@ -22,6 +23,8 @@ public interface GenericIpSpaceVisitor<R> {
+ 
+   R visitIpIpSpace(IpIpSpace ipIpSpace);
+ 
++  R visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace);
++
+   R visitIpSpaceReference(IpSpaceReference ipSpaceReference);
+ 
+   R visitIpWildcardIpSpace(IpWildcardIpSpace ipWildcardIpSpace);
+diff --git a/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceCanContainReferences.java b/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceCanContainReferences.java
+index 79368dd17a..c2acb786b3 100644
+--- a/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceCanContainReferences.java
++++ b/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceCanContainReferences.java
+@@ -3,6 +3,7 @@ package org.batfish.datamodel.visitors;
+ import org.batfish.datamodel.AclIpSpace;
+ import org.batfish.datamodel.EmptyIpSpace;
+ import org.batfish.datamodel.IpIpSpace;
++import org.batfish.datamodel.IpRangeSetIpSpace;
+ import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.IpSpaceReference;
+ import org.batfish.datamodel.IpWildcardIpSpace;
+@@ -32,6 +33,11 @@ public final class IpSpaceCanContainReferences implements GenericIpSpaceVisitor<
+     return false;
+   }
+ 
++  @Override
++  public Boolean visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
++    return false;
++  }
++
+   @Override
+   public Boolean visitIpSpaceReference(IpSpaceReference ipSpaceReference) {
+     return true;
+diff --git a/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceDereferencer.java b/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceDereferencer.java
+index 3eb9141b33..7867a5b18f 100644
+--- a/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceDereferencer.java
++++ b/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceDereferencer.java
+@@ -8,6 +8,7 @@ import org.batfish.datamodel.AclIpSpaceLine;
+ import org.batfish.datamodel.EmptyIpSpace;
+ import org.batfish.datamodel.HeaderSpace;
+ import org.batfish.datamodel.IpIpSpace;
++import org.batfish.datamodel.IpRangeSetIpSpace;
+ import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.IpSpaceReference;
+ import org.batfish.datamodel.IpWildcardIpSpace;
+@@ -132,6 +133,11 @@ public class IpSpaceDereferencer implements GenericIpSpaceVisitor<IpSpace> {
+     return dereferenced;
+   }
+ 
++  @Override
++  public IpSpace visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
++    return ipRangeSetIpSpace;
++  }
++
+   @Override
+   public IpSpace visitIpWildcardIpSpace(IpWildcardIpSpace ipWildcardIpSpace) {
+     return ipWildcardIpSpace;
+diff --git a/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceRenamer.java b/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceRenamer.java
+index ecf3a48b9a..5bb00917a8 100644
+--- a/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceRenamer.java
++++ b/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceRenamer.java
+@@ -5,6 +5,7 @@ import javax.annotation.Nonnull;
+ import org.batfish.datamodel.AclIpSpace;
+ import org.batfish.datamodel.EmptyIpSpace;
+ import org.batfish.datamodel.IpIpSpace;
++import org.batfish.datamodel.IpRangeSetIpSpace;
+ import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.IpSpaceReference;
+ import org.batfish.datamodel.IpWildcardIpSpace;
+@@ -41,6 +42,11 @@ public class IpSpaceRenamer implements Function<IpSpace, IpSpace> {
+       return ipIpSpace;
+     }
+ 
++    @Override
++    public IpSpace visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
++      return ipRangeSetIpSpace;
++    }
++
+     @Override
+     public IpSpace visitIpSpaceReference(IpSpaceReference ipSpaceReference) {
+       return new IpSpaceReference(
+diff --git a/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceToRangeSet.java b/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceToRangeSet.java
+index 28bd34dbfd..6e254a8a07 100644
+--- a/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceToRangeSet.java
++++ b/projects/common/src/main/java/org/batfish/datamodel/visitors/IpSpaceToRangeSet.java
+@@ -10,6 +10,7 @@ import org.batfish.datamodel.AclIpSpaceLine;
+ import org.batfish.datamodel.EmptyIpSpace;
+ import org.batfish.datamodel.Ip;
+ import org.batfish.datamodel.IpIpSpace;
++import org.batfish.datamodel.IpRangeSetIpSpace;
+ import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.IpSpaceReference;
+ import org.batfish.datamodel.IpWildcard;
+@@ -21,9 +22,9 @@ import org.batfish.datamodel.UniverseIpSpace;
+ 
+ /**
+  * Convert (some) {@link IpSpace IpSpaces} to an equivalent {@link RangeSet}. Supported IpSpaces are
+- * {@link AclIpSpace}, {@link EmptyIpSpace}, {@link IpIpSpace}, {@link PrefixIpSpace}, and {@link
+- * UniverseIpSpace}. Other IpSpaces are excluded, in particular {@link IpWildcardIpSpace} and {@link
+- * IpWildcardSetIpSpace}.
++ * {@link AclIpSpace}, {@link EmptyIpSpace}, {@link IpIpSpace}, {@link IpRangeSetIpSpace}, {@link
++ * PrefixIpSpace}, and {@link UniverseIpSpace}. Other IpSpaces are excluded, in particular {@link
++ * IpWildcardIpSpace} and {@link IpWildcardSetIpSpace}.
+  */
+ public final class IpSpaceToRangeSet implements GenericIpSpaceVisitor<RangeSet<Ip>> {
+   private IpSpaceToRangeSet() {}
+@@ -69,6 +70,11 @@ public final class IpSpaceToRangeSet implements GenericIpSpaceVisitor<RangeSet<I
+     return ImmutableRangeSet.of(Range.closed(ip, ip));
+   }
+ 
++  @Override
++  public RangeSet<Ip> visitIpRangeSetIpSpace(IpRangeSetIpSpace ipRangeSetIpSpace) {
++    return ImmutableRangeSet.copyOf(ipRangeSetIpSpace.getIpRangeSet().getRanges());
++  }
++
+   @Override
+   public RangeSet<Ip> visitIpSpaceReference(IpSpaceReference ipSpaceReference) {
+     throw new UnsupportedOperationException(
+diff --git a/projects/common/src/main/java/org/batfish/storage/FileBasedStorage.java b/projects/common/src/main/java/org/batfish/storage/FileBasedStorage.java
+index 0cd01884ce..6ba9e92c1d 100644
+--- a/projects/common/src/main/java/org/batfish/storage/FileBasedStorage.java
++++ b/projects/common/src/main/java/org/batfish/storage/FileBasedStorage.java
+@@ -85,6 +85,7 @@ import org.batfish.datamodel.Configuration;
+ import org.batfish.datamodel.DataPlane;
+ import org.batfish.datamodel.ForwardingAnalysis;
+ import org.batfish.datamodel.ForwardingAnalysisImpl;
++import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.SnapshotMetadata;
+ import org.batfish.datamodel.Topology;
+ import org.batfish.datamodel.answers.AnswerMetadata;
+@@ -1561,10 +1562,17 @@ public class FileBasedStorage implements StorageProvider {
+     }
+     Map<String, PerHostDataPlane> perNodeDataPlanes =
+         deserializeObjects(namesByPath, PerHostDataPlane.class);
++    Path namedIpSpacesPath = getDataPlaneNamedIpSpacesPath(snapshot);
++    @SuppressWarnings("unchecked")
++    Map<String, IpSpace> namedIpSpaces =
++        Files.exists(namedIpSpacesPath)
++            ? (Map<String, IpSpace>) deserializeObject(namedIpSpacesPath, HashMap.class)
++            : ImmutableMap.of();
+     ForwardingAnalysis forwardingAnalysis =
+         ForwardingAnalysisImpl.of(
+             Maps.transformValues(perNodeDataPlanes, PerHostDataPlane::getArpReplies),
+-            Maps.transformValues(perNodeDataPlanes, PerHostDataPlane::getVrfForwardingBehavior));
++            Maps.transformValues(perNodeDataPlanes, PerHostDataPlane::getVrfForwardingBehavior),
++            namedIpSpaces);
+     return new SimpleFieldsDataPlane(perNodeDataPlanes, forwardingAnalysis);
+   }
+ 
+@@ -1575,6 +1583,9 @@ public class FileBasedStorage implements StorageProvider {
+     assert fibHosts.containsAll(forwardingAnalysis.getArpReplies().keySet());
+     assert fibHosts.containsAll(forwardingAnalysis.getVrfForwardingBehavior().keySet());
+     ImmutableList<String> hostnames = ImmutableList.copyOf(fibHosts);
++    serializeObject(
++        new HashMap<>(forwardingAnalysis.getNamedIpSpaces()),
++        getDataPlaneNamedIpSpacesPath(snapshot));
+     hostnames.parallelStream()
+         .forEach(hostname -> {
+           PerHostDataPlane dp =
+@@ -1714,6 +1725,11 @@ public class FileBasedStorage implements StorageProvider {
+         .resolve(RELPATH_DATA_PLANE);
+   }
+ 
++  private @Nonnull Path getDataPlaneNamedIpSpacesPath(NetworkSnapshot snapshot) {
++    return getSnapshotOutputDir(snapshot.getNetwork(), snapshot.getSnapshot())
++        .resolve(RELPATH_DATA_PLANE + "_named_ip_spaces");
++  }
++
+   private @Nonnull Path getDataPlaneHostPath(NetworkSnapshot snapshot, String hostname) {
+     return getDataPlanePath(snapshot).resolve(toBase64(hostname));
+   }
+diff --git a/projects/common/src/test/java/org/batfish/common/bdd/IpSpaceToBDDTest.java b/projects/common/src/test/java/org/batfish/common/bdd/IpSpaceToBDDTest.java
+index e7188cbb9f..52f9ab8b27 100644
+--- a/projects/common/src/test/java/org/batfish/common/bdd/IpSpaceToBDDTest.java
++++ b/projects/common/src/test/java/org/batfish/common/bdd/IpSpaceToBDDTest.java
+@@ -31,6 +31,8 @@ import org.apache.commons.lang3.SerializationUtils;
+ import org.batfish.datamodel.AclIpSpace;
+ import org.batfish.datamodel.EmptyIpSpace;
+ import org.batfish.datamodel.Ip;
++import org.batfish.datamodel.IpRange;
++import org.batfish.datamodel.IpRangeSet;
+ import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.IpSpaceReference;
+ import org.batfish.datamodel.IpWildcard;
+@@ -284,6 +286,34 @@ class IpSpaceToBDDTest {
+     assertThat(actual2, allOf(equalTo(actual), not(sameInstance(actual))));
+   }
+ 
++  @Test
++  void testIpRangeSetIpSpace() {
++    Ip low1 = Ip.parse("1.1.1.3");
++    Ip high1 = Ip.parse("1.1.2.9");
++    Ip low2 = Ip.parse("127.255.255.255");
++    Ip high2 = Ip.parse("128.0.0.0");
++    IpSpace ipSpace =
++        IpRangeSet.builder()
++            .add(Ip.ZERO)
++            .addRange(low1, high1)
++            .addRange(low2, high2)
++            .add(Ip.MAX)
++            .build()
++            .toIpSpace();
++
++    // IpRange.range is the same addresses as a union of prefixes.
++    BDD expected =
++        _ipSpaceToBdd
++            .toBDD(Ip.ZERO)
++            .or(_ipSpaceToBdd.visit(IpRange.range(low1, high1)))
++            .or(_ipSpaceToBdd.visit(IpRange.range(low2, high2)))
++            .or(_ipSpaceToBdd.toBDD(Ip.MAX));
++    BDD actual = _ipSpaceToBdd.visit(ipSpace);
++    assertEquals(expected, actual);
++    BDD actual2 = _ipSpaceToBdd.visit(ipSpace);
++    assertThat(actual2, allOf(equalTo(actual), not(sameInstance(actual))));
++  }
++
+   @Test
+   void testMemoization() {
+     assertThat(
+diff --git a/projects/common/src/test/java/org/batfish/datamodel/AbstractIpSpaceContainsIpTest.java b/projects/common/src/test/java/org/batfish/datamodel/AbstractIpSpaceContainsIpTest.java
+index 3c4d067788..72ca0d108e 100644
+--- a/projects/common/src/test/java/org/batfish/datamodel/AbstractIpSpaceContainsIpTest.java
++++ b/projects/common/src/test/java/org/batfish/datamodel/AbstractIpSpaceContainsIpTest.java
+@@ -40,6 +40,14 @@ class AbstractIpSpaceContainsIpTest {
+     assertFalse(containsIp(IP2).visitIpIpSpace(IP1.toIpSpace()));
+   }
+ 
++  @Test
++  void testVisitIpRangeSetIpSpace() {
++    IpRangeSetIpSpace ipSpace =
++        (IpRangeSetIpSpace) IpRangeSet.range(Ip.parse("1.1.1.0"), IP1).toIpSpace();
++    assertTrue(containsIp(IP1).visitIpRangeSetIpSpace(ipSpace));
++    assertFalse(containsIp(IP2).visitIpRangeSetIpSpace(ipSpace));
++  }
++
+   @Test
+   void testVisitIpWildcardIpSpace() {
+     IpWildcardIpSpace ipSpace = IpWildcard.create(IP1).toIpSpace();
+diff --git a/projects/common/src/test/java/org/batfish/datamodel/ForwardingAnalysisImplTest.java b/projects/common/src/test/java/org/batfish/datamodel/ForwardingAnalysisImplTest.java
+index a1bd757c04..5d6b2e217f 100644
+--- a/projects/common/src/test/java/org/batfish/datamodel/ForwardingAnalysisImplTest.java
++++ b/projects/common/src/test/java/org/batfish/datamodel/ForwardingAnalysisImplTest.java
+@@ -35,6 +35,7 @@ import static org.hamcrest.Matchers.empty;
+ import static org.hamcrest.Matchers.equalTo;
+ import static org.hamcrest.Matchers.hasEntry;
+ import static org.hamcrest.Matchers.hasKey;
++import static org.hamcrest.Matchers.instanceOf;
+ import static org.hamcrest.Matchers.not;
+ import static org.junit.jupiter.api.Assertions.assertFalse;
+ import static org.junit.jupiter.api.Assertions.assertTrue;
+@@ -1417,7 +1418,7 @@ class ForwardingAnalysisImplTest {
+         computeDeliveredToSubnet(arpFalseDestIp, interfaceHostSubnetIps, ownedIps);
+     IpSpace exitsNetworkIpSpace =
+         computeExitsNetwork(
+-            hasMissingDevices, dstIpsWithUnownedNextHopIpArpFalse, arpFalseDestIp, externalIps);
++            hasMissingDevices, dstIpsWithUnownedNextHopIpArpFalse, arpFalseDestIp, internalIps);
+ 
+     IpSpace insufficientInfoIpSpace =
+         computeInsufficientInfo(
+@@ -1426,10 +1427,14 @@ class ForwardingAnalysisImplTest {
+             arpFalseDestIp,
+             dstIpsWithUnownedNextHopIpArpFalse,
+             dstIpsWithOwnedNextHopIpArpFalse,
+-            internalIps);
++            externalIps);
+     IpSpace neighborUnreachableIpSpace =
+         computeNeighborUnreachable(
+-            arpFalse, hasMissingDevices, arpFalseDestIp, interfaceHostSubnetIps, ownedIps);
++            arpFalse,
++            hasMissingDevices,
++            arpFalseDestIp,
++            interfaceHostSubnetIps,
++            ownedIps.complement());
+ 
+     if (expectedDisposition == FlowDisposition.EXITS_NETWORK) {
+       assertThat(exitsNetworkIpSpace, containsIp(dstPrefix.getStartIp()));
+@@ -1590,6 +1595,63 @@ class ForwardingAnalysisImplTest {
+     assertThat(ifb.getExitsNetwork(), containsIp(route.getNetwork().getStartIp()));
+   }
+ 
++  /** A disposition over a wildcard that is not a prefix is left as an expression. */
++  @Test
++  void testDispositionNotEvaluated() {
++    Configuration n1 = _cb.setHostname("n1").build();
++    Vrf v1 = _vb.setOwner(n1).build();
++    Interface i1 =
++        _ib.setOwner(n1)
++            .setVrf(v1)
++            .setAddress(ConcreteInterfaceAddress.parse("10.0.1.0/31"))
++            .build();
++
++    Ip arpIp = Ip.parse("3.3.3.3"); // unowned
++
++    StaticRoute route =
++        StaticRoute.testBuilder()
++            .setNetwork(Prefix.parse("1.1.0.0/16"))
++            .setNextHopIp(Ip.parse("2.2.2.2"))
++            .setAdmin(1)
++            .build();
++
++    // every 1.1.x.1
++    IpSpace matchingIps = IpWildcard.parse("1.1.0.1:0.0.255.0").toIpSpace();
++    MockFib fib1 =
++        MockFib.builder()
++            .setMatchingIps(ImmutableMap.of(route.getNetwork(), matchingIps))
++            .setFibEntries(
++                ImmutableMap.of(
++                    arpIp,
++                    ImmutableSet.of(
++                        new FibEntry(FibForward.of(arpIp, i1.getName()), ImmutableList.of(route)))))
++            .build();
++
++    Map<String, Configuration> configs = ImmutableMap.of(n1.getHostname(), n1);
++    Map<String, Map<String, Fib>> fibs =
++        ImmutableMap.of(n1.getHostname(), ImmutableMap.of(v1.getName(), fib1));
++
++    IpOwners ipOwners = new TestIpOwners(configs);
++
++    ForwardingAnalysis fa =
++        new ForwardingAnalysisImpl(
++            configs, fibs, Topology.EMPTY, computeLocationInfo(ipOwners, configs), ipOwners);
++
++    InterfaceForwardingBehavior ifb =
++        fa.getVrfForwardingBehavior()
++            .get(n1.getHostname())
++            .get(v1.getName())
++            .getInterfaceForwardingBehavior()
++            .get(i1.getName());
++    assertThat(ifb.getExitsNetwork(), instanceOf(AclIpSpace.class));
++    assertThat(ifb.getExitsNetwork(), containsIp(Ip.parse("1.1.0.1")));
++    assertThat(ifb.getExitsNetwork(), containsIp(Ip.parse("1.1.77.1")));
++    assertThat(ifb.getExitsNetwork(), not(containsIp(Ip.parse("1.1.77.2"))));
++    assertThat(ifb.getInsufficientInfo(), not(containsIp(Ip.parse("1.1.77.1"))));
++    assertThat(ifb.getDeliveredToSubnet(), equalTo(EmptyIpSpace.INSTANCE));
++    assertThat(ifb.getNeighborUnreachable(), equalTo(EmptyIpSpace.INSTANCE));
++  }
++
+   // If two nodes are in the same subnet but not connected per the given topology,
+   // sending packets from one to the other should result in Neighbor Unreachable.
+   @Test
+@@ -1677,6 +1739,24 @@ class ForwardingAnalysisImplTest {
+     assertTrue(i1ForwardingBehavior.getNeighborUnreachable().containsIp(ip2, c1.getIpSpaces()));
+ 
+     assertFalse(i1ForwardingBehavior.getInsufficientInfo().containsIp(ip2, c1.getIpSpaces()));
++
++    // Each disposition is the set of its addresses. None holds the owned or internal IPs of the
++    // snapshot that it was computed from.
++    assertThat(
++        i1ForwardingBehavior.getDeliveredToSubnet(),
++        equalTo(IpRangeSet.range(Ip.parse("1.0.0.3"), Ip.parse("1.0.0.254")).toIpSpace()));
++    assertThat(
++        i1ForwardingBehavior.getNeighborUnreachable(),
++        equalTo(IpRangeSet.range(Ip.parse("1.0.0.1"), ip2).toIpSpace()));
++    assertThat(
++        i1ForwardingBehavior.getExitsNetwork(),
++        equalTo(
++            IpRangeSet.builder()
++                .add(prefix.getStartIp())
++                .add(prefix.getEndIp())
++                .build()
++                .toIpSpace()));
++    assertThat(i1ForwardingBehavior.getInsufficientInfo(), equalTo(EmptyIpSpace.INSTANCE));
+   }
+ 
+   private static class MockIpSpace extends IpSpace {
+diff --git a/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceDereferencerTest.java b/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceDereferencerTest.java
+index 7be18b1995..452600824b 100644
+--- a/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceDereferencerTest.java
++++ b/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceDereferencerTest.java
+@@ -8,6 +8,7 @@ import java.util.Map;
+ import org.batfish.datamodel.AclIpSpace;
+ import org.batfish.datamodel.EmptyIpSpace;
+ import org.batfish.datamodel.Ip;
++import org.batfish.datamodel.IpRangeSet;
+ import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.IpSpaceReference;
+ import org.batfish.datamodel.Prefix;
+@@ -47,4 +48,10 @@ class IpSpaceDereferencerTest {
+             .build();
+     assertThat(dereferencer.visitAclIpSpace(input), equalTo(expected));
+   }
++
++  @Test
++  void testIpRangeSetIpSpace() {
++    IpSpace input = IpRangeSet.range(Ip.parse("1.1.1.1"), Ip.parse("1.1.1.9")).toIpSpace();
++    assertThat(input.accept(new IpSpaceDereferencer(NAMED_IP_SPACES)), equalTo(input));
++  }
+ }
+diff --git a/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceRenamerTest.java b/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceRenamerTest.java
+index f00b1fcc8d..e97d0de201 100644
+--- a/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceRenamerTest.java
++++ b/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceRenamerTest.java
+@@ -8,6 +8,7 @@ import org.batfish.datamodel.AclIpSpace;
+ import org.batfish.datamodel.EmptyIpSpace;
+ import org.batfish.datamodel.Ip;
+ import org.batfish.datamodel.IpIpSpace;
++import org.batfish.datamodel.IpRangeSet;
+ import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.IpSpaceReference;
+ import org.batfish.datamodel.IpWildcard;
+@@ -28,6 +29,8 @@ class IpSpaceRenamerTest {
+ 
+   private static final IpSpaceRenamer RENAMER = new IpSpaceRenamer(ImmutableMap.of(FOO, BAR)::get);
+   private static final IpSpace PREFIX_IP_SPACE = Prefix.parse("1.0.0.0/8").toIpSpace();
++  private static final IpSpace IP_RANGE_SET_IP_SPACE =
++      IpRangeSet.range(Ip.parse("1.1.1.1"), Ip.parse("1.1.1.9")).toIpSpace();
+   private static final IpWildcardIpSpace IP_WILDCARD_IP_SPACE =
+       IpWildcard.parse("1.2.0.0/16").toIpSpace();
+   private static final IpWildcardSetIpSpace IP_WILDCARD_SET_IP_SPACE =
+@@ -41,6 +44,7 @@ class IpSpaceRenamerTest {
+     assertThat(RENAMER.apply(UniverseIpSpace.INSTANCE), equalTo(UniverseIpSpace.INSTANCE));
+     assertThat(RENAMER.apply(EmptyIpSpace.INSTANCE), equalTo(EmptyIpSpace.INSTANCE));
+     assertThat(RENAMER.apply(IP_IP_SPACE), equalTo(IP_IP_SPACE));
++    assertThat(RENAMER.apply(IP_RANGE_SET_IP_SPACE), equalTo(IP_RANGE_SET_IP_SPACE));
+     assertThat(RENAMER.apply(PREFIX_IP_SPACE), equalTo(PREFIX_IP_SPACE));
+     assertThat(RENAMER.apply(IP_WILDCARD_IP_SPACE), equalTo(IP_WILDCARD_IP_SPACE));
+     assertThat(RENAMER.apply(IP_WILDCARD_SET_IP_SPACE), equalTo(IP_WILDCARD_SET_IP_SPACE));
+diff --git a/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceToRangeSetTest.java b/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceToRangeSetTest.java
+index 14293b03e8..59c800f427 100644
+--- a/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceToRangeSetTest.java
++++ b/projects/common/src/test/java/org/batfish/datamodel/visitors/IpSpaceToRangeSetTest.java
+@@ -10,6 +10,7 @@ import com.google.common.collect.TreeRangeSet;
+ import org.batfish.datamodel.AclIpSpace;
+ import org.batfish.datamodel.EmptyIpSpace;
+ import org.batfish.datamodel.Ip;
++import org.batfish.datamodel.IpRangeSet;
+ import org.batfish.datamodel.IpSpace;
+ import org.batfish.datamodel.IpWildcard;
+ import org.batfish.datamodel.IpWildcardSetIpSpace;
+@@ -30,6 +31,16 @@ final class IpSpaceToRangeSetTest {
+     assertEquals(ImmutableRangeSet.of(Range.closed(ip, ip)), toRangeSet(ip.toIpSpace()));
+   }
+ 
++  @Test
++  void testIpRangeSet() {
++    Ip low = Ip.parse("1.2.3.4");
++    Ip high = Ip.parse("1.2.4.5");
++    Ip ip = Ip.parse("9.9.9.9");
++    assertEquals(
++        ImmutableRangeSet.builder().add(Range.closed(low, high)).add(Range.closed(ip, ip)).build(),
++        toRangeSet(IpRangeSet.builder().addRange(low, high).add(ip).build().toIpSpace()));
++  }
++
+   @Test
+   void testIpWildcard() {
+     Prefix prefix = Prefix.parse("1.2.3.0/24");
