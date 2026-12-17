@@ -22,7 +22,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.common.plugin.TracerouteEngine;
@@ -231,15 +230,16 @@ public final class BgpTopologyUtils {
       }
     }
 
-    // In parallel, test which sessions can be established, and collect the new edges into a list.
-    // Have to materialize so that adding the edges to the graph is done sequentially.
-    List<BgpEdge> newEdges =
+    // In parallel, test which sessions each peer can initiate, collecting its edges into its own
+    // list. Edges are added to the graph sequentially, in order, afterward.
+    List<List<BgpEdge>> newEdges =
         graph.nodes().parallelStream()
-            .flatMap(neighborId -> {
-              return switch (neighborId.getType()) {
-                case DYNAMIC ->
-                    // Passive end of the peering cannot initiate a connection
-                    Stream.of();
+            .map(neighborId -> {
+              List<BgpEdge> edges = new ArrayList<>();
+              switch (neighborId.getType()) {
+                case DYNAMIC -> {
+                  // Passive end of the peering cannot initiate a connection
+                }
                 case ACTIVE ->
                     addActivePeerEdges(
                         neighborId,
@@ -248,100 +248,95 @@ public final class BgpTopologyUtils {
                         receivers,
                         localIps.get(neighborId),
                         checkReachability,
-                        tracerouteEngine);
+                        tracerouteEngine,
+                        edges);
                 case UNNUMBERED ->
                     addUnnumberedPeerEdges(
                         neighborId,
                         unnumberedPeersByInterface,
                         networkConfigurations,
-                        l3Adjacencies);
-              };
+                        l3Adjacencies,
+                        edges);
+              }
+              return edges;
             })
             .collect(Collectors.toList());
-    for (BgpEdge newEdge : newEdges) {
-      graph.putEdgeValue(newEdge._source, newEdge._target, newEdge._sessionProps);
+    for (List<BgpEdge> edges : newEdges) {
+      for (BgpEdge newEdge : edges) {
+        graph.putEdgeValue(newEdge._source, newEdge._target, newEdge._sessionProps);
+      }
     }
     return new BgpTopology(graph);
   }
 
-  private static Stream<BgpEdge> addActivePeerEdges(
+  /** Adds to {@code edges} the sessions that active peer {@code neighborId} can establish. */
+  private static void addActivePeerEdges(
       BgpPeerConfigId neighborId,
       NetworkConfigurations nc,
       Map<Ip, Map<String, Set<String>>> ipOwners,
       Map<String, Multimap<String, BgpPeerConfigId>> receivers,
       Set<Ip> potentialLocalIps,
       boolean checkReachability,
-      TracerouteEngine tracerouteEngine) {
+      TracerouteEngine tracerouteEngine,
+      List<BgpEdge> edges) {
     BgpActivePeerConfig neighbor = nc.getBgpPointToPointPeerConfig(neighborId);
     if (neighbor == null
         || potentialLocalIps.isEmpty()
         || neighbor.getLocalAs() == null
         || neighbor.getPeerAddress() == null
         || neighbor.getRemoteAsns().isEmpty()) {
-      return Stream.of();
+      return;
     }
     // Find nodes that own the neighbor's peer address
     Map<String, Set<String>> possibleVrfs = ipOwners.get(neighbor.getPeerAddress());
     if (possibleVrfs == null) {
-      return Stream.of();
+      return;
     }
 
-    return possibleVrfs.entrySet().stream()
-        .flatMap(entry -> {
-          String node = entry.getKey();
-          Set<String> vrfs = entry.getValue();
-          Multimap<String, BgpPeerConfigId> receiversByVrf = receivers.get(node);
-          if (receiversByVrf == null) {
-            return Stream.of();
+    LongSpace neighborConfedMembers = getConfedMembers(neighborId, nc);
+    for (Entry<String, Set<String>> entry : possibleVrfs.entrySet()) {
+      Multimap<String, BgpPeerConfigId> receiversByVrf = receivers.get(entry.getKey());
+      if (receiversByVrf == null) {
+        continue;
+      }
+      for (String vrf : entry.getValue()) {
+        for (BgpPeerConfigId candidateId : receiversByVrf.get(vrf)) {
+          // Ensure candidate has compatible local/remote AS, isn't in same vrf as initiator
+          BgpPeerConfig candidate = nc.getBgpPeerConfig(candidateId);
+          if (!bgpCandidatePassesSanityChecks(
+              neighborId, neighbor, neighborConfedMembers, candidateId, candidate, nc)) {
+            continue;
           }
-          return vrfs.stream()
-              .flatMap(vrf ->
-                  receiversByVrf.get(vrf).stream()
-                      .flatMap(candidateId -> {
-                        // Ensure candidate has compatible local/remote AS, isn't in
-                        // same vrf as initiator
-                        BgpPeerConfig candidate = nc.getBgpPeerConfig(candidateId);
-                        if (!bgpCandidatePassesSanityChecks(
-                            neighborId, neighbor, candidateId, candidate, nc)) {
-                          return Stream.of();
-                        }
-                        assert candidate != null; // guaranteed by bgpCandidatePassesSanityChecks
-                        // Check if neighbor has any feasible local IPs compatible with
-                        // this candidate
-                        Set<Ip> feasibleLocalIpsForPeeringWithCandidate =
-                            getFeasibleLocalIps(potentialLocalIps, candidate);
-                        if (feasibleLocalIpsForPeeringWithCandidate.isEmpty()) {
-                          return Stream.of();
-                        }
-                        if (!checkReachability) {
-                          return feasibleLocalIpsForPeeringWithCandidate.stream()
-                              .flatMap(ip -> addEdges(neighbor, neighborId, ip, candidateId, nc));
-                        } else {
-                          return feasibleLocalIpsForPeeringWithCandidate.stream()
-                              .filter(initiatorLocalIp ->
-                                  canEstablishBgpSession(
-                                      neighborId,
-                                      candidateId,
-                                      neighbor,
-                                      candidate,
-                                      initiatorLocalIp,
-                                      tracerouteEngine))
-                              .flatMap(
-                                  srcIp -> addEdges(neighbor, neighborId, srcIp, candidateId, nc));
-                        }
-                      }));
-        });
+          assert candidate != null; // guaranteed by bgpCandidatePassesSanityChecks
+          // Check if neighbor has any feasible local IPs compatible with this candidate
+          for (Ip initiatorLocalIp : getFeasibleLocalIps(potentialLocalIps, candidate)) {
+            if (!checkReachability
+                || canEstablishBgpSession(
+                    neighborId,
+                    candidateId,
+                    neighbor,
+                    candidate,
+                    initiatorLocalIp,
+                    tracerouteEngine)) {
+              addEdges(neighbor, neighborId, initiatorLocalIp, candidateId, nc, edges);
+            }
+          }
+        }
+      }
+    }
   }
 
-  private static Stream<BgpEdge> addUnnumberedPeerEdges(
+  /** Adds to {@code edges} the sessions that unnumbered peer {@code neighborId} can establish. */
+  private static void addUnnumberedPeerEdges(
       BgpPeerConfigId neighborId,
       Map<NodeInterfacePair, List<BgpPeerConfigId>> unnumberedPeersByInterface,
       NetworkConfigurations nc,
-      L3Adjacencies l3Adjacencies) {
+      L3Adjacencies l3Adjacencies,
+      List<BgpEdge> edges) {
     // neighbor will be null if neighborId has no peer interface defined
     BgpUnnumberedPeerConfig neighbor = nc.getBgpUnnumberedPeerConfig(neighborId);
     if (neighbor == null || neighbor.getLocalAs() == null || neighbor.getRemoteAsns().isEmpty()) {
-      return Stream.of();
+      return;
     }
 
     String hostname = neighborId.getHostname();
@@ -354,13 +349,15 @@ public final class BgpTopologyUtils {
             .pairedPointToPointL3Interface(paired.get())
             .map(peerNip::equals)
             .orElse(false)) {
-      return Stream.of();
+      return;
     }
-    return unnumberedPeersByInterface.getOrDefault(paired.get(), ImmutableList.of()).stream()
-        //  Ensure candidate is unnumbered and has compatible local/remote AS
-        .filter(
-            candidateId -> bgpCandidatePassesSanityChecks(neighborId, neighbor, candidateId, nc))
-        .flatMap(remoteId -> addEdges(neighbor, neighborId, neighbor.getLocalIp(), remoteId, nc));
+    for (BgpPeerConfigId candidateId :
+        unnumberedPeersByInterface.getOrDefault(paired.get(), ImmutableList.of())) {
+      //  Ensure candidate is unnumbered and has compatible local/remote AS
+      if (bgpCandidatePassesSanityChecks(neighborId, neighbor, candidateId, nc)) {
+        addEdges(neighbor, neighborId, neighbor.getLocalIp(), candidateId, nc, edges);
+      }
+    }
   }
 
   private static final class BgpEdge {
@@ -378,13 +375,14 @@ public final class BgpTopologyUtils {
     }
   }
 
-  /** Adds edges in {@code graph} between the given {@link BgpPeerConfigId}s in both directions. */
-  private static Stream<BgpEdge> addEdges(
+  /** Adds to {@code edges} the edges between the given {@link BgpPeerConfigId}s in both directions. */
+  private static void addEdges(
       BgpPeerConfig p1,
       BgpPeerConfigId id1,
       Ip p1LocalIp,
       BgpPeerConfigId id2,
-      NetworkConfigurations networkConfigurations) {
+      NetworkConfigurations networkConfigurations,
+      List<BgpEdge> edges) {
     BgpPeerConfig remotePeer = Objects.requireNonNull(networkConfigurations.getBgpPeerConfig(id2));
     AsPair asPair =
         computeAsPair(
@@ -397,7 +395,7 @@ public final class BgpTopologyUtils {
             remotePeer.getRemoteAsns(),
             getConfedMembers(id2, networkConfigurations));
     assert asPair != null;
-    return Stream.of(
+    edges.add(
         new BgpEdge(
             id1,
             id2,
@@ -408,7 +406,8 @@ public final class BgpTopologyUtils {
                 false,
                 asPair.getLocalAs(),
                 asPair.getRemoteAs(),
-                asPair.getConfedSessionType())),
+                asPair.getConfedSessionType())));
+    edges.add(
         new BgpEdge(
             id2,
             id1,
@@ -460,6 +459,7 @@ public final class BgpTopologyUtils {
   private static boolean bgpCandidatePassesSanityChecks(
       @Nonnull BgpPeerConfigId neighborId,
       @Nonnull BgpActivePeerConfig neighbor,
+      @Nullable LongSpace neighborConfedMembers,
       @Nonnull BgpPeerConfigId candidateId,
       @Nullable BgpPeerConfig candidate,
       @Nonnull NetworkConfigurations nc) {
@@ -476,7 +476,7 @@ public final class BgpTopologyUtils {
             neighbor.getLocalAs(),
             neighbor.getConfederationAsn(),
             neighbor.getRemoteAsns(),
-            getConfedMembers(neighborId, nc),
+            neighborConfedMembers,
             candidate.getLocalAs(),
             candidate.getConfederationAsn(),
             candidate.getRemoteAsns(),
@@ -682,11 +682,21 @@ public final class BgpTopologyUtils {
   /** Returns the confederation members for the BGP process associated with the given peer. */
   private static @Nullable LongSpace getConfedMembers(
       BgpPeerConfigId id, NetworkConfigurations nc) {
-    return nc.getVrf(id.getHostname(), id.getVrfName())
-        .map(Vrf::getBgpProcess)
-        .map(BgpProcess::getConfederation)
-        .map(BgpConfederation::getMembers)
-        .orElse(null);
+    // Null checks rather than an Optional chain: this is called for every candidate peer.
+    Configuration c = nc.getMap().get(id.getHostname());
+    if (c == null) {
+      return null;
+    }
+    Vrf vrf = c.getVrfs().get(id.getVrfName());
+    if (vrf == null) {
+      return null;
+    }
+    BgpProcess proc = vrf.getBgpProcess();
+    if (proc == null) {
+      return null;
+    }
+    BgpConfederation confed = proc.getConfederation();
+    return confed == null ? null : confed.getMembers();
   }
 
   public static @Nullable AsPair computeAsPair(
