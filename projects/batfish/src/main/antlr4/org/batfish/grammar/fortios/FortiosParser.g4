@@ -10,6 +10,7 @@ import
   Fortios_interface,
   Fortios_internet_service_name,
   Fortios_policy,
+  Fortios_prefix_list,
   Fortios_route_map,
   Fortios_router,
   Fortios_service,

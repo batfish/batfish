@@ -165,6 +165,7 @@ FTP: 'ftp' {
   }
 };
 GATEWAY: 'gateway';
+GE: 'ge';
 GEOGRAPHY: 'geography';
 GLOBAL: 'global';
 GROUP: 'group';
@@ -201,6 +202,7 @@ IPV6: 'ipv6' {
 };
 IP_UPPER: 'IP';
 IPSEC: 'ipsec';
+LE: 'le';
 LOCATION: 'location';
 LOOPBACK: 'loopback';
 MAC: 'mac';
@@ -230,6 +232,7 @@ NAME: 'name' -> pushMode(M_Str);
 NEIGHBOR: 'neighbor';
 NETWORK: 'network';
 NEXT: 'next';
+NEXT_HOP_SELF: 'next-hop-self';
 NP6: 'np6' {
   // ignore config system np6
   if (lastTokenType() == SYSTEM && secondToLastTokenType() == CONFIG) {
@@ -241,6 +244,7 @@ PERMIT: 'permit';
 PHYSICAL: 'physical';
 POLICY: 'policy';
 PREFIX: 'prefix';
+PREFIX_LIST: 'prefix-list';
 PROTOCOL: 'protocol';
 PROTOCOL_NUMBER: 'protocol-number';
 REDISTRIBUTE: 'redistribute' -> pushMode(M_Str);

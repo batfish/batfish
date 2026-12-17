@@ -1,5 +1,6 @@
 package org.batfish.representation.fortios;
 
+import static com.google.common.base.MoreObjects.firstNonNull;
 import static org.batfish.representation.fortios.FortiosBgpConversions.convertBgp;
 import static org.batfish.representation.fortios.FortiosBgpConversions.convertRouteMap;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.computeOutgoingFilterName;
@@ -16,6 +17,7 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +60,7 @@ public class FortiosConfiguration extends VendorConfiguration {
     _interfaces = new HashMap<>();
     _internetServiceNames = new HashMap<>();
     _policies = new InsertOrderedMap<>();
+    _prefixLists = new HashMap<>();
     _renameableObjects = new HashMap<>();
     _replacemsgs = new HashMap<>();
     _routeMaps = new HashMap<>();
@@ -116,6 +119,11 @@ public class FortiosConfiguration extends VendorConfiguration {
     return _policies;
   }
 
+  /** name -> prefix-list */
+  public @Nonnull Map<String, PrefixList> getPrefixLists() {
+    return _prefixLists;
+  }
+
   /** majorType -> minorType -> replacemsg config */
   public @Nonnull Map<String, Map<String, Replacemsg>> getReplacemsgs() {
     return _replacemsgs;
@@ -167,6 +175,7 @@ public class FortiosConfiguration extends VendorConfiguration {
   private final @Nonnull Map<String, InternetServiceName> _internetServiceNames;
   // Note: using InsertOrderedMap to preserve insertion order and permit reordering policies
   private final @Nonnull InsertOrderedMap<String, Policy> _policies;
+  private final @Nonnull Map<String, PrefixList> _prefixLists;
   private final @Nonnull Map<BatfishUUID, FortiosRenameableObject> _renameableObjects;
   private final @Nonnull Map<String, Map<String, Replacemsg>> _replacemsgs;
   private final @Nonnull Map<String, RouteMap> _routeMaps;
@@ -214,8 +223,13 @@ public class FortiosConfiguration extends VendorConfiguration {
     _accessLists.forEach((name, accessList) ->
         c.getRouteFilterLists().put(name, convertAccessList(accessList, _filename)));
 
-    // Convert route-maps. Must happen after access-list conversion (and prefix-list conversion once
-    // they are supported)
+    // Convert prefix-lists. Extraction ensures no access-list has the same name.
+    _prefixLists.forEach((name, prefixList) -> {
+      assert !c.getRouteFilterLists().containsKey(name);
+      c.getRouteFilterLists().put(name, convertPrefixList(prefixList, _filename));
+    });
+
+    // Convert route-maps. Must happen after access-list and prefix-list conversion
     _routeMaps.values().forEach(routeMap -> convertRouteMap(routeMap, c, _w));
 
     // Convert BGP. Must happen after interface conversion
@@ -240,6 +254,7 @@ public class FortiosConfiguration extends VendorConfiguration {
     markConcreteStructure(FortiosStructureType.INTERFACE);
     markConcreteStructure(FortiosStructureType.ZONE);
     markConcreteStructure(FortiosStructureType.ACCESS_LIST);
+    markConcreteStructure(FortiosStructureType.PREFIX_LIST);
     markConcreteStructure(FortiosStructureType.POLICY);
     return c;
   }
@@ -410,6 +425,47 @@ public class FortiosConfiguration extends VendorConfiguration {
             vendorConfigFilename,
             FortiosStructureType.ACCESS_LIST.getDescription(),
             accessList.getName()));
+  }
+
+  /**
+   * Converts a prefix-list to a {@link RouteFilterList}. FortiOS evaluates rules in rule number
+   * order, not configuration order. A rule with neither ge nor le matches its prefix exactly.
+   * Otherwise it matches lengths from ge (or the prefix length) to le (or 32). A rule with {@code
+   * set prefix any} matches every route.
+   */
+  private static @Nonnull RouteFilterList convertPrefixList(
+      PrefixList prefixList, String vendorConfigFilename) {
+    List<RouteFilterLine> lines =
+        prefixList.getRules().values().stream()
+            .sorted(Comparator.comparingLong(rule -> Long.parseLong(rule.getNumber())))
+            .map(FortiosConfiguration::convertPrefixListRule)
+            .collect(ImmutableList.toImmutableList());
+    return new RouteFilterList(
+        prefixList.getName(),
+        lines,
+        new VendorStructureId(
+            vendorConfigFilename,
+            FortiosStructureType.PREFIX_LIST.getDescription(),
+            prefixList.getName()));
+  }
+
+  private static @Nonnull RouteFilterLine convertPrefixListRule(PrefixListRule rule) {
+    LineAction action =
+        rule.getActionEffective() == PrefixListRule.Action.PERMIT
+            ? LineAction.PERMIT
+            : LineAction.DENY;
+    if (rule.getAny()) {
+      return new RouteFilterLine(action, Prefix.ZERO, new SubRange(0, Prefix.MAX_PREFIX_LENGTH));
+    }
+    Prefix prefix = rule.getPrefix();
+    assert prefix != null; // guaranteed by extraction
+    int prefixLength = prefix.getPrefixLength();
+    Integer ge = rule.getGe();
+    Integer le = rule.getLe();
+    // Extraction guarantees prefix length < ge <= le
+    int low = firstNonNull(ge, prefixLength);
+    int high = le != null ? le : ge != null ? Prefix.MAX_PREFIX_LENGTH : prefixLength;
+    return new RouteFilterLine(action, prefix, new SubRange(low, high));
   }
 
   private static @Nonnull org.batfish.datamodel.Zone convertZone(Zone zone) {

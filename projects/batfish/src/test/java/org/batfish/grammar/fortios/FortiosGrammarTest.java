@@ -42,6 +42,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasEntry;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
@@ -110,6 +111,9 @@ import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
 import org.batfish.datamodel.routing_policy.Environment;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
+import org.batfish.datamodel.routing_policy.statement.SetNextHop;
+import org.batfish.datamodel.routing_policy.statement.Statement;
 import org.batfish.datamodel.routing_policy.statement.Statements;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
 import org.batfish.main.Batfish;
@@ -131,6 +135,8 @@ import org.batfish.representation.fortios.Interface.Type;
 import org.batfish.representation.fortios.InternetServiceName;
 import org.batfish.representation.fortios.Policy;
 import org.batfish.representation.fortios.Policy.Action;
+import org.batfish.representation.fortios.PrefixList;
+import org.batfish.representation.fortios.PrefixListRule;
 import org.batfish.representation.fortios.RouteMap;
 import org.batfish.representation.fortios.RouteMapRule;
 import org.batfish.representation.fortios.SecondaryIp;
@@ -3173,6 +3179,267 @@ final class FortiosGrammarTest {
     // None of the invalid access-lists or rule should make it into VS model
     assertThat(vc.getAccessLists(), hasKeys("acl_name1"));
     assertThat(vc.getAccessLists().get("acl_name1").getRules(), anEmptyMap());
+  }
+
+  @Test
+  void testPrefixListExtraction() {
+    String hostname = "prefix_list";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    assertThat(
+        vc.getPrefixLists(),
+        hasKeys(
+            "the_longest_prefix_list_name_possib",
+            "pl_default",
+            "pl_ranges",
+            "pl_order",
+            "pl_any"));
+    PrefixList longName = vc.getPrefixLists().get("the_longest_prefix_list_name_possib");
+    PrefixList plDefault = vc.getPrefixLists().get("pl_default");
+    PrefixList plRanges = vc.getPrefixLists().get("pl_ranges");
+
+    assertThat(longName.getRules(), anEmptyMap());
+    assertNull(longName.getComments());
+    assertThat(plRanges.getComments(), equalTo("comment for pl_ranges"));
+
+    PrefixListRule defaultRule = plDefault.getRules().get("1");
+    assertThat(defaultRule.getPrefix(), equalTo(Prefix.ZERO));
+    assertNull(defaultRule.getAction());
+    assertThat(defaultRule.getActionEffective(), equalTo(PrefixListRule.DEFAULT_ACTION));
+    assertNull(defaultRule.getGe());
+    assertNull(defaultRule.getLe());
+
+    // Rules should be in original insert order
+    assertThat(plRanges.getRules().keySet(), contains("3", "1", "2", "4"));
+    PrefixListRule rule3 = plRanges.getRules().get("3");
+    PrefixListRule rule1 = plRanges.getRules().get("1");
+    PrefixListRule rule2 = plRanges.getRules().get("2");
+    PrefixListRule rule4 = plRanges.getRules().get("4");
+    assertThat(rule3.getAction(), equalTo(PrefixListRule.Action.DENY));
+    assertThat(rule3.getPrefix(), equalTo(Prefix.parse("192.0.2.0/24")));
+    assertThat(rule3.getGe(), equalTo(26));
+    assertNull(rule3.getLe());
+    assertThat(rule1.getAction(), equalTo(PrefixListRule.Action.PERMIT));
+    assertThat(rule1.getPrefix(), equalTo(Prefix.parse("203.0.113.0/24")));
+    assertNull(rule1.getGe());
+    // le was set, then unset in a later edit block
+    assertNull(rule1.getLe());
+    assertThat(rule2.getPrefix(), equalTo(Prefix.parse("10.80.0.0/16")));
+    assertNull(rule2.getGe());
+    assertThat(rule2.getLe(), equalTo(24));
+    assertThat(rule4.getGe(), equalTo(25));
+    assertThat(rule4.getLe(), equalTo(27));
+    assertFalse(rule4.getAny());
+
+    // set prefix any replaces the earlier prefix
+    PrefixListRule anyRule = vc.getPrefixLists().get("pl_any").getRules().get("1");
+    assertTrue(anyRule.getAny());
+    assertNull(anyRule.getPrefix());
+  }
+
+  @Test
+  void testPrefixListConversion() throws IOException {
+    String hostname = "prefix_list";
+    Configuration c = parseConfig(hostname);
+
+    assertThat(
+        c.getRouteFilterLists(),
+        hasKeys(
+            "the_longest_prefix_list_name_possib",
+            "pl_default",
+            "pl_ranges",
+            "pl_order",
+            "pl_any"));
+    RouteFilterList longName = c.getRouteFilterLists().get("the_longest_prefix_list_name_possib");
+    RouteFilterList plDefault = c.getRouteFilterLists().get("pl_default");
+    RouteFilterList plRanges = c.getRouteFilterLists().get("pl_ranges");
+
+    // Prefix-list with no rules doesn't permit anything
+    assertFalse(longName.permits(Prefix.ZERO));
+
+    // With ge and le unset, 0.0.0.0/0 matches only the default route
+    assertTrue(plDefault.permits(Prefix.ZERO));
+    assertFalse(plDefault.permits(Prefix.parse("10.10.10.0/24")));
+
+    // Rule 1: exact match
+    assertTrue(plRanges.permits(Prefix.parse("203.0.113.0/24")));
+    assertFalse(plRanges.permits(Prefix.parse("203.0.113.0/25")));
+    assertFalse(plRanges.permits(Prefix.parse("203.0.112.0/23")));
+    // Rule 2: le 24 matches lengths 16-24
+    assertFalse(plRanges.permits(Prefix.parse("10.0.0.0/8")));
+    assertTrue(plRanges.permits(Prefix.parse("10.80.0.0/16")));
+    assertTrue(plRanges.permits(Prefix.parse("10.80.1.0/24")));
+    assertFalse(plRanges.permits(Prefix.parse("10.80.1.0/25")));
+    // Rule 3 denies lengths 26-32 before rule 4 permits lengths 25-27
+    assertFalse(plRanges.permits(Prefix.parse("192.0.2.0/24")));
+    assertTrue(plRanges.permits(Prefix.parse("192.0.2.128/25")));
+    assertFalse(plRanges.permits(Prefix.parse("192.0.2.64/26")));
+    assertFalse(plRanges.permits(Prefix.parse("192.0.2.1/32")));
+
+    // Rules are evaluated in rule number order, not configuration order
+    RouteFilterList plOrder = c.getRouteFilterLists().get("pl_order");
+    assertFalse(plOrder.permits(Prefix.parse("10.1.0.0/16")));
+    assertTrue(plOrder.permits(Prefix.parse("10.1.0.0/17")));
+
+    // set prefix any matches every route
+    RouteFilterList plAny = c.getRouteFilterLists().get("pl_any");
+    assertTrue(plAny.permits(Prefix.ZERO));
+    assertTrue(plAny.permits(Prefix.parse("10.10.10.0/24")));
+    assertTrue(plAny.permits(Prefix.parse("192.0.2.1/32")));
+  }
+
+  @Test
+  void testPrefixListWarnings() throws IOException {
+    String hostname = "prefix_list_warnings";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Warnings warnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    FortiosConfiguration vc =
+        (FortiosConfiguration)
+            batfish.loadVendorConfigurations(batfish.getSnapshot()).get(hostname);
+
+    String invalidRange =
+        "Prefix-list rule edit block ignored: Invalid prefix range -- make sure: len < ge-value"
+            + " <= le-value";
+    assertThat(
+        warnings,
+        hasParseWarnings(
+            containsInAnyOrder(
+                allOf(
+                    hasComment("Illegal value for prefix-list name"),
+                    hasText(containsString("longer_than_longest_prefix_list_name_possible"))),
+                hasComment("Prefix-list edit block ignored: name is invalid"),
+                hasComment(
+                    "Prefix-list edit block ignored: access-list name and prefix-list name can not"
+                        + " be same"),
+                hasComment(
+                    "Access-list edit block ignored: access-list name and prefix-list name can not"
+                        + " be same"),
+                hasComment("Prefix-list rule edit block ignored: prefix must be set"),
+                hasComment(
+                    "Expected prefix-list rule number in range 0-4294967295, but got"
+                        + " '4294967296'"),
+                hasComment("Prefix-list rule edit block ignored: name is invalid"),
+                hasComment("Expected prefix-list ge in range 0-32, but got '33'"),
+                hasComment("Expected prefix-list le in range 0-32, but got '33'"),
+                hasComment(invalidRange),
+                hasComment(invalidRange),
+                hasComment(invalidRange),
+                hasComment(invalidRange),
+                hasComment(
+                    "Access-list or prefix-list pl_undefined is undefined and cannot be"
+                        + " referenced"))));
+
+    // The first of an access-list and prefix-list with the same name is kept
+    assertThat(vc.getAccessLists(), hasKeys("acl_first"));
+    assertThat(vc.getPrefixLists(), hasKeys("pl_first", "pl1"));
+    PrefixList pl1 = vc.getPrefixLists().get("pl1");
+    assertThat(pl1.getRules(), hasKeys("2"));
+    assertNull(pl1.getRules().get("2").getGe());
+    assertNull(pl1.getRules().get("2").getLe());
+
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    // No conversion warnings
+    assertThat(
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot()).getWarnings(),
+        not(hasKey(hostname)));
+    // Rule 1 denies 192.0.2.0/24 exactly. Rule 2 has no match after the undefined reference, so
+    // it permits everything else.
+    RoutingPolicy rm = c.getRoutingPolicies().get("route_map1");
+    Bgpv4Route.Builder rb = Bgpv4Route.testBuilder();
+    assertPolicyTakesAction(rm, false, rb.setNetwork(Prefix.parse("192.0.2.0/24")).build(), c);
+    assertPolicyTakesAction(rm, true, rb.setNetwork(Prefix.parse("192.0.2.0/25")).build(), c);
+    assertPolicyTakesAction(rm, true, rb.setNetwork(Prefix.parse("10.10.10.0/24")).build(), c);
+  }
+
+  @Test
+  void testRouteMapPrefixListReferences() throws IOException {
+    String hostname = "route_map_prefix_list";
+    String filename = "configs/" + hostname;
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        anEmptyMap());
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ccae, hasDefinedStructure(filename, FortiosStructureType.PREFIX_LIST, "PL-DENY"));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.PREFIX_LIST, "PL-DENY", 1));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.PREFIX_LIST, "PL-PERMIT", 1));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.PREFIX_LIST, "PL-UNUSED", 0));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ACCESS_LIST, "acl1", 1));
+  }
+
+  @Test
+  void testRouteMapPrefixListConversion() throws IOException {
+    String hostname = "route_map_prefix_list";
+    Configuration c = parseConfig(hostname);
+
+    RoutingPolicy rm = c.getRoutingPolicies().get("TO-R2");
+    Bgpv4Route.Builder rb = Bgpv4Route.testBuilder();
+    // Permitted by rule 2 (PL-PERMIT)
+    for (String permitted : ImmutableList.of("203.0.113.0/24", "10.80.0.0/16", "10.80.1.0/24")) {
+      assertPolicyTakesAction(rm, true, rb.setNetwork(Prefix.parse(permitted)).build(), c);
+    }
+    // Permitted by rule 3 (acl1)
+    assertPolicyTakesAction(rm, true, rb.setNetwork(Prefix.parse("192.0.2.0/24")).build(), c);
+    // Denied by rule 1 (PL-DENY) or by rule 4
+    for (String denied :
+        ImmutableList.of(
+            "10.10.10.0/24",
+            "10.80.1.0/25",
+            "198.51.100.0/24",
+            "198.51.100.0/25",
+            "203.0.113.0/25",
+            "192.0.2.0/25")) {
+      assertPolicyTakesAction(rm, false, rb.setNetwork(Prefix.parse(denied)).build(), c);
+    }
+  }
+
+  @Test
+  void testBgpNextHopSelfExtraction() {
+    String hostname = "route_map_prefix_list";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    Map<Ip, BgpNeighbor> neighbors = vc.getBgpProcess().getNeighbors();
+    BgpNeighbor ebgp = neighbors.get(Ip.parse("10.0.12.2"));
+    BgpNeighbor ebgpDisabled = neighbors.get(Ip.parse("10.0.12.3"));
+    BgpNeighbor ibgp = neighbors.get(Ip.parse("10.0.23.2"));
+    assertNull(ebgp.getNextHopSelf());
+    assertFalse(ebgp.getNextHopSelfEffective());
+    assertThat(ebgpDisabled.getNextHopSelf(), equalTo(false));
+    assertFalse(ebgpDisabled.getNextHopSelfEffective());
+    assertThat(ibgp.getNextHopSelf(), equalTo(true));
+    assertTrue(ibgp.getNextHopSelfEffective());
+  }
+
+  @Test
+  void testBgpNextHopSelfConversion() throws IOException {
+    String hostname = "route_map_prefix_list";
+    Configuration c = parseConfig(hostname);
+    String vrf = computeVrfName("root", Interface.DEFAULT_VRF);
+    Statement setNextHopSelf = new SetNextHop(SelfNextHop.getInstance());
+
+    RoutingPolicy ibgpExport =
+        c.getRoutingPolicies().get(generatedBgpPeerExportPolicyName(vrf, "10.0.23.2"));
+    assertThat(ibgpExport.getStatements().get(0), equalTo(setNextHopSelf));
+    // The route-map-out still applies after setting the next hop
+    Bgpv4Route.Builder rb = Bgpv4Route.testBuilder();
+    assertPolicyTakesAction(
+        ibgpExport, true, rb.setNetwork(Prefix.parse("10.80.1.0/24")).build(), c);
+    assertPolicyTakesAction(
+        ibgpExport, false, rb.setNetwork(Prefix.parse("10.80.1.0/25")).build(), c);
+
+    for (String peer : ImmutableList.of("10.0.12.2", "10.0.12.3")) {
+      RoutingPolicy export =
+          c.getRoutingPolicies().get(generatedBgpPeerExportPolicyName(vrf, peer));
+      assertThat(export.getStatements(), not(hasItem(setNextHopSelf)));
+    }
   }
 
   ////////////////////////

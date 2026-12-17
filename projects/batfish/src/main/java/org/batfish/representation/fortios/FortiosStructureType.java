@@ -11,6 +11,7 @@ public enum FortiosStructureType implements StructureType {
   INTERFACE("interface"),
   INTERFACE_OR_ZONE("interface or zone"),
   POLICY("policy"),
+  PREFIX_LIST("prefix-list"),
   ROUTE_MAP("route-map"),
   SERVICE_GROUP("service group"),
   SERVICE_CUSTOM("service custom"),

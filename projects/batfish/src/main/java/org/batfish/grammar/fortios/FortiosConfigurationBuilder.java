@@ -120,10 +120,20 @@ import org.batfish.grammar.fortios.FortiosParser.Cralecre_set_wildcardContext;
 import org.batfish.grammar.fortios.FortiosParser.Crb_set_asContext;
 import org.batfish.grammar.fortios.FortiosParser.Crb_set_router_idContext;
 import org.batfish.grammar.fortios.FortiosParser.Crbcn_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Crbcne_set_next_hop_selfContext;
 import org.batfish.grammar.fortios.FortiosParser.Crbcne_set_remote_asContext;
 import org.batfish.grammar.fortios.FortiosParser.Crbcne_set_route_map_inContext;
 import org.batfish.grammar.fortios.FortiosParser.Crbcne_set_route_map_outContext;
 import org.batfish.grammar.fortios.FortiosParser.Crbcr_set_statusContext;
+import org.batfish.grammar.fortios.FortiosParser.Crpl_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Crple_set_commentsContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecr_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_set_actionContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_set_geContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_set_leContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_set_prefixContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_unset_geContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_unset_leContext;
 import org.batfish.grammar.fortios.FortiosParser.Crrm_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Crrme_set_commentsContext;
 import org.batfish.grammar.fortios.FortiosParser.Crrmecr_editContext;
@@ -191,6 +201,10 @@ import org.batfish.grammar.fortios.FortiosParser.Policy_nameContext;
 import org.batfish.grammar.fortios.FortiosParser.Policy_numberContext;
 import org.batfish.grammar.fortios.FortiosParser.Policy_statusContext;
 import org.batfish.grammar.fortios.FortiosParser.Port_rangeContext;
+import org.batfish.grammar.fortios.FortiosParser.Prefix_list_actionContext;
+import org.batfish.grammar.fortios.FortiosParser.Prefix_list_lengthContext;
+import org.batfish.grammar.fortios.FortiosParser.Prefix_list_nameContext;
+import org.batfish.grammar.fortios.FortiosParser.Prefix_list_rule_numberContext;
 import org.batfish.grammar.fortios.FortiosParser.Replacemsg_major_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.Replacemsg_minor_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.Route_distanceContext;
@@ -229,6 +243,8 @@ import org.batfish.representation.fortios.InternetServiceName;
 import org.batfish.representation.fortios.Policy;
 import org.batfish.representation.fortios.Policy.Action;
 import org.batfish.representation.fortios.Policy.Status;
+import org.batfish.representation.fortios.PrefixList;
+import org.batfish.representation.fortios.PrefixListRule;
 import org.batfish.representation.fortios.Replacemsg;
 import org.batfish.representation.fortios.RouteMap;
 import org.batfish.representation.fortios.RouteMapRule;
@@ -1069,6 +1085,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   }
 
   @Override
+  public void exitCrbcne_set_next_hop_self(Crbcne_set_next_hop_selfContext ctx) {
+    _currentBgpNeighbor.setNextHopSelf(toBoolean(ctx.enable_or_disable()));
+  }
+
+  @Override
   public void exitCrbcne_set_remote_as(Crbcne_set_remote_asContext ctx) {
     toLong(ctx, ctx.bgp_remote_as()).ifPresent(_currentBgpNeighbor::setRemoteAs);
   }
@@ -1270,7 +1291,10 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       _c.referenceStructure(FortiosStructureType.ACCESS_LIST, name, usage, line);
       return Optional.of(name);
     }
-    // TODO check if name exists in prefix-lists
+    if (_c.getPrefixLists().containsKey(name)) {
+      _c.referenceStructure(FortiosStructureType.PREFIX_LIST, name, usage, line);
+      return Optional.of(name);
+    }
     warn(
         ctx,
         String.format("Access-list or prefix-list %s is undefined and cannot be referenced", name));
@@ -1992,12 +2016,14 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   @Override
   public void exitCral_edit(Cral_editContext ctx) {
     // If edited item is valid, add/update the entry in VS map
-    if (_currentAccessListNameValid) {
+    if (!_currentAccessListNameValid) {
+      warn(ctx, "Access-list edit block ignored: name is invalid");
+    } else if (_c.getPrefixLists().containsKey(_currentAccessList.getName())) {
+      warn(ctx, "Access-list edit block ignored: " + ACCESS_LIST_PREFIX_LIST_NAME_CONFLICT);
+    } else {
       String name = _currentAccessList.getName();
       _c.defineStructure(FortiosStructureType.ACCESS_LIST, name, ctx);
       _c.getAccessLists().put(name, _currentAccessList);
-    } else {
-      warn(ctx, "Access-list edit block ignored: name is invalid");
     }
     _currentAccessList = null;
   }
@@ -2070,6 +2096,125 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     // wildcard, meaning that 0s in the mask indicate bits that matter. This matches the convention
     // in the VI IpWildcard class, so do not invert the mask bits when converting this wildcard.
     _currentAccessListRule.setWildcard(toIpWildcard(ctx.ip_wildcard(), false));
+  }
+
+  @Override
+  public void enterCrpl_edit(Crpl_editContext ctx) {
+    Optional<String> name = toString(ctx, ctx.prefix_list_name());
+    PrefixList existing = name.map(_c.getPrefixLists()::get).orElse(null);
+    _currentPrefixListNameValid = name.isPresent();
+    _currentPrefixList =
+        existing == null ? new PrefixList(toString(ctx.prefix_list_name().str())) : existing;
+  }
+
+  @Override
+  public void exitCrpl_edit(Crpl_editContext ctx) {
+    // If edited item is valid, add/update the entry in VS map
+    if (!_currentPrefixListNameValid) {
+      warn(ctx, "Prefix-list edit block ignored: name is invalid");
+    } else if (_c.getAccessLists().containsKey(_currentPrefixList.getName())) {
+      warn(ctx, "Prefix-list edit block ignored: " + ACCESS_LIST_PREFIX_LIST_NAME_CONFLICT);
+    } else {
+      String name = _currentPrefixList.getName();
+      _c.defineStructure(FortiosStructureType.PREFIX_LIST, name, ctx);
+      _c.getPrefixLists().put(name, _currentPrefixList);
+    }
+    _currentPrefixList = null;
+  }
+
+  @Override
+  public void exitCrple_set_comments(Crple_set_commentsContext ctx) {
+    _currentPrefixList.setComments(toString(ctx.comment));
+  }
+
+  @Override
+  public void enterCrplecr_edit(Crplecr_editContext ctx) {
+    Optional<Long> name = toLong(ctx, ctx.prefix_list_rule_number());
+    PrefixListRule existing =
+        name.map(l -> _currentPrefixList.getRules().get(l.toString())).orElse(null);
+    _currentPrefixListRuleNameValid = name.isPresent();
+    if (existing != null) {
+      // Make a clone to edit
+      _currentPrefixListRule = SerializationUtils.clone(existing);
+    } else {
+      _currentPrefixListRule = new PrefixListRule(toString(ctx.prefix_list_rule_number().str()));
+    }
+  }
+
+  /**
+   * Returns message indicating why this prefix-list rule can't be committed in the CLI, or null if
+   * it can
+   */
+  private static @Nullable String getPrefixListRuleInvalidReason(
+      PrefixListRule rule, boolean nameValid) {
+    if (!nameValid) {
+      return "name is invalid";
+    } else if (rule.getPrefix() == null && !rule.getAny()) {
+      return "prefix must be set";
+    }
+    Integer ge = rule.getGe();
+    Integer le = rule.getLe();
+    if (rule.getAny()) {
+      // FortiOS rejects ge and le with prefix any
+      return ge == null && le == null ? null : INVALID_PREFIX_RANGE;
+    }
+    int prefixLength = rule.getPrefix().getPrefixLength();
+    if ((ge != null && ge <= prefixLength)
+        || (le != null && le <= prefixLength)
+        || (ge != null && le != null && ge > le)) {
+      return INVALID_PREFIX_RANGE;
+    }
+    return null;
+  }
+
+  @Override
+  public void exitCrplecr_edit(Crplecr_editContext ctx) {
+    // If edited item is valid, add/update the entry in VS map
+    String invalidReason =
+        getPrefixListRuleInvalidReason(_currentPrefixListRule, _currentPrefixListRuleNameValid);
+    if (invalidReason == null) { // is valid
+      String name = _currentPrefixListRule.getNumber();
+      _currentPrefixList.getRules().put(name, _currentPrefixListRule);
+    } else {
+      warn(ctx, String.format("Prefix-list rule edit block ignored: %s", invalidReason));
+    }
+    _currentPrefixListRule = null;
+  }
+
+  @Override
+  public void exitCrplecre_set_action(Crplecre_set_actionContext ctx) {
+    _currentPrefixListRule.setAction(toAction(ctx.prefix_list_action()));
+  }
+
+  @Override
+  public void exitCrplecre_set_ge(Crplecre_set_geContext ctx) {
+    toInteger(ctx, ctx.prefix_list_length(), "prefix-list ge")
+        .ifPresent(_currentPrefixListRule::setGe);
+  }
+
+  @Override
+  public void exitCrplecre_set_le(Crplecre_set_leContext ctx) {
+    toInteger(ctx, ctx.prefix_list_length(), "prefix-list le")
+        .ifPresent(_currentPrefixListRule::setLe);
+  }
+
+  @Override
+  public void exitCrplecre_set_prefix(Crplecre_set_prefixContext ctx) {
+    if (ctx.ANY() != null) {
+      _currentPrefixListRule.setAny();
+    } else {
+      _currentPrefixListRule.setPrefix(toPrefix(ctx.ip_address_with_mask_or_prefix()));
+    }
+  }
+
+  @Override
+  public void exitCrplecre_unset_ge(Crplecre_unset_geContext ctx) {
+    _currentPrefixListRule.setGe(null);
+  }
+
+  @Override
+  public void exitCrplecre_unset_le(Crplecre_unset_leContext ctx) {
+    _currentPrefixListRule.setLe(null);
   }
 
   private IntrazoneAction toIntrazoneAction(Allow_or_denyContext ctx) {
@@ -2502,6 +2647,14 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     return RouteMapRule.Action.DENY;
   }
 
+  private @Nonnull PrefixListRule.Action toAction(Prefix_list_actionContext ctx) {
+    if (ctx.permit_or_deny().PERMIT() != null) {
+      return PrefixListRule.Action.PERMIT;
+    }
+    assert ctx.permit_or_deny().DENY() != null;
+    return PrefixListRule.Action.DENY;
+  }
+
   private @Nonnull AccessListRule.Action toAction(Permit_or_denyContext ctx) {
     if (ctx.PERMIT() != null) {
       return AccessListRule.Action.PERMIT;
@@ -2640,6 +2793,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private @Nonnull Optional<String> toString(
       ParserRuleContext messageCtx, Access_list_nameContext ctx) {
     return toString(messageCtx, ctx.str(), "access-list name", ACCESS_LIST_NAME_PATTERN);
+  }
+
+  private @Nonnull Optional<String> toString(
+      ParserRuleContext messageCtx, Prefix_list_nameContext ctx) {
+    return toString(messageCtx, ctx.str(), "prefix-list name", PREFIX_LIST_NAME_PATTERN);
   }
 
   private @Nonnull Optional<String> toString(
@@ -2788,6 +2946,12 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   }
 
   private @Nonnull Optional<Long> toLong(
+      ParserRuleContext messageCtx, Prefix_list_rule_numberContext ctx) {
+    return toLongInSpace(
+        messageCtx, ctx.str(), PREFIX_LIST_RULE_NUMBER_SPACE, "prefix-list rule number");
+  }
+
+  private @Nonnull Optional<Long> toLong(
       ParserRuleContext messageCtx, Internet_service_idContext ctx) {
     return toLongInSpace(
         messageCtx, ctx.str(), INTERNET_SERVICE_ID_NUMBER_SPACE, "internet-service-id");
@@ -2891,6 +3055,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
 
   private Optional<Integer> toInteger(ParserRuleContext ctx, Ip_protocol_numberContext num) {
     return toIntegerInSpace(ctx, num.uint8(), IP_PROTOCOL_NUMBER_SPACE, "ip protocol-number");
+  }
+
+  private Optional<Integer> toInteger(
+      ParserRuleContext ctx, Prefix_list_lengthContext length, String name) {
+    return toIntegerInSpace(ctx, length.uint8(), PREFIX_LIST_LENGTH_SPACE, name);
   }
 
   private Optional<Integer> toInteger(ParserRuleContext ctx, MtuContext mtu) {
@@ -3131,6 +3300,12 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     private final Set<BatfishUUID> _zones;
   }
 
+  // FortiOS error messages, reused in warnings
+  private static final String ACCESS_LIST_PREFIX_LIST_NAME_CONFLICT =
+      "access-list name and prefix-list name can not be same";
+  private static final String INVALID_PREFIX_RANGE =
+      "Invalid prefix range -- make sure: len < ge-value <= le-value";
+
   // TODO determine more precise limitations on allowed chars; at least no spaces or quotes
   private static final Pattern ACCESS_LIST_NAME_PATTERN =
       Pattern.compile("^[^ \r\n()'\"#<>]{1,35}$");
@@ -3144,6 +3319,9 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       Pattern.compile("^[^\n" + "]{1,63}$");
   private static final Pattern INTERFACE_ALIAS_PATTERN = Pattern.compile("^[^\r\n]{0,25}$");
   private static final Pattern POLICY_NAME_PATTERN = Pattern.compile("^[^\r\n]{1,35}$");
+  // TODO determine more precise limitations on allowed chars for prefix-list name
+  private static final Pattern PREFIX_LIST_NAME_PATTERN =
+      Pattern.compile("^[^ \r\n()'\"#<>]{1,35}$");
   // TODO determine more precise limitations on allowed chars for route-map name
   private static final Pattern ROUTE_MAP_NAME_PATTERN = Pattern.compile("^[^ \r\n()'\"#<>]{1,35}$");
   private static final Pattern SERVICE_NAME_PATTERN = Pattern.compile("^[^\r\n]{1,79}$");
@@ -3159,6 +3337,10 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       IntegerSpace.of(Range.closed(0, 254));
   private static final IntegerSpace MTU_SPACE = IntegerSpace.of(Range.closed(68, 65535));
   private static final LongSpace INTERNET_SERVICE_ID_NUMBER_SPACE =
+      LongSpace.of(Range.closed(0L, 4294967295L));
+  private static final IntegerSpace PREFIX_LIST_LENGTH_SPACE =
+      IntegerSpace.of(Range.closed(0, Prefix.MAX_PREFIX_LENGTH));
+  private static final LongSpace PREFIX_LIST_RULE_NUMBER_SPACE =
       LongSpace.of(Range.closed(0L, 4294967295L));
   private static final LongSpace POLICY_NUMBER_SPACE = LongSpace.of(Range.closed(0L, 4294967294L));
   private static final LongSpace ROUTE_MAP_RULE_NUM_SPACE =
@@ -3188,6 +3370,10 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private Addrgrp _currentAddrgrp;
   private boolean _currentAddrgrpNameValid;
   private BgpNeighbor _currentBgpNeighbor;
+  private PrefixList _currentPrefixList;
+  private boolean _currentPrefixListNameValid;
+  private PrefixListRule _currentPrefixListRule;
+  private boolean _currentPrefixListRuleNameValid;
   private BgpNetwork _currentBgpNetwork;
   private Interface _currentInterface;
   private boolean _currentInterfaceNameValid;

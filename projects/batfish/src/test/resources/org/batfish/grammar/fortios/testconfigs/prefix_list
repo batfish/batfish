@@ -1,0 +1,70 @@
+config system global
+    set hostname "prefix_list"
+end
+config router prefix-list
+    edit "the_longest_prefix_list_name_possib"
+    next
+    edit "pl_default"
+        config rule
+            edit 1
+                # Matches only the default route
+                set prefix 0.0.0.0 0.0.0.0
+                unset ge
+                unset le
+            next
+        end
+    next
+    edit "pl_ranges"
+        set comments "comment for pl_ranges"
+        config rule
+            edit 3
+                # Denies 192.0.2.0/24 with lengths 26-32
+                set action deny
+                set prefix 192.0.2.0/24
+                set ge 26
+            next
+            edit 1
+                # Permits exactly 203.0.113.0/24 (le is unset in a later edit block)
+                set action permit
+                set prefix 203.0.113.0 255.255.255.0
+                set le 32
+            next
+            edit 2
+                # Permits 10.80.0.0/16 with lengths 16-24
+                set prefix 10.80.0.0 255.255.0.0
+                unset ge
+                set le 24
+            next
+            edit 4
+                # Permits 192.0.2.0/24 with lengths 25-27
+                set prefix 192.0.2.0/24
+                set ge 25
+                set le 27
+            next
+            edit 1
+                unset le
+            next
+        end
+    next
+    edit "pl_order"
+        config rule
+            edit 2
+                set prefix 10.0.0.0/8
+                set le 24
+            next
+            # Rule 1 is evaluated before rule 2
+            edit 1
+                set action deny
+                set prefix 10.1.0.0/16
+            next
+        end
+    next
+    edit "pl_any"
+        config rule
+            edit 1
+                set prefix 10.1.0.0/16
+                set prefix any
+            next
+        end
+    next
+end
