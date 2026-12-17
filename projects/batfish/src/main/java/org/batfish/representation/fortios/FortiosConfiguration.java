@@ -393,11 +393,16 @@ public class FortiosConfiguration extends VendorConfiguration {
     };
   }
 
+  /**
+   * Converts an access-list to a {@link RouteFilterList}. FortiOS applies rules in rule number
+   * order, not configuration order.
+   */
   @VisibleForTesting
   static @Nonnull RouteFilterList convertAccessList(
       AccessList accessList, String vendorConfigFilename) {
     List<RouteFilterLine> lines =
         accessList.getRules().values().stream()
+            .sorted(Comparator.comparingLong(rule -> Long.parseLong(rule.getNumber())))
             .map(rule -> {
               LineAction action =
                   rule.getActionEffective() == AccessListRule.Action.PERMIT

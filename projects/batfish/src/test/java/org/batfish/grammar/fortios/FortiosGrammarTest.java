@@ -2587,15 +2587,15 @@ final class FortiosGrammarTest {
     rb.setNetwork(Prefix.parse("10.10.10.0/24"));
     assertPolicyTakesAction(longName, false, rb.build(), c);
 
-    // rm1 permits 10.10.10.0/24 or longer, then denies 10.10.0.0/16 or longer, then permits all
+    // FortiOS applies rules in rule number order, not configuration order. rm1 denies
+    // 10.10.0.0/16 or longer (rule 1), then permits all (rule 2). Rule 9999, which permits
+    // 10.10.10.0/24 or longer, is configured first but never reached.
 
-    // Networks permitted by rule 9999
+    // Networks denied by rule 1, including those rule 9999 would permit
     rb.setNetwork(Prefix.parse("10.10.10.0/24"));
-    assertPolicyTakesAction(rm1, true, rb.build(), c);
+    assertPolicyTakesAction(rm1, false, rb.build(), c);
     rb.setNetwork(Prefix.parse("10.10.10.128/25"));
-    assertPolicyTakesAction(rm1, true, rb.build(), c);
-
-    // Networks denied by rule 1
+    assertPolicyTakesAction(rm1, false, rb.build(), c);
     rb.setNetwork(Prefix.parse("10.10.0.0/16"));
     assertPolicyTakesAction(rm1, false, rb.build(), c);
     rb.setNetwork(Prefix.parse("10.10.128.0/17"));
@@ -3112,11 +3112,13 @@ final class FortiosGrammarTest {
     assertThat(longName.getLines(), empty());
     assertFalse(longName.permits(Prefix.ZERO));
 
-    // acl1 permits 1.2.3.0/24, then denies everything in 1.0.0.0/8, then permits all
-    assertTrue(acl1.permits(Prefix.parse("1.2.3.0/24")));
-    assertFalse(acl1.permits(Prefix.parse("1.2.3.0/25"))); // permit 1.2.3.0/24 is exact-match
-    assertFalse(acl1.permits(Prefix.parse("1.2.3.0/23")));
+    // FortiOS applies rules in rule number order, not configuration order. acl1 denies
+    // everything in 1.0.0.0/8 (rule 1), then permits all (rule 2). Rule 12, which permits
+    // 1.2.3.0/24, is configured first but never reached.
+    assertFalse(acl1.permits(Prefix.parse("1.2.3.0/24")));
+    assertFalse(acl1.permits(Prefix.parse("1.2.3.0/25")));
     assertFalse(acl1.permits(Prefix.parse("1.0.0.0/8")));
+    assertTrue(acl1.permits(Prefix.parse("2.0.0.0/8")));
     assertTrue(acl1.permits(Prefix.parse("0.0.0.0/0")));
   }
 
