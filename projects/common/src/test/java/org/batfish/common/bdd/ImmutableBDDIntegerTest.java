@@ -2,13 +2,16 @@ package org.batfish.common.bdd;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.google.common.collect.ImmutableList;
 import java.util.BitSet;
 import net.sf.javabdd.BDD;
 import net.sf.javabdd.BDDFactory;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.Prefix;
 import org.junit.jupiter.api.Test;
 
@@ -43,6 +46,45 @@ class ImmutableBDDIntegerTest {
             Ip.parse("1.2.3.65").asLong(),
             Ip.parse("1.2.3.66").asLong(),
             Ip.parse("1.2.3.67").asLong()));
+  }
+
+  @Test
+  void testValue() {
+    BDDFactory factory = BDDUtils.bddFactory(10);
+    ImmutableBDDInteger x = ImmutableBDDInteger.makeFromIndex(factory, 10, 0);
+    assertThat(x.getValuesSatisfying(x.value(0), 100), contains(0L));
+    assertThat(x.getValuesSatisfying(x.value(1023), 100), contains(1023L));
+    assertThat(x.getValuesSatisfying(x.value(0b1010011001), 100), contains(0b1010011001L));
+  }
+
+  @Test
+  void testIpWildcardToBDD() {
+    BDDFactory factory = BDDUtils.bddFactory(32);
+    ImmutableBDDInteger x = ImmutableBDDInteger.makeFromIndex(factory, 32, 0);
+    IpWildcard wildcard = IpWildcard.ipWithWildcardMask(Ip.parse("1.2.3.4"), Ip.parse("0.0.1.1"));
+    assertThat(
+        x.getValuesSatisfying(x.toBDD(wildcard), 100),
+        containsInAnyOrder(
+            Ip.parse("1.2.2.4").asLong(),
+            Ip.parse("1.2.2.5").asLong(),
+            Ip.parse("1.2.3.4").asLong(),
+            Ip.parse("1.2.3.5").asLong()));
+  }
+
+  @Test
+  void testIpWildcardToBDD_wideInteger() {
+    // The IP corresponds to the first 32 bits of a wider integer.
+    BDDFactory factory = BDDUtils.bddFactory(34);
+    ImmutableBDDInteger x = ImmutableBDDInteger.makeFromIndex(factory, 34, 0);
+    IpWildcard wildcard = IpWildcard.ipWithWildcardMask(Ip.parse("1.2.3.4"), Ip.parse("0.0.1.1"));
+    ImmutableList.Builder<Long> expected = ImmutableList.builder();
+    for (String ip : new String[] {"1.2.2.4", "1.2.2.5", "1.2.3.4", "1.2.3.5"}) {
+      long base = Ip.parse(ip).asLong() << 2;
+      expected.add(base, base + 1, base + 2, base + 3);
+    }
+    assertThat(
+        x.getValuesSatisfying(x.toBDD(wildcard), 100),
+        containsInAnyOrder(expected.build().toArray()));
   }
 
   @Test

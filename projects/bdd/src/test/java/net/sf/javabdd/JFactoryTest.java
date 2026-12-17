@@ -658,6 +658,54 @@ class JFactoryTest {
   }
 
   @Test
+  void testCube() {
+    _factory.setVarNum(4);
+    BDD v0 = _factory.ithVar(0);
+    BDD v1 = _factory.ithVar(1);
+    BDD v2 = _factory.ithVar(2);
+    BDD v3 = _factory.ithVar(3);
+    BDD[] vars = {v0, v1, v2, v3};
+
+    // vars[0] is the most significant bit.
+    assertEquals(
+        _factory.andLiterals(v0, v1.not(), v2, v3.not()), _factory.cube(vars, 0b1111, 0b1010));
+    // unselected variables are unconstrained, and their value bits are ignored.
+    assertEquals(_factory.andLiterals(v1.not(), v3), _factory.cube(vars, 0b0101, 0b1011));
+    // bits above vars.length are ignored.
+    assertEquals(_factory.andLiterals(v0, v3), _factory.cube(vars, ~0b0110L, 0b1001));
+    assertEquals(_factory.one(), _factory.cube(vars, 0, 0b1111));
+    assertEquals(_factory.one(), _factory.cube(new BDD[0], 0, 0));
+    assertEquals(v2, _factory.cube(vars, 0b0010, 0b0010));
+    assertEquals(v2.not(), _factory.cube(vars, 0b0010, 0));
+  }
+
+  @Test
+  void testCube_errors() {
+    _factory.setVarNum(65);
+    BDD v0 = _factory.ithVar(0);
+    BDD v1 = _factory.ithVar(1);
+
+    // levels not strictly increasing
+    assertThrows(IllegalArgumentException.class, () -> _factory.cube(new BDD[] {v1, v0}, 3, 0));
+    assertThrows(IllegalArgumentException.class, () -> _factory.cube(new BDD[] {v0, v0}, 3, 0));
+    // not a variable
+    assertThrows(
+        IllegalArgumentException.class, () -> _factory.cube(new BDD[] {v0, v1.not()}, 3, 0));
+    assertThrows(
+        IllegalArgumentException.class, () -> _factory.cube(new BDD[] {v0, v1.and(v0)}, 3, 0));
+    assertThrows(
+        IllegalArgumentException.class, () -> _factory.cube(new BDD[] {v0, _factory.one()}, 3, 0));
+    // too many variables
+    BDD[] tooMany = new BDD[65];
+    for (int i = 0; i < tooMany.length; i++) {
+      tooMany[i] = _factory.ithVar(i);
+    }
+    assertThrows(IllegalArgumentException.class, () -> _factory.cube(tooMany, 0, 0));
+    // unselected elements are not checked
+    assertEquals(v0, _factory.cube(new BDD[] {v0, _factory.one()}, 2, 2));
+  }
+
+  @Test
   void testOnehot() {
     _factory.setVarNum(3);
     BDD a = _factory.ithVar(0);
