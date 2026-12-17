@@ -65,11 +65,8 @@ public final class NetworkConfigurations {
     if (id.getRemotePeerPrefix() == null) {
       return null;
     }
-    return getVrf(id.getHostname(), id.getVrfName())
-        .map(Vrf::getBgpProcess)
-        .map(BgpProcess::getPassiveNeighbors)
-        .map(m -> m.get(id.getRemotePeerPrefix()))
-        .orElse(null);
+    BgpProcess proc = getBgpProcessOrNull(id);
+    return proc == null ? null : proc.getPassiveNeighbors().get(id.getRemotePeerPrefix());
   }
 
   /**
@@ -82,11 +79,8 @@ public final class NetworkConfigurations {
     }
     assert id.getRemotePeerPrefix().getPrefixLength() == Prefix.MAX_PREFIX_LENGTH;
     Ip peerIp = id.getRemotePeerPrefix().getStartIp();
-    return getVrf(id.getHostname(), id.getVrfName())
-        .map(Vrf::getBgpProcess)
-        .map(BgpProcess::getActiveNeighbors)
-        .map(m -> m.get(peerIp))
-        .orElse(null);
+    BgpProcess proc = getBgpProcessOrNull(id);
+    return proc == null ? null : proc.getActiveNeighbors().get(peerIp);
   }
 
   /**
@@ -97,10 +91,18 @@ public final class NetworkConfigurations {
     if (id.getPeerInterface() == null) {
       return null;
     }
-    return getVrf(id.getHostname(), id.getVrfName())
-        .map(Vrf::getBgpProcess)
-        .map(proc -> proc.getInterfaceNeighbors().get(id.getPeerInterface()))
-        .orElse(null);
+    BgpProcess proc = getBgpProcessOrNull(id);
+    return proc == null ? null : proc.getInterfaceNeighbors().get(id.getPeerInterface());
+  }
+
+  /**
+   * Returns the BGP process of the VRF of the given {@code id}, or {@code null} if there is none.
+   * Uses null checks rather than {@link Optional}s, since BGP topology computation calls this for
+   * every candidate peering.
+   */
+  private @Nullable BgpProcess getBgpProcessOrNull(BgpPeerConfigId id) {
+    Vrf vrf = getVrfOrNull(id.getHostname(), id.getVrfName());
+    return vrf == null ? null : vrf.getBgpProcess();
   }
 
   /**
@@ -170,7 +172,12 @@ public final class NetworkConfigurations {
 
   /** Return a VRF identified by hostname and VRF name */
   public Optional<Vrf> getVrf(String hostname, String vrfName) {
-    return get(hostname).map(Configuration::getVrfs).map(m -> m.get(vrfName));
+    return Optional.ofNullable(getVrfOrNull(hostname, vrfName));
+  }
+
+  private @Nullable Vrf getVrfOrNull(String hostname, String vrfName) {
+    Configuration c = _configurations.get(hostname);
+    return c == null ? null : c.getVrfs().get(vrfName);
   }
 
   /** Wrap a configurations map */
