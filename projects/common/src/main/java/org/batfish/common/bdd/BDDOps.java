@@ -5,9 +5,9 @@ import static org.batfish.common.util.CollectionUtil.toArrayList;
 
 import com.google.common.collect.Lists;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -77,7 +77,7 @@ public final class BDDOps implements Serializable {
     BDD result = _factory.zero();
 
     LineAction currentAction = LineAction.PERMIT;
-    List<BDD> lineBddsWithCurrentAction = new LinkedList<>();
+    List<BDD> lineBddsWithCurrentAction = new ArrayList<>();
 
     Iterator<BDD> bddIter = Lists.reverse(lineBdds).iterator();
     Iterator<LineAction> actionIter = Lists.reverse(actions).iterator();
@@ -127,7 +127,7 @@ public final class BDDOps implements Serializable {
     BDD denyBdd = _factory.zero();
 
     LineAction currentAction = LineAction.PERMIT;
-    List<BDD> lineBddsWithCurrentAction = new LinkedList<>();
+    List<BDD> lineBddsWithCurrentAction = new ArrayList<>();
 
     BiFunction<BDD, BDD, Void> finalizeBlock =
         (BDD sameActionBdd, BDD otherActionBdd) -> {
