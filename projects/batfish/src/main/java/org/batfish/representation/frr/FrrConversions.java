@@ -1106,6 +1106,10 @@ public final class FrrConversions {
     // TODO Does FRR clear next hop info when redistributing a route into BGP? If so, do:
     //     bgpRedistributionPolicy.addStatement(new SetNextHop(DiscardNextHop.INSTANCE));
 
+    // locally originated routes have a default weight of 32768. Set it first so that a
+    // redistribution route-map can override it.
+    bgpRedistributionPolicy.addStatement(new SetWeight(new LiteralInt(BGP_LOCAL_WEIGHT)));
+
     // Add redistribution conditions
     addRedistributionStatements(bgpVrf, routeMaps, bgpRedistributionPolicy);
 
