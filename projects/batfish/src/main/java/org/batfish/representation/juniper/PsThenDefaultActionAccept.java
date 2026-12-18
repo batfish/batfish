@@ -3,8 +3,8 @@ package org.batfish.representation.juniper;
 import java.util.List;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.Configuration;
+import org.batfish.datamodel.routing_policy.statement.SetDefaultPolicy;
 import org.batfish.datamodel.routing_policy.statement.Statement;
-import org.batfish.datamodel.routing_policy.statement.Statements;
 
 public class PsThenDefaultActionAccept extends PsThen {
 
@@ -14,7 +14,7 @@ public class PsThenDefaultActionAccept extends PsThen {
       JuniperConfiguration juniperVendorConfiguration,
       Configuration c,
       Warnings warnings) {
-    statements.add(Statements.SetDefaultActionAccept.toStaticStatement());
+    statements.add(new SetDefaultPolicy(juniperVendorConfiguration.defaultActionPolicyName(true)));
   }
 
   @Override

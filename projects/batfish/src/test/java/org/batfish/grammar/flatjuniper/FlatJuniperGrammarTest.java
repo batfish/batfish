@@ -2528,6 +2528,65 @@ final class FlatJuniperGrammarTest {
     assertFalse(c.getRoutingPolicies().get("AND").process(route, out, Direction.IN));
   }
 
+  /**
+   * `then default-action` and the evaluation of `from policy`, from batfish/lab-validation snapshot
+   * junos_policy_default_action. The expected outcomes are the ones observed on vJunos-router: a
+   * route is rejected ("R") or accepted with the listed marker communities.
+   */
+  @Test
+  void testPolicyDefaultAction() {
+    Configuration c = parseConfig("junos-policy-default-action");
+    RoutingPolicy importPolicy =
+        c.getRoutingPolicies().get(generatedBgpPeerImportPolicyName("default", "10.0.12.0/32"));
+    RoutingPolicy exportPolicy =
+        c.getRoutingPolicies().get(generatedBgpPeerExportPolicyName("default", "10.0.23.1/32"));
+    // `default-action` overrides the default BGP import policy when the chain ends undecided. The
+    // PROBE term's subroutine runs even though its route-filter matches no route, so every route
+    // that reaches IMPORT gets 65002:77.
+    assertThat(policyOutcome(importPolicy, bgpRoute("10.41.1.0/24"), Direction.IN), equalTo("R"));
+    assertThat(
+        policyOutcome(importPolicy, bgpRoute("10.41.2.0/24"), Direction.IN), equalTo("65002:77"));
+    // a subroutine whose only action is `default-action` has that value, and the setting persists
+    assertThat(policyOutcome(importPolicy, bgpRoute("10.41.3.0/24"), Direction.IN), equalTo("R"));
+    assertThat(
+        policyOutcome(importPolicy, bgpRoute("10.41.4.0/24"), Direction.IN),
+        equalTo("65002:1 65002:77"));
+    // export: the default BGP export policy accepts BGP routes and rejects others
+    assertThat(policyOutcome(exportPolicy, bgpRoute("10.42.1.0/24"), Direction.OUT), equalTo("R"));
+    assertThat(
+        policyOutcome(exportPolicy, staticRoute("10.62.1.0/24"), Direction.OUT), equalTo(""));
+    assertThat(policyOutcome(exportPolicy, bgpRoute("10.42.3.0/24"), Direction.OUT), equalTo("R"));
+    assertThat(
+        policyOutcome(exportPolicy, staticRoute("10.62.4.0/24"), Direction.OUT),
+        equalTo("65002:1"));
+    // a connected route matches no term, but the E4 term's subroutine sets default-action accept
+    assertThat(
+        policyOutcome(
+            exportPolicy, new ConnectedRoute(Prefix.parse("2.2.2.2/32"), "lo0.0"), Direction.OUT),
+        equalTo(""));
+  }
+
+  /**
+   * Runs {@code route} through {@code policy} and returns "R" if it is rejected, and otherwise its
+   * sorted output communities.
+   */
+  private static String policyOutcome(
+      RoutingPolicy policy, AbstractRoute route, Direction direction) {
+    Bgpv4Route.Builder out =
+        Bgpv4Route.testBuilder()
+            .setNetwork(route.getNetwork())
+            .setOriginatorIp(Ip.parse("10.0.12.0"))
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP);
+    if (!policy.process(route, out, direction)) {
+      return "R";
+    }
+    return out.build().getCommunities().getCommunities().stream()
+        .map(Community::toString)
+        .sorted()
+        .collect(Collectors.joining(" "));
+  }
+
   private static Bgpv4Route bgpRoute(String network) {
     return Bgpv4Route.testBuilder()
         .setNetwork(Prefix.parse(network))

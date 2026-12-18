@@ -500,17 +500,26 @@ public class TransferBDD {
     } else if (expr instanceof FirstMatchChain) {
       p.debug("FirstMatchChain");
       FirstMatchChain chain = (FirstMatchChain) expr;
-      List<BooleanExpr> chainPolicies = new ArrayList<>(chain.getSubroutines());
-      if (p.getDefaultPolicy() != null) {
-        BooleanExpr be = new CallExpr(p.getDefaultPolicy().getDefaultPolicy());
-        chainPolicies.add(be);
-      }
       TransferParam record = p;
       List<TransferResult> currResults = new ArrayList<>();
       currResults.add(result);
-      for (BooleanExpr pol : chainPolicies) {
+      // a path that falls through every subroutine calls its default policy, which the
+      // subroutines may have changed; a null policy marks paths that have no default policy
+      List<BooleanExpr> chainPolicies = new ArrayList<>(chain.getSubroutines());
+      chainPolicies.add(null);
+      for (BooleanExpr chainPolicy : chainPolicies) {
         List<TransferResult> nextResults = new ArrayList<>();
         for (TransferResult curr : currResults) {
+          BooleanExpr pol = chainPolicy;
+          if (pol == null) {
+            if (curr.getDefaultPolicy() == null) {
+              // Concrete evaluation throws. Treat the chain as false rather than fail the
+              // analysis of a policy that is analyzed outside of its usual context.
+              finalResults.add(curr.setReturnValueAccepted(false));
+              continue;
+            }
+            pol = new CallExpr(curr.getDefaultPolicy());
+          }
           BDD currBDD = curr.getReturnValue().getInputConstraints();
           TransferParam param = record.indent();
           // we set the fallthrough flag to true initially in order to handle implicit fallthrough
@@ -534,13 +543,10 @@ public class TransferBDD {
         }
         currResults = nextResults;
       }
-      if (p.getDefaultPolicy() != null && !currResults.isEmpty()) {
+      if (!currResults.isEmpty()) {
         throw new BatfishException(
             "The last policy in the chain should not fall through to the next policy");
       }
-      // Without a default policy, concrete evaluation throws. Treat the chain as false rather than
-      // fail the analysis of a policy that is analyzed outside of its usual context.
-      currResults.forEach(r -> finalResults.add(r.setReturnValueAccepted(false)));
 
     } else if (expr instanceof MatchProtocol) {
       MatchProtocol mp = (MatchProtocol) expr;
@@ -815,12 +821,12 @@ public class TransferBDD {
 
         case SetDefaultActionAccept:
           curP.debug("SetDefaultActionAccept");
-          curP = curP.setDefaultAccept(true);
+          result = result.setDefaultAccept(true);
           return ImmutableList.of(toTransferBDDState(curP, result));
 
         case SetDefaultActionReject:
           curP.debug("SetDefaultActionReject");
-          curP = curP.setDefaultAccept(false);
+          result = result.setDefaultAccept(false);
           return ImmutableList.of(toTransferBDDState(curP, result));
 
         case SetLocalDefaultActionAccept:
@@ -840,7 +846,7 @@ public class TransferBDD {
 
         case DefaultAction:
           curP.debug("DefaultAction");
-          result = exitValue(result, curP.getDefaultAccept());
+          result = exitValue(result, result.getDefaultAccept());
           return ImmutableList.of(toTransferBDDState(curP, result));
 
         case FallThrough:
@@ -913,7 +919,10 @@ public class TransferBDD {
                             .setReturnValue(
                                 new TransferReturn(
                                     current, pathCondition, result.getReturnValue().getAccepted()))
-                            .setIntermediateAttributes(intermediate))),
+                            .setIntermediateAttributes(intermediate)
+                            // as in concrete evaluation, the guard's changes to the defaults
+                            // persist
+                            .setDefaultsFrom(guardResult))),
                 context,
                 retainAllPaths));
       }
@@ -956,7 +965,7 @@ public class TransferBDD {
 
     } else if (stmt instanceof SetDefaultPolicy) {
       curP.debug("SetDefaultPolicy");
-      curP = curP.setDefaultPolicy((SetDefaultPolicy) stmt);
+      result = result.setDefaultPolicy(((SetDefaultPolicy) stmt).getDefaultPolicy());
       return ImmutableList.of(toTransferBDDState(curP, result));
 
     } else if (stmt instanceof SetMetric) {
@@ -1129,7 +1138,7 @@ public class TransferBDD {
           callResults.stream()
               .map(r ->
                   toTransferBDDState(
-                      finalCurP.setDefaultActionsFrom(r.getTransferParam()),
+                      finalCurP.setDefaultAcceptLocal(r.getTransferParam().getDefaultAcceptLocal()),
                       r.getTransferResult().setReturnAssignedValue(oldReturnAssigned)))
               .collect(ImmutableList.toImmutableList());
       return retainAllPaths ? restoredResults : combineStates(restoredResults);
@@ -1217,7 +1226,7 @@ public class TransferBDD {
     if (result.getExitAssignedValue() || result.getReturnAssignedValue()) {
       return result;
     }
-    return result.setReturnValueAccepted(state.getTransferParam().getDefaultAccept());
+    return result.setReturnValueAccepted(result.getDefaultAccept());
   }
 
   private List<TransferResult> extractResults(List<TransferBDDState> states) {
