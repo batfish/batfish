@@ -6,6 +6,7 @@ import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.datamodel.Configuration.DEFAULT_VRF_NAME;
 import static org.batfish.datamodel.Names.bgpNeighborStructureName;
 import static org.batfish.datamodel.Names.generatedBgpMainRibIndependentNetworkPolicyName;
+import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasMetric;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasNextHop;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
@@ -2407,6 +2408,26 @@ class FrrGrammarTest {
         isBgpv4RouteThat(allOf(hasWeight(32768), hasNextHop(NextHopDiscard.instance()))));
 
     assertFalse(networkPolicy.processReadOnly(routeNetworkNoMatch));
+  }
+
+  @Test
+  void testRedistributeStaticConversionSetsLocalWeight() throws IOException {
+    parseLines("router bgp 10000", "address-family ipv4 unicast", "redistribute static");
+    Configuration c = _config.toVendorIndependentConfigurations().get(0);
+    RoutingPolicy redistPolicy =
+        c.getRoutingPolicies().get(generatedBgpRedistributionPolicyName(DEFAULT_VRF_NAME));
+
+    Prefix prefix = Prefix.strict("10.0.0.0/24");
+    org.batfish.datamodel.StaticRoute staticRoute =
+        org.batfish.datamodel.StaticRoute.testBuilder()
+            .setNetwork(prefix)
+            .setNextHop(NextHopDiscard.instance())
+            .setAdministrativeCost(1)
+            .build();
+    Bgpv4Route.Builder bgpRoute = Bgpv4Route.testBuilder().setNetwork(prefix);
+    assertTrue(
+        redistPolicy.processBgpRoute(staticRoute, bgpRoute, null, Environment.Direction.OUT, null));
+    assertThat(bgpRoute.build(), isBgpv4RouteThat(hasWeight(32768)));
   }
 
   @Test
