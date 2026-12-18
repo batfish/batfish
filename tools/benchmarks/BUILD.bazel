@@ -44,6 +44,14 @@ jmh_java_benchmarks(
 )
 
 jmh_java_benchmarks(
+    name = "orPrefixes",
+    srcs = ["BenchmarkOrPrefixes.java"],
+    deps = [
+        "//projects/bdd",
+    ],
+)
+
+jmh_java_benchmarks(
     name = "snapshotBddBenchmarks",
     testonly = True,
     srcs = ["SnapshotBddBenchmarks.java"],

@@ -59,6 +59,16 @@ public class ImmutableBDDInteger extends BDDInteger implements Serializable {
     return _factory.cube(_bitvec, mask, value);
   }
 
+  /**
+   * Returns the union of prefixes of this integer: the assignments in which, for some {@code i},
+   * the first {@code lengths[i]} bits of this integer equal those of {@code values[i]}. Equivalent
+   * to the union of {@link #firstBitsEqual(long, int)} of each prefix, without a BDD per prefix.
+   * Supports integers of up to 57 bits; see {@link BDDFactory#orPrefixes(BDD[], long[], int[])}.
+   */
+  public BDD orPrefixes(long[] values, int[] lengths) {
+    return _factory.orPrefixes(_bitvec, values, lengths);
+  }
+
   @Override
   public BDD toBDD(IpWildcard ipWildcard) {
     checkArgument(_bitvec.length >= Prefix.MAX_PREFIX_LENGTH);

@@ -20,6 +20,7 @@ import com.google.common.hash.Hashing;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashSet;
+import java.util.Random;
 import org.apache.commons.lang3.SerializationUtils;
 import org.junit.jupiter.api.Test;
 
@@ -703,6 +704,311 @@ class JFactoryTest {
     assertThrows(IllegalArgumentException.class, () -> _factory.cube(tooMany, 0, 0));
     // unselected elements are not checked
     assertEquals(v0, _factory.cube(new BDD[] {v0, _factory.one()}, 2, 2));
+  }
+
+  /**
+   * Calls {@link JFactory#orPrefixes} for prefixes written as their bits: {@code "10"} is the
+   * prefix 10xx of a 4-bit integer.
+   */
+  private BDD orPrefixes(BDD[] vars, String... prefixes) {
+    long[] values = new long[prefixes.length];
+    int[] lengths = new int[prefixes.length];
+    for (int i = 0; i < prefixes.length; i++) {
+      lengths[i] = prefixes[i].length();
+      values[i] =
+          lengths[i] == 0 ? 0 : Long.parseLong(prefixes[i], 2) << (vars.length - lengths[i]);
+    }
+    return _factory.orPrefixes(vars, values, lengths);
+  }
+
+  /** What {@link JFactory#orPrefixes} must equal: the cube of each prefix, united by orAll. */
+  private static BDD orCubes(BDDFactory factory, BDD[] vars, long[] values, int[] lengths) {
+    BDD[] cubes = new BDD[values.length];
+    for (int i = 0; i < cubes.length; i++) {
+      long mask = lengths[i] == 0 ? 0 : -1L << (vars.length - lengths[i]);
+      cubes[i] = factory.cube(vars, mask, values[i]);
+    }
+    return factory.orAllAndFree(cubes);
+  }
+
+  /** The variables {@code first, first + step, ...} of the factory, {@code count} of them. */
+  private static BDD[] vars(BDDFactory factory, int count, int first, int step) {
+    BDD[] vars = new BDD[count];
+    for (int i = 0; i < count; i++) {
+      vars[i] = factory.ithVar(first + i * step);
+    }
+    return vars;
+  }
+
+  /** Random values of {@code numBits} bits. */
+  private static long[] randomValues(Random random, int count, int numBits) {
+    long[] values = new long[count];
+    for (int i = 0; i < count; i++) {
+      values[i] = random.nextLong() >>> (Long.SIZE - numBits);
+    }
+    return values;
+  }
+
+  /** Random lengths from {@code min} to {@code max}. */
+  private static int[] randomLengths(Random random, int count, int min, int max) {
+    int[] lengths = new int[count];
+    for (int i = 0; i < count; i++) {
+      lengths[i] = min + random.nextInt(max - min + 1);
+    }
+    return lengths;
+  }
+
+  @Test
+  void testOrPrefixes() {
+    _factory.setVarNum(4);
+    BDD v0 = _factory.ithVar(0);
+    BDD v1 = _factory.ithVar(1);
+    BDD v2 = _factory.ithVar(2);
+    BDD v3 = _factory.ithVar(3);
+    BDD[] vars = {v0, v1, v2, v3};
+
+    // no prefixes
+    assertEquals(_factory.zero(), orPrefixes(vars));
+    // vars[0] is the most significant bit.
+    assertEquals(_factory.andLiterals(v0, v1.not()), orPrefixes(vars, "10"));
+    // the prefix of length 0 contains everything.
+    assertEquals(_factory.one(), orPrefixes(vars, ""));
+    assertEquals(_factory.one(), orPrefixes(vars, "01", "", "111"));
+    // full-length prefixes
+    assertEquals(
+        _factory
+            .andLiterals(v0.not(), v1, v2, v3.not())
+            .or(_factory.andLiterals(v0, v1.not(), v2.not(), v3)),
+        orPrefixes(vars, "0110", "1001"));
+    // two prefixes that differ in their first bit
+    assertEquals(
+        _factory.andLiterals(v0.not(), v1, v2).or(_factory.andLiterals(v0, v1.not())),
+        orPrefixes(vars, "10", "011"));
+  }
+
+  @Test
+  void testOrPrefixes_duplicates() {
+    _factory.setVarNum(4);
+    BDD[] vars = vars(_factory, 4, 0, 1);
+
+    assertEquals(orPrefixes(vars, "10", "011"), orPrefixes(vars, "10", "011", "10", "011", "10"));
+  }
+
+  @Test
+  void testOrPrefixes_nested() {
+    _factory.setVarNum(4);
+    BDD[] vars = vars(_factory, 4, 0, 1);
+
+    // 1 contains 101 and 1100, whichever comes first.
+    assertEquals(orPrefixes(vars, "1", "01"), orPrefixes(vars, "1", "101", "01", "1100"));
+    assertEquals(orPrefixes(vars, "1", "01"), orPrefixes(vars, "1100", "01", "101", "1"));
+  }
+
+  @Test
+  void testOrPrefixes_adjacent() {
+    _factory.setVarNum(4);
+    BDD[] vars = vars(_factory, 4, 0, 1);
+
+    // prefixes that together cover 0xxx are the single literal.
+    assertEquals(vars[0].not(), orPrefixes(vars, "010", "011", "0000", "0001", "001"));
+    // and all values together are everything.
+    assertEquals(_factory.one(), orPrefixes(vars, "0", "10", "11"));
+  }
+
+  @Test
+  void testOrPrefixes_anyOrder() {
+    _factory.setVarNum(4);
+    BDD[] vars = vars(_factory, 4, 0, 1);
+    BDD ascending = orPrefixes(vars, "000", "01", "1001", "11");
+
+    assertEquals(ascending, orPrefixes(vars, "11", "1001", "01", "000"));
+    assertEquals(ascending, orPrefixes(vars, "1001", "000", "11", "01"));
+  }
+
+  @Test
+  void testOrPrefixes_ignoredBits() {
+    _factory.setVarNum(4);
+    BDD[] vars = vars(_factory, 4, 0, 1);
+    BDD expected = orPrefixes(vars, "10");
+
+    // bits after the length are ignored.
+    assertEquals(expected, _factory.orPrefixes(vars, new long[] {0b1011}, new int[] {2}));
+    // bits above vars.length are ignored.
+    assertEquals(expected, _factory.orPrefixes(vars, new long[] {~0b0111L}, new int[] {2}));
+    assertEquals(_factory.one(), _factory.orPrefixes(vars, new long[] {-1L}, new int[] {0}));
+  }
+
+  @Test
+  void testOrPrefixes_inputsNotModified() {
+    _factory.setVarNum(4);
+    BDD[] vars = vars(_factory, 4, 0, 1);
+    // out of order, with a duplicate, a nested prefix and bits after a length.
+    long[] values = {0b1100, 0b0111, 0b0010, 0b1100, 0b1110};
+    int[] lengths = {2, 2, 3, 2, 3};
+
+    _factory.orPrefixes(vars, values, lengths);
+
+    assertThat(values, equalTo(new long[] {0b1100, 0b0111, 0b0010, 0b1100, 0b1110}));
+    assertThat(lengths, equalTo(new int[] {2, 2, 3, 2, 3}));
+    assertThat(vars, equalTo(vars(_factory, 4, 0, 1)));
+  }
+
+  @Test
+  void testOrPrefixes_errors() {
+    _factory.setVarNum(58);
+    BDD v0 = _factory.ithVar(0);
+    BDD v1 = _factory.ithVar(1);
+    long[] values = {0};
+    int[] two = {2};
+
+    // levels not strictly increasing
+    assertThrows(
+        IllegalArgumentException.class, () -> _factory.orPrefixes(new BDD[] {v1, v0}, values, two));
+    assertThrows(
+        IllegalArgumentException.class, () -> _factory.orPrefixes(new BDD[] {v0, v0}, values, two));
+    // not a variable
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> _factory.orPrefixes(new BDD[] {v0, v1.not()}, values, two));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> _factory.orPrefixes(new BDD[] {v0, v1.and(v0)}, values, two));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> _factory.orPrefixes(new BDD[] {v0, _factory.one()}, values, two));
+    // also when the result does not depend on the variable
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> _factory.orPrefixes(new BDD[] {v0, v1.not()}, new long[] {0, 0}, new int[] {2, 0}));
+    // too many variables
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> _factory.orPrefixes(vars(_factory, 58, 0, 1), values, two));
+    // a length outside the integer
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> _factory.orPrefixes(new BDD[] {v0, v1}, values, new int[] {3}));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> _factory.orPrefixes(new BDD[] {v0, v1}, values, new int[] {-1}));
+    // a length for every value
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> _factory.orPrefixes(new BDD[] {v0, v1}, new long[] {0, 0}, two));
+    // elements after the longest prefix are not checked
+    assertEquals(
+        v0.not(), _factory.orPrefixes(new BDD[] {v0, _factory.one()}, values, new int[] {1}));
+  }
+
+  @Test
+  void testOrPrefixes_random() {
+    _factory.setVarNum(32);
+    BDD[] vars = vars(_factory, 32, 0, 1);
+    Random random = new Random(4);
+
+    // prefixes of all lengths: few to many of them nested or equal.
+    for (int size : new int[] {1, 2, 3, 5, 10, 30, 100, 300, 1000, 3000, 10000, 20000}) {
+      long[] values = randomValues(random, size, 32);
+      int[] lengths = randomLengths(random, size, 0, 32);
+      assertEquals(
+          orCubes(_factory, vars, values, lengths),
+          _factory.orPrefixes(vars, values, lengths),
+          "size " + size);
+    }
+    // long prefixes in a part of the space: few nested, many sharing their first bits.
+    for (int size : new int[] {1, 7, 50, 400, 5000, 20000}) {
+      long[] values = randomValues(random, size, 24);
+      int[] lengths = randomLengths(random, size, 20, 32);
+      assertEquals(
+          orCubes(_factory, vars, values, lengths),
+          _factory.orPrefixes(vars, values, lengths),
+          "size " + size);
+    }
+  }
+
+  @Test
+  void testOrPrefixes_widestInteger() {
+    _factory.setVarNum(57);
+    BDD[] vars = vars(_factory, 57, 0, 1);
+    Random random = new Random(8);
+    // values whose first 6 bits are 0, so that many share their first bits.
+    long[] values = randomValues(random, 2000, 51);
+    int[] lengths = randomLengths(random, 2000, 0, 57);
+
+    assertEquals(
+        orCubes(_factory, vars, values, lengths), _factory.orPrefixes(vars, values, lengths));
+  }
+
+  @Test
+  void testOrPrefixes_variablesOfTwoIntegers() {
+    _factory.setVarNum(64);
+    // two integers whose variables alternate
+    BDD[] even = vars(_factory, 32, 0, 2);
+    BDD[] odd = vars(_factory, 32, 1, 2);
+    Random random = new Random(1);
+    long[] values = randomValues(random, 2000, 32);
+    int[] lengths = randomLengths(random, 2000, 0, 32);
+    BDD expectedEven = orCubes(_factory, even, values, lengths);
+    BDD expectedOdd = orCubes(_factory, odd, values, lengths);
+
+    // each union is over its own integer's variables, whichever was built before.
+    for (int round = 0; round < 2; round++) {
+      assertEquals(expectedEven, _factory.orPrefixes(even, values, lengths));
+      assertEquals(expectedOdd, _factory.orPrefixes(odd, values, lengths));
+    }
+  }
+
+  @Test
+  void testOrPrefixes_garbageCollection() {
+    // far fewer nodes than the unions need, so the factory collects garbage and grows its node
+    // table while it builds them.
+    JFactory small = (JFactory) JFactory.init(500, 500);
+    small.setVarNum(32);
+    BDD[] smallVars = vars(small, 32, 0, 1);
+    JFactory roomy = (JFactory) JFactory.init(4_000_000, 100_000);
+    roomy.setVarNum(32);
+    BDD[] roomyVars = vars(roomy, 32, 0, 1);
+    Random random = new Random(6);
+
+    BDD[] kept = new BDD[30];
+    BDD[] expected = new BDD[30];
+    for (int round = 0; round < kept.length; round++) {
+      long[] values = randomValues(random, 3000, 32);
+      int[] lengths = randomLengths(random, 3000, 16, 32);
+      kept[round] = small.orPrefixes(smallVars, values, lengths);
+      expected[round] = orCubes(roomy, roomyVars, values, lengths);
+      // garbage for later collections to find
+      small
+          .orPrefixes(
+              smallVars, randomValues(random, 3000, 32), randomLengths(random, 3000, 16, 32))
+          .free();
+    }
+
+    assertThat(small.getGCStats().num, greaterThan(0));
+    // the unions built before are still what they were.
+    for (int round = 0; round < kept.length; round++) {
+      assertEquals(expected[round].nodeCount(), kept[round].nodeCount(), "round " + round);
+      assertEquals(expected[round].satCount(), kept[round].satCount(), "round " + round);
+    }
+  }
+
+  @Test
+  void testOrPrefixes_variableOrder() {
+    _factory.setVarNum(8);
+    // a 4-bit integer on the variables 0 to 3
+    BDD[] vars = vars(_factory, 4, 0, 1);
+    BDD before = orPrefixes(vars, "10", "011", "0001");
+
+    // other variables between the integer's: its levels still increase.
+    _factory.setVarOrder(new int[] {4, 0, 5, 1, 6, 2, 7, 3});
+    assertEquals(before, orPrefixes(vars, "10", "011", "0001"));
+
+    // the integer's variables against the order
+    _factory.setVarOrder(new int[] {3, 2, 1, 0, 4, 5, 6, 7});
+    assertThrows(IllegalArgumentException.class, () -> orPrefixes(vars, "10", "011", "0001"));
+
+    _factory.setVarOrder(new int[] {0, 1, 2, 3, 4, 5, 6, 7});
+    assertEquals(before, orPrefixes(vars, "10", "011", "0001"));
   }
 
   @Test

@@ -88,6 +88,22 @@ class ImmutableBDDIntegerTest {
   }
 
   @Test
+  void testOrPrefixes() {
+    BDDFactory factory = BDDUtils.bddFactory(32);
+    ImmutableBDDInteger x = ImmutableBDDInteger.makeFromIndex(factory, 32, 0);
+    Prefix p1 = Prefix.parse("1.2.3.64/30");
+    Prefix p2 = Prefix.parse("10.0.0.0/8");
+    Ip ip = Ip.parse("192.168.1.1");
+
+    BDD bdd =
+        x.orPrefixes(
+            new long[] {p1.getStartIp().asLong(), p2.getStartIp().asLong(), ip.asLong()},
+            new int[] {p1.getPrefixLength(), p2.getPrefixLength(), Prefix.MAX_PREFIX_LENGTH});
+
+    assertEquals(x.toBDD(p1).or(x.toBDD(p2)).or(x.toBDD(ip)), bdd);
+  }
+
+  @Test
   void testSatAssignmentToInt() {
     BDDFactory factory = BDDUtils.bddFactory(64);
     ImmutableBDDInteger i = ImmutableBDDInteger.makeFromIndex(factory, 31, 7);
