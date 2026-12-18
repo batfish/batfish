@@ -114,9 +114,10 @@ class PackedPrefixesTest {
   @Test
   void testSortDisjoint_random() {
     Random random = new Random(1);
-    // below and above the size from which the radix sort is used; few and many nested prefixes.
+    // below and above the size from which the radix sort is used. From length 0, the prefix of
+    // length 0 is among the many and only it is kept; from 8, many are nested; from 20, few.
     for (int size : new int[] {2, 30, PackedPrefixes.RADIX_SORT_MIN - 1, 2000}) {
-      for (int minLength : new int[] {0, 20}) {
+      for (int minLength : new int[] {0, 8, 20}) {
         long[] prefixes = randomPrefixes(random, size, 32, minLength);
         long[] kept = sortDisjoint(32, prefixes);
 

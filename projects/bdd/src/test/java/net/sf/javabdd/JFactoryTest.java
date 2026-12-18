@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -906,14 +907,23 @@ class JFactoryTest {
     BDD[] vars = vars(_factory, 32, 0, 1);
     Random random = new Random(4);
 
-    // prefixes of all lengths: few to many of them nested or equal.
-    for (int size : new int[] {1, 2, 3, 5, 10, 30, 100, 300, 1000, 3000, 10000, 20000}) {
+    // few prefixes of all lengths, the prefix of length 0 among them: some nested or equal.
+    for (int size : new int[] {1, 2, 3, 5, 10, 30}) {
       long[] values = randomValues(random, size, 32);
       int[] lengths = randomLengths(random, size, 0, 32);
       assertEquals(
           orCubes(_factory, vars, values, lengths),
           _factory.orPrefixes(vars, values, lengths),
           "size " + size);
+    }
+    // many prefixes of 8 bits and more: many nested or equal, yet no union is everything. (With
+    // shorter prefixes among so many, the union would be the one BDD, and nothing else checked.)
+    for (int size : new int[] {100, 300, 1000, 3000, 10000, 20000}) {
+      long[] values = randomValues(random, size, 32);
+      int[] lengths = randomLengths(random, size, 8, 32);
+      BDD expected = orCubes(_factory, vars, values, lengths);
+      assertFalse(expected.isOne(), "size " + size);
+      assertEquals(expected, _factory.orPrefixes(vars, values, lengths), "size " + size);
     }
     // long prefixes in a part of the space: few nested, many sharing their first bits.
     for (int size : new int[] {1, 7, 50, 400, 5000, 20000}) {
@@ -933,10 +943,12 @@ class JFactoryTest {
     Random random = new Random(8);
     // values whose first 6 bits are 0, so that many share their first bits.
     long[] values = randomValues(random, 2000, 51);
-    int[] lengths = randomLengths(random, 2000, 0, 57);
+    // from 16 bits, so that some prefixes are nested but the union is not everything.
+    int[] lengths = randomLengths(random, 2000, 16, 57);
+    BDD expected = orCubes(_factory, vars, values, lengths);
 
-    assertEquals(
-        orCubes(_factory, vars, values, lengths), _factory.orPrefixes(vars, values, lengths));
+    assertFalse(expected.isOne());
+    assertEquals(expected, _factory.orPrefixes(vars, values, lengths));
   }
 
   @Test
@@ -947,9 +959,11 @@ class JFactoryTest {
     BDD[] odd = vars(_factory, 32, 1, 2);
     Random random = new Random(1);
     long[] values = randomValues(random, 2000, 32);
-    int[] lengths = randomLengths(random, 2000, 0, 32);
+    // from 16 bits, so that the union is not everything, which is the same BDD for both integers.
+    int[] lengths = randomLengths(random, 2000, 16, 32);
     BDD expectedEven = orCubes(_factory, even, values, lengths);
     BDD expectedOdd = orCubes(_factory, odd, values, lengths);
+    assertNotEquals(expectedEven, expectedOdd);
 
     // each union is over its own integer's variables, whichever was built before.
     for (int round = 0; round < 2; round++) {
