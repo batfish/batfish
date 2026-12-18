@@ -1201,21 +1201,10 @@ public final class JFactory extends BDDFactory implements Serializable {
     if (literals.length == 1) {
       return literals[0].id();
     }
-
-    int[] ids = new int[literals.length];
-    for (int i = 0; i < literals.length; i++) {
-      int id = ((BDDImpl) literals[i])._index;
-      if (ISCONST(id)) {
-        throw new IllegalArgumentException("Illegal constant " + id);
-      }
-      ids[i] = id;
-    }
-
-    BDDImpl bdd = makeBDD(bdd_andLiterals(ids));
-    return bdd;
+    return makeBDD(bdd_andLiterals(literals));
   }
 
-  private int bdd_andLiterals(int[] literals) {
+  private int bdd_andLiterals(BDD[] literals) {
     assert literals.length > 0; // empty array handled in caller
     INITREF();
 
@@ -1226,7 +1215,10 @@ public final class JFactory extends BDDFactory implements Serializable {
     int last = -1;
     int lastLevel = -1;
     for (int i = literals.length - 1; i >= 0; i--) {
-      int n = literals[i];
+      int n = ((BDDImpl) literals[i])._index;
+      if (ISCONST(n)) {
+        throw new IllegalArgumentException("Illegal constant " + n);
+      }
       int level = LEVEL(n);
       int var = bddlevel2var[level];
       boolean positive = n == bddvarset[var * 2];
@@ -1251,6 +1243,41 @@ public final class JFactory extends BDDFactory implements Serializable {
       lastLevel = level;
     }
     return last;
+  }
+
+  @Override
+  public BDD cube(BDD[] vars, long mask, long value) {
+    checkArgument(vars.length <= Long.SIZE, "At most %s variables supported", Long.SIZE);
+    INITREF();
+
+    // Build bottom-up, skipping the operator cache (as in bdd_andLiterals).
+    int last = BDDONE;
+    int lastLevel = Integer.MAX_VALUE;
+    for (int i = vars.length - 1; i >= 0; i--, mask >>>= 1, value >>>= 1) {
+      if ((mask & 1) == 0) {
+        continue;
+      }
+      int n = ((BDDImpl) vars[i])._index;
+      if (ISCONST(n)) {
+        throw new IllegalArgumentException("Illegal constant " + n);
+      }
+      int level = LEVEL(n);
+      if (n != bddvarset[bddlevel2var[level] * 2]) {
+        throw new IllegalArgumentException(String.format("argument %s is not a variable", i));
+      }
+      if (level >= lastLevel) {
+        throw new IllegalArgumentException("Levels are not strictly increasing");
+      }
+      PUSHREF(last);
+      if ((value & 1) != 0) {
+        last = bdd_makenode(level, BDDZERO, last);
+      } else {
+        last = bdd_makenode(level, last, BDDZERO);
+      }
+      POPREF(1);
+      lastLevel = level;
+    }
+    return makeBDD(last);
   }
 
   @Override
