@@ -183,6 +183,7 @@ import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
+import org.batfish.datamodel.routing_policy.expr.MatchInterface;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.Not;
@@ -1133,8 +1134,8 @@ public final class CiscoConfiguration extends VendorConfiguration {
             RoutingProtocol.CONNECTED,
             RoutingProtocol.OSPF,
             RoutingProtocol.EIGRP)
-        .forEach(
-            redistProtocol -> matchRedistributedRoutes(proc, redistProtocol, redistributionPolicy));
+        .forEach(redistProtocol ->
+            matchRedistributedRoutes(c, vrfName, proc, redistProtocol, redistributionPolicy));
 
     // cause ip peer groups to inherit unset fields from owning named peer
     // group if it exists, and then always from process master peer group
@@ -1299,6 +1300,8 @@ public final class CiscoConfiguration extends VendorConfiguration {
    * and adds them to the given redistributionPolicy builder.
    */
   private void matchRedistributedRoutes(
+      Configuration c,
+      String vrfName,
       BgpProcess bgpProcess,
       RoutingProtocol srcProtocol,
       RoutingPolicy.Builder redistributionPolicy) {
@@ -1306,7 +1309,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
         .filter(entry -> entry.getKey().getProtocol() == srcProtocol)
         .sorted(Entry.comparingByKey())
         .map(Map.Entry::getValue)
-        .map(policy -> createRedistributionStatements(bgpProcess, policy))
+        .map(policy -> createRedistributionStatements(c, vrfName, bgpProcess, policy))
         .filter(Objects::nonNull)
         .forEach(redistributionPolicy::addStatement);
   }
@@ -1318,13 +1321,16 @@ public final class CiscoConfiguration extends VendorConfiguration {
    * i.e. if the route-map is undefined.
    */
   private @Nullable Statement createRedistributionStatements(
-      BgpProcess bgpProcess, RedistributionPolicy redistributionPolicy) {
+      Configuration c,
+      String vrfName,
+      BgpProcess bgpProcess,
+      RedistributionPolicy redistributionPolicy) {
     String mapName = redistributionPolicy.getRouteMap();
     if (mapName != null && !_routeMaps.containsKey(mapName)) {
       // Route-map is undefined. No redistribution will occur.
       return null;
     }
-    MatchProtocol matchProtocol;
+    BooleanExpr matchProtocol;
     RoutingProtocol srcProtocol = redistributionPolicy.getInstance().getProtocol();
     switch (srcProtocol) {
       case RIP:
@@ -1347,6 +1353,25 @@ public final class CiscoConfiguration extends VendorConfiguration {
       case EIGRP:
         // key EIGRP indicates redist external too; EIGRP_EX is never used as a key
         matchProtocol = new MatchProtocol(RoutingProtocol.EIGRP, RoutingProtocol.EIGRP_EX);
+        // Connected routes of interfaces running this EIGRP process are redistributed as well.
+        String eigrpAsn = redistributionPolicy.getInstance().getTag();
+        Set<String> eigrpInterfaces =
+            c.getAllInterfaces(vrfName).values().stream()
+                .filter(i ->
+                    i.getEigrp() != null
+                        && eigrpAsn != null
+                        && eigrpAsn.equals(Long.toString(i.getEigrp().getAsn())))
+                .map(org.batfish.datamodel.Interface::getName)
+                .collect(ImmutableSet.toImmutableSet());
+        if (!eigrpInterfaces.isEmpty()) {
+          matchProtocol =
+              new Disjunction(
+                  matchProtocol,
+                  new Conjunction(
+                      ImmutableList.of(
+                          new MatchProtocol(RoutingProtocol.CONNECTED),
+                          new MatchInterface(eigrpInterfaces))));
+        }
         break;
       default:
         throw new IllegalStateException(

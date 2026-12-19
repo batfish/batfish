@@ -4147,6 +4147,39 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testEigrpToBgpRedistributesEigrpInterfaceConnectedRoutes() throws IOException {
+    // BGP in VRF1 redistributes EIGRP 1. Connected routes for interfaces in EIGRP 1 (passive or
+    // not) are redistributed too; other connected routes and those of EIGRP 2 are not.
+    Configuration c = parseConfig("ios-eigrp-to-bgp-connected");
+    RoutingPolicy bgpRedistPolicy =
+        c.getRoutingPolicies().get(generatedBgpRedistributionPolicyName("VRF1"));
+    Ip bgpRouterId = Ip.parse("1.1.1.1");
+    Ip nextHopIp = Ip.parse("3.3.3.3");
+    BgpSessionProperties ebgpSessionProps =
+        BgpSessionProperties.builder()
+            .setLocalAs(65001L)
+            .setLocalIp(Ip.parse("2.2.2.2"))
+            .setRemoteIp(nextHopIp)
+            .setRemoteAs(2L)
+            .setSessionType(SessionType.EBGP_SINGLEHOP)
+            .build();
+    int ebgpAdmin = RoutingProtocol.BGP.getDefaultAdministrativeCost(c.getConfigurationFormat());
+
+    ConnectedRoute inEigrp1 = new ConnectedRoute(Prefix.parse("10.0.1.0/24"), "GigabitEthernet1");
+    ConnectedRoute noEigrp = new ConnectedRoute(Prefix.parse("10.0.2.0/24"), "GigabitEthernet2");
+    ConnectedRoute inEigrp2 = new ConnectedRoute(Prefix.parse("10.0.3.0/24"), "GigabitEthernet3");
+    for (ConnectedRoute route : ImmutableList.of(inEigrp1, noEigrp, inEigrp2)) {
+      Bgpv4Route.Builder rb =
+          convertNonBgpRouteToBgpRoute(
+              route, bgpRouterId, nextHopIp, ebgpAdmin, RoutingProtocol.BGP, REDISTRIBUTE);
+      assertThat(
+          route.getNetwork().toString(),
+          bgpRedistPolicy.processBgpRoute(route, rb, ebgpSessionProps, Direction.OUT, null),
+          equalTo(route == inEigrp1));
+    }
+  }
+
+  @Test
   void testIosXeEigrpToBgpRedistConversion() throws IOException {
     // BGP redistributes EIGRP with route-map redist_eigrp, which permits 5.5.5.0/24
     Configuration c = parseConfig("ios-xe-eigrp-to-bgp");
