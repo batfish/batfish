@@ -114,6 +114,45 @@ public final class Policy implements Serializable {
     return _service;
   }
 
+  /**
+   * Whether {@code srcaddr-negate} is enabled: the policy then matches packets whose source is
+   * <b>not</b> in {@link #getSrcAddr()}. Null if not configured.
+   */
+  @VisibleForTesting
+  public @Nullable Boolean getSrcAddrNegate() {
+    return _srcAddrNegate;
+  }
+
+  public boolean getSrcAddrNegateEffective() {
+    return _srcAddrNegate != null && _srcAddrNegate;
+  }
+
+  /**
+   * Whether {@code dstaddr-negate} is enabled: the policy then matches packets whose destination is
+   * <b>not</b> in {@link #getDstAddr()}. Null if not configured.
+   */
+  @VisibleForTesting
+  public @Nullable Boolean getDstAddrNegate() {
+    return _dstAddrNegate;
+  }
+
+  public boolean getDstAddrNegateEffective() {
+    return _dstAddrNegate != null && _dstAddrNegate;
+  }
+
+  /**
+   * Whether {@code service-negate} is enabled: the policy then matches packets that match
+   * <b>none</b> of {@link #getService()}. Null if not configured.
+   */
+  @VisibleForTesting
+  public @Nullable Boolean getServiceNegate() {
+    return _serviceNegate;
+  }
+
+  public boolean getServiceNegateEffective() {
+    return _serviceNegate != null && _serviceNegate;
+  }
+
   public void setDstAddr(Set<String> dstAddr) {
     _dstAddr = ImmutableSet.copyOf(dstAddr);
   }
@@ -159,6 +198,18 @@ public final class Policy implements Serializable {
     _status = status;
   }
 
+  public void setSrcAddrNegate(boolean srcAddrNegate) {
+    _srcAddrNegate = srcAddrNegate;
+  }
+
+  public void setDstAddrNegate(boolean dstAddrNegate) {
+    _dstAddrNegate = dstAddrNegate;
+  }
+
+  public void setServiceNegate(boolean serviceNegate) {
+    _serviceNegate = serviceNegate;
+  }
+
   public Policy(String number) {
     _number = number;
     _srcIntf = new HashSet<>();
@@ -191,4 +242,7 @@ public final class Policy implements Serializable {
   private @Nullable Status _status;
   private @Nullable String _comments;
   private @Nullable Action _action;
+  private @Nullable Boolean _srcAddrNegate;
+  private @Nullable Boolean _dstAddrNegate;
+  private @Nullable Boolean _serviceNegate;
 }
