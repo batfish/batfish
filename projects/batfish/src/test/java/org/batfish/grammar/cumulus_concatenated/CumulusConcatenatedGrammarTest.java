@@ -273,6 +273,7 @@ class CumulusConcatenatedGrammarTest {
             .setProtocol(RoutingProtocol.BGP)
             .setReceivedFrom(ReceivedFromSelf.instance()) // indicates local origination
             .setSrcProtocol(RoutingProtocol.STATIC)
+            .setWeight(32768)
             .build();
     Bgpv4Route bgpRouteVrf2 =
         bgpRouteVrf1.toBuilder().setOriginatorIp(Ip.parse("10.10.10.2")).build();
