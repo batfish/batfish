@@ -4329,6 +4329,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
               RoutingPolicy.builder()
                   .setOwner(_c)
                   .setName(redistPolicyName)
+                  .addStatement(evpnIprSetOriginIgp())
                   .addStatement(
                       new If(
                           toPolicyCall(ipr.getExportPolicy()),
@@ -4342,6 +4343,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
               RoutingPolicy.builder()
                   .setOwner(_c)
                   .setName(redistPolicyName)
+                  .addStatement(evpnIprSetOriginIgp())
                   .addStatement(
                       new If(
                           new MatchProtocol(RoutingProtocol.CONNECTED, RoutingProtocol.STATIC),
@@ -4420,6 +4422,14 @@ public final class JuniperConfiguration extends VendorConfiguration {
         _w.redFlagf("IP-VRF missing import or export policy in routing-instance %s", riName);
       }
     }
+  }
+
+  /** Routes redistributed into EVPN type 5 from non-BGP sources have origin IGP, not incomplete. */
+  private static Statement evpnIprSetOriginIgp() {
+    return new If(
+        new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP),
+        ImmutableList.of(),
+        ImmutableList.of(new SetOrigin(new LiteralOrigin(OriginType.IGP, null))));
   }
 
   private static String generatedEvpnIprRedistPolicyName(String vrfName) {
