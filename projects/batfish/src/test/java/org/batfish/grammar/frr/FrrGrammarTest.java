@@ -110,6 +110,7 @@ import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.ospf.OspfAreaSummary;
 import org.batfish.datamodel.ospf.OspfAreaSummary.SummaryRouteBehavior;
+import org.batfish.datamodel.ospf.OspfInterfaceSettings;
 import org.batfish.datamodel.ospf.OspfProcess;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
@@ -153,6 +154,7 @@ import org.batfish.representation.frr.IpPrefixListLine;
 import org.batfish.representation.frr.Ipv6PrefixList;
 import org.batfish.representation.frr.Ipv6PrefixListLine;
 import org.batfish.representation.frr.OspfArea;
+import org.batfish.representation.frr.OspfInterface;
 import org.batfish.representation.frr.OspfNetworkArea;
 import org.batfish.representation.frr.OspfNetworkType;
 import org.batfish.representation.frr.OspfVrf;
@@ -2668,6 +2670,49 @@ class FrrGrammarTest {
   void testInterface_ospf_cost_null() {
     parse("interface swp1\n ip ospf area 0\n");
     assertThat(_frr.getInterfaces().get("swp1").getOspf().getCost(), equalTo(null));
+  }
+
+  @Test
+  void testInterface_ospf_timers_passive() {
+    parseLines(
+        "interface swp1",
+        " ip ospf hello-interval 1",
+        " ip ospf dead-interval 3",
+        " ip ospf passive");
+    OspfInterface ospf = _frr.getInterfaces().get("swp1").getOspf();
+    assertThat(ospf.getHelloInterval(), equalTo(1));
+    assertThat(ospf.getDeadInterval(), equalTo(3));
+    assertThat(ospf.getPassive(), equalTo(true));
+  }
+
+  @Test
+  void testInterface_ospf_interval_out_of_range() {
+    parseLines("interface swp1", " ip ospf hello-interval 0");
+    assertThat(_frr.getInterfaces().get("swp1").getOspf(), nullValue());
+  }
+
+  @Test
+  void testInterface_ospf_timers_passive_conversion() {
+    parseLines(
+        "interface swp1",
+        " ip address 10.0.0.1/31",
+        " ip ospf area 0",
+        " ip ospf hello-interval 1",
+        " ip ospf dead-interval 3",
+        " ip ospf passive",
+        "interface swp2",
+        " ip address 10.0.0.3/31",
+        " ip ospf area 0",
+        "router ospf");
+    Configuration c = _config.toVendorIndependentConfigurations().get(0);
+    OspfInterfaceSettings swp1 = c.getAllInterfaces().get("swp1").getOspfSettings();
+    assertThat(swp1.getHelloInterval(), equalTo(1));
+    assertThat(swp1.getDeadInterval(), equalTo(3));
+    assertTrue(swp1.getPassive());
+    OspfInterfaceSettings swp2 = c.getAllInterfaces().get("swp2").getOspfSettings();
+    assertThat(swp2.getHelloInterval(), equalTo(10));
+    assertThat(swp2.getDeadInterval(), equalTo(40));
+    assertFalse(swp2.getPassive());
   }
 
   @Test
