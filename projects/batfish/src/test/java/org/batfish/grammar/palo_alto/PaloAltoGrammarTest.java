@@ -1868,13 +1868,10 @@ final class PaloAltoGrammarTest {
   void testBgpAllowRedistDefaultRouteExtraction() {
     PaloAltoConfiguration c = parsePaloAltoConfig("bgp-allow-redist-default-route");
 
-    assertThat(
-        c.getVirtualRouters().get("vr1").getBgp().getAllowRedistDefaultRoute(),
-        equalTo(Boolean.TRUE));
-    assertThat(
-        c.getVirtualRouters().get("vr2").getBgp().getAllowRedistDefaultRoute(),
-        equalTo(Boolean.FALSE));
-    assertThat(c.getVirtualRouters().get("vr3").getBgp().getAllowRedistDefaultRoute(), nullValue());
+    assertTrue(c.getVirtualRouters().get("vr1").getBgp().getAllowRedistDefaultRoute());
+    assertFalse(c.getVirtualRouters().get("vr2").getBgp().getAllowRedistDefaultRoute());
+    // not configured: defaults to no
+    assertFalse(c.getVirtualRouters().get("vr3").getBgp().getAllowRedistDefaultRoute());
   }
 
   @Test
@@ -1902,8 +1899,9 @@ final class PaloAltoGrammarTest {
     assertTrue(redistributes(c, "vr1", redistStaticRoute("0.0.0.0/0")));
     // no: the default route is not redistributed
     assertFalse(redistributes(c, "vr2", redistStaticRoute("0.0.0.0/0")));
-    // not configured: the default route is redistributed
-    assertTrue(redistributes(c, "vr3", redistStaticRoute("0.0.0.0/0")));
+    // not configured: same as no
+    assertFalse(redistributes(c, "vr3", redistStaticRoute("0.0.0.0/0")));
+    assertFalse(redistributes(c, "vr3", redistConnectedRoute("0.0.0.0/0")));
   }
 
   @Test

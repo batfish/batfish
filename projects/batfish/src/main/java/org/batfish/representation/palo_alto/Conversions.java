@@ -175,8 +175,8 @@ final class Conversions {
     Map<RedistRuleRefNameOrPrefix, RedistRule> redistRules = bgpVr.getRedistRules();
     ImmutableList.Builder<Statement> statementsForCommonExportPolicy = ImmutableList.builder();
 
-    if (Boolean.FALSE.equals(bgpVr.getAllowRedistDefaultRoute())) {
-      // allow-redist-default-route no: the default route is not redistributed
+    if (!bgpVr.getAllowRedistDefaultRoute()) {
+      // the default route is redistributed only with allow-redist-default-route yes
       statementsForCommonExportPolicy.add(
           new If(
               new Conjunction(

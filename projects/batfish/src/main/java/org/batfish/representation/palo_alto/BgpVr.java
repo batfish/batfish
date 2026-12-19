@@ -15,6 +15,9 @@ import org.batfish.datamodel.Ip;
  */
 public class BgpVr implements Serializable {
   /** From PAN admin UI - only shows in running config if checked (as yes). */
+  private static final boolean DEFAULT_ALLOW_REDIST_DEFAULT_ROUTE = false;
+
+  /** From PAN admin UI - only shows in running config if checked (as yes). */
   private static final boolean DEFAULT_ENABLE = false;
 
   /** From PAN admin UI - only shows in running config if checked (as yes). */
@@ -24,6 +27,7 @@ public class BgpVr implements Serializable {
   private static final boolean DEFAULT_REJECT_DEFAULT_ROUTE = true;
 
   public BgpVr() {
+    _allowRedistDefaultRoute = DEFAULT_ALLOW_REDIST_DEFAULT_ROUTE;
     _enable = DEFAULT_ENABLE;
     _importPolicyRules = new LinkedHashMap<>();
     _exportPolicyRules = new LinkedHashMap<>();
@@ -35,16 +39,15 @@ public class BgpVr implements Serializable {
   }
 
   /**
-   * Whether the default route may be redistributed into BGP, or {@code null} if {@code
-   * allow-redist-default-route} is not configured. Only an explicit {@code false} prevents the
-   * default route from being redistributed. The device default is not documented, so when the line
-   * is absent Batfish keeps its previous behavior and allows it.
+   * Whether the default route may be redistributed into BGP. The setting is opt-in: "Select Allow
+   * Redistribute Default Route to allow the firewall to redistribute the default route" (PAN-OS
+   * 11.1 Networking Administration, Configure Route Redistribution).
    */
-  public @Nullable Boolean getAllowRedistDefaultRoute() {
+  public boolean getAllowRedistDefaultRoute() {
     return _allowRedistDefaultRoute;
   }
 
-  public void setAllowRedistDefaultRoute(@Nullable Boolean allowRedistDefaultRoute) {
+  public void setAllowRedistDefaultRoute(boolean allowRedistDefaultRoute) {
     _allowRedistDefaultRoute = allowRedistDefaultRoute;
   }
 
@@ -132,7 +135,7 @@ public class BgpVr implements Serializable {
   // private implementation details
   private final BgpVrRoutingOptions _routingOptions;
 
-  private @Nullable Boolean _allowRedistDefaultRoute;
+  private boolean _allowRedistDefaultRoute;
   private boolean _enable;
   private Map<String, PolicyRule> _exportPolicyRules;
   private boolean _installRoute;
