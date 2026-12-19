@@ -77,8 +77,13 @@ crbc_redistribute: REDISTRIBUTE bgp_redist_protocol newline crbcr*;
 
 crbcr
 :
-    SET crbcr_set_status
+    SET (
+        crbcr_set_route_map
+        | crbcr_set_status
+    )
 ;
+
+crbcr_set_route_map: ROUTE_MAP route_map_name newline;
 
 crbcr_set_status: STATUS enable_or_disable newline;
 

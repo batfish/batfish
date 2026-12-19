@@ -8,6 +8,7 @@ public enum FortiosStructureUsage implements StructureUsage {
   ADDRESS_ASSOCIATED_INTERFACE("address associated-interface"),
   BGP_NEIGHBOR_ROUTE_MAP_IN("bgp neighbor route-map-in"),
   BGP_NEIGHBOR_ROUTE_MAP_OUT("bgp neighbor route-map-out"),
+  BGP_REDISTRIBUTE_ROUTE_MAP("bgp redistribute route-map"),
   BGP_UPDATE_SOURCE_INTERFACE("bgp update-source"),
   INTERFACE_SELF_REF("system interface"),
   /** VLAN interface's parent interface */

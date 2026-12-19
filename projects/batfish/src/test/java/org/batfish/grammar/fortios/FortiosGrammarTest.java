@@ -133,6 +133,7 @@ import org.batfish.representation.fortios.Addrgrp;
 import org.batfish.representation.fortios.BgpNeighbor;
 import org.batfish.representation.fortios.BgpNetwork;
 import org.batfish.representation.fortios.BgpProcess;
+import org.batfish.representation.fortios.BgpRedistribution;
 import org.batfish.representation.fortios.FortiosConfiguration;
 import org.batfish.representation.fortios.FortiosStructureType;
 import org.batfish.representation.fortios.FortiosStructureUsage;
@@ -732,7 +733,7 @@ final class FortiosGrammarTest {
     assertThat(ccae, hasDefinedStructure(filename, FortiosStructureType.ROUTE_MAP, "rm1"));
     assertThat(ccae, hasDefinedStructure(filename, FortiosStructureType.ROUTE_MAP, "rm2"));
 
-    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ROUTE_MAP, "rm1", 1));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ROUTE_MAP, "rm1", 2));
     assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ROUTE_MAP, "rm2", 1));
 
     assertThat(
@@ -749,6 +750,13 @@ final class FortiosGrammarTest {
             FortiosStructureType.ROUTE_MAP,
             "UNDEFINED_OUT",
             FortiosStructureUsage.BGP_NEIGHBOR_ROUTE_MAP_OUT));
+    assertThat(
+        ccae,
+        hasUndefinedReference(
+            filename,
+            FortiosStructureType.ROUTE_MAP,
+            "UNDEFINED_REDIST",
+            FortiosStructureUsage.BGP_REDISTRIBUTE_ROUTE_MAP));
   }
 
   @Test
@@ -911,6 +919,96 @@ final class FortiosGrammarTest {
   }
 
   @Test
+  void testBgpRedistributeExtraction() throws IOException {
+    String hostname = "bgp_redistribute";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    // Ensure no warnings were generated
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        anEmptyMap());
+
+    Map<BgpRedistribution.Protocol, BgpRedistribution> redistributions =
+        vc.getBgpProcess().getRedistributions();
+    assertThat(
+        redistributions.keySet(),
+        containsInAnyOrder(
+            BgpRedistribution.Protocol.CONNECTED,
+            BgpRedistribution.Protocol.STATIC,
+            BgpRedistribution.Protocol.OSPF,
+            BgpRedistribution.Protocol.RIP,
+            BgpRedistribution.Protocol.ISIS));
+    BgpRedistribution connected = redistributions.get(BgpRedistribution.Protocol.CONNECTED);
+    assertTrue(connected.getStatusEffective());
+    assertNull(connected.getRouteMap());
+    BgpRedistribution staticRedist = redistributions.get(BgpRedistribution.Protocol.STATIC);
+    assertTrue(staticRedist.getStatusEffective());
+    assertThat(staticRedist.getRouteMap(), equalTo("rm1"));
+    // The last `set status` wins
+    assertFalse(redistributions.get(BgpRedistribution.Protocol.OSPF).getStatusEffective());
+    // Status defaults to disabled
+    BgpRedistribution rip = redistributions.get(BgpRedistribution.Protocol.RIP);
+    assertNull(rip.getStatus());
+    assertFalse(rip.getStatusEffective());
+    assertThat(rip.getRouteMap(), equalTo("rm1"));
+  }
+
+  @Test
+  void testBgpRedistributeConversion() throws IOException {
+    String hostname = "bgp_redistribute";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+
+    String vrfName = computeVrfName("root", 0);
+    org.batfish.datamodel.BgpProcess bgpProcess = c.getVrfs().get(vrfName).getBgpProcess();
+    RoutingPolicy redistPolicy = c.getRoutingPolicies().get(bgpProcess.getRedistributionPolicy());
+
+    Prefix p3330 = Prefix.parse("3.3.3.0/24");
+    Prefix p4440 = Prefix.parse("4.4.4.0/24");
+    org.batfish.datamodel.StaticRoute.Builder staticRouteBuilder =
+        org.batfish.datamodel.StaticRoute.testBuilder();
+
+    // Connected routes are redistributed without a route-map
+    ConnectedRoute connected = new ConnectedRoute(p4440, "port1");
+    // Static routes are subject to the route-map
+    org.batfish.datamodel.StaticRoute static3330 = staticRouteBuilder.setNetwork(p3330).build();
+    org.batfish.datamodel.StaticRoute static4440 = staticRouteBuilder.setNetwork(p4440).build();
+    assertPolicyTakesAction(redistPolicy, true, connected, c);
+    assertPolicyTakesAction(redistPolicy, true, static3330, c);
+    assertPolicyTakesAction(redistPolicy, false, static4440, c);
+
+    // Routes of protocols that are not enabled are not redistributed; rip is not enabled even
+    // though it has a route-map
+    org.batfish.datamodel.RipInternalRoute rip =
+        org.batfish.datamodel.RipInternalRoute.builder()
+            .setNetwork(p3330)
+            .setNextHopIp(Ip.parse("10.10.10.2"))
+            .setAdmin(120)
+            .setMetric(1)
+            .build();
+    assertPolicyTakesAction(redistPolicy, false, rip, c);
+    org.batfish.datamodel.OspfIntraAreaRoute ospf =
+        org.batfish.datamodel.OspfIntraAreaRoute.builder()
+            .setNetwork(p3330)
+            .setNextHopIp(Ip.parse("10.10.10.2"))
+            .setNextHopInterface("port1")
+            .setAdmin(110)
+            .setMetric(1)
+            .setArea(0)
+            .build();
+    assertPolicyTakesAction(redistPolicy, false, ospf, c);
+    Bgpv4Route bgp = Bgpv4Route.testBuilder().setNetwork(p3330).build();
+    assertPolicyTakesAction(redistPolicy, false, bgp, c);
+
+    // Redistributed routes have incomplete origin and local weight
+    Bgpv4Route.Builder originated = Bgpv4Route.testBuilder();
+    assertTrue(redistPolicy.process(connected, originated, Environment.Direction.OUT));
+    assertThat(originated.getOriginType(), equalTo(OriginType.INCOMPLETE));
+    assertThat(originated.getWeight(), equalTo(32768));
+  }
+
+  @Test
   void testBgpExtractionWarnings() throws IOException {
     String hostname = "bgp_warnings";
     Batfish batfish = getBatfishForConfigurationNames(hostname);
@@ -938,7 +1036,8 @@ final class FortiosGrammarTest {
                 "Cannot set BGP network prefix 1.1.1.0/24: Another BGP network already has this"
                     + " prefix"),
             hasComment("BGP network edit block ignored: prefix must be set"),
-            hasComment("Redistribution into BGP is not yet supported")));
+            hasComment("Unrecognized BGP redistribution protocol 'unknown'"),
+            hasComment("Route-map UNDEFINED_RM is undefined and cannot be referenced")));
   }
 
   @Test

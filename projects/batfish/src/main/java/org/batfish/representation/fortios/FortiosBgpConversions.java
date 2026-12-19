@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
@@ -157,7 +158,7 @@ public final class FortiosBgpConversions {
     ImmutableList.Builder<PrefixSpace> originatedPrefixSpaces = ImmutableList.builder();
 
     // If a route matches any of these export conditions, it should be exported.
-    // TODO: Export disjuncts should include aggregate routes and routes to redistribute if present
+    // TODO: Export disjuncts should include aggregate routes if present
     ImmutableList.Builder<BooleanExpr> exportDisjuncts = ImmutableList.builder();
 
     // Always export BGP or IBGP routes
@@ -194,7 +195,7 @@ public final class FortiosBgpConversions {
    * statements from the main RIB into the BGP RIB, and returns its name.
    */
   private static String generateRedistributionPolicy(
-      BgpProcess bgpProcess, String vrf, Configuration c) {
+      BgpProcess bgpProcess, String vrf, Configuration c, Warnings w) {
     String policyName = generatedBgpRedistributionPolicyName(vrf);
     RoutingPolicy.Builder policy = RoutingPolicy.builder().setOwner(c).setName(policyName);
     policy.addStatement(new SetWeight(new LiteralInt(BGP_LOCAL_WEIGHT)));
@@ -217,8 +218,55 @@ public final class FortiosBgpConversions {
                       new SetOrigin(new LiteralOrigin(OriginType.IGP, null)),
                       Statements.ExitAccept.toStaticStatement())));
         });
+    bgpProcess.getRedistributions().values().stream()
+        .filter(BgpRedistribution::getStatusEffective)
+        .sorted(Comparator.comparing(BgpRedistribution::getProtocol))
+        .forEach(redistribution -> {
+          If statement = convertRedistribution(redistribution, c, w);
+          if (statement != null) {
+            policy.addStatement(statement);
+          }
+        });
     policy.addStatement(Statements.ExitReject.toStaticStatement()).build();
     return policyName;
+  }
+
+  private static @Nullable If convertRedistribution(
+      BgpRedistribution redistribution, Configuration c, Warnings w) {
+    BgpRedistribution.Protocol protocol = redistribution.getProtocol();
+    RoutingProtocol[] viProtocols =
+        switch (protocol) {
+          case CONNECTED -> new RoutingProtocol[] {RoutingProtocol.CONNECTED};
+          case ISIS -> new RoutingProtocol[] {RoutingProtocol.ISIS_ANY};
+          case OSPF ->
+              new RoutingProtocol[] {
+                RoutingProtocol.OSPF,
+                RoutingProtocol.OSPF_IA,
+                RoutingProtocol.OSPF_E1,
+                RoutingProtocol.OSPF_E2
+              };
+          case RIP -> new RoutingProtocol[] {RoutingProtocol.RIP};
+          case STATIC -> new RoutingProtocol[] {RoutingProtocol.STATIC};
+        };
+    ImmutableList.Builder<BooleanExpr> conditions = ImmutableList.builder();
+    conditions.add(new MatchProtocol(viProtocols));
+    String routeMap = redistribution.getRouteMap();
+    if (routeMap != null) {
+      if (c.getRoutingPolicies().containsKey(routeMap)) {
+        conditions.add(new CallExpr(routeMap));
+      } else {
+        w.redFlagf(
+            "Ignoring route-map %s for BGP redistribution of %s: it was not converted",
+            routeMap, protocol);
+      }
+    }
+    return new If(
+        String.format("BGP redistribution of %s", protocol),
+        new Conjunction(conditions.build()),
+        ImmutableList.of(
+            new SetOrigin(new LiteralOrigin(OriginType.INCOMPLETE, null)),
+            Statements.ExitAccept.toStaticStatement()),
+        ImmutableList.of());
   }
 
   private static final int DEFAULT_EBGP_ADMIN_COST = 20;
@@ -283,8 +331,7 @@ public final class FortiosBgpConversions {
           .build();
     }
 
-    // TODO: Redistribution of other protocols
-    viProc.setRedistributionPolicy(generateRedistributionPolicy(bgpProcess, vrf, c));
+    viProc.setRedistributionPolicy(generateRedistributionPolicy(bgpProcess, vrf, c, w));
 
     c.getVrfs().get(vrf).setBgpProcess(viProc);
   }
