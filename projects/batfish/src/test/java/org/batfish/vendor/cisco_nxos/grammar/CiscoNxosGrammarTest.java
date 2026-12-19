@@ -2492,6 +2492,64 @@ final class CiscoNxosGrammarTest {
               Direction.OUT));
     }
     {
+      // Redistribution policy permits OSPF routes of any type that match redist_ospf, and sets
+      // the default EIGRP metric
+      Prefix ospfPermittedPrefix = Prefix.parse("6.6.6.0/24");
+      OspfIntraAreaRoute ospfDenied =
+          ospfRouteBuilder()
+              .setNetwork(Prefix.parse("7.7.7.0/24"))
+              .setAdmin(110)
+              .setMetric(1)
+              .build();
+      assertFalse(
+          redistPolicy.process(
+              ospfDenied,
+              EigrpExternalRoute.testBuilder()
+                  .setNextHop(nh)
+                  .setEigrpMetricVersion(EigrpMetricVersion.V2),
+              eigrpProc,
+              Direction.OUT));
+      for (AbstractRoute ospfPermitted :
+          ImmutableList.of(
+              ospfRouteBuilder().setNetwork(ospfPermittedPrefix).setAdmin(110).setMetric(1).build(),
+              ospfIARouteBuilder()
+                  .setNetwork(ospfPermittedPrefix)
+                  .setAdmin(110)
+                  .setMetric(1)
+                  .build(),
+              ospfExternalRouteBuilder()
+                  .setNetwork(ospfPermittedPrefix)
+                  .setAdmin(110)
+                  .setOspfMetricType(OspfMetricType.E1)
+                  .build(),
+              ospfExternalRouteBuilder()
+                  .setNetwork(ospfPermittedPrefix)
+                  .setAdmin(110)
+                  .setOspfMetricType(OspfMetricType.E2)
+                  .build())) {
+        EigrpExternalRoute.Builder rb =
+            EigrpExternalRoute.testBuilder()
+                .setNextHop(nh)
+                .setEigrpMetricVersion(EigrpMetricVersion.V2);
+        assertTrue(redistPolicy.process(ospfPermitted, rb, eigrpProc, Direction.OUT));
+        rb.setNetwork(ospfPermittedPrefix).setProcessAsn(1L).setDestinationAsn(2L);
+        assertThat(rb.build().getEigrpMetric(), equalTo(defaultMetric));
+      }
+    }
+    {
+      // OSPF process 1 is not configured in vrf1, so the VRF's redistribution policy denies OSPF
+      // routes.
+      OspfIntraAreaRoute ospfRoute =
+          ospfRouteBuilder()
+              .setNetwork(Prefix.parse("6.6.6.0/24"))
+              .setAdmin(110)
+              .setMetric(1)
+              .build();
+      assertFalse(
+          vrfRedistPolicy.process(
+              ospfRoute, EigrpExternalRoute.testBuilder(), vrfEigrpProc, Direction.OUT));
+    }
+    {
       // Make sure VRF redistribution policy correctly applies default-metric 1 2 3 4 5
       EigrpExternalRoute.Builder rb =
           EigrpExternalRoute.testBuilder().setEigrpMetricVersion(EigrpMetricVersion.V2);
