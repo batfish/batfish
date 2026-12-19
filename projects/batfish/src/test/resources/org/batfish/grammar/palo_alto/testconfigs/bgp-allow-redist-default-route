@@ -1,0 +1,37 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-allow-redist-default-route
+
+# vr1: allow-redist-default-route yes
+set network virtual-router vr1 protocol redist-profile rdp filter type [ connect static ]
+set network virtual-router vr1 protocol redist-profile rdp filter destination 0.0.0.0/0
+set network virtual-router vr1 protocol redist-profile rdp priority 1
+set network virtual-router vr1 protocol redist-profile rdp action redist
+set network virtual-router vr1 protocol bgp enable yes
+set network virtual-router vr1 protocol bgp router-id 192.0.2.1
+set network virtual-router vr1 protocol bgp local-as 64512
+set network virtual-router vr1 protocol bgp allow-redist-default-route yes
+set network virtual-router vr1 protocol bgp redist-rules rdp address-family-identifier ipv4
+set network virtual-router vr1 protocol bgp redist-rules rdp enable yes
+
+# vr2: allow-redist-default-route no
+set network virtual-router vr2 protocol redist-profile rdp filter type [ connect static ]
+set network virtual-router vr2 protocol redist-profile rdp filter destination 0.0.0.0/0
+set network virtual-router vr2 protocol redist-profile rdp priority 1
+set network virtual-router vr2 protocol redist-profile rdp action redist
+set network virtual-router vr2 protocol bgp enable yes
+set network virtual-router vr2 protocol bgp router-id 192.0.2.2
+set network virtual-router vr2 protocol bgp local-as 64512
+set network virtual-router vr2 protocol bgp allow-redist-default-route no
+set network virtual-router vr2 protocol bgp redist-rules rdp address-family-identifier ipv4
+set network virtual-router vr2 protocol bgp redist-rules rdp enable yes
+
+# vr3: allow-redist-default-route not configured
+set network virtual-router vr3 protocol redist-profile rdp filter type [ connect static ]
+set network virtual-router vr3 protocol redist-profile rdp filter destination 0.0.0.0/0
+set network virtual-router vr3 protocol redist-profile rdp priority 1
+set network virtual-router vr3 protocol redist-profile rdp action redist
+set network virtual-router vr3 protocol bgp enable yes
+set network virtual-router vr3 protocol bgp router-id 192.0.2.3
+set network virtual-router vr3 protocol bgp local-as 64512
+set network virtual-router vr3 protocol bgp redist-rules rdp address-family-identifier ipv4
+set network virtual-router vr3 protocol bgp redist-rules rdp enable yes

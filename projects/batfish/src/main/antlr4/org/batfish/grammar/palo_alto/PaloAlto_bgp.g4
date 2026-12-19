@@ -28,7 +28,8 @@ vrp_bgp
 :
     BGP
     (
-        bgp_enable
+        bgp_allow_redist_default_route
+        | bgp_enable
         | bgp_install_route
         | bgp_local_as
         | bgp_null
@@ -39,6 +40,11 @@ vrp_bgp
         | bgp_router_id
         | bgp_routing_options
     )
+;
+
+bgp_allow_redist_default_route
+:
+    ALLOW_REDIST_DEFAULT_ROUTE yn = yes_or_no
 ;
 
 bgp_enable

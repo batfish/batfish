@@ -138,6 +138,7 @@ import org.batfish.datamodel.SubRange;
 import org.batfish.grammar.BatfishCombinedParser;
 import org.batfish.grammar.SilentSyntaxListener;
 import org.batfish.grammar.UnrecognizedLineToken;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Bgp_allow_redist_default_routeContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Bgp_asnContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Bgp_enableContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Bgp_install_routeContext;
@@ -912,6 +913,11 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
       return ImmutableList.of();
     }
     return ctx.ip_prefix();
+  }
+
+  @Override
+  public void exitBgp_allow_redist_default_route(Bgp_allow_redist_default_routeContext ctx) {
+    _currentBgpVr.setAllowRedistDefaultRoute(toBoolean(ctx.yn));
   }
 
   @Override
