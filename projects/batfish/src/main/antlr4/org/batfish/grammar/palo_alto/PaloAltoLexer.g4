@@ -214,6 +214,8 @@ DDNS_CONFIG: 'ddns-config';
 
 DEAD_COUNTS: 'dead-counts';
 
+DECRYPT_FORWARD: 'decrypt-forward';
+
 DECRYPTION: 'decryption';
 
 DEFAULT: 'default';

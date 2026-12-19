@@ -27,6 +27,7 @@ set network interface ethernet ethernet1/1 layer3 units ethernet1/1.43 dhcp-clie
 set network interface ethernet ethernet1/1 layer3 units ethernet1/1.44 interface-management-profile PING
 set network interface ethernet ethernet1/1 layer3 units ethernet1/1.45 pppoe enable yes
 set network interface ethernet ethernet1/1 layer3 units ethernet1/1.46 sdwan-link-settings enable yes
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.47 decrypt-forward yes
 
 set network interface ethernet ethernet1/3 layer3 interface-management-profile PING
 

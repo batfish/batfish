@@ -29,6 +29,12 @@ if_comment
     COMMENT text = variable
 ;
 
+interface_mtu
+:
+// 576-9216
+    uint16
+;
+
 /* tag command can be run on almost any unit's l2 or l3 config. */
 if_tag
 :
@@ -194,6 +200,7 @@ sniel3_common
         | sniel3_arp_null
         | sniel3_bonjour_null
         | sniel3_ddns_config_null
+        | sniel3_decrypt_forward_null
         | sniel3_dhcp_client_null
         | sniel3_interface_management_profile_null
         | sniel3_ip
@@ -244,6 +251,10 @@ sniel3_bonjour_null
 sniel3_ddns_config_null
 :
    DDNS_CONFIG null_rest_of_line
+;
+sniel3_decrypt_forward_null
+:
+   DECRYPT_FORWARD null_rest_of_line
 ;
 sniel3_dhcp_client_null
 :
@@ -315,7 +326,7 @@ snil_ipv6_null
 
 snil_mtu
 :
-    MTU mtu = uint32
+    MTU mtu = interface_mtu
 ;
 
 snil_netflow_profile_null

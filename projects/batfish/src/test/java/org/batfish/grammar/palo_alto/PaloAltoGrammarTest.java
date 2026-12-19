@@ -523,12 +523,34 @@ final class PaloAltoGrammarTest {
             "ethernet1/1.44",
             "ethernet1/1.45",
             "ethernet1/1.46",
+            "ethernet1/1.47",
             "ethernet1/3",
             "ae1",
             "ae1.50",
             "ethernet1/2",
             "ethernet1/2.60"));
     assertThat(c, hasInterface("loopback.33", hasMtu(1400)));
+  }
+
+  @Test
+  void testLoopbackUnitMtuOutOfRange() {
+    // The device accepts a loopback unit MTU of 576-9216. A value outside that range warns and is
+    // dropped, so the unit is still created and keeps the default MTU.
+    PaloAltoConfiguration c = parsePaloAltoConfig("loopback-unit-mtu-out-of-range");
+    assertThat(
+        c.getWarnings().getParseWarnings(),
+        containsInAnyOrder(
+            allOf(
+                ParseWarningMatchers.hasText("mtu 9217"),
+                hasComment("Expected mtu in range 576-9216, but got '9217'")),
+            allOf(
+                ParseWarningMatchers.hasText("mtu 575"),
+                hasComment("Expected mtu in range 576-9216, but got '575'"))));
+
+    Map<String, Interface> units = c.getInterfaces().get("loopback").getUnits();
+    assertThat(units, hasKeys("loopback.1", "loopback.2"));
+    assertThat(units.get("loopback.1").getMtu(), equalTo(Interface.DEFAULT_INTERFACE_MTU));
+    assertThat(units.get("loopback.2").getMtu(), equalTo(Interface.DEFAULT_INTERFACE_MTU));
   }
 
   @Test
