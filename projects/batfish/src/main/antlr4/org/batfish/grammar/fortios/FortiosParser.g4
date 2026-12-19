@@ -9,6 +9,7 @@ import
   Fortios_firewall,
   Fortios_interface,
   Fortios_internet_service_name,
+  Fortios_ospf,
   Fortios_policy,
   Fortios_prefix_list,
   Fortios_route_map,

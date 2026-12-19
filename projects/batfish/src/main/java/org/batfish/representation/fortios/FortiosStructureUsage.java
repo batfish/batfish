@@ -12,6 +12,9 @@ public enum FortiosStructureUsage implements StructureUsage {
   INTERFACE_SELF_REF("system interface"),
   /** VLAN interface's parent interface */
   INTERFACE_INTERFACE("system interface set interface"),
+  OSPF_INTERFACE_INTERFACE("ospf ospf-interface interface"),
+  OSPF_PASSIVE_INTERFACE("ospf passive-interface"),
+  OSPF_REDISTRIBUTE_ROUTE_MAP("ospf redistribute routemap"),
   POLICY_CLONE("firewall policy clone"),
   POLICY_DSTADDR("firewall policy dstaddr"),
   POLICY_DSTINTF("firewall policy dstintf"),

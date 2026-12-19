@@ -64,6 +64,7 @@ API_USER: 'api-user' {
   }
 };
 APPEND: 'append';
+AREA: 'area' -> pushMode(M_Str);
 AS: 'as' -> pushMode(M_Str);
 ASSOCIATED_INTERFACE: 'associated-interface' -> pushMode(M_Str);
 AUTH: 'auth' {
@@ -72,6 +73,7 @@ AUTH: 'auth' {
   }
 };
 AUTO: 'auto';
+AUTO_COST_REF_BANDWIDTH: 'auto-cost-ref-bandwidth' -> pushMode(M_Str);
 AUTOMATION_ACTION: 'automation-action' {
   // ignore config system automation-action
   if (lastTokenType() == SYSTEM && secondToLastTokenType() == CONFIG) {
@@ -96,6 +98,7 @@ AUTOMATION_TRIGGER: 'automation-trigger' {
 BEFORE: 'before' -> pushMode(M_SingleStr);
 BGP: 'bgp';
 BLACKHOLE: 'blackhole';
+BROADCAST: 'broadcast';
 BUFFER: 'buffer' -> pushMode(M_Str);
 CATEGORY: 'category' {
   // ignore config firewall service category
@@ -113,6 +116,7 @@ COMMENT: 'comment' -> pushMode(M_Str);
 COMMENTS: 'comments' -> pushMode(M_Str);
 CONFIG: 'config';
 COUNTRY: 'country';
+COST: 'cost' -> pushMode(M_Str);
 CUSTOM: 'custom';
 CUSTOM_LANGUAGE: 'custom-language' {
   // ignore config system custom-language
@@ -122,7 +126,9 @@ CUSTOM_LANGUAGE: 'custom-language' {
   }
 };
 
+DEAD_INTERVAL: 'dead-interval' -> pushMode(M_Str);
 DEFAULT: 'default';
+DEFAULT_METRIC: 'default-metric' -> pushMode(M_Str);
 DELETE: 'delete' -> pushMode(M_Str);
 DENY: 'deny';
 DESCRIPTION: 'description' -> pushMode(M_Str);
@@ -169,6 +175,7 @@ GE: 'ge';
 GEOGRAPHY: 'geography';
 GLOBAL: 'global';
 GROUP: 'group';
+HELLO_INTERVAL: 'hello-interval' -> pushMode(M_Str);
 HOSTNAME: 'hostname' -> pushMode(M_Str);
 HTTP: 'http' {
   if (lastTokenType() == REPLACEMSG) {
@@ -214,6 +221,8 @@ MAIL: 'mail' {
 MATCH_IP_ADDRESS: 'match-ip-address' -> pushMode(M_Str);
 MEMBER: 'member' -> pushMode(M_Str);
 MOVE: 'move' -> pushMode(M_SingleStr);
+METRIC: 'metric' -> pushMode(M_Str);
+METRIC_TYPE: 'metric-type' -> pushMode(M_Str);
 MTU: 'mtu';
 MTU_OVERRIDE: 'mtu-override';
 MULTICAST_ADDRESS: 'multicast-address' {
@@ -231,6 +240,8 @@ NAC_QUAR: 'nac-quar' {
 NAME: 'name' -> pushMode(M_Str);
 NEIGHBOR: 'neighbor';
 NETWORK: 'network';
+NETWORK_TYPE: 'network-type';
+NON_BROADCAST: 'non-broadcast';
 NEXT: 'next';
 NEXT_HOP_SELF: 'next-hop-self';
 NP6: 'np6' {
@@ -240,8 +251,14 @@ NP6: 'np6' {
     pushMode(M_IgnoredConfigBlock);
   }
 };
+OSPF: 'ospf';
+OSPF_INTERFACE: 'ospf-interface';
+PASSIVE_INTERFACE: 'passive-interface' -> pushMode(M_Str);
 PERMIT: 'permit';
 PHYSICAL: 'physical';
+POINT_TO_MULTIPOINT: 'point-to-multipoint';
+POINT_TO_MULTIPOINT_NON_BROADCAST: 'point-to-multipoint-non-broadcast';
+POINT_TO_POINT: 'point-to-point';
 POLICY: 'policy';
 PREFIX: 'prefix';
 PREFIX_LIST: 'prefix-list';
@@ -262,6 +279,7 @@ REPLACEMSG_IMAGE: 'replacemsg-image'{
 ROUTE_MAP: 'route-map';
 ROUTE_MAP_IN: 'route-map-in' -> pushMode(M_Str);
 ROUTE_MAP_OUT: 'route-map-out' -> pushMode(M_Str);
+ROUTEMAP: 'routemap' -> pushMode(M_Str);
 ROUTER: 'router';
 ROUTER_ID: 'router-id';
 RULE: 'rule';

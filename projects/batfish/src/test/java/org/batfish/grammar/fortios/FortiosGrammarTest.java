@@ -32,6 +32,7 @@ import static org.batfish.datamodel.matchers.MapMatchers.hasKeys;
 import static org.batfish.main.BatfishTestUtils.DUMMY_SNAPSHOT_1;
 import static org.batfish.main.BatfishTestUtils.configureBatfishTestSettings;
 import static org.batfish.representation.fortios.FortiosConfiguration.computeVrfName;
+import static org.batfish.representation.fortios.FortiosOspfConversions.computeOspfExportPolicyName;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.computeOutgoingFilterName;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.getPolicyName;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -104,12 +105,16 @@ import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.Names;
 import org.batfish.datamodel.OriginType;
+import org.batfish.datamodel.OspfExternalRoute;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RouteFilterList;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.UniverseIpSpace;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.AddressFamily;
+import org.batfish.datamodel.ospf.OspfInterfaceSettings;
+import org.batfish.datamodel.ospf.OspfMetricType;
+import org.batfish.datamodel.ospf.OspfNetworkType;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
 import org.batfish.datamodel.routing_policy.Environment;
@@ -136,6 +141,9 @@ import org.batfish.representation.fortios.Interface.Speed;
 import org.batfish.representation.fortios.Interface.Status;
 import org.batfish.representation.fortios.Interface.Type;
 import org.batfish.representation.fortios.InternetServiceName;
+import org.batfish.representation.fortios.OspfInterface;
+import org.batfish.representation.fortios.OspfProcess;
+import org.batfish.representation.fortios.OspfRedistribution;
 import org.batfish.representation.fortios.Policy;
 import org.batfish.representation.fortios.Policy.Action;
 import org.batfish.representation.fortios.PrefixList;
@@ -931,6 +939,194 @@ final class FortiosGrammarTest {
                     + " prefix"),
             hasComment("BGP network edit block ignored: prefix must be set"),
             hasComment("Redistribution into BGP is not yet supported")));
+  }
+
+  @Test
+  void testOspfExtraction() throws IOException {
+    String hostname = "ospf";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    // Ensure no warnings were generated
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        anEmptyMap());
+
+    OspfProcess ospf = vc.getOspfProcess();
+    assertThat(ospf, notNullValue());
+    assertThat(ospf.getRouterId(), equalTo(Ip.parse("1.1.1.1")));
+    assertThat(ospf.getDefaultMetric(), equalTo(20L));
+    assertThat(ospf.getAutoCostRefBandwidthEffective(), equalTo(10000L));
+    assertThat(ospf.getPassiveInterfaces(), contains("port2"));
+    assertThat(ospf.getAreas(), containsInAnyOrder(0L, 5L));
+
+    assertThat(ospf.getOspfInterfaces().keySet(), containsInAnyOrder("oi1", "oi3"));
+    OspfInterface oi1 = ospf.getOspfInterfaces().get("oi1");
+    assertThat(oi1.getInterface(), equalTo("port1"));
+    assertThat(oi1.getCost(), equalTo(5));
+    assertThat(oi1.getNetworkType(), equalTo(OspfInterface.NetworkType.POINT_TO_POINT));
+    assertThat(oi1.getHelloInterval(), equalTo(3));
+    assertThat(oi1.getDeadInterval(), equalTo(12));
+    assertTrue(oi1.getStatusEffective());
+    OspfInterface oi3 = ospf.getOspfInterfaces().get("oi3");
+    assertThat(oi3.getInterface(), equalTo("port3"));
+    assertNull(oi3.getCost());
+    assertThat(oi3.getNetworkTypeEffective(), equalTo(OspfInterface.NetworkType.BROADCAST));
+    assertThat(oi3.getHelloIntervalEffective(), equalTo(10));
+    assertThat(oi3.getDeadIntervalEffective(), equalTo(40));
+    assertFalse(oi3.getStatusEffective());
+
+    assertThat(ospf.getNetworks().keySet(), containsInAnyOrder(1L, 2L, 3L, 4L));
+    assertThat(ospf.getNetworks().get(1L).getPrefix(), equalTo(Prefix.parse("10.0.0.0/8")));
+    assertThat(ospf.getNetworks().get(1L).getArea(), equalTo(5L));
+    assertThat(ospf.getNetworks().get(2L).getArea(), equalTo(7L));
+    assertNull(ospf.getNetworks().get(3L).getArea());
+    assertThat(ospf.getNetworks().get(3L).getAreaEffective(), equalTo(0L));
+
+    assertThat(
+        ospf.getRedistributions().keySet(),
+        containsInAnyOrder(
+            OspfRedistribution.Protocol.CONNECTED,
+            OspfRedistribution.Protocol.STATIC,
+            OspfRedistribution.Protocol.BGP));
+    OspfRedistribution connected =
+        ospf.getRedistributions().get(OspfRedistribution.Protocol.CONNECTED);
+    assertTrue(connected.getStatusEffective());
+    assertThat(connected.getRoutemap(), equalTo("rm1"));
+    assertThat(connected.getMetric(), equalTo(30L));
+    assertThat(connected.getMetricType(), equalTo(OspfRedistribution.MetricType.E1));
+    OspfRedistribution staticRedist =
+        ospf.getRedistributions().get(OspfRedistribution.Protocol.STATIC);
+    assertTrue(staticRedist.getStatusEffective());
+    assertNull(staticRedist.getRoutemap());
+    assertNull(staticRedist.getMetric());
+    assertThat(staticRedist.getMetricTypeEffective(), equalTo(OspfRedistribution.MetricType.E2));
+    assertFalse(
+        ospf.getRedistributions().get(OspfRedistribution.Protocol.BGP).getStatusEffective());
+  }
+
+  @Test
+  void testOspfExtractionWarnings() throws IOException {
+    String hostname = "ospf_warnings";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Warnings parseWarnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    assertThat(
+        parseWarnings.getParseWarnings(),
+        containsInAnyOrder(
+            hasComment("Cannot use 0.0.0.0 as OSPF router-id"),
+            hasComment("Expected OSPF default-metric in range 0-16777214, but got '16777215'"),
+            hasComment("Expected OSPF auto-cost-ref-bandwidth in range 1-1000000, but got '0'"),
+            hasComment("Expected OSPF area ID in range 0-4294967295, but got 'hello'"),
+            hasComment("Expected OSPF interface cost in range 0-65535, but got '65536'"),
+            hasComment("OSPF interface edit block ignored: interface must be set"),
+            hasComment("OSPF network edit block ignored: prefix must be set"),
+            hasComment("Expected OSPF network ID in range 0-4294967295, but got '4294967296'"),
+            hasComment("OSPF network edit block ignored: name is invalid"),
+            hasComment("Unrecognized OSPF redistribution protocol 'unknown'"),
+            hasComment("Expected OSPF metric-type 1 or 2, but got '3'"),
+            hasComment("Route-map undefined is undefined and cannot be referenced")));
+  }
+
+  @Test
+  void testOspfConversion() throws IOException {
+    String hostname = "ospf";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+
+    // Ensure no warnings were generated
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        anEmptyMap());
+
+    String vrfName = computeVrfName("root", 0);
+    assertThat(c.getVrfs().get(vrfName).getOspfProcesses().keySet(), hasSize(1));
+    org.batfish.datamodel.ospf.OspfProcess proc =
+        getOnlyElement(c.getVrfs().get(vrfName).getOspfProcesses().values());
+    assertThat(proc.getRouterId(), equalTo(Ip.parse("1.1.1.1")));
+    assertThat(proc.getReferenceBandwidth(), equalTo(10000e6));
+
+    // port1 matches networks 1 and 2: the more specific one (area 7) wins. port3 is excluded
+    // because its ospf-interface is disabled. port4 matches no network.
+    assertThat(proc.getAreas().keySet(), contains(0L, 7L));
+    assertThat(proc.getAreas().get(7L).getInterfaces(), contains("port1"));
+    assertThat(proc.getAreas().get(0L).getInterfaces(), contains("port2"));
+
+    org.batfish.datamodel.Interface port1 = c.getAllInterfaces().get("port1");
+    OspfInterfaceSettings port1Settings = port1.getOspfSettings();
+    assertThat(port1Settings.getAreaName(), equalTo(7L));
+    assertThat(port1Settings.getCost(), equalTo(5));
+    assertThat(port1Settings.getNetworkType(), equalTo(OspfNetworkType.POINT_TO_POINT));
+    assertThat(port1Settings.getHelloInterval(), equalTo(3));
+    assertThat(port1Settings.getDeadInterval(), equalTo(12));
+    assertFalse(port1Settings.getPassive());
+    assertThat(port1Settings.getProcess(), equalTo(proc.getProcessId()));
+
+    OspfInterfaceSettings port2Settings = c.getAllInterfaces().get("port2").getOspfSettings();
+    assertThat(port2Settings.getAreaName(), equalTo(0L));
+    // No configured cost: computed from the reference bandwidth and the 10 Gbps default bandwidth
+    assertThat(port2Settings.getCost(), equalTo(1));
+    assertThat(port2Settings.getNetworkType(), equalTo(OspfNetworkType.BROADCAST));
+    assertThat(port2Settings.getHelloInterval(), equalTo(10));
+    assertThat(port2Settings.getDeadInterval(), equalTo(40));
+    assertTrue(port2Settings.getPassive());
+
+    assertNull(c.getAllInterfaces().get("port3").getOspfSettings());
+    assertNull(c.getAllInterfaces().get("port4").getOspfSettings());
+
+    // Export policy
+    assertThat(proc.getExportPolicy(), equalTo(computeOspfExportPolicyName(vrfName)));
+    RoutingPolicy exportPolicy = c.getRoutingPolicies().get(proc.getExportPolicy());
+    org.batfish.datamodel.StaticRoute.Builder staticRouteBuilder =
+        org.batfish.datamodel.StaticRoute.testBuilder();
+    ConnectedRoute connected990 = new ConnectedRoute(Prefix.parse("9.9.9.0/24"), "port1");
+    ConnectedRoute connected880 = new ConnectedRoute(Prefix.parse("8.8.8.0/24"), "port1");
+    org.batfish.datamodel.StaticRoute static880 =
+        staticRouteBuilder.setNetwork(Prefix.parse("8.8.8.0/24")).build();
+    Bgpv4Route bgp880 = Bgpv4Route.testBuilder().setNetwork(Prefix.parse("8.8.8.0/24")).build();
+
+    // Connected routes are filtered by route-map rm1, and get its configured metric and type
+    OspfExternalRoute.Builder out = OspfExternalRoute.builder();
+    assertTrue(exportPolicy.process(connected990, out, Environment.Direction.OUT));
+    assertThat(out.getMetric(), equalTo(30L));
+    assertThat(out.getOspfMetricType(), equalTo(OspfMetricType.E1));
+    assertPolicyTakesAction(exportPolicy, false, connected880, c);
+
+    // Static routes are redistributed with the default metric and type
+    out = OspfExternalRoute.builder();
+    assertTrue(exportPolicy.process(static880, out, Environment.Direction.OUT));
+    assertThat(out.getMetric(), equalTo(20L));
+    assertThat(out.getOspfMetricType(), equalTo(OspfMetricType.E2));
+
+    // BGP redistribution is disabled
+    assertPolicyTakesAction(exportPolicy, false, bgp880, c);
+  }
+
+  @Test
+  void testOspfDefaultsConversion() throws IOException {
+    String hostname = "ospf_defaults";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    org.batfish.datamodel.ospf.OspfProcess proc =
+        getOnlyElement(c.getVrfs().get(computeVrfName("root", 0)).getOspfProcesses().values());
+    // Router ID is inferred as the highest interface address, and the reference bandwidth is
+    // 1 Gbps
+    assertThat(proc.getRouterId(), equalTo(Ip.parse("10.10.10.1")));
+    assertThat(proc.getReferenceBandwidth(), equalTo(1000e6));
+
+    RoutingPolicy exportPolicy = c.getRoutingPolicies().get(proc.getExportPolicy());
+    OspfExternalRoute.Builder out = OspfExternalRoute.builder();
+    assertTrue(
+        exportPolicy.process(
+            new ConnectedRoute(Prefix.parse("1.1.1.0/24"), "port1"),
+            out,
+            Environment.Direction.OUT));
+    assertThat(out.getMetric(), equalTo(10L));
+    assertThat(out.getOspfMetricType(), equalTo(OspfMetricType.E2));
   }
 
   @Test

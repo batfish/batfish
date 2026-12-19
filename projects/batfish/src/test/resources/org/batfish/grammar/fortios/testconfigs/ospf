@@ -1,0 +1,96 @@
+config system global
+    set hostname "ospf"
+end
+config system interface
+    edit "port1"
+        set vdom "root"
+        set ip 10.10.10.1 255.255.255.0
+        set type physical
+    next
+    edit "port2"
+        set vdom "root"
+        set ip 11.11.11.1 255.255.255.0
+        set type physical
+    next
+    edit "port3"
+        set vdom "root"
+        set ip 12.12.12.1 255.255.255.0
+        set type physical
+    next
+    edit "port4"
+        set vdom "root"
+        set ip 13.13.13.1 255.255.255.0
+        set type physical
+    next
+end
+config router access-list
+   edit "acl1"
+       config rule
+           edit 1
+               set prefix 9.9.9.0/24
+           next
+       end
+   next
+end
+config router route-map
+    edit rm1
+        config rule
+            edit 1
+                set action permit
+                set match-ip-address "acl1"
+            next
+        end
+    next
+end
+config router ospf
+    set router-id 1.1.1.1
+    set default-metric 20
+    set auto-cost-ref-bandwidth 10000
+    set passive-interface "port2"
+    config area
+        edit 0.0.0.0
+        next
+        edit 0.0.0.5
+        next
+    end
+    config ospf-interface
+        edit "oi1"
+            set interface "port1"
+            set cost 5
+            set network-type point-to-point
+            set hello-interval 3
+            set dead-interval 12
+        next
+        edit "oi3"
+            set interface "port3"
+            set status disable
+        next
+    end
+    config network
+        edit 1
+            set prefix 10.0.0.0 255.0.0.0
+            set area 0.0.0.5
+        next
+        edit 2
+            set prefix 10.10.0.0/16
+            set area 7
+        next
+        edit 3
+            set prefix 11.0.0.0/8
+        next
+        edit 4
+            set prefix 12.12.12.0/24
+        next
+    end
+    config redistribute "connected"
+        set status enable
+        set routemap rm1
+        set metric 30
+        set metric-type 1
+    end
+    config redistribute "static"
+        set status enable
+    end
+    config redistribute "bgp"
+    end
+end
