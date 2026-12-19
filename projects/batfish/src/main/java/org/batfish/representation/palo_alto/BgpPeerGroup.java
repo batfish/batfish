@@ -16,7 +16,11 @@ public class BgpPeerGroup implements Serializable {
   private static final boolean DEFAULT_ENABLE = false;
 
   public BgpPeerGroup(String name) {
-    _enable = DEFAULT_ENABLE;
+    this(name, DEFAULT_ENABLE);
+  }
+
+  public BgpPeerGroup(String name, boolean defaultEnable) {
+    _enable = defaultEnable;
     _name = name;
     _peers = new HashMap<>();
   }
@@ -53,6 +57,10 @@ public class BgpPeerGroup implements Serializable {
 
   public @Nonnull BgpPeer getOrCreatePeerGroup(String name) {
     return _peers.computeIfAbsent(name, BgpPeer::new);
+  }
+
+  public @Nonnull BgpPeer getOrCreatePeerGroup(String name, boolean defaultEnable) {
+    return _peers.computeIfAbsent(name, n -> new BgpPeer(n, defaultEnable));
   }
 
   public @Nonnull Map<String, BgpPeer> getPeers() {
