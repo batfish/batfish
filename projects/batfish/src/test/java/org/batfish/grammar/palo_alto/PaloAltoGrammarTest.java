@@ -465,6 +465,95 @@ final class PaloAltoGrammarTest {
   }
 
   @Test
+  void testTunnelUnitWithOnlyNetflowProfile() {
+    // tunnel.10 is unnumbered and its only setting is a netflow profile. The unit must still be
+    // created, or the static route out of it is dropped for an undefined next-hop interface.
+    Configuration c = parseConfig("interface-unit-unmodeled-settings");
+
+    assertThat(c, hasInterface("tunnel.10", isActive()));
+    assertThat(
+        c,
+        hasVrf(
+            "default",
+            hasStaticRoutes(
+                contains(
+                    allOf(
+                        hasPrefix(Prefix.parse("203.0.113.0/24")),
+                        hasNextHopInterface("tunnel.10"))))));
+  }
+
+  @Test
+  void testInterfaceUnitsWithOnlyUnmodeledSettings() {
+    // Each unit carries a single setting the device allows on that unit type. Every line must
+    // parse, and every unit must be created even though most of those settings are not modeled.
+    // ethernet1/3 checks the same settings on a layer3 parent rather than a unit.
+    String hostname = "interface-unit-unmodeled-settings";
+    PaloAltoConfiguration vc = parsePaloAltoConfig(hostname);
+    assertThat(vc.getWarnings().getParseWarnings(), empty());
+
+    Configuration c = parseConfig(hostname);
+    assertThat(
+        c.getAllInterfaces(),
+        hasKeys(
+            "tunnel",
+            "tunnel.10",
+            "tunnel.11",
+            "tunnel.12",
+            "tunnel.13",
+            "vlan",
+            "vlan.20",
+            "vlan.21",
+            "vlan.22",
+            "vlan.23",
+            "vlan.24",
+            "vlan.25",
+            "vlan.26",
+            "vlan.27",
+            "loopback",
+            "loopback.30",
+            "loopback.31",
+            "loopback.32",
+            "loopback.33",
+            "loopback.34",
+            "ethernet1/1",
+            "ethernet1/1.40",
+            "ethernet1/1.41",
+            "ethernet1/1.42",
+            "ethernet1/1.43",
+            "ethernet1/1.44",
+            "ethernet1/1.45",
+            "ethernet1/1.46",
+            "ethernet1/1.47",
+            "ethernet1/3",
+            "ae1",
+            "ae1.50",
+            "ethernet1/2",
+            "ethernet1/2.60"));
+    assertThat(c, hasInterface("loopback.33", hasMtu(1400)));
+  }
+
+  @Test
+  void testLoopbackUnitMtuOutOfRange() {
+    // The device accepts a loopback unit MTU of 576-9216. A value outside that range warns and is
+    // dropped, so the unit is still created and keeps the default MTU.
+    PaloAltoConfiguration c = parsePaloAltoConfig("loopback-unit-mtu-out-of-range");
+    assertThat(
+        c.getWarnings().getParseWarnings(),
+        containsInAnyOrder(
+            allOf(
+                ParseWarningMatchers.hasText("mtu 9217"),
+                hasComment("Expected mtu in range 576-9216, but got '9217'")),
+            allOf(
+                ParseWarningMatchers.hasText("mtu 575"),
+                hasComment("Expected mtu in range 576-9216, but got '575'"))));
+
+    Map<String, Interface> units = c.getInterfaces().get("loopback").getUnits();
+    assertThat(units, hasKeys("loopback.1", "loopback.2"));
+    assertThat(units.get("loopback.1").getMtu(), equalTo(Interface.DEFAULT_INTERFACE_MTU));
+    assertThat(units.get("loopback.2").getMtu(), equalTo(Interface.DEFAULT_INTERFACE_MTU));
+  }
+
+  @Test
   void testIpsecTunnelExtraction() {
     PaloAltoConfiguration c = parsePaloAltoConfig("ipsec-tunnel");
 

@@ -1,0 +1,40 @@
+set deviceconfig system hostname interface-unit-unmodeled-settings
+
+set network interface tunnel units tunnel.10 netflow-profile NETFLOW
+set network interface tunnel units tunnel.11 interface-management-profile PING
+set network interface tunnel units tunnel.12 ipv6 enabled yes
+set network interface tunnel units tunnel.13 ipv6 address 2001:db8::1/64
+
+set network interface vlan units vlan.20 adjust-tcp-mss enable yes
+set network interface vlan units vlan.21 arp 192.0.2.21 hw-address 00:00:5e:00:53:15
+set network interface vlan units vlan.22 ddns-config ddns-enabled no
+set network interface vlan units vlan.23 dhcp-client enable yes
+set network interface vlan units vlan.24 interface-management-profile PING
+set network interface vlan units vlan.25 ipv6 enabled yes
+set network interface vlan units vlan.26 ndp-proxy enabled no
+set network interface vlan units vlan.27 netflow-profile NETFLOW
+
+set network interface loopback units loopback.30 adjust-tcp-mss enable yes
+set network interface loopback units loopback.31 interface-management-profile PING
+set network interface loopback units loopback.32 ipv6 enabled yes
+set network interface loopback units loopback.33 mtu 1400
+set network interface loopback units loopback.34 netflow-profile NETFLOW
+
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.40 arp 198.51.100.40 hw-address 00:00:5e:00:53:28
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.41 bonjour enable yes
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.42 ddns-config ddns-enabled no
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.43 dhcp-client enable yes
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.44 interface-management-profile PING
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.45 pppoe enable yes
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.46 sdwan-link-settings enable yes
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.47 decrypt-forward yes
+
+set network interface ethernet ethernet1/3 layer3 interface-management-profile PING
+
+set network interface aggregate-ethernet ae1 layer3 units ae1.50 interface-management-profile PING
+
+set network interface ethernet ethernet1/2 layer2 units ethernet1/2.60 netflow-profile NETFLOW
+
+set network virtual-router default interface tunnel.10
+set network virtual-router default routing-table ip static-route TO-REMOTE interface tunnel.10
+set network virtual-router default routing-table ip static-route TO-REMOTE destination 203.0.113.0/24
