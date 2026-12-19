@@ -1,0 +1,38 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-eigrp-to-bgp-connected
+!
+vrf definition VRF1
+ address-family ipv4
+ exit-address-family
+!
+interface GigabitEthernet1
+ vrf forwarding VRF1
+ ip address 10.0.1.1 255.255.255.0
+!
+interface GigabitEthernet2
+ vrf forwarding VRF1
+ ip address 10.0.2.1 255.255.255.0
+!
+interface GigabitEthernet3
+ vrf forwarding VRF1
+ ip address 10.0.3.1 255.255.255.0
+!
+router eigrp 1
+ address-family ipv4 vrf VRF1 autonomous-system 1
+  network 10.0.1.0 0.0.0.255
+  passive-interface GigabitEthernet1
+ exit-address-family
+!
+router eigrp 2
+ address-family ipv4 vrf VRF1 autonomous-system 2
+  network 10.0.3.0 0.0.0.255
+ exit-address-family
+!
+router bgp 65001
+ bgp router-id 1.1.1.1
+ !
+ address-family ipv4 vrf VRF1
+  redistribute eigrp 1
+ exit-address-family
+!
