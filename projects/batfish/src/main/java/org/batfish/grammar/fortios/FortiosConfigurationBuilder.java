@@ -233,6 +233,7 @@ import org.batfish.representation.fortios.Addrgrp;
 import org.batfish.representation.fortios.BatfishUUID;
 import org.batfish.representation.fortios.BgpNeighbor;
 import org.batfish.representation.fortios.BgpNetwork;
+import org.batfish.representation.fortios.BgpRedistribution;
 import org.batfish.representation.fortios.FortiosConfiguration;
 import org.batfish.representation.fortios.FortiosStructureType;
 import org.batfish.representation.fortios.FortiosStructureUsage;
@@ -1154,10 +1155,42 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   }
 
   @Override
-  public void exitCrbcr_set_status(Crbcr_set_statusContext ctx) {
-    if (toBoolean(ctx.enable_or_disable())) {
-      warn(ctx, "Redistribution into BGP is not yet supported");
+  public void enterCrbc_redistribute(FortiosParser.Crbc_redistributeContext ctx) {
+    String protocolStr = toString(ctx.bgp_redist_protocol().str());
+    BgpRedistribution.Protocol protocol = BGP_REDISTRIBUTE_PROTOCOLS.get(protocolStr);
+    if (protocol == null) {
+      warn(ctx, String.format("Unrecognized BGP redistribution protocol '%s'", protocolStr));
+      // Use a throwaway object so that nested settings can still be processed
+      _currentBgpRedistribution = new BgpRedistribution(BgpRedistribution.Protocol.STATIC);
+      _currentBgpRedistributionValid = false;
+      return;
     }
+    _currentBgpRedistributionValid = true;
+    _currentBgpRedistribution =
+        Optional.ofNullable(_c.getBgpProcess().getRedistributions().get(protocol))
+            .map(SerializationUtils::clone)
+            .orElseGet(() -> new BgpRedistribution(protocol));
+  }
+
+  @Override
+  public void exitCrbc_redistribute(FortiosParser.Crbc_redistributeContext ctx) {
+    if (_currentBgpRedistributionValid) {
+      _c.getBgpProcess()
+          .getRedistributions()
+          .put(_currentBgpRedistribution.getProtocol(), _currentBgpRedistribution);
+    }
+    _currentBgpRedistribution = null;
+  }
+
+  @Override
+  public void exitCrbcr_set_route_map(FortiosParser.Crbcr_set_route_mapContext ctx) {
+    toRouteMap(ctx.route_map_name(), FortiosStructureUsage.BGP_REDISTRIBUTE_ROUTE_MAP)
+        .ifPresent(_currentBgpRedistribution::setRouteMap);
+  }
+
+  @Override
+  public void exitCrbcr_set_status(Crbcr_set_statusContext ctx) {
+    _currentBgpRedistribution.setStatus(toBoolean(ctx.enable_or_disable()));
   }
 
   @Override
@@ -3578,6 +3611,14 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       LongSpace.of(Range.closed(0L, 4294967295L));
   private static final LongSpace OSPF_REF_BANDWIDTH_SPACE =
       LongSpace.of(Range.closed(1L, 1000000L));
+  private static final Map<String, BgpRedistribution.Protocol> BGP_REDISTRIBUTE_PROTOCOLS =
+      ImmutableMap.of(
+          "connected", BgpRedistribution.Protocol.CONNECTED,
+          "isis", BgpRedistribution.Protocol.ISIS,
+          "ospf", BgpRedistribution.Protocol.OSPF,
+          "rip", BgpRedistribution.Protocol.RIP,
+          "static", BgpRedistribution.Protocol.STATIC);
+
   private static final Map<String, OspfRedistribution.Protocol> OSPF_REDISTRIBUTE_PROTOCOLS =
       ImmutableMap.of(
           "bgp", OspfRedistribution.Protocol.BGP,
@@ -3620,6 +3661,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private BgpNetwork _currentBgpNetwork;
   private OspfInterface _currentOspfInterface;
   private OspfNetwork _currentOspfNetwork;
+  private BgpRedistribution _currentBgpRedistribution;
+  private boolean _currentBgpRedistributionValid;
   private OspfRedistribution _currentOspfRedistribution;
   private boolean _currentOspfRedistributionValid;
   private Interface _currentInterface;

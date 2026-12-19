@@ -276,7 +276,15 @@ REPLACEMSG_IMAGE: 'replacemsg-image'{
     pushMode(M_IgnoredConfigBlock);
   }
 };
-ROUTE_MAP: 'route-map';
+ROUTE_MAP:
+  'route-map'
+  {
+    // 'set route-map' takes a string value; 'config router route-map' does not
+    if (lastTokenType() == SET) {
+      pushMode(M_Str);
+    }
+  }
+;
 ROUTE_MAP_IN: 'route-map-in' -> pushMode(M_Str);
 ROUTE_MAP_OUT: 'route-map-out' -> pushMode(M_Str);
 ROUTEMAP: 'routemap' -> pushMode(M_Str);
