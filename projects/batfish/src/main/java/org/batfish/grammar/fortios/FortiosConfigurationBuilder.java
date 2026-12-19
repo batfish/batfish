@@ -240,6 +240,9 @@ import org.batfish.representation.fortios.Interface;
 import org.batfish.representation.fortios.Interface.Speed;
 import org.batfish.representation.fortios.Interface.Type;
 import org.batfish.representation.fortios.InternetServiceName;
+import org.batfish.representation.fortios.OspfInterface;
+import org.batfish.representation.fortios.OspfNetwork;
+import org.batfish.representation.fortios.OspfRedistribution;
 import org.batfish.representation.fortios.Policy;
 import org.batfish.representation.fortios.Policy.Action;
 import org.batfish.representation.fortios.Policy.Status;
@@ -1155,6 +1158,231 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     if (toBoolean(ctx.enable_or_disable())) {
       warn(ctx, "Redistribution into BGP is not yet supported");
     }
+  }
+
+  @Override
+  public void enterCr_ospf(FortiosParser.Cr_ospfContext ctx) {
+    _c.initOspfProcess();
+  }
+
+  @Override
+  public void exitCro_set_auto_cost_ref_bandwidth(
+      FortiosParser.Cro_set_auto_cost_ref_bandwidthContext ctx) {
+    toLongInSpace(
+            ctx,
+            ctx.ospf_ref_bandwidth().str(),
+            OSPF_REF_BANDWIDTH_SPACE,
+            "OSPF auto-cost-ref-bandwidth")
+        .ifPresent(_c.getOspfProcess()::setAutoCostRefBandwidth);
+  }
+
+  @Override
+  public void exitCro_set_default_metric(FortiosParser.Cro_set_default_metricContext ctx) {
+    toLongInSpace(ctx, ctx.ospf_metric().str(), OSPF_METRIC_SPACE, "OSPF default-metric")
+        .ifPresent(_c.getOspfProcess()::setDefaultMetric);
+  }
+
+  @Override
+  public void exitCro_set_passive_interface(FortiosParser.Cro_set_passive_interfaceContext ctx) {
+    _c.getOspfProcess().getPassiveInterfaces().clear();
+    ctx.interface_names()
+        .interface_name()
+        .forEach(name ->
+            toInterface(ctx, name, FortiosStructureUsage.OSPF_PASSIVE_INTERFACE)
+                .ifPresent(_c.getOspfProcess().getPassiveInterfaces()::add));
+  }
+
+  @Override
+  public void exitCro_set_router_id(FortiosParser.Cro_set_router_idContext ctx) {
+    Ip routerId = toIp(ctx.router_id);
+    if (routerId.equals(Ip.ZERO)) {
+      warn(ctx, "Cannot use 0.0.0.0 as OSPF router-id");
+    } else {
+      _c.getOspfProcess().setRouterId(routerId);
+    }
+  }
+
+  @Override
+  public void exitCrocarea_edit(FortiosParser.Crocarea_editContext ctx) {
+    toAreaId(ctx, ctx.ospf_area_id()).ifPresent(_c.getOspfProcess().getAreas()::add);
+  }
+
+  @Override
+  public void enterCrocn_edit(FortiosParser.Crocn_editContext ctx) {
+    Optional<Long> networkId =
+        toLongInSpace(ctx, ctx.ospf_network_id().str(), OSPF_NETWORK_ID_SPACE, "OSPF network ID");
+    if (networkId.isPresent() && networkId.get() == 0) {
+      // "edit 0" picks a new non-zero ID based on the existing network IDs
+      networkId = getNextVal(_c.getOspfProcess().getNetworks().keySet(), OSPF_NETWORK_ID_SPACE);
+    }
+    // Using 0 as a dummy ID for edit blocks with invalid network IDs
+    long id = networkId.orElse(0L);
+    _currentOspfNetwork =
+        Optional.ofNullable(_c.getOspfProcess().getNetworks().get(id))
+            .map(SerializationUtils::clone)
+            .orElseGet(() -> new OspfNetwork(id));
+  }
+
+  @Override
+  public void exitCrocn_edit(FortiosParser.Crocn_editContext ctx) {
+    if (_currentOspfNetwork.getId() == 0L) {
+      warn(ctx, "OSPF network edit block ignored: name is invalid");
+    } else if (_currentOspfNetwork.getPrefix() == null) {
+      warn(ctx, "OSPF network edit block ignored: prefix must be set");
+    } else {
+      _c.getOspfProcess().getNetworks().put(_currentOspfNetwork.getId(), _currentOspfNetwork);
+    }
+    _currentOspfNetwork = null;
+  }
+
+  @Override
+  public void exitCrocne_set_area(FortiosParser.Crocne_set_areaContext ctx) {
+    toAreaId(ctx, ctx.ospf_area_id()).ifPresent(_currentOspfNetwork::setArea);
+  }
+
+  @Override
+  public void exitCrocne_set_prefix(FortiosParser.Crocne_set_prefixContext ctx) {
+    _currentOspfNetwork.setPrefix(toPrefix(ctx.network));
+  }
+
+  @Override
+  public void enterCrocoi_edit(FortiosParser.Crocoi_editContext ctx) {
+    String name = toString(ctx.ospf_interface_name().str());
+    _currentOspfInterface =
+        Optional.ofNullable(_c.getOspfProcess().getOspfInterfaces().get(name))
+            .map(SerializationUtils::clone)
+            .orElseGet(() -> new OspfInterface(name));
+  }
+
+  @Override
+  public void exitCrocoi_edit(FortiosParser.Crocoi_editContext ctx) {
+    if (_currentOspfInterface.getInterface() == null) {
+      warn(ctx, "OSPF interface edit block ignored: interface must be set");
+    } else {
+      _c.getOspfProcess()
+          .getOspfInterfaces()
+          .put(_currentOspfInterface.getName(), _currentOspfInterface);
+    }
+    _currentOspfInterface = null;
+  }
+
+  @Override
+  public void exitCrocoie_set_cost(FortiosParser.Crocoie_set_costContext ctx) {
+    toLongInSpace(ctx, ctx.ospf_cost().str(), OSPF_COST_SPACE, "OSPF interface cost")
+        .ifPresent(cost -> _currentOspfInterface.setCost(cost.intValue()));
+  }
+
+  @Override
+  public void exitCrocoie_set_dead_interval(FortiosParser.Crocoie_set_dead_intervalContext ctx) {
+    toLongInSpace(ctx, ctx.ospf_interval().str(), OSPF_INTERVAL_SPACE, "OSPF dead-interval")
+        .ifPresent(interval -> _currentOspfInterface.setDeadInterval(interval.intValue()));
+  }
+
+  @Override
+  public void exitCrocoie_set_hello_interval(FortiosParser.Crocoie_set_hello_intervalContext ctx) {
+    toLongInSpace(ctx, ctx.ospf_interval().str(), OSPF_INTERVAL_SPACE, "OSPF hello-interval")
+        .ifPresent(interval -> _currentOspfInterface.setHelloInterval(interval.intValue()));
+  }
+
+  @Override
+  public void exitCrocoie_set_interface(FortiosParser.Crocoie_set_interfaceContext ctx) {
+    toInterface(ctx, ctx.interface_name(), FortiosStructureUsage.OSPF_INTERFACE_INTERFACE)
+        .ifPresent(_currentOspfInterface::setInterface);
+  }
+
+  @Override
+  public void exitCrocoie_set_network_type(FortiosParser.Crocoie_set_network_typeContext ctx) {
+    OspfInterface.NetworkType type;
+    if (ctx.BROADCAST() != null) {
+      type = OspfInterface.NetworkType.BROADCAST;
+    } else if (ctx.NON_BROADCAST() != null) {
+      type = OspfInterface.NetworkType.NON_BROADCAST;
+    } else if (ctx.POINT_TO_MULTIPOINT() != null) {
+      type = OspfInterface.NetworkType.POINT_TO_MULTIPOINT;
+    } else if (ctx.POINT_TO_MULTIPOINT_NON_BROADCAST() != null) {
+      type = OspfInterface.NetworkType.POINT_TO_MULTIPOINT_NON_BROADCAST;
+    } else {
+      assert ctx.POINT_TO_POINT() != null;
+      type = OspfInterface.NetworkType.POINT_TO_POINT;
+    }
+    _currentOspfInterface.setNetworkType(type);
+  }
+
+  @Override
+  public void exitCrocoie_set_status(FortiosParser.Crocoie_set_statusContext ctx) {
+    _currentOspfInterface.setStatus(toBoolean(ctx.enable_or_disable()));
+  }
+
+  @Override
+  public void enterCroc_redistribute(FortiosParser.Croc_redistributeContext ctx) {
+    String protocolStr = toString(ctx.ospf_redist_protocol().str());
+    OspfRedistribution.Protocol protocol = OSPF_REDISTRIBUTE_PROTOCOLS.get(protocolStr);
+    if (protocol == null) {
+      warn(ctx, String.format("Unrecognized OSPF redistribution protocol '%s'", protocolStr));
+      // Use a throwaway object so that nested settings can still be processed
+      _currentOspfRedistribution = new OspfRedistribution(OspfRedistribution.Protocol.STATIC);
+      _currentOspfRedistributionValid = false;
+      return;
+    }
+    _currentOspfRedistributionValid = true;
+    _currentOspfRedistribution =
+        Optional.ofNullable(_c.getOspfProcess().getRedistributions().get(protocol))
+            .map(SerializationUtils::clone)
+            .orElseGet(() -> new OspfRedistribution(protocol));
+  }
+
+  @Override
+  public void exitCroc_redistribute(FortiosParser.Croc_redistributeContext ctx) {
+    if (_currentOspfRedistributionValid) {
+      _c.getOspfProcess()
+          .getRedistributions()
+          .put(_currentOspfRedistribution.getProtocol(), _currentOspfRedistribution);
+    }
+    _currentOspfRedistribution = null;
+  }
+
+  @Override
+  public void exitCrocr_set_metric(FortiosParser.Crocr_set_metricContext ctx) {
+    toLongInSpace(ctx, ctx.ospf_metric().str(), OSPF_METRIC_SPACE, "OSPF redistribution metric")
+        .ifPresent(_currentOspfRedistribution::setMetric);
+  }
+
+  @Override
+  public void exitCrocr_set_metric_type(FortiosParser.Crocr_set_metric_typeContext ctx) {
+    String type = toString(ctx.ospf_metric_type().str());
+    if (type.equals("1")) {
+      _currentOspfRedistribution.setMetricType(OspfRedistribution.MetricType.E1);
+    } else if (type.equals("2")) {
+      _currentOspfRedistribution.setMetricType(OspfRedistribution.MetricType.E2);
+    } else {
+      warn(ctx, String.format("Expected OSPF metric-type 1 or 2, but got '%s'", type));
+    }
+  }
+
+  @Override
+  public void exitCrocr_set_routemap(FortiosParser.Crocr_set_routemapContext ctx) {
+    toRouteMap(ctx.route_map_name(), FortiosStructureUsage.OSPF_REDISTRIBUTE_ROUTE_MAP)
+        .ifPresent(_currentOspfRedistribution::setRoutemap);
+  }
+
+  @Override
+  public void exitCrocr_set_status(FortiosParser.Crocr_set_statusContext ctx) {
+    _currentOspfRedistribution.setStatus(toBoolean(ctx.enable_or_disable()));
+  }
+
+  /** Converts an OSPF area ID, either an IP address or a 32-bit integer, to its numeric value. */
+  private @Nonnull Optional<Long> toAreaId(
+      ParserRuleContext messageCtx, FortiosParser.Ospf_area_idContext ctx) {
+    String str = toString(ctx.str());
+    if (str.indexOf('.') >= 0) {
+      try {
+        return Optional.of(Ip.parse(str).asLong());
+      } catch (IllegalArgumentException e) {
+        warn(messageCtx, String.format("Cannot parse %s as an OSPF area ID", str));
+        return Optional.empty();
+      }
+    }
+    return toLongInSpace(messageCtx, str, OSPF_AREA_ID_SPACE, "OSPF area ID");
   }
 
   @Override
@@ -3342,6 +3570,21 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       IntegerSpace.of(Range.closed(0, Prefix.MAX_PREFIX_LENGTH));
   private static final LongSpace PREFIX_LIST_RULE_NUMBER_SPACE =
       LongSpace.of(Range.closed(0L, 4294967295L));
+  private static final LongSpace OSPF_AREA_ID_SPACE = LongSpace.of(Range.closed(0L, 4294967295L));
+  private static final LongSpace OSPF_COST_SPACE = LongSpace.of(Range.closed(0L, 65535L));
+  private static final LongSpace OSPF_INTERVAL_SPACE = LongSpace.of(Range.closed(1L, 65535L));
+  private static final LongSpace OSPF_METRIC_SPACE = LongSpace.of(Range.closed(0L, 16777214L));
+  private static final LongSpace OSPF_NETWORK_ID_SPACE =
+      LongSpace.of(Range.closed(0L, 4294967295L));
+  private static final LongSpace OSPF_REF_BANDWIDTH_SPACE =
+      LongSpace.of(Range.closed(1L, 1000000L));
+  private static final Map<String, OspfRedistribution.Protocol> OSPF_REDISTRIBUTE_PROTOCOLS =
+      ImmutableMap.of(
+          "bgp", OspfRedistribution.Protocol.BGP,
+          "connected", OspfRedistribution.Protocol.CONNECTED,
+          "isis", OspfRedistribution.Protocol.ISIS,
+          "rip", OspfRedistribution.Protocol.RIP,
+          "static", OspfRedistribution.Protocol.STATIC);
   private static final LongSpace POLICY_NUMBER_SPACE = LongSpace.of(Range.closed(0L, 4294967294L));
   private static final LongSpace ROUTE_MAP_RULE_NUM_SPACE =
       LongSpace.of(Range.closed(0L, 4294967295L));
@@ -3375,6 +3618,10 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private PrefixListRule _currentPrefixListRule;
   private boolean _currentPrefixListRuleNameValid;
   private BgpNetwork _currentBgpNetwork;
+  private OspfInterface _currentOspfInterface;
+  private OspfNetwork _currentOspfNetwork;
+  private OspfRedistribution _currentOspfRedistribution;
+  private boolean _currentOspfRedistributionValid;
   private Interface _currentInterface;
   private boolean _currentInterfaceNameValid;
   private InternetServiceName _currentInternetServiceName;

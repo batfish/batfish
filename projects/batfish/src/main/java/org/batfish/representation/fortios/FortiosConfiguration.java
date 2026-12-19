@@ -3,6 +3,7 @@ package org.batfish.representation.fortios;
 import static com.google.common.base.MoreObjects.firstNonNull;
 import static org.batfish.representation.fortios.FortiosBgpConversions.convertBgp;
 import static org.batfish.representation.fortios.FortiosBgpConversions.convertRouteMap;
+import static org.batfish.representation.fortios.FortiosOspfConversions.convertOspf;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.computeOutgoingFilterName;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.convertPolicies;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.generateCrossZoneFilters;
@@ -159,6 +160,17 @@ public class FortiosConfiguration extends VendorConfiguration {
     return _zones;
   }
 
+  public @Nullable OspfProcess getOspfProcess() {
+    return _ospfProcess;
+  }
+
+  /** Initializes configuration's {@link OspfProcess} if it isn't already initialized */
+  public void initOspfProcess() {
+    if (_ospfProcess == null) {
+      _ospfProcess = new OspfProcess();
+    }
+  }
+
   /** Initializes configuration's {@link BgpProcess} if it isn't already initialized */
   public void initBgpProcess() {
     if (_bgpProcess == null) {
@@ -185,6 +197,7 @@ public class FortiosConfiguration extends VendorConfiguration {
   private final @Nonnull Map<String, Zone> _zones;
 
   private @Nullable BgpProcess _bgpProcess;
+  private @Nullable OspfProcess _ospfProcess;
 
   private @Nonnull Configuration toVendorIndependentConfiguration() {
     Configuration c = new Configuration(_hostname, ConfigurationFormat.FORTIOS);
@@ -235,6 +248,11 @@ public class FortiosConfiguration extends VendorConfiguration {
     // Convert BGP. Must happen after interface conversion
     if (_bgpProcess != null) {
       convertBgp(_bgpProcess, c, _w);
+    }
+
+    // Convert OSPF. Must happen after interface and route-map conversion
+    if (_ospfProcess != null) {
+      convertOspf(_ospfProcess, c, _w);
     }
 
     // TODO Are FortiOS static routes really global? Can't set their VRFs. Perhaps they should
