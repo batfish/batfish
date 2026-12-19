@@ -1,0 +1,28 @@
+r4allreplace
+# This file describes the network interfaces
+auto lo
+iface lo inet loopback
+
+auto swp1
+iface swp1
+
+# ports.conf --
+frr version
+frr defaults datacenter
+hostname r4allreplace
+!
+interface swp1
+ ip address 10.0.44.104/24
+!
+interface lo
+ ip address 4.4.4.44/32
+!
+router bgp 65004
+ bgp router-id 4.4.4.44
+ neighbor 10.0.44.103 remote-as 100
+ !
+ address-family ipv4 unicast
+  neighbor 10.0.44.103 allowas-in 3
+ exit-address-family
+!
+end

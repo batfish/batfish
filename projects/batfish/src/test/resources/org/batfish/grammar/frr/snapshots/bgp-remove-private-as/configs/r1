@@ -1,0 +1,69 @@
+r1
+# This file describes the network interfaces
+auto lo
+iface lo inet loopback
+
+auto swp1
+iface swp1
+
+# ports.conf --
+frr version
+frr defaults datacenter
+hostname r1
+!
+interface swp1
+ ip address 10.0.13.101/24
+!
+interface lo
+ ip address 10.1.1.1/24
+ ip address 10.1.2.1/24
+ ip address 10.1.3.1/24
+ ip address 10.1.4.1/24
+ ip address 10.1.5.1/24
+ ip address 10.1.6.1/24
+!
+ip prefix-list P1 seq 5 permit 10.1.1.0/24
+ip prefix-list P2 seq 5 permit 10.1.2.0/24
+ip prefix-list P3 seq 5 permit 10.1.3.0/24
+ip prefix-list P4 seq 5 permit 10.1.4.0/24
+ip prefix-list P5 seq 5 permit 10.1.5.0/24
+ip prefix-list P6 seq 5 permit 10.1.6.0/24
+!
+route-map OUT permit 10
+ match ip address prefix-list P1
+!
+route-map OUT permit 20
+ match ip address prefix-list P2
+ set as-path prepend 300
+!
+route-map OUT permit 30
+ match ip address prefix-list P3
+ set as-path prepend 65004
+!
+route-map OUT permit 40
+ match ip address prefix-list P4
+ set as-path prepend 300 65004
+!
+route-map OUT permit 50
+ match ip address prefix-list P5
+ set as-path prepend 65010 300
+!
+route-map OUT permit 60
+ match ip address prefix-list P6
+ set as-path prepend 65010 65004 65020
+!
+router bgp 65001
+ bgp router-id 1.1.1.1
+ neighbor 10.0.13.103 remote-as 100
+ !
+ address-family ipv4 unicast
+  network 10.1.1.0/24
+  network 10.1.2.0/24
+  network 10.1.3.0/24
+  network 10.1.4.0/24
+  network 10.1.5.0/24
+  network 10.1.6.0/24
+  neighbor 10.0.13.103 route-map OUT out
+ exit-address-family
+!
+end

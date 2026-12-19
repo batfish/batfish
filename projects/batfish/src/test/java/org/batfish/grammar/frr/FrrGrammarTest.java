@@ -1021,6 +1021,89 @@ class FrrGrammarTest {
   }
 
   @Test
+  void testBgpAddressFamilyNeighborRemovePrivateAs_behavior() throws IOException {
+    /*
+     r1 (AS 65001) sends six prefixes to r3 (AS 100) with private, public and peer ASNs prepended.
+     r3 sends them to four eBGP peers in AS 65004, one per remove-private-AS mode, and to iBGP peer
+     r5 with remove-private-AS all. The expected paths are from FRR 10.7.1 running these configs.
+    */
+    String snapshotName = "bgp-remove-private-as";
+    List<String> receivers =
+        ImmutableList.of("r4basic", "r4all", "r4replace", "r4allreplace", "r5");
+    List<String> configurationNames =
+        ImmutableList.<String>builder().add("r1", "r3").addAll(receivers).build();
+    Batfish batfish =
+        BatfishTestUtils.getBatfishFromTestrigText(
+            TestrigText.builder()
+                .setConfigurationFiles(SNAPSHOTS_PREFIX + snapshotName, configurationNames)
+                .build(),
+            _folder);
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+    batfish.computeDataPlane(snapshot);
+    DataPlane dp = batfish.loadDataPlane(snapshot);
+
+    Prefix originated = Prefix.parse("10.1.0.0/16");
+    Map<String, Map<String, String>> actual =
+        receivers.stream()
+            .collect(
+                ImmutableMap.toImmutableMap(
+                    node -> node,
+                    node ->
+                        dp.getRibs().get(node, DEFAULT_VRF_NAME).getRoutes().stream()
+                            .filter(Bgpv4Route.class::isInstance)
+                            .map(Bgpv4Route.class::cast)
+                            .filter(r -> originated.containsPrefix(r.getNetwork()))
+                            .collect(
+                                ImmutableSortedMap.toImmutableSortedMap(
+                                    String::compareTo,
+                                    r -> r.getNetwork().toString(),
+                                    r -> r.getAsPath().getAsPathString()))));
+    Map<String, Map<String, String>> expected =
+        ImmutableMap.of(
+            "r4basic",
+            ImmutableSortedMap.of(
+                "10.1.1.0/24", "100",
+                "10.1.2.0/24", "100 65001 300",
+                "10.1.3.0/24", "100 65004",
+                "10.1.4.0/24", "100 65001 300 65004",
+                "10.1.5.0/24", "100 65001 65010 300",
+                "10.1.6.0/24", "100 65004"),
+            "r4all",
+            ImmutableSortedMap.of(
+                "10.1.1.0/24", "100",
+                "10.1.2.0/24", "100 300",
+                "10.1.3.0/24", "100 65004",
+                "10.1.4.0/24", "100 300 65004",
+                "10.1.5.0/24", "100 300",
+                "10.1.6.0/24", "100 65004"),
+            "r4replace",
+            ImmutableSortedMap.of(
+                "10.1.1.0/24", "100 100",
+                "10.1.2.0/24", "100 65001 300",
+                "10.1.3.0/24", "100 100 65004",
+                "10.1.4.0/24", "100 65001 300 65004",
+                "10.1.5.0/24", "100 65001 65010 300",
+                "10.1.6.0/24", "100 100 100 65004 100"),
+            "r4allreplace",
+            ImmutableSortedMap.of(
+                "10.1.1.0/24", "100 100",
+                "10.1.2.0/24", "100 100 300",
+                "10.1.3.0/24", "100 100 65004",
+                "10.1.4.0/24", "100 100 300 65004",
+                "10.1.5.0/24", "100 100 100 300",
+                "10.1.6.0/24", "100 100 100 65004 100"),
+            "r5",
+            ImmutableSortedMap.of(
+                "10.1.1.0/24", "65001",
+                "10.1.2.0/24", "65001 300",
+                "10.1.3.0/24", "65001 65004",
+                "10.1.4.0/24", "65001 300 65004",
+                "10.1.5.0/24", "65001 65010 300",
+                "10.1.6.0/24", "65001 65010 65004 65020"));
+    assertThat(actual, equalTo(expected));
+  }
+
+  @Test
   void testBgpAddressFamilyNeighborRouteReflectorClient() {
     parseLines(
         "router bgp 1",
