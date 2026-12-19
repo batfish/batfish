@@ -1,0 +1,32 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos-ospf-redistribute
+feature ospf
+feature bgp
+feature eigrp
+!
+route-map RM_PERMIT permit 10
+route-map RM_SET permit 10
+  set metric 7
+  set metric-type type-1
+  set tag 99
+route-map RM_DENY deny 10
+!
+router eigrp 1
+router bgp 65001
+  address-family ipv4 unicast
+!
+router ospf 1
+  router-id 1.2.3.4
+  redistribute bgp 65001 route-map RM_PERMIT
+  redistribute eigrp 1 route-map RM_PERMIT
+!
+router ospf 2
+  router-id 1.2.3.5
+  redistribute bgp 65001 route-map RM_SET
+  redistribute eigrp 1 route-map RM_SET
+!
+router ospf 3
+  router-id 1.2.3.6
+  redistribute bgp 65001 route-map RM_DENY
+  redistribute eigrp 1 route-map RM_DENY
