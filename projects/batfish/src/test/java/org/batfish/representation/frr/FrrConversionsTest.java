@@ -317,21 +317,21 @@ final class FrrConversionsTest {
 
     {
       // if no local-as set, do not set next-hop-self
-      SetNextHop setNextHop = getSetNextHop(bgpNeighbor, null, null);
+      Statement setNextHop = getSetNextHop(bgpNeighbor, null, null);
       assertNull(setNextHop);
     }
 
     {
       // if is not ibgp, do not set next-hop-self
       bgpNeighbor.setRemoteAs(RemoteAs.explicit(10000));
-      SetNextHop setNextHop = getSetNextHop(bgpNeighbor, null, 20000L);
+      Statement setNextHop = getSetNextHop(bgpNeighbor, null, 20000L);
       assertNull(setNextHop);
     }
 
     {
       // if is ibgp but no address family set, do not set next-hop-self
       bgpNeighbor.setRemoteAs(RemoteAs.explicit(10000));
-      SetNextHop setNextHop = getSetNextHop(bgpNeighbor, null, 10000L);
+      Statement setNextHop = getSetNextHop(bgpNeighbor, null, 10000L);
       assertNull(setNextHop);
     }
 
@@ -343,12 +343,12 @@ final class FrrConversionsTest {
     }
 
     {
-      // if is ibgp and neighbor configuration has next-hop-self set, then getSetNextHop should
-      // return null.
+      // if is ibgp and neighbor configuration has next-hop-self set, then next-hop-self applies
+      // to routes not learned via iBGP.
       bgpNeighbor.setRemoteAs(RemoteAs.explicit(10000));
       BgpNeighborIpv4UnicastAddressFamily ipv4af = new BgpNeighborIpv4UnicastAddressFamily();
       ipv4af.setNextHopSelf(true);
-      assertNull(getSetNextHop(bgpNeighbor, ipv4af, 10000L));
+      assertThat(getSetNextHop(bgpNeighbor, ipv4af, 10000L), equalTo(NEXT_HOP_SELF_UNLESS_IBGP));
     }
   }
 
@@ -2056,6 +2056,13 @@ final class FrrConversionsTest {
     assertEquals(inferPeerIp(viIface), Optional.empty());
   }
 
+  private static final Statement NEXT_HOP_SELF_UNLESS_IBGP =
+      new If(
+          "next-hop-self without force: keep the next hop of routes learned via iBGP",
+          new Not(new MatchProtocol(RoutingProtocol.IBGP)),
+          ImmutableList.of(new SetNextHop(SelfNextHop.getInstance())),
+          ImmutableList.of());
+
   @Test
   void testNextHopSelfAll() {
     BgpNeighbor bgpNeighbor = new BgpIpNeighbor("10.0.0.1", Ip.parse("10.0.0.1"));
@@ -2100,12 +2107,13 @@ final class FrrConversionsTest {
     }
 
     {
-      // If iBGP and next-hop-self is set WITHOUT force, then next-hop should be null.
+      // If iBGP and next-hop-self is set WITHOUT force, then next-hop should be self except for
+      // routes learned via iBGP.
       bgpNeighbor.setRemoteAs(RemoteAs.explicit(10000));
       BgpNeighborIpv4UnicastAddressFamily ipv4af = new BgpNeighborIpv4UnicastAddressFamily();
       ipv4af.setNextHopSelf(true);
       ipv4af.setNextHopSelfAll(false);
-      assertThat(getSetNextHop(bgpNeighbor, ipv4af, 10000L), equalTo(null));
+      assertThat(getSetNextHop(bgpNeighbor, ipv4af, 10000L), equalTo(NEXT_HOP_SELF_UNLESS_IBGP));
     }
 
     {
