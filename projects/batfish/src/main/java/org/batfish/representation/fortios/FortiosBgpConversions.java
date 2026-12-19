@@ -1,6 +1,7 @@
 package org.batfish.representation.fortios;
 
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
+import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
 import static org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker.NO_PREFERENCE;
 import static org.batfish.datamodel.bgp.NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP;
 
@@ -35,16 +36,17 @@ import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
-import org.batfish.datamodel.routing_policy.expr.WithEnvironmentExpr;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
+import org.batfish.datamodel.routing_policy.statement.SetWeight;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 import org.batfish.datamodel.routing_policy.statement.Statements;
 
@@ -56,8 +58,7 @@ public final class FortiosBgpConversions {
   private static final BooleanExpr MATCH_NOT_BGP_OR_AGGREGATE =
       new Not(
           new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP, RoutingProtocol.AGGREGATE));
-  private static final BooleanExpr REDIST_WITH_ENVIRONMENT_ORIGIN_TYPE_IGP =
-      bgpRedistributeWithEnvironmentExpr(BooleanExprs.TRUE, OriginType.IGP);
+  private static final int BGP_LOCAL_WEIGHT = 32768;
 
   /**
    * Infer the interface that the given {@link BgpNeighbor} will use as its update source. If none
@@ -119,6 +120,9 @@ public final class FortiosBgpConversions {
       return;
     }
 
+    // FortiOS exports from the BGP RIB, which contains locally originated routes
+    c.setExportBgpFromBgpRib(true);
+
     List<PrefixSpace> originatedSpaces =
         generateCommonBgpExportPolicyAndGetOriginatedSpaces(bgpProcess, c);
 
@@ -159,21 +163,14 @@ public final class FortiosBgpConversions {
     // Always export BGP or IBGP routes
     exportDisjuncts.add(MATCH_BGP);
 
-    // Export routes matching network statements
+    // Routes matching network statements are originated into the BGP RIB (see
+    // generateRedistributionPolicy), so they are exported as BGP routes.
     bgpProcess
         .getNetworks()
         .values()
         .forEach(network -> {
           assert network.getPrefix() != null; // guaranteed by extraction
-          PrefixSpace exportSpace = new PrefixSpace(PrefixRange.fromPrefix(network.getPrefix()));
-          List<BooleanExpr> exportNetworkConditions =
-              ImmutableList.of(
-                  new MatchPrefixSet(
-                      DestinationNetwork.instance(), new ExplicitPrefixSet(exportSpace)),
-                  MATCH_NOT_BGP_OR_AGGREGATE,
-                  REDIST_WITH_ENVIRONMENT_ORIGIN_TYPE_IGP);
-          originatedPrefixSpaces.add(exportSpace);
-          exportDisjuncts.add(new Conjunction(exportNetworkConditions));
+          originatedPrefixSpaces.add(new PrefixSpace(PrefixRange.fromPrefix(network.getPrefix())));
         });
 
     // Build common export policy (it will be added to the configuration on build())
@@ -192,19 +189,36 @@ public final class FortiosBgpConversions {
     return originatedPrefixSpaces.build();
   }
 
-  private static WithEnvironmentExpr bgpRedistributeWithEnvironmentExpr(
-      BooleanExpr expr, OriginType originType) {
-    WithEnvironmentExpr we = new WithEnvironmentExpr();
-    we.setExpr(expr);
-    we.setPreStatements(
-        ImmutableList.of(Statements.SetWriteIntermediateBgpAttributes.toStaticStatement()));
-    we.setPostStatements(
-        ImmutableList.of(Statements.UnsetWriteIntermediateBgpAttributes.toStaticStatement()));
-    we.setPostTrueStatements(
-        ImmutableList.of(
-            Statements.SetReadIntermediateBgpAttributes.toStaticStatement(),
-            new SetOrigin(new LiteralOrigin(originType, null))));
-    return we;
+  /**
+   * Generates the policy that originates routes matching the given {@link BgpProcess}'s network
+   * statements from the main RIB into the BGP RIB, and returns its name.
+   */
+  private static String generateRedistributionPolicy(
+      BgpProcess bgpProcess, String vrf, Configuration c) {
+    String policyName = generatedBgpRedistributionPolicyName(vrf);
+    RoutingPolicy.Builder policy = RoutingPolicy.builder().setOwner(c).setName(policyName);
+    policy.addStatement(new SetWeight(new LiteralInt(BGP_LOCAL_WEIGHT)));
+    bgpProcess
+        .getNetworks()
+        .values()
+        .forEach(network -> {
+          assert network.getPrefix() != null; // guaranteed by extraction
+          policy.addStatement(
+              new If(
+                  "Add network statement routes to BGP",
+                  new Conjunction(
+                      ImmutableList.of(
+                          new MatchPrefixSet(
+                              DestinationNetwork.instance(),
+                              new ExplicitPrefixSet(
+                                  new PrefixSpace(PrefixRange.fromPrefix(network.getPrefix())))),
+                          MATCH_NOT_BGP_OR_AGGREGATE)),
+                  ImmutableList.of(
+                      new SetOrigin(new LiteralOrigin(OriginType.IGP, null)),
+                      Statements.ExitAccept.toStaticStatement())));
+        });
+    policy.addStatement(Statements.ExitReject.toStaticStatement()).build();
+    return policyName;
   }
 
   private static final int DEFAULT_EBGP_ADMIN_COST = 20;
@@ -269,7 +283,8 @@ public final class FortiosBgpConversions {
           .build();
     }
 
-    // TODO: Redistribution policy
+    // TODO: Redistribution of other protocols
+    viProc.setRedistributionPolicy(generateRedistributionPolicy(bgpProcess, vrf, c));
 
     c.getVrfs().get(vrf).setBgpProcess(viProc);
   }

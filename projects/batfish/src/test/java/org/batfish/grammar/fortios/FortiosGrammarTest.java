@@ -9,6 +9,7 @@ import static org.batfish.common.matchers.WarningsMatchers.hasParseWarnings;
 import static org.batfish.common.matchers.WarningsMatchers.hasRedFlags;
 import static org.batfish.common.util.Resources.readResource;
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
+import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
 import static org.batfish.datamodel.matchers.BgpProcessMatchers.hasMultipathEbgp;
 import static org.batfish.datamodel.matchers.BgpProcessMatchers.hasMultipathIbgp;
 import static org.batfish.datamodel.matchers.BgpProcessMatchers.hasRouterId;
@@ -87,6 +88,7 @@ import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
+import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.Flow;
 import org.batfish.datamodel.HeaderSpace;
 import org.batfish.datamodel.IntegerSpace;
@@ -101,6 +103,7 @@ import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.Names;
+import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RouteFilterList;
 import org.batfish.datamodel.SubRange;
@@ -829,27 +832,48 @@ final class FortiosGrammarTest {
         generatedBgpPeerExportPolicyName(defaultVrfName, ip1.toString());
     assertThat(ipv4Af1.getExportPolicy(), equalTo(neighbor1ExportPolicyName));
 
-    // Test export policy. The BGP process has network statements for 3.3.3.0/24 and 4.4.4.0/24.
-    // The neighbor's route-map-out permits 3.3.3.0/24 and 9.9.9.0/24.
+    // Test export policy. Network statements are originated into the BGP RIB, so only BGP routes
+    // are exported. The neighbor's route-map-out permits 3.3.3.0/24 and 9.9.9.0/24.
     RoutingPolicy neighbor1ExportPolicy = c.getRoutingPolicies().get(neighbor1ExportPolicyName);
-    org.batfish.datamodel.StaticRoute static3330 =
-        staticRouteBuilder.setNetwork(Prefix.parse("3.3.3.0/24")).build();
-    org.batfish.datamodel.StaticRoute static4440 =
-        staticRouteBuilder.setNetwork(Prefix.parse("4.4.4.0/24")).build();
-    org.batfish.datamodel.StaticRoute static9990 =
-        staticRouteBuilder.setNetwork(Prefix.parse("9.9.9.0/24")).build();
+    Bgpv4Route bgp3330 = bgpRouteBuilder.setNetwork(Prefix.parse("3.3.3.0/24")).build();
+    Bgpv4Route bgp4440 = bgpRouteBuilder.setNetwork(Prefix.parse("4.4.4.0/24")).build();
     Bgpv4Route bgp8880 = bgpRouteBuilder.setNetwork(Prefix.parse("8.8.8.0/24")).build();
     Bgpv4Route bgp9990 = bgpRouteBuilder.setNetwork(Prefix.parse("9.9.9.0/24")).build();
-    // Matches network statement; permitted by route-map
-    assertPolicyTakesAction(neighbor1ExportPolicy, true, static3330, c);
-    // Matches network statement, but denied by route-map
-    assertPolicyTakesAction(neighbor1ExportPolicy, false, static4440, c);
-    // Permitted by route-map, but doesn't match network statement
-    assertPolicyTakesAction(neighbor1ExportPolicy, false, static9990, c);
+    org.batfish.datamodel.StaticRoute static3330 =
+        staticRouteBuilder.setNetwork(Prefix.parse("3.3.3.0/24")).build();
+    // Network statement route in the BGP RIB; permitted by route-map
+    assertPolicyTakesAction(neighbor1ExportPolicy, true, bgp3330, c);
+    // Network statement route in the BGP RIB, but denied by route-map
+    assertPolicyTakesAction(neighbor1ExportPolicy, false, bgp4440, c);
+    // Non-BGP routes are not exported directly
+    assertPolicyTakesAction(neighbor1ExportPolicy, false, static3330, c);
     // BGP is allowed out by default, but this route is blocked by route-map
     assertPolicyTakesAction(neighbor1ExportPolicy, false, bgp8880, c);
     // BGP is allowed out by default and this route is permitted by route-map
     assertPolicyTakesAction(neighbor1ExportPolicy, true, bgp9990, c);
+
+    // Test the redistribution policy, which originates network statement routes into the BGP RIB
+    assertTrue(c.getExportBgpFromBgpRib());
+    assertThat(
+        bgpProcessDefaultVrf.getRedistributionPolicy(),
+        equalTo(generatedBgpRedistributionPolicyName(defaultVrfName)));
+    RoutingPolicy redistPolicy =
+        c.getRoutingPolicies().get(bgpProcessDefaultVrf.getRedistributionPolicy());
+    org.batfish.datamodel.StaticRoute static4440 =
+        staticRouteBuilder.setNetwork(Prefix.parse("4.4.4.0/24")).build();
+    org.batfish.datamodel.StaticRoute static9990 =
+        staticRouteBuilder.setNetwork(Prefix.parse("9.9.9.0/24")).build();
+    ConnectedRoute connected3330 = new ConnectedRoute(Prefix.parse("3.3.3.0/24"), "port1");
+    assertPolicyTakesAction(redistPolicy, true, static3330, c);
+    assertPolicyTakesAction(redistPolicy, true, static4440, c);
+    assertPolicyTakesAction(redistPolicy, true, connected3330, c);
+    assertPolicyTakesAction(redistPolicy, false, static9990, c);
+    // Routes learned via BGP are not originated
+    assertPolicyTakesAction(redistPolicy, false, bgp3330, c);
+    Bgpv4Route.Builder originated = Bgpv4Route.testBuilder();
+    assertTrue(redistPolicy.process(connected3330, originated, Environment.Direction.OUT));
+    assertThat(originated.getWeight(), equalTo(32768));
+    assertThat(originated.getOriginType(), equalTo(OriginType.IGP));
 
     // VRF 5 BGP process: should only have neighbor 2
     String vrf5Name = computeVrfName("root", 5);
@@ -869,14 +893,11 @@ final class FortiosGrammarTest {
     String neighbor2ExportPolicyName = generatedBgpPeerExportPolicyName(vrf5Name, ip2.toString());
     assertThat(ipv4Af2.getExportPolicy(), equalTo(neighbor2ExportPolicyName));
 
-    // Test export policy. The BGP process has network statements for 3.3.3.0/24 and 4.4.4.0/24.
-    // There is no route-map-out on the neighbor.
+    // Test export policy. There is no route-map-out on the neighbor.
     RoutingPolicy neighbor2ExportPolicy = c.getRoutingPolicies().get(neighbor2ExportPolicyName);
-    // Match network statements
-    assertPolicyTakesAction(neighbor2ExportPolicy, true, static3330, c);
-    assertPolicyTakesAction(neighbor2ExportPolicy, true, static4440, c);
-    // Doesn't match network statement
-    assertPolicyTakesAction(neighbor2ExportPolicy, false, static9990, c);
+    // Network statement routes are exported once they are in the BGP RIB
+    assertPolicyTakesAction(neighbor2ExportPolicy, true, bgp3330, c);
+    assertPolicyTakesAction(neighbor2ExportPolicy, true, bgp4440, c);
     // BGP is allowed out by default
     assertPolicyTakesAction(neighbor2ExportPolicy, true, bgp9990, c);
   }
