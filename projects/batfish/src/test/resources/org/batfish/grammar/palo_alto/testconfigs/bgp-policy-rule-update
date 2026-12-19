@@ -1,0 +1,87 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-policy-rule-update
+set network virtual-router vr1 protocol bgp enable yes
+set network virtual-router vr1 protocol bgp router-id 192.0.2.1
+set network virtual-router vr1 protocol bgp local-as 65001
+set network virtual-router vr1 protocol bgp peer-group pg1 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg1 type ebgp
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 peer-address ip 192.0.2.2
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 peer-as 65002
+set network virtual-router vr1 protocol bgp peer-group pg2 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg2 type ebgp
+set network virtual-router vr1 protocol bgp peer-group pg2 peer peer2 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg2 peer peer2 peer-address ip 192.0.2.3
+set network virtual-router vr1 protocol bgp peer-group pg2 peer peer2 peer-as 65003
+
+set network virtual-router vr1 protocol bgp policy import rules imp-lp match address-prefix 203.0.113.0/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules imp-lp action allow update local-preference 300
+set network virtual-router vr1 protocol bgp policy import rules imp-lp used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules imp-nh match address-prefix 203.0.113.16/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules imp-nh action allow update nexthop 192.0.2.254
+set network virtual-router vr1 protocol bgp policy import rules imp-nh used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules imp-c-append match address-prefix 203.0.113.32/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules imp-c-append action allow update community append 65001:100
+set network virtual-router vr1 protocol bgp policy import rules imp-c-append action allow update community append no-export
+set network virtual-router vr1 protocol bgp policy import rules imp-c-append action allow update extended-community remove-all
+set network virtual-router vr1 protocol bgp policy import rules imp-c-append used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules imp-c-overwrite match address-prefix 203.0.113.48/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules imp-c-overwrite action allow update community overwrite [ 0xFDE900C8 local-as nopeer no-advertise ]
+set network virtual-router vr1 protocol bgp policy import rules imp-c-overwrite action allow update extended-community none
+set network virtual-router vr1 protocol bgp policy import rules imp-c-overwrite used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules imp-c-remove-all match address-prefix 203.0.113.64/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules imp-c-remove-all action allow update community remove-all
+set network virtual-router vr1 protocol bgp policy import rules imp-c-remove-all action allow update extended-community append [ target:65001:300 origin:192.0.2.1:7 ]
+set network virtual-router vr1 protocol bgp policy import rules imp-c-remove-all used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules imp-c-remove-regex match address-prefix 203.0.113.80/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules imp-c-remove-regex action allow update community remove-regex ^65002:1_
+set network virtual-router vr1 protocol bgp policy import rules imp-c-remove-regex used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules imp-ec-overwrite match address-prefix 203.0.113.96/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules imp-ec-overwrite action allow update community none
+set network virtual-router vr1 protocol bgp policy import rules imp-ec-overwrite action allow update extended-community overwrite [ target:65001:400 0x0002fde800000064 ]
+set network virtual-router vr1 protocol bgp policy import rules imp-ec-overwrite used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules imp-ec-remove-regex match address-prefix 203.0.113.112/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules imp-ec-remove-regex action allow update extended-community remove-regex "target:65001:.*"
+set network virtual-router vr1 protocol bgp policy import rules imp-ec-remove-regex used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules imp-as-path match address-prefix 203.0.113.128/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules imp-as-path action allow update as-path remove
+set network virtual-router vr1 protocol bgp policy import rules imp-as-path action allow update as-path-limit 10
+set network virtual-router vr1 protocol bgp policy import rules imp-as-path action allow dampening damp1
+set network virtual-router vr1 protocol bgp policy import rules imp-as-path used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules imp-no-action match address-prefix 203.0.113.144/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules imp-no-action used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules imp-unused match address-prefix 203.0.113.160/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules imp-unused used-by pg9
+
+set network virtual-router vr1 protocol bgp policy import rules imp-lp-only action allow update local-preference 90
+set network virtual-router vr1 protocol bgp policy import rules imp-lp-only used-by pg2
+
+set network virtual-router vr1 protocol bgp policy export rules exp-prepend match address-prefix 198.51.100.0/28 exact yes
+set network virtual-router vr1 protocol bgp policy export rules exp-prepend action allow update as-path prepend 2
+set network virtual-router vr1 protocol bgp policy export rules exp-prepend used-by pg1
+
+set network virtual-router vr1 protocol bgp policy export rules exp-remove-and-prepend match address-prefix 198.51.100.16/28 exact yes
+set network virtual-router vr1 protocol bgp policy export rules exp-remove-and-prepend action allow update as-path remove-and-prepend 3
+set network virtual-router vr1 protocol bgp policy export rules exp-remove-and-prepend used-by pg1
+
+set network virtual-router vr1 protocol bgp policy export rules exp-nh match address-prefix 198.51.100.32/28 exact yes
+set network virtual-router vr1 protocol bgp policy export rules exp-nh action allow update nexthop 192.0.2.253
+set network virtual-router vr1 protocol bgp policy export rules exp-nh action allow update local-preference 200
+set network virtual-router vr1 protocol bgp policy export rules exp-nh action allow update med 50
+set network virtual-router vr1 protocol bgp policy export rules exp-nh action allow update as-path none
+set network virtual-router vr1 protocol bgp policy export rules exp-nh used-by pg1
+
+set network virtual-router vr1 protocol bgp policy export rules exp-bad-prepend action allow update as-path prepend 0
+set network virtual-router vr1 protocol bgp policy export rules exp-bad-prepend action allow update community append [ 65001:100 bogus ]
+set network virtual-router vr1 protocol bgp policy export rules exp-bad-prepend action allow update extended-community append [ bogus ]
+set network virtual-router vr1 protocol bgp policy export rules exp-bad-prepend used-by pg2

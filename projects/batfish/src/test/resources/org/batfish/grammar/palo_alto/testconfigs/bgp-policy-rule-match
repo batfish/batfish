@@ -1,0 +1,79 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-policy-rule-match
+set network virtual-router vr1 protocol bgp enable yes
+set network virtual-router vr1 protocol bgp router-id 192.0.2.1
+set network virtual-router vr1 protocol bgp local-as 65001
+set network virtual-router vr1 protocol bgp peer-group pg1 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg1 type ebgp
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 peer-address ip 192.0.2.2
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 peer-as 65002
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer2 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer2 peer-address ip 192.0.2.3
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer2 peer-as 65003
+
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-start match address-prefix 203.0.113.0/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-start match as-path regex ^65002_
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-start action allow
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-start used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-transit match address-prefix 203.0.113.16/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-transit match as-path regex _65009_
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-transit action allow
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-transit used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-empty match address-prefix 203.0.113.32/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-empty match as-path regex ^$
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-empty action allow
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-empty used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-alt match address-prefix 203.0.113.48/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-alt match as-path regex "(65020|65030)$"
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-alt action allow
+set network virtual-router vr1 protocol bgp policy import rules m-as-path-alt used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules m-community match address-prefix 203.0.113.64/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-community match community regex ^65002:1$
+set network virtual-router vr1 protocol bgp policy import rules m-community action allow
+set network virtual-router vr1 protocol bgp policy import rules m-community used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules m-ext-community match address-prefix 203.0.113.96/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-ext-community match extended-community regex target:65002:1
+set network virtual-router vr1 protocol bgp policy import rules m-ext-community action allow
+set network virtual-router vr1 protocol bgp policy import rules m-ext-community used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules m-med match address-prefix 203.0.113.112/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-med match med 50
+set network virtual-router vr1 protocol bgp policy import rules m-med action allow
+set network virtual-router vr1 protocol bgp policy import rules m-med used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules m-nexthop match address-prefix 203.0.113.128/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-nexthop match nexthop 192.0.2.0/28
+set network virtual-router vr1 protocol bgp policy import rules m-nexthop match nexthop 198.51.100.7/32
+set network virtual-router vr1 protocol bgp policy import rules m-nexthop action allow
+set network virtual-router vr1 protocol bgp policy import rules m-nexthop used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules m-rt-multicast match address-prefix 203.0.113.144/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-rt-multicast match route-table multicast
+set network virtual-router vr1 protocol bgp policy import rules m-rt-multicast action allow
+set network virtual-router vr1 protocol bgp policy import rules m-rt-multicast used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules m-rt-both match address-prefix 203.0.113.160/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-rt-both match route-table both
+set network virtual-router vr1 protocol bgp policy import rules m-rt-both action allow
+set network virtual-router vr1 protocol bgp policy import rules m-rt-both used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules m-rt-unicast match address-prefix 203.0.113.176/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-rt-unicast match route-table unicast
+set network virtual-router vr1 protocol bgp policy import rules m-rt-unicast action allow
+set network virtual-router vr1 protocol bgp policy import rules m-rt-unicast used-by pg1
+
+set network virtual-router vr1 protocol bgp policy import rules m-from-peer match address-prefix 203.0.113.192/28 exact yes
+set network virtual-router vr1 protocol bgp policy import rules m-from-peer match from-peer peer2
+set network virtual-router vr1 protocol bgp policy import rules m-from-peer match from-peer peer3
+set network virtual-router vr1 protocol bgp policy import rules m-from-peer action allow
+set network virtual-router vr1 protocol bgp policy import rules m-from-peer used-by pg1
+
+set network virtual-router vr1 protocol bgp policy export rules e-from-peer match from-peer peer1
+set network virtual-router vr1 protocol bgp policy export rules e-from-peer action allow
+set network virtual-router vr1 protocol bgp policy export rules e-from-peer used-by pg1

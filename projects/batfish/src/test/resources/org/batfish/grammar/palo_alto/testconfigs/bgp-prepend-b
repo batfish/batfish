@@ -1,0 +1,14 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-prepend-b
+set network interface ethernet ethernet1/1 layer3 ip 192.0.2.2/30
+set network virtual-router vr1 interface ethernet1/1
+set zone z1 network layer3 ethernet1/1
+set network virtual-router vr1 protocol bgp enable yes
+set network virtual-router vr1 protocol bgp router-id 192.0.2.2
+set network virtual-router vr1 protocol bgp local-as 65002
+set network virtual-router vr1 protocol bgp peer-group pg1 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg1 type ebgp
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 local-address interface ethernet1/1
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 peer-address ip 192.0.2.1
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 peer-as 65001

@@ -123,6 +123,8 @@ ALWAYS_COMPARE_MED: 'always-compare-med';
 
 ANY: 'any';
 
+APPEND: 'append';
+
 APPLICATION: 'application';
 
 APPLICATION_FILTER: 'application-filter';
@@ -136,6 +138,8 @@ AREA: 'area';
 AS_FORMAT: 'as-format';
 
 AS_PATH: 'as-path';
+
+AS_PATH_LIMIT: 'as-path-limit';
 
 AUTH: 'auth';
 
@@ -197,6 +201,8 @@ CONTENT_PREVIEW: 'content-preview';
 CRYPTO_PROFILES: 'crypto-profiles';
 
 CUSTOM_URL_CATEGORY: 'custom-url-category';
+
+DAMPENING: 'dampening';
 
 DAMPENING_PROFILE: 'dampening-profile';
 
@@ -481,6 +487,8 @@ LOCAL_ADDRESS: 'local-address';
 
 LOCAL_AS: 'local-as';
 
+LOCAL_PREFERENCE: 'local-preference';
+
 LOCAL_PORT: 'local-port';
 
 LOG_COLLECTOR: 'log-collector';
@@ -585,6 +593,8 @@ OSPFV3_INT: 'ospfv3-int';
 
 OUTGOING_BGP_CONNECTION: 'outgoing-bgp-connection';
 
+OVERWRITE: 'overwrite';
+
 P2P: 'p2p';
 
 P2MP: 'p2mp';
@@ -621,6 +631,8 @@ PRE_RULEBASE: 'pre-rulebase';
 
 PRE_SHARED_KEY: 'pre-shared-key';
 
+PREPEND: 'prepend';
+
 PRIMARY: 'primary';
 
 PRIMARY_NTP_SERVER: 'primary-ntp-server';
@@ -653,11 +665,35 @@ REFLECTOR_CLIENT: 'reflector-client';
 
 REFLECTOR_CLUSTER_ID: 'reflector-cluster-id';
 
+REGEX
+:
+    'regex'
+    {
+        lastTokenType() == AS_PATH
+        || lastTokenType() == COMMUNITY
+        || lastTokenType() == EXTENDED_COMMUNITY
+    }?
+    -> pushMode(M_Value)
+;
+
 REJECT_DEFAULT_ROUTE: 'reject-default-route';
 
 REMOTE_PORT: 'remote-port';
 
+REMOVE: 'remove';
+
+REMOVE_ALL: 'remove-all';
+
+REMOVE_AND_PREPEND: 'remove-and-prepend';
+
 REMOVE_PRIVATE_AS: 'remove-private-as';
+
+REMOVE_REGEX
+:
+    'remove-regex'
+    {lastTokenType() == COMMUNITY || lastTokenType() == EXTENDED_COMMUNITY}?
+    -> pushMode(M_Value)
+;
 
 RESET_BOTH: 'reset-both';
 

@@ -1,0 +1,32 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-prepend-a
+set network interface ethernet ethernet1/1 layer3 ip 192.0.2.1/30
+set network virtual-router vr1 interface ethernet1/1
+set zone z1 network layer3 ethernet1/1
+set network interface ethernet ethernet1/2 layer3 ip 198.51.100.1/24
+set network interface ethernet ethernet1/3 layer3 ip 203.0.113.1/24
+set network virtual-router vr1 interface ethernet1/2
+set network virtual-router vr1 interface ethernet1/3
+set zone z1 network layer3 ethernet1/2
+set zone z1 network layer3 ethernet1/3
+set network virtual-router vr1 protocol redist-profile connected filter type connect
+set network virtual-router vr1 protocol redist-profile connected priority 1
+set network virtual-router vr1 protocol redist-profile connected action redist
+set network virtual-router vr1 protocol bgp enable yes
+set network virtual-router vr1 protocol bgp router-id 192.0.2.1
+set network virtual-router vr1 protocol bgp local-as 65001
+set network virtual-router vr1 protocol bgp peer-group pg1 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg1 type ebgp
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 local-address interface ethernet1/1
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 peer-address ip 192.0.2.2
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 peer-as 65002
+set network virtual-router vr1 protocol bgp redist-rules connected address-family-identifier ipv4
+set network virtual-router vr1 protocol bgp redist-rules connected route-table unicast
+set network virtual-router vr1 protocol bgp redist-rules connected enable yes
+set network virtual-router vr1 protocol bgp policy export rules prepend2 match address-prefix 198.51.100.0/24 exact yes
+set network virtual-router vr1 protocol bgp policy export rules prepend2 action allow update as-path prepend 2
+set network virtual-router vr1 protocol bgp policy export rules prepend2 used-by pg1
+set network virtual-router vr1 protocol bgp policy export rules plain match address-prefix 203.0.113.0/24 exact yes
+set network virtual-router vr1 protocol bgp policy export rules plain action allow
+set network virtual-router vr1 protocol bgp policy export rules plain used-by pg1
