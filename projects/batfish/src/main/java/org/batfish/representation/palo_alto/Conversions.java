@@ -36,6 +36,7 @@ import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
+import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
@@ -167,12 +168,17 @@ final class Conversions {
     ImmutableList.Builder<Statement> statementsForCommonExportPolicy = ImmutableList.builder();
 
     for (Entry<RedistRuleRefNameOrPrefix, RedistRule> redistRule : redistRules.entrySet()) {
-      if (redistRule.getKey().getRedistProfileName() == null) {
-        // TODO handle redist-rules with prefix and IP addresses
-        continue;
-      }
       if (redistRule.getValue().getAddressFamilyIdentifier() != AddressFamilyIdentifier.IPV4) {
         // no export policies will be created for IPv6
+        continue;
+      }
+      Prefix redistPrefix = redistRule.getKey().getPrefix();
+      if (redistPrefix != null) {
+        if (Boolean.FALSE.equals(redistRule.getValue().getEnable())) {
+          continue;
+        }
+        statementsForCommonExportPolicy.add(
+            redistPrefixRuleToIfStatement(redistRule.getValue(), redistPrefix));
         continue;
       }
       RedistProfile redistProfile =
@@ -205,6 +211,28 @@ final class Conversions {
     RoutingPolicy commonExportPolicy = new RoutingPolicy(policyName, c);
     commonExportPolicy.getStatements().addAll(statementsForCommonExportPolicy.build());
     return commonExportPolicy;
+  }
+
+  /**
+   * Returns a statement that redistributes non-BGP routes whose network is exactly {@code prefix}.
+   */
+  private static If redistPrefixRuleToIfStatement(RedistRule redistRule, Prefix prefix) {
+    PrefixSpace prefixSpace = new PrefixSpace();
+    prefixSpace.addPrefix(prefix);
+    ImmutableList.Builder<Statement> trueStatements = ImmutableList.builder();
+    if (redistRule.getOrigin() != null) {
+      trueStatements.add(new SetOrigin(new LiteralOrigin(redistRule.getOrigin(), null)));
+    }
+    trueStatements.add(ROUTE_MAP_PERMIT_STATEMENT);
+    return new If(
+        new Conjunction(
+            ImmutableList.of(
+                new Not(new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP)),
+                new MatchPrefixSet(
+                    DestinationNetwork.instance(), new ExplicitPrefixSet(prefixSpace)))),
+        trueStatements.build(),
+        // just fall through if the conditions are not matched
+        ImmutableList.of());
   }
 
   private static @Nullable If redistRuleToIfStatement(

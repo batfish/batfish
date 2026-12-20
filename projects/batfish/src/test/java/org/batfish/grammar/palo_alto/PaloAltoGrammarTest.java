@@ -1751,6 +1751,60 @@ final class PaloAltoGrammarTest {
   }
 
   @Test
+  void testBgpRedistributePrefixConversion() {
+    Configuration c = parseConfig("bgp-redistribute-prefix");
+    RoutingPolicy policy = c.getRoutingPolicies().get("~BGP_COMMON_EXPORT_POLICY:vr1~");
+
+    // Exact prefix match on a non-BGP route, with the configured origin
+    {
+      Bgpv4Route.Builder bgpBuilder =
+          Bgpv4Route.testBuilder().setNetwork(Prefix.parse("1.1.1.0/24"));
+      org.batfish.datamodel.StaticRoute route =
+          org.batfish.datamodel.StaticRoute.testBuilder()
+              .setNetwork(Prefix.parse("1.1.1.0/24"))
+              .setAdmin(5)
+              .build();
+      assertTrue(policy.process(route, bgpBuilder, Direction.OUT));
+      assertThat(bgpBuilder.build().getOriginType(), equalTo(OriginType.INCOMPLETE));
+    }
+    {
+      ConnectedRoute route =
+          ConnectedRoute.builder()
+              .setNetwork(Prefix.parse("1.1.1.0/24"))
+              .setNextHopInterface("iface")
+              .build();
+      assertTrue(policy.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+    // More and less specific routes do not match
+    for (String prefix : ImmutableList.of("1.1.1.0/25", "1.1.0.0/16", "5.5.5.0/24")) {
+      org.batfish.datamodel.StaticRoute route =
+          org.batfish.datamodel.StaticRoute.testBuilder()
+              .setNetwork(Prefix.parse(prefix))
+              .setAdmin(5)
+              .build();
+      assertFalse(policy.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+    // An IP address is a /32
+    {
+      org.batfish.datamodel.StaticRoute route =
+          org.batfish.datamodel.StaticRoute.testBuilder()
+              .setNetwork(Prefix.parse("2.2.2.2/32"))
+              .setAdmin(5)
+              .build();
+      assertTrue(policy.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+    // Disabled and IPv6 rules do not redistribute
+    for (String prefix : ImmutableList.of("3.3.3.0/24", "4.4.4.0/24")) {
+      org.batfish.datamodel.StaticRoute route =
+          org.batfish.datamodel.StaticRoute.testBuilder()
+              .setNetwork(Prefix.parse(prefix))
+              .setAdmin(5)
+              .build();
+      assertFalse(policy.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+  }
+
+  @Test
   void testOspfExtraction() {
     PaloAltoConfiguration c = parsePaloAltoConfig("ospf");
     VirtualRouter vr = c.getVirtualRouters().get("vr1");
