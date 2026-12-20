@@ -4849,7 +4849,15 @@ RSVP: 'rsvp';
 
 RSYNC: 'rsync';
 
-RT: 'rt';
+RT
+:
+  'rt'
+  {
+    if (lastTokenType() == PERMIT || lastTokenType() == DENY) {
+      pushMode(M_Extcommunity);
+    }
+  }
+;
 
 RTCP_INACTIVITY: 'rtcp-inactivity';
 
@@ -7838,6 +7846,11 @@ M_Extcommunity_PERIOD: '.' -> type(PERIOD);
 M_Extcommunity_RT
 :
    'rt' -> type ( RT )
+;
+
+M_Extcommunity_SOO
+:
+   'soo' -> type ( SOO )
 ;
 
 M_Extcommunity_UINT8

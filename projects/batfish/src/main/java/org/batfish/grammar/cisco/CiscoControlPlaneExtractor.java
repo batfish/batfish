@@ -695,6 +695,7 @@ import org.batfish.grammar.cisco.CiscoParser.Ip_domain_lookupContext;
 import org.batfish.grammar.cisco.CiscoParser.Ip_domain_nameContext;
 import org.batfish.grammar.cisco.CiscoParser.Ip_extcommunity_list_expandedContext;
 import org.batfish.grammar.cisco.CiscoParser.Ip_extcommunity_list_standardContext;
+import org.batfish.grammar.cisco.CiscoParser.Ip_extcommunity_list_standard_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Ip_hostnameContext;
 import org.batfish.grammar.cisco.CiscoParser.Ip_prefix_list_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Ip_prefix_list_tailContext;
@@ -1257,6 +1258,8 @@ import org.batfish.representation.cisco.StandardAccessListLine;
 import org.batfish.representation.cisco.StandardAccessListServiceSpecifier;
 import org.batfish.representation.cisco.StandardCommunityList;
 import org.batfish.representation.cisco.StandardCommunityListLine;
+import org.batfish.representation.cisco.StandardExtcommunityList;
+import org.batfish.representation.cisco.StandardExtcommunityListLine;
 import org.batfish.representation.cisco.StandardIpv6AccessList;
 import org.batfish.representation.cisco.StandardIpv6AccessListLine;
 import org.batfish.representation.cisco.StaticRoute;
@@ -1545,6 +1548,8 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   private StandardAccessList _currentStandardAcl;
 
   private StandardCommunityList _currentStandardCommunityList;
+
+  private StandardExtcommunityList _currentStandardExtcommunityList;
 
   private StandardIpv6AccessList _currentStandardIpv6Acl;
 
@@ -6376,9 +6381,34 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
 
   @Override
   public void enterIp_extcommunity_list_standard(Ip_extcommunity_list_standardContext ctx) {
-    todo(ctx);
     String name = ctx.name != null ? ctx.name.getText() : Integer.toString(toInteger(ctx.num));
     _configuration.defineStructure(EXTCOMMUNITY_LIST_STANDARD, name, ctx);
+    _currentStandardExtcommunityList =
+        _configuration
+            .getStandardExtcommunityLists()
+            .computeIfAbsent(name, StandardExtcommunityList::new);
+    if (ctx.ip_extcommunity_list_standard_tail() == null) {
+      todo(ctx);
+    }
+  }
+
+  @Override
+  public void exitIp_extcommunity_list_standard(Ip_extcommunity_list_standardContext ctx) {
+    _currentStandardExtcommunityList = null;
+  }
+
+  @Override
+  public void exitIp_extcommunity_list_standard_tail(
+      Ip_extcommunity_list_standard_tailContext ctx) {
+    if (!ctx.soo.isEmpty()) {
+      warn(ctx, "Extended community lists matching site-of-origin are not supported");
+      return;
+    }
+    _currentStandardExtcommunityList
+        .getLines()
+        .add(
+            new StandardExtcommunityListLine(
+                toLineAction(ctx.action), toExtendedCommunities(ctx.communities)));
   }
 
   @Override
@@ -7142,7 +7172,6 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
       lists.add(name);
     }
     _currentRouteMapClause.addMatchLine(new RouteMapMatchExtcommunityLine(lists.build()));
-    todo(ctx);
   }
 
   @Override
