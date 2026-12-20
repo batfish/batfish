@@ -6279,7 +6279,7 @@ final class CiscoNxosGrammarTest {
             c.getRoutingPolicies()
                 .get(proc.getExportPolicy())
                 .process(staticInputRoute, outputRoute, Direction.OUT));
-        assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E1));
+        assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E2));
       }
       {
         org.batfish.datamodel.ospf.OspfProcess proc =
@@ -6297,7 +6297,7 @@ final class CiscoNxosGrammarTest {
             c.getRoutingPolicies()
                 .get(proc.getExportPolicy())
                 .process(generatedInputRoute, outputRoute, Direction.OUT));
-        assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E1));
+        assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E2));
       }
       {
         org.batfish.datamodel.ospf.OspfProcess proc =
@@ -6404,7 +6404,7 @@ final class CiscoNxosGrammarTest {
           c.getRoutingPolicies()
               .get(proc.getExportPolicy())
               .process(inputRoute, outputRoute, Direction.OUT));
-      assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E1));
+      assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E2));
     }
     // TODO: convert and test OSPF redistribute maximum-prefix
     {
@@ -6421,7 +6421,7 @@ final class CiscoNxosGrammarTest {
           c.getRoutingPolicies()
               .get(proc.getExportPolicy())
               .process(inputRoute, outputRoute, Direction.OUT));
-      assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E1));
+      assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E2));
     }
     {
       org.batfish.datamodel.ospf.OspfProcess proc = defaultVrf.getOspfProcesses().get("router_id");
