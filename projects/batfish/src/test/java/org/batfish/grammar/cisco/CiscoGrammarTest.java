@@ -372,6 +372,7 @@ import org.batfish.datamodel.acl.OriginatingFromDevice;
 import org.batfish.datamodel.acl.TrueExpr;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
+import org.batfish.datamodel.bgp.AddressFamilyCapabilities;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.BgpConfederation;
 import org.batfish.datamodel.bgp.MedComparisonScope;
@@ -471,6 +472,7 @@ import org.batfish.representation.cisco.RouteMapSetExtcommunityRtLine;
 import org.batfish.representation.cisco.RoutingProtocolInstance;
 import org.batfish.representation.cisco.StandardCommunityList;
 import org.batfish.representation.cisco.StandardCommunityListLine;
+import org.batfish.representation.cisco.StandardExtcommunityListLine;
 import org.batfish.representation.cisco.SyslogTransportProtocol;
 import org.batfish.representation.cisco.TacacsPlusServerGroup;
 import org.batfish.representation.cisco.TrackIpSla;
@@ -7095,6 +7097,106 @@ final class CiscoGrammarTest {
               ExtendedCommunity.target(Ip.parse("10.0.0.1").asLong(), 2),
               ExtendedCommunity.target((12 << 16) | 34, 5)));
     }
+  }
+
+  @Test
+  void testIosBgpPeerGroupSendCommunityInheritance() throws IOException {
+    Configuration c = parseConfig("ios-bgp-peer-group-send-community");
+    Map<Ip, BgpActivePeerConfig> peers = c.getDefaultVrf().getBgpProcess().getActiveNeighbors();
+    // {standard, extended} per neighbor
+    for (Map.Entry<String, boolean[]> e :
+        ImmutableMap.of(
+                "10.0.0.1", new boolean[] {true, true},
+                "10.0.0.2", new boolean[] {false, true},
+                "10.0.0.3", new boolean[] {true, false},
+                "10.0.0.4", new boolean[] {false, false})
+            .entrySet()) {
+      AddressFamilyCapabilities caps =
+          peers
+              .get(Ip.parse(e.getKey()))
+              .getIpv4UnicastAddressFamily()
+              .getAddressFamilyCapabilities();
+      assertThat(caps.getSendCommunity(), equalTo(e.getValue()[0]));
+      assertThat(caps.getSendExtendedCommunity(), equalTo(e.getValue()[1]));
+    }
+  }
+
+  @Test
+  void testIosRouteMapMatchExtcommunityExtraction() {
+    CiscoConfiguration vc =
+        parseCiscoConfig("ios-route-map-match-extcommunity", ConfigurationFormat.CISCO_IOS);
+    assertThat(
+        vc.getStandardExtcommunityLists(),
+        hasKeys("EC_ONE", "EC_BOTH", "EC_DENY", "EC_NAMED", "EC_SOO", "EC_MIXED"));
+    StandardExtcommunityListLine one =
+        Iterables.getOnlyElement(vc.getStandardExtcommunityLists().get("EC_ONE").getLines());
+    assertThat(one.getAction(), equalTo(LineAction.PERMIT));
+    assertThat(one.getCommunities(), contains(ExtendedCommunity.target(65001, 11)));
+    assertThat(
+        Iterables.getOnlyElement(vc.getStandardExtcommunityLists().get("EC_BOTH").getLines())
+            .getCommunities(),
+        contains(ExtendedCommunity.target(65001, 11), ExtendedCommunity.target(65001, 12)));
+    assertThat(
+        vc.getStandardExtcommunityLists().get("EC_DENY").getLines().stream()
+            .map(StandardExtcommunityListLine::getAction)
+            .collect(ImmutableList.toImmutableList()),
+        contains(LineAction.DENY, LineAction.PERMIT));
+  }
+
+  @Test
+  void testIosRouteMapMatchExtcommunityConversion() throws IOException {
+    String hostname = "ios-route-map-match-extcommunity";
+    Configuration c = parseConfig(hostname);
+    Bgpv4Route.Builder base =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.ZERO)
+            .setProtocol(RoutingProtocol.BGP)
+            .setLocalPreference(DEFAULT_LOCAL_PREFERENCE);
+    Bgpv4Route none = base.build();
+    Bgpv4Route rt11 =
+        base.setCommunities(CommunitySet.of(ExtendedCommunity.target(65001, 11))).build();
+    Bgpv4Route rt11And12 =
+        base.setCommunities(
+                CommunitySet.of(
+                    StandardCommunity.of(1L),
+                    ExtendedCommunity.target(65001, 11),
+                    ExtendedCommunity.target(65001, 12)))
+            .build();
+    Bgpv4Route rt12 =
+        base.setCommunities(CommunitySet.of(ExtendedCommunity.target(65001, 12))).build();
+    Bgpv4Route rt13 =
+        base.setCommunities(CommunitySet.of(ExtendedCommunity.target(65001, 13))).build();
+    Bgpv4Route standard11 =
+        base.setCommunities(CommunitySet.of(StandardCommunity.of(65001, 11))).build();
+
+    assertTrue(matches(c, "rm_one", rt11));
+    assertTrue(matches(c, "rm_one", rt11And12));
+    assertFalse(matches(c, "rm_one", none));
+    assertFalse(matches(c, "rm_one", rt12));
+    assertFalse(matches(c, "rm_one", standard11));
+
+    assertTrue(matches(c, "rm_both", rt11And12));
+    assertFalse(matches(c, "rm_both", rt11));
+
+    assertFalse(matches(c, "rm_deny", rt11));
+    assertFalse(matches(c, "rm_deny", rt11And12));
+    assertTrue(matches(c, "rm_deny", rt12));
+
+    assertTrue(matches(c, "rm_num", rt13));
+    assertFalse(matches(c, "rm_num", rt11));
+
+    assertTrue(matches(c, "rm_multi", rt11));
+    assertTrue(matches(c, "rm_multi", rt13));
+    assertFalse(matches(c, "rm_multi", rt12));
+
+    assertFalse(matches(c, "rm_exp", rt11));
+    assertFalse(matches(c, "rm_undefined", rt11));
+  }
+
+  private static boolean matches(Configuration c, String policyName, Bgpv4Route route) {
+    return c.getRoutingPolicies()
+        .get(policyName)
+        .processBgpRoute(route, route.toBuilder(), null, Direction.IN, null);
   }
 
   @Test

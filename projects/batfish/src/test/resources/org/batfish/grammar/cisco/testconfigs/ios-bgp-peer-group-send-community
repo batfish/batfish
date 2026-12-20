@@ -1,0 +1,26 @@
+!RANCID-CONTENT-TYPE: cisco
+hostname ios-bgp-peer-group-send-community
+!
+router bgp 65005
+ bgp router-id 192.168.1.55
+ neighbor pg_both peer-group
+ neighbor pg_both remote-as 65004
+ neighbor pg_ext peer-group
+ neighbor pg_ext remote-as 65004
+ neighbor pg_std peer-group
+ neighbor pg_std remote-as 65004
+ neighbor 10.0.0.1 peer-group pg_both
+ neighbor 10.0.0.2 peer-group pg_ext
+ neighbor 10.0.0.3 peer-group pg_std
+ neighbor 10.0.0.4 remote-as 65004
+ !
+ address-family ipv4
+  neighbor pg_both send-community both
+  neighbor pg_ext send-community extended
+  neighbor pg_std send-community
+  neighbor 10.0.0.1 activate
+  neighbor 10.0.0.2 activate
+  neighbor 10.0.0.3 activate
+  neighbor 10.0.0.4 activate
+ exit-address-family
+!

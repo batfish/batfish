@@ -512,6 +512,8 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
   private final Map<String, StandardCommunityList> _standardCommunityLists;
 
+  private final Map<String, StandardExtcommunityList> _standardExtcommunityLists;
+
   private final Map<String, StandardIpv6AccessList> _standardIpv6AccessLists;
 
   private NavigableSet<String> _tacacsServers;
@@ -581,6 +583,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
     _standardAccessLists = new TreeMap<>();
     _standardIpv6AccessLists = new TreeMap<>();
     _standardCommunityLists = new TreeMap<>();
+    _standardExtcommunityLists = new TreeMap<>();
     _aaaServerGroups = new TreeMap<>();
     _users = new TreeMap<>();
     _tacacsServers = new TreeSet<>();
@@ -874,6 +877,18 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
   public Map<String, StandardCommunityList> getStandardCommunityLists() {
     return _standardCommunityLists;
+  }
+
+  public Map<String, StandardExtcommunityList> getStandardExtcommunityLists() {
+    return _standardExtcommunityLists;
+  }
+
+  /**
+   * Name under which the {@link CommunitySetMatchExpr} for a standard {@code ip extcommunity-list}
+   * is stored, distinct from the namespace of {@code ip community-list}.
+   */
+  public static @Nonnull String computeExtcommunityListName(String name) {
+    return "~EXTCOMMUNITY_LIST~" + name;
   }
 
   public Map<String, StandardIpv6AccessList> getStandardIpv6Acls() {
@@ -3948,6 +3963,24 @@ public final class CiscoConfiguration extends VendorConfiguration {
         c.getCommunityMatchExprs().put(name, toCommunityMatchExpr(ipCommunityListStandard)));
     _expandedCommunityLists.forEach((name, ipCommunityListExpanded) ->
         c.getCommunityMatchExprs().put(name, toCommunityMatchExpr(ipCommunityListExpanded)));
+
+    // create CommunitySetMatchExpr for route-map match extcommunity
+    _standardExtcommunityLists.forEach((name, list) ->
+        c.getCommunitySetMatchExprs()
+            .put(computeExtcommunityListName(name), toCommunitySetMatchExpr(list)));
+  }
+
+  private static CommunitySetMatchExpr toCommunitySetMatchExpr(StandardExtcommunityList list) {
+    return CommunitySetAcl.acl(
+        list.getLines().stream()
+            .map(line ->
+                new CommunitySetAclLine(
+                    line.getAction(),
+                    CommunitySetMatchAll.matchAll(
+                        line.getCommunities().stream()
+                            .map(community -> new HasCommunity(new CommunityIs(community)))
+                            .collect(ImmutableSet.toImmutableSet()))))
+            .collect(ImmutableList.toImmutableList()));
   }
 
   private static CommunitySetMatchExpr toCommunitySetMatchExpr(

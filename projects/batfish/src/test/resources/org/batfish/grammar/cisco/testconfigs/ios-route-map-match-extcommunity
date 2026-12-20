@@ -1,0 +1,40 @@
+!RANCID-CONTENT-TYPE: cisco
+hostname ios-route-map-match-extcommunity
+!
+ip extcommunity-list standard EC_ONE permit rt 65001:11
+ip extcommunity-list standard EC_BOTH permit rt 65001:11 rt 65001:12
+ip extcommunity-list standard EC_DENY deny rt 65001:11
+ip extcommunity-list standard EC_DENY permit rt 65001:12
+ip extcommunity-list standard EC_NAMED permit rt 65001:13
+ip extcommunity-list standard EC_SOO permit soo 65001:14
+ip extcommunity-list standard EC_MIXED permit rt 65001:11 soo 65001:14
+ip extcommunity-list expanded EC_EXP permit _65001:11_
+!
+route-map rm_one permit 10
+ match extcommunity EC_ONE
+ set local-preference 110
+!
+route-map rm_both permit 10
+ match extcommunity EC_BOTH
+ set local-preference 110
+!
+route-map rm_deny permit 10
+ match extcommunity EC_DENY
+ set local-preference 110
+!
+route-map rm_num permit 10
+ match extcommunity EC_NAMED
+ set local-preference 110
+!
+route-map rm_multi permit 10
+ match extcommunity EC_ONE EC_NAMED
+ set local-preference 110
+!
+route-map rm_exp permit 10
+ match extcommunity EC_EXP
+ set local-preference 110
+!
+route-map rm_undefined permit 10
+ match extcommunity EC_UNDEFINED
+ set local-preference 110
+!
