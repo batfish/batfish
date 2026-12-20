@@ -2723,6 +2723,38 @@ final class FortiosGrammarTest {
   }
 
   @Test
+  void testStaticRouteVrfConversion() throws IOException {
+    Configuration c = parseConfig("static_routes_vrf");
+
+    org.batfish.datamodel.StaticRoute.Builder builder =
+        org.batfish.datamodel.StaticRoute.builder().setAdmin(StaticRoute.DEFAULT_DISTANCE);
+    org.batfish.datamodel.StaticRoute port1Route =
+        builder
+            .setNetwork(Prefix.parse("192.0.2.0/24"))
+            .setNextHop(NextHopInterface.of("port1", Ip.parse("10.0.1.2")))
+            .build();
+    org.batfish.datamodel.StaticRoute port2Route =
+        builder
+            .setNetwork(Prefix.parse("198.51.100.0/24"))
+            .setNextHop(NextHopInterface.of("port2", Ip.parse("10.0.2.2")))
+            .build();
+    org.batfish.datamodel.StaticRoute blackholeRoute =
+        builder
+            .setNetwork(Prefix.parse("203.0.113.0/24"))
+            .setNextHop(NextHopDiscard.instance())
+            .build();
+
+    // A route is only in the VRF of its device. A blackhole route has no device, so it is in every
+    // VRF.
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", 0)).getStaticRoutes(),
+        containsInAnyOrder(port1Route, blackholeRoute));
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", 1)).getStaticRoutes(),
+        containsInAnyOrder(port2Route, blackholeRoute));
+  }
+
+  @Test
   void testStaticRouteBlackholeExtraction() {
     String hostname = "static_route_blackhole";
     FortiosConfiguration vc = parseVendorConfig(hostname);

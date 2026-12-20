@@ -18,6 +18,7 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.ImmutableSortedSet;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -25,7 +26,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.SortedSet;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -255,13 +255,36 @@ public class FortiosConfiguration extends VendorConfiguration {
       convertOspf(_ospfProcess, c, _w);
     }
 
-    // TODO Are FortiOS static routes really global? Can't set their VRFs. Perhaps they should
-    //  only exist in their device's VRF.
-    // Convert static routes and add them to every VRF. Must happen after all VRFs are created
-    // (interfaces must be converted).
-    SortedSet<org.batfish.datamodel.StaticRoute> viStaticRoutes =
-        convertStaticRoutes(_staticRoutes.values());
-    c.getVrfs().values().forEach(vrf -> vrf.setStaticRoutes(viStaticRoutes));
+    // Convert static routes. Must happen after all VRFs are created (interfaces must be
+    // converted). A route is in the VRF of its device. A blackhole route has no device, so it is
+    // added to every VRF.
+    // TODO Blackhole routes should be in the VRF they are configured for, but extraction does not
+    //  track that.
+    for (StaticRoute route : _staticRoutes.values()) {
+      Set<Vrf> vrfs;
+      if (route.getDevice() == null) {
+        vrfs = ImmutableSet.copyOf(c.getVrfs().values());
+      } else {
+        Interface device = _interfaces.get(route.getDevice());
+        Vrf vrf =
+            device == null || device.getVdom() == null
+                ? null
+                : c.getVrfs().get(computeVrfName(device.getVdom(), device.getVrfEffective()));
+        if (vrf == null) {
+          // Device was not converted
+          continue;
+        }
+        vrfs = ImmutableSet.of(vrf);
+      }
+      Set<org.batfish.datamodel.StaticRoute> viRoutes =
+          convertStaticRoutes(ImmutableList.of(route));
+      vrfs.forEach(vrf ->
+          vrf.setStaticRoutes(
+              ImmutableSortedSet.<org.batfish.datamodel.StaticRoute>naturalOrder()
+                  .addAll(vrf.getStaticRoutes())
+                  .addAll(viRoutes)
+                  .build()));
+    }
 
     // Count structure references
     markConcreteStructure(FortiosStructureType.ROUTE_MAP);
