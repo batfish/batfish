@@ -3,7 +3,6 @@ package org.batfish.minesweeper.bdd;
 import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.base.Verify.verify;
 
-import com.google.auto.value.AutoValue;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableListMultimap;
@@ -146,23 +145,18 @@ public class TransferBDD {
   /**
    * Represents the routing policy environment/context for the current {@link TransferBDD} analysis.
    */
-  @AutoValue
-  public abstract static class Context {
+  public record Context(
+      @Nonnull String policy,
+      @Nonnull String hostname,
+      boolean useOutputAttributes,
+      @Nonnull Configuration config) {
     static @Nonnull TransferBDD.Context create(
         @Nonnull String policy,
         @Nonnull String hostname,
         boolean useOutputAttributes,
         @Nonnull Configuration config) {
-      return new AutoValue_TransferBDD_Context(policy, hostname, useOutputAttributes, config);
+      return new Context(policy, hostname, useOutputAttributes, config);
     }
-
-    public abstract @Nonnull String policy();
-
-    public abstract @Nonnull String hostname();
-
-    public abstract boolean useOutputAttributes();
-
-    public abstract @Nonnull Configuration config();
 
     public static @Nonnull Context forPolicy(@Nonnull RoutingPolicy policy) {
       Configuration owner = policy.getOwner();

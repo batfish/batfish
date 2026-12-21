@@ -1,6 +1,5 @@
 package org.batfish.minesweeper.bdd;
 
-import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
 import com.google.common.math.IntMath;
 import java.math.RoundingMode;
@@ -17,8 +16,7 @@ import org.batfish.datamodel.bgp.TunnelEncapsulationAttribute;
 @ParametersAreNonnullByDefault
 public final class BDDTunnelEncapsulationAttribute {
   /** Represents the possible values for the BGP Tunnel Encapsulation Attribute. */
-  @AutoValue
-  public abstract static class Value {
+  public record Value(@Nonnull Type type, @Nullable TunnelEncapsulationAttribute value) {
     enum Type {
       /** There is no Tunnel Encapsulation Attribute on the advertisement. */
       ABSENT,
@@ -32,12 +30,8 @@ public final class BDDTunnelEncapsulationAttribute {
     }
 
     static @Nonnull Value create(@Nonnull Type type, @Nullable TunnelEncapsulationAttribute value) {
-      return new AutoValue_BDDTunnelEncapsulationAttribute_Value(type, value);
+      return new Value(type, value);
     }
-
-    abstract @Nonnull Type type();
-
-    abstract @Nullable TunnelEncapsulationAttribute value();
 
     /** There is no Tunnel Encapsulation Attribute on the route advertisement. */
     public static Value absent() {

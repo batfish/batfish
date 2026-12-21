@@ -16,8 +16,6 @@
     "com.github.ben-manes.caffeine:caffeine": 1146040953,
     "com.google.auto.service:auto-service": -1729498094,
     "com.google.auto.service:auto-service-annotations": -843120535,
-    "com.google.auto.value:auto-value": -661233359,
-    "com.google.auto.value:auto-value-annotations": 1386235898,
     "com.google.code.findbugs:jsr305": 495355163,
     "com.google.code.gson:gson": 266105453,
     "com.google.errorprone:error_prone_annotations": -1981014597,
@@ -110,10 +108,6 @@
     "com.google.auto.service:auto-service-annotations": 262983930,
     "com.google.auto.service:auto-service-annotations:jar:sources": -1392999316,
     "com.google.auto.service:auto-service:jar:sources": -1296332334,
-    "com.google.auto.value:auto-value": -1504415167,
-    "com.google.auto.value:auto-value-annotations": 641752776,
-    "com.google.auto.value:auto-value-annotations:jar:sources": -2083311588,
-    "com.google.auto.value:auto-value:jar:sources": -30292358,
     "com.google.auto:auto-common": 1539377500,
     "com.google.auto:auto-common:jar:sources": -542679945,
     "com.google.code.findbugs:jsr305": 870839855,
@@ -474,20 +468,6 @@
         "sources": "371bc06d861278f8048157b5172fd5e830410cdd9cddf1cca02cd9ead7b64fff"
       },
       "version": "1.1.1"
-    },
-    "com.google.auto.value:auto-value": {
-      "shasums": {
-        "jar": "0c556370ca3d072ba7dec6b37751ccad0e4804b6f3390cc9acb800d821dd9c0a",
-        "sources": "a9eb12d149bfbcfc7fb670689d67dea3440b0ecaea15829e2953a03a1503b29c"
-      },
-      "version": "1.11.1"
-    },
-    "com.google.auto.value:auto-value-annotations": {
-      "shasums": {
-        "jar": "6c61a11420a5cddf3313888e9d335d5eedfbeb9a8da26591470fbfe61f5bf859",
-        "sources": "2bc2b5c2f8b1dbe3c05673750f16ec51db2ef9bf54be942c278e16035e5dca21"
-      },
-      "version": "1.11.1"
     },
     "com.google.auto:auto-common": {
       "shasums": {
@@ -1778,41 +1758,6 @@
     ],
     "com.google.auto.service:auto-service-annotations": [
       "com.google.auto.service"
-    ],
-    "com.google.auto.value:auto-value": [
-      "autovalue.shaded.com.google.auto.common",
-      "autovalue.shaded.com.google.auto.service",
-      "autovalue.shaded.com.google.common.annotations",
-      "autovalue.shaded.com.google.common.base",
-      "autovalue.shaded.com.google.common.collect",
-      "autovalue.shaded.com.google.common.hash",
-      "autovalue.shaded.com.google.common.io",
-      "autovalue.shaded.com.google.common.math",
-      "autovalue.shaded.com.google.common.primitives",
-      "autovalue.shaded.com.google.common.reflect",
-      "autovalue.shaded.com.google.errorprone.annotations",
-      "autovalue.shaded.com.google.errorprone.annotations.concurrent",
-      "autovalue.shaded.com.google.escapevelocity",
-      "autovalue.shaded.com.google.j2objc.annotations",
-      "autovalue.shaded.com.squareup.javapoet",
-      "autovalue.shaded.net.ltgt.gradle.incap",
-      "autovalue.shaded.org.jspecify.annotations",
-      "autovalue.shaded.org.objectweb.asm",
-      "com.google.auto.value.extension",
-      "com.google.auto.value.extension.memoized.processor",
-      "com.google.auto.value.extension.serializable.processor",
-      "com.google.auto.value.extension.serializable.serializer",
-      "com.google.auto.value.extension.serializable.serializer.impl",
-      "com.google.auto.value.extension.serializable.serializer.interfaces",
-      "com.google.auto.value.extension.serializable.serializer.runtime",
-      "com.google.auto.value.extension.toprettystring.processor",
-      "com.google.auto.value.processor"
-    ],
-    "com.google.auto.value:auto-value-annotations": [
-      "com.google.auto.value",
-      "com.google.auto.value.extension.memoized",
-      "com.google.auto.value.extension.serializable",
-      "com.google.auto.value.extension.toprettystring"
     ],
     "com.google.auto:auto-common": [
       "com.google.auto.common"
@@ -3270,10 +3215,6 @@
       "com.google.auto.service:auto-service-annotations",
       "com.google.auto.service:auto-service-annotations:jar:sources",
       "com.google.auto.service:auto-service:jar:sources",
-      "com.google.auto.value:auto-value",
-      "com.google.auto.value:auto-value-annotations",
-      "com.google.auto.value:auto-value-annotations:jar:sources",
-      "com.google.auto.value:auto-value:jar:sources",
       "com.google.auto:auto-common",
       "com.google.auto:auto-common:jar:sources",
       "com.google.code.findbugs:jsr305",
@@ -3594,27 +3535,6 @@
     "com.google.auto.service:auto-service:jar:sources": {
       "javax.annotation.processing.Processor": [
         "com.google.auto.service.processor.AutoServiceProcessor"
-      ]
-    },
-    "com.google.auto.value:auto-value": {
-      "com.google.auto.value.extension.AutoValueExtension": [
-        "com.google.auto.value.extension.memoized.processor.MemoizeExtension",
-        "com.google.auto.value.extension.serializable.processor.SerializableAutoValueExtension",
-        "com.google.auto.value.extension.toprettystring.processor.ToPrettyStringExtension"
-      ],
-      "com.google.auto.value.extension.serializable.serializer.interfaces.SerializerExtension": [
-        "com.google.auto.value.extension.serializable.serializer.impl.ImmutableListSerializerExtension",
-        "com.google.auto.value.extension.serializable.serializer.impl.ImmutableMapSerializerExtension",
-        "com.google.auto.value.extension.serializable.serializer.impl.OptionalSerializerExtension"
-      ],
-      "javax.annotation.processing.Processor": [
-        "com.google.auto.value.extension.memoized.processor.MemoizedValidator",
-        "com.google.auto.value.extension.toprettystring.processor.ToPrettyStringValidator",
-        "com.google.auto.value.processor.AutoAnnotationProcessor",
-        "com.google.auto.value.processor.AutoBuilderProcessor",
-        "com.google.auto.value.processor.AutoOneOfProcessor",
-        "com.google.auto.value.processor.AutoValueBuilderProcessor",
-        "com.google.auto.value.processor.AutoValueProcessor"
       ]
     },
     "com.google.googlejavaformat:google-java-format:jar:all-deps": {
