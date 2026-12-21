@@ -1,6 +1,5 @@
 package org.batfish.minesweeper;
 
-import com.google.auto.value.AutoValue;
 import com.google.common.collect.ImmutableList;
 import java.util.Collection;
 import java.util.List;
@@ -17,8 +16,14 @@ import javax.annotation.ParametersAreNonnullByDefault;
  * <p>Each list is sorted, has no duplicates, and excludes 0, which denotes an unset attribute.
  */
 @ParametersAreNonnullByDefault
-@AutoValue
-public abstract class LocalAttributeLiterals {
+public record LocalAttributeLiterals(
+    @Nonnull List<Long> tag2s, @Nonnull List<Long> colors, @Nonnull List<Long> color2s) {
+
+  public LocalAttributeLiterals {
+    tag2s = normalize(tag2s);
+    colors = normalize(colors);
+    color2s = normalize(color2s);
+  }
 
   /**
    * Creates a {@link LocalAttributeLiterals} from the given values, which may be unsorted and
@@ -26,23 +31,14 @@ public abstract class LocalAttributeLiterals {
    */
   public static @Nonnull LocalAttributeLiterals create(
       Collection<Long> tag2s, Collection<Long> colors, Collection<Long> color2s) {
-    return new AutoValue_LocalAttributeLiterals(
-        normalize(tag2s), normalize(colors), normalize(color2s));
+    return new LocalAttributeLiterals(
+        ImmutableList.copyOf(tag2s), ImmutableList.copyOf(colors), ImmutableList.copyOf(color2s));
   }
 
   /** No literal values for any of the attributes. */
   public static @Nonnull LocalAttributeLiterals empty() {
     return EMPTY;
   }
-
-  /** The {@code tag2} literals. */
-  public abstract @Nonnull List<Long> tag2s();
-
-  /** The {@code color} literals. */
-  public abstract @Nonnull List<Long> colors();
-
-  /** The {@code color2} literals. */
-  public abstract @Nonnull List<Long> color2s();
 
   private static List<Long> normalize(Collection<Long> values) {
     return values.stream()
