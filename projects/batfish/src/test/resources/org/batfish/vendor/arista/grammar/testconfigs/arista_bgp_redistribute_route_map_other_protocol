@@ -1,0 +1,13 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_bgp_redistribute_route_map_other_protocol
+!
+interface Loopback0
+   ip address 10.255.0.1/32
+!
+route-map SET_METRIC permit 10
+   set metric 20
+!
+router bgp 65000
+   network 10.255.0.1/32
+   redistribute static route-map SET_METRIC

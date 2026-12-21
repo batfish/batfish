@@ -928,11 +928,12 @@ public final class AristaConfiguration extends VendorConfiguration {
         ipv4af == null ? null : bgpVrf.getRedistributionPolicies().get(STATIC);
     if (staticPolicy != null) {
       ImmutableList.Builder<BooleanExpr> conditions = ImmutableList.builder();
+      // Match the protocol first so the route-map's set actions apply only to static routes.
+      conditions.add(new MatchProtocol(RoutingProtocol.STATIC));
       Optional.ofNullable(staticPolicy.getRouteMap())
           .filter(_routeMaps::containsKey)
           .map(CallExpr::new)
           .ifPresent(conditions::add);
-      conditions.add(new MatchProtocol(RoutingProtocol.STATIC));
       // TODO redistributeDefaultRoute
       Conjunction staticRedist = new Conjunction(conditions.build());
       staticRedist.setComment("Redistribute static routes into BGP");
@@ -944,11 +945,11 @@ public final class AristaConfiguration extends VendorConfiguration {
         ipv4af == null ? null : bgpVrf.getRedistributionPolicies().get(CONNECTED);
     if (connectedPolicy != null) {
       ImmutableList.Builder<BooleanExpr> conditions = ImmutableList.builder();
+      conditions.add(new MatchProtocol(RoutingProtocol.CONNECTED));
       Optional.ofNullable(connectedPolicy.getRouteMap())
           .filter(_routeMaps::containsKey)
           .map(CallExpr::new)
           .ifPresent(conditions::add); /* Confirmed in lab: redistribute undefined is permit all. */
-      conditions.add(new MatchProtocol(RoutingProtocol.CONNECTED));
       // TODO redistributeDefaultRoute
       Conjunction connected = new Conjunction(conditions.build());
       connected.setComment("Redistribute connected routes into BGP");
@@ -990,11 +991,11 @@ public final class AristaConfiguration extends VendorConfiguration {
         continue;
       }
       ImmutableList.Builder<BooleanExpr> conditions = ImmutableList.builder();
+      conditions.add(protocolConversions.get(type));
       Optional.ofNullable(ospfPolicy.getRouteMap())
           .filter(_routeMaps::containsKey)
           .<BooleanExpr>map(CallExpr::new)
           .ifPresent(conditions::add);
-      conditions.add(protocolConversions.get(type));
       // TODO redistributeDefaultRoute
       Conjunction ospf = new Conjunction(conditions.build());
       ospf.setComment(String.format("Redistribute %s routes into BGP", type));
