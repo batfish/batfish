@@ -390,24 +390,12 @@ public final class JuniperConfiguration extends VendorConfiguration {
   private static final BgpAuthenticationAlgorithm DEFAULT_BGP_AUTHENTICATION_ALGORITHM =
       BgpAuthenticationAlgorithm.HMAC_SHA_1_96;
 
-  private static final String DEFAULT_BGP_EXPORT_POLICY_NAME = "~DEFAULT_BGP_EXPORT_POLICY~";
-
-  private static final String DEFAULT_BGP_IMPORT_POLICY_NAME = "~DEFAULT_BGP_IMPORT_POLICY~";
-
-  private static final String DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY_NAME =
-      "~DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY~";
-
-  private static final String DEFAULT_REJECT_POLICY_NAME = "~DEFAULT_REJECT_POLICY~";
-
-  private static final Map<RoutingProtocol, String> DEFAULT_IMPORT_POLICIES =
-      ImmutableMap.<RoutingProtocol, String>builder()
-          .put(RoutingProtocol.CONNECTED, DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY_NAME)
-          .put(RoutingProtocol.LOCAL, DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY_NAME)
-          .put(RoutingProtocol.AGGREGATE, DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY_NAME)
-          .put(RoutingProtocol.STATIC, DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY_NAME)
-          .put(RoutingProtocol.BGP, DEFAULT_BGP_IMPORT_POLICY_NAME)
-          .put(RoutingProtocol.IBGP, DEFAULT_BGP_IMPORT_POLICY_NAME)
-          .build();
+  /**
+   * The default policy of every Junos policy chain. It is empty, so it evaluates to the
+   * environment's default action: the chain's default, unless a {@code then default-action}
+   * replaced it.
+   */
+  private static final String DEFAULT_ACTION_POLICY_NAME = "~DEFAULT_ACTION_POLICY~";
 
   private static final IntegerSpace ALL_VLANS = IntegerSpace.of(Range.closed(1, 4094));
 
@@ -500,8 +488,6 @@ public final class JuniperConfiguration extends VendorConfiguration {
     if (firstNonNull(mg.getDisable(), Boolean.FALSE)) {
       return null;
     }
-    initDefaultBgpExportPolicy();
-    initDefaultBgpImportPolicy();
     // On Junos, BGP routes only have one administrative distance.
     int bgpAdmin = firstNonNull(mg.getPreference(), DEFAULT_BGP_ADMIN_DISTANCE);
     BgpProcess proc =
@@ -765,7 +751,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
       RoutingPolicy peerImportPolicy = new RoutingPolicy(peerImportPolicyName, _c);
       _c.getRoutingPolicies().put(peerImportPolicyName, peerImportPolicy);
       // default import policy is to accept
-      peerImportPolicy.getStatements().add(new SetDefaultPolicy(DEFAULT_BGP_IMPORT_POLICY_NAME));
+      peerImportPolicy.getStatements().add(setDefaultActionPolicy());
       peerImportPolicy.getStatements().add(Statements.SetDefaultActionAccept.toStaticStatement());
       if (ig.getPreference() != null && ig.getPreference() != bgpAdmin) {
         peerImportPolicy
@@ -812,7 +798,15 @@ public final class JuniperConfiguration extends VendorConfiguration {
       ipv4AfBuilder.setExportPolicy(peerExportPolicyName);
       RoutingPolicy peerExportPolicy = new RoutingPolicy(peerExportPolicyName, _c);
       _c.getRoutingPolicies().put(peerExportPolicyName, peerExportPolicy);
-      peerExportPolicy.getStatements().add(new SetDefaultPolicy(DEFAULT_BGP_EXPORT_POLICY_NAME));
+      // default export policy is to accept BGP routes and reject others
+      peerExportPolicy.getStatements().add(setDefaultActionPolicy());
+      peerExportPolicy
+          .getStatements()
+          .add(
+              new If(
+                  new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP),
+                  ImmutableList.of(Statements.SetDefaultActionAccept.toStaticStatement()),
+                  ImmutableList.of(Statements.SetDefaultActionReject.toStaticStatement())));
       applyLocalRoutePolicy(routingInstance, peerExportPolicy);
 
       // Add route modifier statements
@@ -1265,8 +1259,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
       // If a route falls through all the specified export policies, it should be rejected.
       // FirstMatchChain applies environment's default policy in this scenario, so set it to reject.
-      initDefaultRejectPolicy();
-      statements.add(new SetDefaultPolicy(DEFAULT_REJECT_POLICY_NAME));
+      statements.add(setDefaultActionPolicy());
+      statements.add(Statements.SetDefaultActionReject.toStaticStatement());
 
       // Apply the specified export policies
       List<BooleanExpr> callExprs =
@@ -1694,81 +1688,19 @@ public final class JuniperConfiguration extends VendorConfiguration {
     return "~OSPF_EXPORT_POLICY:" + vrfName + "~";
   }
 
-  /**
-   * Generate a {@link RoutingPolicy} for use when importing routes from pseudo-protocols (direct,
-   * static, aggregate, generated)
-   */
-  @VisibleForTesting
-  static RoutingPolicy generateDefaultPseudoProtocolImportPolicy(@Nonnull Configuration c) {
-    return RoutingPolicy.builder()
-        .setOwner(c)
-        .setName(DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY_NAME)
-        .setStatements(
-            ImmutableList.of(
-                new If(
-                    new MatchProtocol(
-                        RoutingProtocol.CONNECTED,
-                        RoutingProtocol.LOCAL,
-                        RoutingProtocol.STATIC,
-                        RoutingProtocol.AGGREGATE),
-                    ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
-                    ImmutableList.of(ReturnFalse.toStaticStatement()))))
-        .build();
-  }
-
   public Map<String, NodeDevice> getNodeDevices() {
     return _nodeDevices;
   }
 
-  private void initDefaultBgpExportPolicy() {
-    if (_c.getRoutingPolicies().containsKey(DEFAULT_BGP_EXPORT_POLICY_NAME)) {
-      return;
-    }
-    // set up default export policy (accept bgp routes)
-    RoutingPolicy defaultBgpExportPolicy = new RoutingPolicy(DEFAULT_BGP_EXPORT_POLICY_NAME, _c);
-    _c.getRoutingPolicies().put(DEFAULT_BGP_EXPORT_POLICY_NAME, defaultBgpExportPolicy);
-
-    If defaultBgpExportPolicyConditional = new If();
-    defaultBgpExportPolicy.getStatements().add(defaultBgpExportPolicyConditional);
-
-    // guard
-    MatchProtocol isBgp = new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP);
-    defaultBgpExportPolicyConditional.setGuard(isBgp);
-
-    PsThenAccept.INSTANCE.applyTo(
-        defaultBgpExportPolicyConditional.getTrueStatements(), this, _c, _w);
-    PsThenReject.INSTANCE.applyTo(
-        defaultBgpExportPolicyConditional.getFalseStatements(), this, _c, _w);
-  }
-
-  private void initDefaultBgpImportPolicy() {
-    if (_c.getRoutingPolicies().containsKey(DEFAULT_BGP_IMPORT_POLICY_NAME)) {
-      return;
-    }
-    // set up default import policy (accept all routes)
-    RoutingPolicy defaultBgpImportPolicy = new RoutingPolicy(DEFAULT_BGP_IMPORT_POLICY_NAME, _c);
-    _c.getRoutingPolicies().put(DEFAULT_BGP_IMPORT_POLICY_NAME, defaultBgpImportPolicy);
-    PsThenAccept.INSTANCE.applyTo(defaultBgpImportPolicy.getStatements(), this, _c, _w);
-  }
-
   /**
-   * Initialize default pseudo-protocol import policy (if it does not exist) in the
-   * vendor-independent {@link Configuration}.
-   *
-   * @return the name of the initialized policy
+   * Returns the statement that sets the default policy of a policy chain to {@link
+   * #DEFAULT_ACTION_POLICY_NAME}, creating that policy if needed.
    */
-  private void initDefaultPseudoProtocolImportPolicy() {
-    if (!_c.getRoutingPolicies().containsKey(DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY_NAME)) {
-      generateDefaultPseudoProtocolImportPolicy(_c);
+  private @Nonnull Statement setDefaultActionPolicy() {
+    if (!_c.getRoutingPolicies().containsKey(DEFAULT_ACTION_POLICY_NAME)) {
+      RoutingPolicy.builder().setOwner(_c).setName(DEFAULT_ACTION_POLICY_NAME).build();
     }
-  }
-
-  private void initDefaultRejectPolicy() {
-    if (!_c.getRoutingPolicies().containsKey(DEFAULT_REJECT_POLICY_NAME)) {
-      RoutingPolicy defaultRejectPolicy = new RoutingPolicy(DEFAULT_REJECT_POLICY_NAME, _c);
-      _c.getRoutingPolicies().put(DEFAULT_REJECT_POLICY_NAME, defaultRejectPolicy);
-      PsThenReject.INSTANCE.applyTo(defaultRejectPolicy.getStatements(), this, _c, _w);
-    }
+    return new SetDefaultPolicy(DEFAULT_ACTION_POLICY_NAME);
   }
 
   private void placeInterfaceIntoArea(
@@ -3053,7 +2985,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
         .collect(ImmutableList.toImmutableList());
   }
 
-  private static @Nonnull RoutingPolicy buildInstanceImportRoutingPolicy(
+  private @Nonnull RoutingPolicy buildInstanceImportRoutingPolicy(
       RoutingInstance ri, Configuration c, String vrfName) {
     String policyName = generateInstanceImportPolicyName(vrfName);
     List<BooleanExpr> policyCalls =
@@ -3067,8 +2999,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
         .setStatements(
             ImmutableList.of(
                 // TODO implement default policy for instance-import. For now default reject.
-                // Once this is fixed, can throw away default reject policy infrastructure.
-                new SetDefaultPolicy(DEFAULT_REJECT_POLICY_NAME),
+                setDefaultActionPolicy(),
+                Statements.SetDefaultActionReject.toStaticStatement(),
                 // Construct a policy chain based on defined instance-import policies
                 new If(
                     new FirstMatchChain(policyCalls),
@@ -3081,7 +3013,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
     return String.format("~INSTANCE_IMPORT_POLICY_%s~", vrfName);
   }
 
-  private static @Nonnull org.batfish.datamodel.dataplane.rib.RibGroup toRibGroup(
+  private @Nonnull org.batfish.datamodel.dataplane.rib.RibGroup toRibGroup(
       RibGroup rg, RoutingProtocol protocol, Configuration c, String vrfName, Warnings w) {
     ImmutableList<RibId> importRibs =
         rg.getImportRibs().stream()
@@ -3109,8 +3041,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
         .setName(policyName)
         .setStatements(
             ImmutableList.of(
-                // Add default policy
-                new SetDefaultPolicy(DEFAULT_IMPORT_POLICIES.get(protocol)),
+                // Routes are accepted by default
+                setDefaultActionPolicy(),
+                Statements.SetDefaultActionAccept.toStaticStatement(),
                 // Construct a policy chain based on defined import policies
                 new If(
                     new FirstMatchChain(policyCalls),
@@ -3314,6 +3247,10 @@ public final class JuniperConfiguration extends VendorConfiguration {
               .computeIfAbsent(name, n -> new ArrayList<>())
               .add(froms.getFromInstance().getRoutingInstanceName());
         }
+        if (froms.getFromPolicyStatements().size() + froms.getFromPolicyExpressions().size() > 1) {
+          // The FirstMatchChain needs a default policy, which not every caller of this policy sets.
+          statements.add(setDefaultActionPolicy());
+        }
         ifStatement.setGuard(toGuard(froms));
         ifStatement.setTrueStatements(
             ImmutableList.of(toTraceableStatement(thens, term.getName(), ps.getName(), _filename)));
@@ -3350,7 +3287,23 @@ public final class JuniperConfiguration extends VendorConfiguration {
     }
 
     Conjunction conj = new Conjunction();
+    // Junos evaluates `from policy` even when the term's other conditions do not match, and keeps
+    // the subroutine's changes to the route and to the default action, so it goes first.
     List<BooleanExpr> subroutines = new ArrayList<>();
+    for (PsFromPolicyStatement from : froms.getFromPolicyStatements()) {
+      subroutines.add(from.toBooleanExpr(this, _c, _w));
+    }
+    for (PsFromPolicyExpression from : froms.getFromPolicyExpressions()) {
+      subroutines.add(from.toBooleanExpr(this, _c, _w));
+    }
+    if (subroutines.size() == 1) {
+      // A subroutine that falls through evaluates to the default action.
+      conj.getConjuncts().add(subroutines.get(0));
+    } else if (!subroutines.isEmpty()) {
+      // `from policy [ A B ]` takes the first subroutine result that is accept or reject. If every
+      // subroutine falls through, the default action decides.
+      conj.getConjuncts().add(new FirstMatchChain(subroutines));
+    }
     if (froms.getFromFamily() != null) {
       conj.getConjuncts().add(froms.getFromFamily().toBooleanExpr(this, _c, _w));
     }
@@ -3399,12 +3352,6 @@ public final class JuniperConfiguration extends VendorConfiguration {
     if (!froms.getFromNlriRouteTypes().isEmpty()) {
       conj.getConjuncts().add(new Disjunction(toBooleanExprs(froms.getFromNlriRouteTypes())));
     }
-    for (PsFromPolicyStatement from : froms.getFromPolicyStatements()) {
-      subroutines.add(from.toBooleanExpr(this, _c, _w));
-    }
-    for (PsFromPolicyExpression from : froms.getFromPolicyExpressions()) {
-      subroutines.add(from.toBooleanExpr(this, _c, _w));
-    }
     if (!froms.getFromPrefixLists().isEmpty()
         || !froms.getFromPrefixListFilterLongers().isEmpty()
         || !froms.getFromPrefixListFilterOrLongers().isEmpty()
@@ -3443,11 +3390,6 @@ public final class JuniperConfiguration extends VendorConfiguration {
       conj.getConjuncts().add(froms.getFromValidationDatabase().toBooleanExpr(this, _c, _w));
     }
 
-    if (!subroutines.isEmpty()) {
-      // `from policy [ A B ]` takes the first subroutine result that is accept or reject. If every
-      // subroutine falls through, the protocol default policy decides.
-      conj.getConjuncts().add(new FirstMatchChain(subroutines));
-    }
     return conj.simplify();
   }
 
@@ -3457,12 +3399,20 @@ public final class JuniperConfiguration extends VendorConfiguration {
         .collect(ImmutableList.toImmutableList());
   }
 
-  private static boolean isFinalThen(PsThen then) {
-    return then instanceof PsThenAccept
+  /**
+   * The order in which a term's actions are emitted. {@code default-action} precedes {@code next
+   * policy}, which leaves the policy, and the other actions precede both.
+   */
+  private static int thenOrder(PsThen then) {
+    if (then instanceof PsThenDefaultActionAccept || then instanceof PsThenDefaultActionReject) {
+      return 1;
+    }
+    if (then instanceof PsThenAccept
         || then instanceof PsThenReject
-        || then instanceof PsThenDefaultActionAccept
-        || then instanceof PsThenDefaultActionReject
-        || then instanceof PsThenNextPolicy;
+        || then instanceof PsThenNextPolicy) {
+      return 2;
+    }
+    return 0;
   }
 
   private List<Statement> toStatements(List<PsThen> thens) {
@@ -3476,11 +3426,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
             ? thens.stream()
                 .filter(t -> !(t instanceof PsThenAccept) && !(t instanceof PsThenReject))
             : thens.stream();
-    List<PsThen> all = filtered.collect(ImmutableList.toImmutableList());
     List<Statement> thenStatements = new ArrayList<>();
-    Stream.concat(
-            all.stream().filter(then -> !isFinalThen(then)),
-            all.stream().filter(JuniperConfiguration::isFinalThen))
+    filtered
+        .sorted(Comparator.comparingInt(JuniperConfiguration::thenOrder))
         .forEach(then -> then.applyTo(thenStatements, this, _c, _w));
     return thenStatements;
   }
@@ -4012,7 +3960,6 @@ public final class JuniperConfiguration extends VendorConfiguration {
       if (!ri.getInstanceImports().isEmpty()) {
         // Only routes from these VRFs will be considered for import
         List<String> referencedVrfs = getVrfsReferencedByPolicies(ri.getInstanceImports());
-        initDefaultRejectPolicy();
         RoutingPolicy instanceImportPolicy = buildInstanceImportRoutingPolicy(ri, _c, riName);
         for (String referencedVrf : referencedVrfs) {
           getOrInitVrfLeakConfig(vrf)
@@ -4025,15 +3972,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
         _c.getRoutingPolicies().put(instanceImportPolicy.getName(), instanceImportPolicy);
       }
 
-      /*
-       * RIB groups applied to each protocol.
-       *
-       * 1. ensure default import policies exist
-       * 2. convert VS rib groups to VI rib groups on a per-protocol basis
-       */
-      if (!ri.getAppliedRibGroups().isEmpty()) {
-        initDefaultImportPolicies();
-      }
+      // RIB groups applied to each protocol
       vrf.setAppliedRibGroups(
           ri.getAppliedRibGroups().entrySet().stream()
               .filter(
@@ -4531,8 +4470,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
         .setName(policyName)
         .setStatements(
             ImmutableList.of(
-                // Add default policy
-                new SetDefaultPolicy(DEFAULT_REJECT_POLICY_NAME),
+                // Routes are rejected by default
+                setDefaultActionPolicy(),
+                Statements.SetDefaultActionReject.toStaticStatement(),
                 // Construct a policy chain based on defined import policies
                 new If(
                     new FirstMatchChain(policyCalls.build()),
@@ -4750,12 +4690,6 @@ public final class JuniperConfiguration extends VendorConfiguration {
     }
     _masterLogicalSystem.getFirewallFilters().put(filter.getName(), filter);
     return filter.getName();
-  }
-
-  /** Initialize default protocol-specific import policies */
-  private void initDefaultImportPolicies() {
-    initDefaultBgpImportPolicy();
-    initDefaultPseudoProtocolImportPolicy();
   }
 
   private @Nonnull Optional<Interface> getInterfaceOrUnitByName(@Nonnull String name) {

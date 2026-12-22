@@ -2581,6 +2581,59 @@ final class FlatJuniperGrammarTest {
     return String.join(" ", cells);
   }
 
+  /**
+   * `then default-action` and `from policy` evaluation order, from batfish/lab-validation snapshot
+   * junos_policy_default_action.
+   */
+  @Test
+  void testPolicyDefaultAction() {
+    Configuration c = parseConfig("junos-policy-default-action");
+    RoutingPolicy importPolicy =
+        c.getRoutingPolicies().get(generatedBgpPeerImportPolicyName("default", "10.0.12.0/32"));
+    RoutingPolicy exportPolicy =
+        c.getRoutingPolicies().get(generatedBgpPeerExportPolicyName("default", "10.0.23.1/32"));
+    StandardCommunity probe = StandardCommunity.of(65002, 77);
+    StandardCommunity subTrue = StandardCommunity.of(65002, 1);
+
+    // default-action overrides the protocol default, directly or from a subroutine. SUB-MARK runs
+    // for routes that do not match the rest of its term.
+    assertImport(importPolicy, "10.41.1.0/24", false, probe);
+    assertImport(importPolicy, "10.41.2.0/24", true, probe);
+    assertImport(importPolicy, "10.41.3.0/24", false, StandardCommunity.of(65002, 0), probe);
+    assertImport(importPolicy, "10.41.4.0/24", true, subTrue, probe);
+
+    assertFalse(exportPolicy.process(bgpRoute("10.42.1.0/24"), bgpOutput(), Direction.OUT));
+    assertFalse(exportPolicy.process(bgpRoute("10.42.3.0/24"), bgpOutput(), Direction.OUT));
+    assertTrue(exportPolicy.process(staticRoute("10.62.1.0/24"), bgpOutput(), Direction.OUT));
+    Bgpv4Route.Builder out = bgpOutput();
+    assertTrue(exportPolicy.process(staticRoute("10.62.4.0/24"), out, Direction.OUT));
+    assertThat(out.getCommunities().getCommunities(), contains(subTrue));
+    // SUB-DEFAULT-ACCEPT in a term that the route does not match still sets the default action.
+    ConnectedRoute connected = new ConnectedRoute(Prefix.parse("10.0.12.0/31"), "ge-0/0/0.0");
+    assertTrue(exportPolicy.process(connected, bgpOutput(), Direction.OUT));
+
+    // A `from policy` list that falls through, in a chain with no other default policy.
+    RoutingPolicy ospfExport = c.getRoutingPolicies().get(computeOspfExportPolicyName("default"));
+    assertFalse(
+        ospfExport.process(
+            staticRoute("10.62.1.0/24"), OspfExternalType2Route.builder(), Direction.OUT));
+  }
+
+  private static Bgpv4Route.Builder bgpOutput() {
+    return Bgpv4Route.testBuilder()
+        .setNetwork(Prefix.ZERO)
+        .setOriginatorIp(Ip.parse("10.0.12.0"))
+        .setOriginType(OriginType.IGP)
+        .setProtocol(RoutingProtocol.BGP);
+  }
+
+  private static void assertImport(
+      RoutingPolicy policy, String network, boolean accepted, StandardCommunity... communities) {
+    Bgpv4Route.Builder out = bgpOutput();
+    assertThat(network, policy.process(bgpRoute(network), out, Direction.IN), equalTo(accepted));
+    assertThat(network, out.getCommunities().getCommunities(), containsInAnyOrder(communities));
+  }
+
   @Test
   void testPsFromNeighbor() {
     Configuration c = parseConfig("bgp-policy-from-neighbor");
