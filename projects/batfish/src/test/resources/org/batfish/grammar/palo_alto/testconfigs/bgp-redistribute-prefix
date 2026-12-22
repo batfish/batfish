@@ -1,0 +1,22 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-redistribute-prefix
+
+set network interface ethernet ethernet1/3 layer3 units ethernet1/3.5 ip 1.1.1.3/24
+set network virtual-router vr1 interface ethernet1/3.5
+
+set network virtual-router vr1 protocol bgp enable yes
+set network virtual-router vr1 protocol bgp router-id 12.12.12.12
+set network virtual-router vr1 protocol bgp local-as 12
+
+set network virtual-router vr1 protocol bgp redist-rules 1.1.1.0/24 address-family-identifier ipv4
+set network virtual-router vr1 protocol bgp redist-rules 1.1.1.0/24 route-table unicast
+set network virtual-router vr1 protocol bgp redist-rules 1.1.1.0/24 enable yes
+set network virtual-router vr1 protocol bgp redist-rules 1.1.1.0/24 set-origin incomplete
+set network virtual-router vr1 protocol bgp redist-rules 2.2.2.2 address-family-identifier ipv4
+set network virtual-router vr1 protocol bgp redist-rules 2.2.2.2 route-table unicast
+set network virtual-router vr1 protocol bgp redist-rules 2.2.2.2 enable yes
+set network virtual-router vr1 protocol bgp redist-rules 3.3.3.0/24 address-family-identifier ipv4
+set network virtual-router vr1 protocol bgp redist-rules 3.3.3.0/24 route-table unicast
+set network virtual-router vr1 protocol bgp redist-rules 3.3.3.0/24 enable no
+set network virtual-router vr1 protocol bgp redist-rules 4.4.4.0/24 address-family-identifier ipv6
+set network virtual-router vr1 protocol bgp redist-rules 4.4.4.0/24 enable yes
