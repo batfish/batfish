@@ -76,6 +76,7 @@ import org.batfish.datamodel.AbstractRoute;
 import org.batfish.datamodel.AsPath;
 import org.batfish.datamodel.AsPathAccessList;
 import org.batfish.datamodel.AsPathAccessListLine;
+import org.batfish.datamodel.AsSet;
 import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.BgpUnnumberedPeerConfig;
 import org.batfish.datamodel.Bgpv4Route;
@@ -664,6 +665,67 @@ final class FrrConversionsTest {
             Direction.OUT));
   }
 
+  /** Returns whether the import policy of a peer in AS 10000 accepts a route with the path. */
+  private boolean acceptsWithAllowAsIn(int allowAsIn, @Nullable String routeMapIn, AsPath asPath) {
+    Ip peerIp = Ip.parse("10.0.0.2");
+    BgpIpNeighbor neighbor = new BgpIpNeighbor("BgpNeighbor", peerIp);
+    neighbor.setRemoteAs(RemoteAs.external());
+    BgpVrf vrf = new BgpVrf("vrf");
+    BgpNeighborIpv4UnicastAddressFamily ipv4u = new BgpNeighborIpv4UnicastAddressFamily();
+    ipv4u.setAllowAsIn(allowAsIn);
+    ipv4u.setRouteMapIn(routeMapIn);
+    vrf.getOrCreateIpv4Unicast().getNeighbors().put(neighbor.getName(), ipv4u);
+
+    Configuration viConfig =
+        _nf.configurationBuilder()
+            .setConfigurationFormat(ConfigurationFormat.CUMULUS_CONCATENATED)
+            .build();
+    RoutingPolicy.builder()
+        .setOwner(viConfig)
+        .setName("DENY")
+        .addStatement(Statements.ReturnFalse.toStaticStatement())
+        .build();
+    BgpActivePeerConfig.Builder peerConfigBuilder =
+        BgpActivePeerConfig.builder().setPeerAddress(peerIp);
+    generateBgpCommonPeerConfig(
+        viConfig,
+        _vc,
+        _frr,
+        neighbor,
+        10000L,
+        vrf,
+        org.batfish.datamodel.BgpProcess.testBgpProcess(Ip.parse("10.0.0.1")),
+        peerConfigBuilder,
+        new Warnings());
+
+    String policy = peerConfigBuilder.build().getIpv4UnicastAddressFamily().getImportPolicy();
+    assertNotNull(policy);
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder().setNetwork(Prefix.parse("10.0.0.0/24")).setAsPath(asPath).build();
+    return viConfig
+        .getRoutingPolicies()
+        .get(policy)
+        .process(route, route.toBuilder(), Direction.IN);
+  }
+
+  @Test
+  void testGenerateBgpCommonPeerConfig_allowAsInCount() {
+    assertTrue(acceptsWithAllowAsIn(1, null, AsPath.ofSingletonAsSets(2L, 3L)));
+    assertTrue(acceptsWithAllowAsIn(1, null, AsPath.ofSingletonAsSets(2L, 10000L)));
+    assertFalse(acceptsWithAllowAsIn(1, null, AsPath.ofSingletonAsSets(2L, 10000L, 10000L)));
+    assertFalse(acceptsWithAllowAsIn(1, null, AsPath.ofSingletonAsSets(10000L, 2L, 10000L)));
+    assertTrue(acceptsWithAllowAsIn(2, null, AsPath.ofSingletonAsSets(2L, 10000L, 10000L)));
+    assertFalse(acceptsWithAllowAsIn(2, null, AsPath.ofSingletonAsSets(10000L, 10000L, 10000L)));
+    // other AS numbers that contain the digits of the local AS do not count
+    assertTrue(acceptsWithAllowAsIn(1, null, AsPath.ofSingletonAsSets(10000L, 110000L, 100001L)));
+    // members of AS sets count
+    assertFalse(
+        acceptsWithAllowAsIn(
+            1, null, AsPath.of(ImmutableList.of(AsSet.of(10000L), AsSet.of(2L, 10000L)))));
+    // the incoming route-map still applies to a path within the count
+    assertFalse(acceptsWithAllowAsIn(1, "DENY", AsPath.ofSingletonAsSets(2L, 10000L)));
+  }
+
   @Test
   void testGenerateBgpCommonPeerConfig_defaultOriginate_unset() {
     // set bgp neighbor without default originate
@@ -1154,7 +1216,8 @@ final class FrrConversionsTest {
                     ImmutableList.of(Statements.ExitReject.toStaticStatement())))
             .build();
 
-    RoutingPolicy importPolicy = computeBgpNeighborImportRoutingPolicy(config, neighbor, bgpVrf);
+    RoutingPolicy importPolicy =
+        computeBgpNeighborImportRoutingPolicy(config, neighbor, bgpVrf, 65000L);
 
     Builder builder =
         Bgpv4Route.testBuilder()
@@ -2218,7 +2281,8 @@ final class FrrConversionsTest {
 
     Configuration config = new Configuration("host", ConfigurationFormat.CUMULUS_CONCATENATED);
 
-    RoutingPolicy importPolicy = computeBgpNeighborImportRoutingPolicy(config, neighbor, bgpVrf);
+    RoutingPolicy importPolicy =
+        computeBgpNeighborImportRoutingPolicy(config, neighbor, bgpVrf, 65000L);
 
     // Should return null since route-map doesn't exist
     assertNull(importPolicy);
