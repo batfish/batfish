@@ -1,0 +1,73 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-vrf-leaking-connected
+!
+vrf definition SRC_VRF
+ rd 65003:1
+ !
+ address-family ipv4
+  route-target export 65003:11
+ exit-address-family
+!
+vrf definition SRC_VRF_WITH_EXPORT_MAP
+ rd 65003:2
+ !
+ address-family ipv4
+  route-target export 65003:11
+  export map EXPORT_MAP
+ exit-address-family
+!
+vrf definition DST_VRF
+ rd 65003:3
+ !
+ address-family ipv4
+  route-target import 65003:11
+ exit-address-family
+!
+vrf definition DST_VRF_WITH_IMPORT_MAP
+ rd 65003:4
+ !
+ address-family ipv4
+  import map IMPORT_MAP
+  route-target import 65003:11
+ exit-address-family
+!
+interface Loopback1
+ vrf forwarding SRC_VRF
+ ip address 1.1.1.1 255.255.255.255
+!
+interface Loopback2
+ vrf forwarding SRC_VRF
+ ip address 2.2.2.2 255.255.255.255
+!
+interface Loopback3
+ vrf forwarding SRC_VRF_WITH_EXPORT_MAP
+ ip address 3.3.3.3 255.255.255.255
+!
+ip route vrf SRC_VRF 4.4.4.0 255.255.255.0 Null0
+!
+router bgp 65003
+ !
+ address-family ipv4 vrf SRC_VRF
+  network 1.1.1.1 mask 255.255.255.255
+  redistribute connected
+  redistribute static
+ exit-address-family
+ !
+ address-family ipv4 vrf SRC_VRF_WITH_EXPORT_MAP
+  redistribute connected
+ exit-address-family
+ !
+ address-family ipv4 vrf DST_VRF
+ exit-address-family
+ !
+ address-family ipv4 vrf DST_VRF_WITH_IMPORT_MAP
+ exit-address-family
+!
+ip prefix-list IMPORT_PL seq 5 permit 1.1.1.1/32
+!
+route-map IMPORT_MAP permit 10
+ match ip address prefix-list IMPORT_PL
+!
+route-map EXPORT_MAP permit 10
+!

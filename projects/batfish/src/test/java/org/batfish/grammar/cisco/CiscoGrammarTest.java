@@ -39,6 +39,7 @@ import static org.batfish.datamodel.matchers.AaaAuthenticationLoginListMatchers.
 import static org.batfish.datamodel.matchers.AaaAuthenticationLoginMatchers.hasListForKey;
 import static org.batfish.datamodel.matchers.AaaAuthenticationMatchers.hasLogin;
 import static org.batfish.datamodel.matchers.AaaMatchers.hasAuthentication;
+import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasAdministrativeCost;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasNextHop;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasNextHopIp;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
@@ -187,6 +188,7 @@ import static org.batfish.representation.cisco.CiscoConfiguration.eigrpNeighborI
 import static org.batfish.representation.cisco.CiscoConversions.BGP_VRF_LEAK_IGP_WEIGHT;
 import static org.batfish.representation.cisco.CiscoConversions.aclLineStructureName;
 import static org.batfish.representation.cisco.CiscoConversions.computeVrfExportImportPolicyName;
+import static org.batfish.representation.cisco.CiscoConversions.computeVrfImportPolicyName;
 import static org.batfish.representation.cisco.CiscoIosDynamicNat.computeDynamicDestinationNatAclName;
 import static org.batfish.representation.cisco.CiscoStructureType.AAA_SERVER_GROUP_LDAP;
 import static org.batfish.representation.cisco.CiscoStructureType.AAA_SERVER_GROUP_RADIUS;
@@ -6937,7 +6939,10 @@ final class CiscoGrammarTest {
     assertThat(
         dstVrf.getVrfLeakConfig().getBgpVrfLeakConfigs(),
         containsInAnyOrder(
-            builder.setImportFromVrf("SRC_VRF").setImportPolicy("IMPORT_MAP").build(),
+            builder
+                .setImportFromVrf("SRC_VRF")
+                .setImportPolicy(computeVrfImportPolicyName("DST_VRF"))
+                .build(),
             builder
                 .setImportFromVrf("SRC_VRF_WITH_EXPORT_MAP")
                 .setImportPolicy(
@@ -6948,7 +6953,10 @@ final class CiscoGrammarTest {
     assertThat(
         notUnderRouterBgp.getVrfLeakConfig().getBgpVrfLeakConfigs(),
         containsInAnyOrder(
-            builder.setImportFromVrf("SRC_VRF").setImportPolicy(null).build(),
+            builder
+                .setImportFromVrf("SRC_VRF")
+                .setImportPolicy(computeVrfImportPolicyName("NOT_UNDER_ROUTER_BGP"))
+                .build(),
             builder
                 .setImportFromVrf("SRC_VRF_WITH_EXPORT_MAP")
                 .setImportPolicy(
@@ -6960,7 +6968,10 @@ final class CiscoGrammarTest {
     assertThat(
         dstImpossible.getVrfLeakConfig().getBgpVrfLeakConfigs(),
         containsInAnyOrder(
-            builder.setImportFromVrf("SRC_VRF").setImportPolicy("UNDEFINED~undefined").build(),
+            builder
+                .setImportFromVrf("SRC_VRF")
+                .setImportPolicy(computeVrfImportPolicyName("DST_IMPOSSIBLE"))
+                .build(),
             builder
                 .setImportFromVrf("SRC_VRF_WITH_EXPORT_MAP")
                 .setImportPolicy(
@@ -7030,6 +7041,28 @@ final class CiscoGrammarTest {
         ribs.get(hostname, "NOT_UNDER_ROUTER_BGP").getRoutes(),
         containsInAnyOrder(leakedRouteMatcher1111, leakedRouteMatcher2220, leakedRouteMatcher3330));
     assertThat(ribs.get(hostname, "DST_IMPOSSIBLE").getRoutes(), empty());
+  }
+
+  @Test
+  void testIosVrfLeakingConnectedRoutesAdmin() throws IOException {
+    String hostname = "ios-vrf-leaking-connected";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+    batfish.computeDataPlane(snapshot);
+    Table<String, String, FinalMainRib> ribs = batfish.loadDataPlane(snapshot).getRibs();
+
+    // Leaked connected routes keep distance 0, whether or not an import or export map applies.
+    Matcher<AbstractRoute> leaked1 =
+        allOf(hasPrefix(Prefix.parse("1.1.1.1/32")), hasAdministrativeCost(equalTo(0L)));
+    assertThat(
+        ribs.get(hostname, "DST_VRF").getRoutes(),
+        containsInAnyOrder(
+            leaked1,
+            allOf(hasPrefix(Prefix.parse("2.2.2.2/32")), hasAdministrativeCost(equalTo(0L))),
+            allOf(hasPrefix(Prefix.parse("3.3.3.3/32")), hasAdministrativeCost(equalTo(0L))),
+            // Other leaked routes get the eBGP distance.
+            allOf(hasPrefix(Prefix.parse("4.4.4.0/24")), hasAdministrativeCost(equalTo(20L)))));
+    assertThat(ribs.get(hostname, "DST_VRF_WITH_IMPORT_MAP").getRoutes(), contains(leaked1));
   }
 
   @Test
