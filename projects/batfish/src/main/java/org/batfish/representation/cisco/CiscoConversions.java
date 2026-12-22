@@ -119,8 +119,10 @@ import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
+import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.LiteralEigrpMetric;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
+import org.batfish.datamodel.routing_policy.expr.MatchInterface;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProcessAsn;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
@@ -1209,6 +1211,31 @@ public class CiscoConversions {
         .collect(ImmutableList.toImmutableList());
   }
 
+  /**
+   * Returns the names of the interfaces, in the same VRF as {@code proc}, that the EIGRP process
+   * with the given ASN runs on.
+   */
+  private static Set<String> eigrpProcessInterfaceNames(
+      long asn, EigrpProcess proc, CiscoConfiguration oldConfig) {
+    return oldConfig.getVrfs().values().stream()
+        .filter(vrf -> vrf.getEigrpProcesses().containsValue(proc))
+        .findFirst()
+        .map(vrf -> {
+          EigrpProcess source = vrf.getEigrpProcesses().get(asn);
+          if (source == null) {
+            return ImmutableSet.<String>of();
+          }
+          return oldConfig.getInterfaces().values().stream()
+              .filter(iface ->
+                  vrf.getName().equals(iface.getVrf())
+                      && iface.getAddress() != null
+                      && source.getNetworks().contains(iface.getAddress().getPrefix()))
+              .map(Interface::getName)
+              .collect(ImmutableSet.toImmutableSet());
+        })
+        .orElse(ImmutableSet.of());
+  }
+
   private static @Nullable If convertEigrpRedistributionPolicy(
       EigrpRedistributionPolicy policy, EigrpProcess proc, CiscoConfiguration oldConfig) {
     RoutingProtocol protocol = policy.getInstance().getProtocol();
@@ -1227,7 +1254,19 @@ public class CiscoConversions {
                 protocol, proc.getAsn());
         return null;
       }
-      eigrpExportConditions.getConjuncts().add(new MatchProcessAsn(otherAsn));
+      BooleanExpr sourceRoutes =
+          new Conjunction(ImmutableList.of(new MatchProcessAsn(otherAsn), matchExpr));
+      // The source process also exports connected routes of the interfaces it runs on.
+      Set<String> sourceInterfaces = eigrpProcessInterfaceNames(otherAsn, proc, oldConfig);
+      matchExpr =
+          sourceInterfaces.isEmpty()
+              ? sourceRoutes
+              : new Disjunction(
+                  sourceRoutes,
+                  new Conjunction(
+                      ImmutableList.of(
+                          new MatchProtocol(RoutingProtocol.CONNECTED),
+                          new MatchInterface(sourceInterfaces))));
     } else if (protocol == RoutingProtocol.ISIS_ANY) {
       matchExpr =
           new MatchProtocol(
