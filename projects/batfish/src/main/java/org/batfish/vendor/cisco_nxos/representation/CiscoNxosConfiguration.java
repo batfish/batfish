@@ -1152,11 +1152,10 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
                 return null;
               }
               BooleanExpr matchBgp = new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP);
-              Statement setTag = new SetTag(new LiteralLong(asn));
               return new If(
                   matchBgp,
                   ImmutableList.of(
-                      setTag,
+                      bgpRedistributionTag(policy),
                       new SetEigrpMetric(new LiteralEigrpMetric(defaultMetric)),
                       call(policy.getRouteMap())));
             case EIGRP:
@@ -3014,8 +3013,8 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
   }
 
   /**
-   * Returns the tag NX-OS assigns to BGP routes redistributed into OSPF: the most recent AS in the
-   * AS path, or the local AS if the AS path is empty.
+   * Returns the tag NX-OS assigns to BGP routes redistributed into OSPF or EIGRP: the most recent
+   * AS in the AS path, or the local AS if the AS path is empty.
    */
   private static @Nonnull Statement bgpRedistributionTag(RedistributionPolicy policy) {
     long localAs = Long.parseLong(policy.getInstance().getTag());

@@ -2449,7 +2449,22 @@ final class CiscoNxosGrammarTest {
       // Policy should set default EIGRP metric. To check route's EIGRP metric, it needs to be
       // built, so first set other required fields.
       rb.setNetwork(bgpPermittedPrefix).setProcessAsn(1L).setDestinationAsn(2L);
-      assertThat(rb.build().getEigrpMetric(), equalTo(defaultMetric));
+      EigrpExternalRoute redistributed = rb.build();
+      assertThat(redistributed.getEigrpMetric(), equalTo(defaultMetric));
+      // The AS path is empty, so the tag is the local AS.
+      assertThat(redistributed.getTag(), equalTo(1L));
+    }
+    {
+      // The tag of a redistributed BGP route with a non-empty AS path is its most recent AS
+      EigrpExternalRoute.Builder rb =
+          EigrpExternalRoute.testBuilder()
+              .setNextHop(nh)
+              .setEigrpMetricVersion(EigrpMetricVersion.V2);
+      Bgpv4Route route =
+          bgpPermitted.toBuilder().setAsPath(AsPath.ofSingletonAsSets(2L, 3L)).build();
+      assertTrue(redistPolicy.process(route, rb, eigrpProc, Direction.OUT));
+      rb.setNetwork(bgpPermittedPrefix).setProcessAsn(1L).setDestinationAsn(2L);
+      assertThat(rb.build().getTag(), equalTo(2L));
     }
     {
       // Redistribution policy denies EIGRP route that doesn't match eigrp_redist route-map
