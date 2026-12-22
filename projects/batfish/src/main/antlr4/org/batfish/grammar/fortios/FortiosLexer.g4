@@ -5,11 +5,16 @@ options {
 }
 
 tokens {
+  GLOBAL_WRAPPER,
   IGNORED_CONFIG_BLOCK,
   QUOTED_TEXT,
   STR_SEPARATOR,
   UNIMPLEMENTED_PLACEHOLDER,
-  UNQUOTED_WORD_CHARS
+  UNQUOTED_WORD_CHARS,
+  VDOM_EDIT,
+  VDOM_NEXT,
+  VDOM_WRAPPER,
+  VDOM_WRAPPER_END
 }
 
 // Keyword Tokens
@@ -114,7 +119,7 @@ CLONE: 'clone' -> pushMode(M_SingleStr);
 COLOR: 'color';
 COMMENT: 'comment' -> pushMode(M_Str);
 COMMENTS: 'comments' -> pushMode(M_Str);
-CONFIG: 'config';
+CONFIG: 'config' { configOpened(); };
 COUNTRY: 'country';
 COST: 'cost' -> pushMode(M_Str);
 CUSTOM: 'custom';
@@ -141,7 +146,16 @@ DSTADDR: 'dstaddr' -> pushMode(M_Str);
 DSTINTF: 'dstintf' -> pushMode(M_Str);
 DYNAMIC: 'dynamic';
 EBGP_MULTIPATH: 'ebgp-multipath';
-EDIT: 'edit' -> pushMode(M_Str);
+EDIT:
+  'edit'
+  {
+    // edit <vdom> directly under a top-level config vdom
+    if (atVdomWrapperTop()) {
+      setType(VDOM_EDIT);
+    }
+  }
+  -> pushMode(M_Str)
+;
 EMAC_VLAN: 'emac-vlan';
 EMAIL_SERVER: 'email-server' {
   // ignore config system email-server
@@ -151,7 +165,15 @@ EMAIL_SERVER: 'email-server' {
   }
 };
 ENABLE: 'enable';
-END: 'end';
+END:
+  'end'
+  {
+    // the end of a top-level config global or config vdom
+    if (configClosed()) {
+      setType(VDOM_WRAPPER_END);
+    }
+  }
+;
 END_IP: 'end-ip';
 EXACT_MATCH: 'exact-match';
 EXCLUDE: 'exclude';
@@ -173,7 +195,16 @@ FTP: 'ftp' {
 GATEWAY: 'gateway';
 GE: 'ge';
 GEOGRAPHY: 'geography';
-GLOBAL: 'global';
+GLOBAL:
+  'global'
+  {
+    // config global at the top level; config system global is a GLOBAL
+    if (lastTokenType() == CONFIG && startsWrapper()) {
+      setType(GLOBAL_WRAPPER);
+      enterWrapper(false);
+    }
+  }
+;
 GROUP: 'group';
 HELLO_INTERVAL: 'hello-interval' -> pushMode(M_Str);
 HOSTNAME: 'hostname' -> pushMode(M_Str);
@@ -242,7 +273,14 @@ NEIGHBOR: 'neighbor';
 NETWORK: 'network';
 NETWORK_TYPE: 'network-type';
 NON_BROADCAST: 'non-broadcast';
-NEXT: 'next';
+NEXT:
+  'next'
+  {
+    if (atVdomWrapperTop()) {
+      setType(VDOM_NEXT);
+    }
+  }
+;
 NEXT_HOP_SELF: 'next-hop-self';
 NP6: 'np6' {
   // ignore config system np6
@@ -377,7 +415,17 @@ UTM: 'utm' {
   }
 };
 UUID: 'uuid' -> pushMode(M_Str);
-VDOM: 'vdom' -> pushMode(M_Str);
+VDOM:
+  'vdom'
+  {
+    // config vdom at the top level; set vdom is a VDOM
+    if (lastTokenType() == CONFIG && startsWrapper()) {
+      setType(VDOM_WRAPPER);
+      enterWrapper(true);
+    }
+  }
+  -> pushMode(M_Str)
+;
 VISIBILITY: 'visibility';
 VLAN: 'vlan';
 VLANID: 'vlanid';
@@ -888,7 +936,7 @@ M_IgnoredConfigBlockInner_EDIT: 'edit' F_NonNewline* F_Newline -> more, pushMode
 
 M_IgnoredConfigBlockInner_SINGLE_LINE: ('set' | 'unset') F_NonNewline* F_Newline -> more;
 
-M_IgnoredConfigBlockInner_END: 'end' -> type(END), popMode;
+M_IgnoredConfigBlockInner_END: 'end' { configClosed(); } -> type(END), popMode;
 
 M_IgnoredConfigBlockInner_WS: F_Whitespace+ -> more;
 

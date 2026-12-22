@@ -26,7 +26,22 @@ options {
 
 fortios_configuration: NEWLINE? statement+ EOF;
 
-statement: s_config;
+statement: s_config | s_vdom_wrapper;
+
+// In multi-VDOM mode, global configuration is in config global and each
+// VDOM's configuration is in config vdom / edit <vdom>. The lexer marks
+// those lines, so a block the parser does not recognize cannot end a VDOM
+// early. Each is parsed on its own; the statements between them are
+// ordinary top-level statements.
+s_vdom_wrapper
+:
+    CONFIG (GLOBAL_WRAPPER | VDOM_WRAPPER) newline
+    | svw_edit
+    | VDOM_NEXT newline
+    | VDOM_WRAPPER_END newline
+;
+
+svw_edit: VDOM_EDIT vdom = str newline;
 
 s_config
 :

@@ -1,6 +1,7 @@
 package org.batfish.grammar.fortios;
 
 import static org.batfish.grammar.fortios.FortiosLexer.UNQUOTED_WORD_CHARS;
+import static org.batfish.representation.fortios.FortiosConfiguration.DEFAULT_VDOM;
 import static org.batfish.representation.fortios.FortiosStructureUsage.BGP_UPDATE_SOURCE_INTERFACE;
 
 import com.google.common.annotations.VisibleForTesting;
@@ -210,6 +211,7 @@ import org.batfish.grammar.fortios.FortiosParser.Replacemsg_minor_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.Route_distanceContext;
 import org.batfish.grammar.fortios.FortiosParser.Route_map_actionContext;
 import org.batfish.grammar.fortios.FortiosParser.Route_map_nameContext;
+import org.batfish.grammar.fortios.FortiosParser.S_vdom_wrapperContext;
 import org.batfish.grammar.fortios.FortiosParser.Service_nameContext;
 import org.batfish.grammar.fortios.FortiosParser.Service_namesContext;
 import org.batfish.grammar.fortios.FortiosParser.Service_port_rangeContext;
@@ -218,6 +220,7 @@ import org.batfish.grammar.fortios.FortiosParser.Service_protocolContext;
 import org.batfish.grammar.fortios.FortiosParser.Single_quoted_stringContext;
 import org.batfish.grammar.fortios.FortiosParser.StrContext;
 import org.batfish.grammar.fortios.FortiosParser.Subnet_maskContext;
+import org.batfish.grammar.fortios.FortiosParser.Svw_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Uint16Context;
 import org.batfish.grammar.fortios.FortiosParser.Uint8Context;
 import org.batfish.grammar.fortios.FortiosParser.Up_or_downContext;
@@ -1419,10 +1422,27 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   }
 
   @Override
+  public void exitSvw_edit(Svw_editContext ctx) {
+    _currentVdom = toString(ctx.vdom);
+  }
+
+  @Override
+  public void exitS_vdom_wrapper(S_vdom_wrapperContext ctx) {
+    if (ctx.VDOM_NEXT() != null || ctx.VDOM_WRAPPER_END() != null) {
+      _currentVdom = DEFAULT_VDOM;
+    }
+  }
+
+  /** Static routes of the VDOM being configured, by sequence number. */
+  private @Nonnull Map<String, StaticRoute> currentVdomStaticRoutes() {
+    return _c.getStaticRoutes().computeIfAbsent(_currentVdom, vdom -> new HashMap<>());
+  }
+
+  @Override
   public void enterCrs_edit(Crs_editContext ctx) {
     Optional<Long> routeNum = toLong(ctx, ctx.route_num());
     StaticRoute existing =
-        routeNum.map(Object::toString).map(_c.getStaticRoutes()::get).orElse(null);
+        routeNum.map(Object::toString).map(currentVdomStaticRoutes()::get).orElse(null);
     if (existing != null) {
       // Make a clone to edit
       _currentStaticRoute = SerializationUtils.clone(existing);
@@ -1436,7 +1456,7 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   public void exitCrs_edit(Crs_editContext ctx) {
     String invalidReason = staticRouteValid(_currentStaticRoute, _currentStaticRouteNumValid);
     if (invalidReason == null) {
-      _c.getStaticRoutes().put(_currentStaticRoute.getSeqNum(), _currentStaticRoute);
+      currentVdomStaticRoutes().put(_currentStaticRoute.getSeqNum(), _currentStaticRoute);
     } else {
       warn(ctx, String.format("Static route edit block ignored: %s", invalidReason));
     }
@@ -3701,6 +3721,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private boolean _currentServiceGroupNameValid;
 
   private StaticRoute _currentStaticRoute;
+  // VDOM whose configuration is being parsed. Without VDOMs, everything is in the default VDOM.
+  private @Nonnull String _currentVdom = DEFAULT_VDOM;
   private boolean _currentStaticRouteNumValid;
   private Zone _currentZone;
 
