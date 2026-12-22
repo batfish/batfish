@@ -18,12 +18,14 @@ public final class PolicyRule implements Serializable {
   private final @Nonnull String _name;
   private @Nullable Action _action;
   private @Nullable Boolean _enable;
+  private @Nullable PolicyRuleUpdateAsPathRemove _updateAsPath;
   private @Nullable PolicyRuleUpdateOrigin _updateOrigin;
   private @Nullable PolicyRuleUpdateMetric _updateMetric;
   private @Nullable PolicyRuleUpdateWeight _updateWeight;
   private @Nonnull Set<String> _usedBy;
   private @Nullable PolicyRuleMatchFromPeerSet _matchFromPeerSet;
   private @Nullable PolicyRuleMatchAddressPrefixSet _matchAddressPrefixSet;
+  private @Nullable PolicyRuleMatchAsPathRegex _matchAsPathRegex;
 
   public PolicyRule(String name) {
     _name = name;
@@ -40,6 +42,22 @@ public final class PolicyRule implements Serializable {
 
   public void setAction(@Nullable Action action) {
     _action = action;
+  }
+
+  public @Nullable PolicyRuleUpdateAsPathRemove getUpdateAsPath() {
+    return _updateAsPath;
+  }
+
+  public void setUpdateAsPath(@Nullable PolicyRuleUpdateAsPathRemove updateAsPath) {
+    _updateAsPath = updateAsPath;
+  }
+
+  public @Nullable PolicyRuleMatchAsPathRegex getMatchAsPathRegex() {
+    return _matchAsPathRegex;
+  }
+
+  public void setMatchAsPathRegex(@Nullable PolicyRuleMatchAsPathRegex matchAsPathRegex) {
+    _matchAsPathRegex = matchAsPathRegex;
   }
 
   public @Nullable PolicyRuleUpdateOrigin getUpdateOrigin() {
@@ -59,11 +77,13 @@ public final class PolicyRule implements Serializable {
   }
 
   public @Nonnull Stream<PolicyRuleUpdate> getUpdates() {
-    return Stream.of(_updateOrigin, _updateMetric, _updateWeight).filter(Objects::nonNull);
+    return Stream.of(_updateAsPath, _updateOrigin, _updateMetric, _updateWeight)
+        .filter(Objects::nonNull);
   }
 
   public @Nonnull Stream<PolicyRuleMatch> getMatches() {
-    return Stream.of(_matchAddressPrefixSet, _matchFromPeerSet).filter(Objects::nonNull);
+    return Stream.of(_matchAddressPrefixSet, _matchAsPathRegex, _matchFromPeerSet)
+        .filter(Objects::nonNull);
   }
 
   public @Nullable Boolean getEnable() {
