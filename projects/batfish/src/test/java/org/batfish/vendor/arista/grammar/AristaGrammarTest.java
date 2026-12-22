@@ -168,6 +168,7 @@ import org.batfish.datamodel.Bgpv4ToEvpnVrfLeakConfig;
 import org.batfish.datamodel.BumTransportMethod;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
+import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.ConnectedRouteMetadata;
 import org.batfish.datamodel.DataPlane;
 import org.batfish.datamodel.FinalMainRib;
@@ -3013,6 +3014,21 @@ class AristaGrammarTest {
       assertTrue(policy.process(ext2, builder, Direction.OUT));
     }
     // TODO: support for nssa-external variants
+  }
+
+  /**
+   * A {@code redistribute static} route-map does not change a connected route exported by a {@code
+   * network} statement.
+   */
+  @Test
+  void testBgpRedistributeRouteMapOtherProtocol() {
+    Configuration c = parseConfig("arista_bgp_redistribute_route_map_other_protocol");
+    RoutingPolicy policy =
+        c.getRoutingPolicies().get(generatedBgpRedistributionPolicyName(DEFAULT_VRF_NAME));
+    ConnectedRoute connected = new ConnectedRoute(Prefix.parse("10.255.0.1/32"), "Loopback0");
+    Bgpv4Route.Builder builder = Bgpv4Route.testBuilder().setNetwork(connected.getNetwork());
+    assertTrue(policy.process(connected, builder, Direction.OUT));
+    assertThat(builder.getMetric(), equalTo(0L));
   }
 
   @Test
