@@ -1105,6 +1105,7 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
         ImmutableSet.of(
             NxosRoutingProtocol.BGP,
             NxosRoutingProtocol.EIGRP,
+            NxosRoutingProtocol.OSPF,
             NxosRoutingProtocol.DIRECT,
             NxosRoutingProtocol.STATIC);
     List<RedistributionPolicy> redistPolicies =
@@ -1180,6 +1181,24 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
               Conjunction redistExpr = new Conjunction(matchConjuncts);
               return new If(
                   redistExpr, ImmutableList.of(Statements.ExitAccept.toStaticStatement()));
+            case OSPF:
+              DefaultVrfOspfProcess ospfProc = _ospfProcesses.get(policy.getInstance().getTag());
+              if (ospfProc == null
+                  || (!vrfName.equals(DEFAULT_VRF_NAME)
+                      && !ospfProc.getVrfs().containsKey(vrfName))) {
+                // There is either no OSPF process with the given tag, or this VRF is not
+                // configured in that process.
+                return null;
+              }
+              return new If(
+                  new MatchProtocol(
+                      RoutingProtocol.OSPF,
+                      RoutingProtocol.OSPF_IA,
+                      RoutingProtocol.OSPF_E1,
+                      RoutingProtocol.OSPF_E2),
+                  ImmutableList.of(
+                      new SetEigrpMetric(new LiteralEigrpMetric(defaultMetric)),
+                      call(policy.getRouteMap())));
             case DIRECT:
               return new If(
                   new MatchProtocol(RoutingProtocol.CONNECTED),
