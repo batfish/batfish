@@ -1605,6 +1605,42 @@ final class CiscoGrammarTest {
   }
 
   /**
+   * Redistributing one EIGRP process into another also redistributes connected routes of the
+   * interfaces that the source process runs on, and no other connected routes.
+   */
+  @Test
+  void testIosEigrpRedistributeEigrpConnected() throws IOException {
+    Configuration c = parseConfig("ios-eigrp-redistribute-eigrp");
+    org.batfish.datamodel.eigrp.EigrpProcess eigrpProcess =
+        c.getVrfs().get(DEFAULT_VRF_NAME).getEigrpProcesses().get(2L);
+    RoutingPolicy routingPolicy =
+        c.getRoutingPolicies().get(eigrpProcess.getRedistributionPolicy());
+    assertThat(routingPolicy, notNullValue());
+
+    EigrpExternalRoute.Builder outputRouteBuilder =
+        EigrpExternalRoute.testBuilder()
+            .setEigrpMetricVersion(EigrpMetricVersion.V1)
+            .setDestinationAsn(2L)
+            .setNetwork(Prefix.parse("10.0.0.0/24"))
+            .setProcessAsn(2L);
+
+    // Connected route on an interface of the source process
+    assertTrue(
+        routingPolicy.process(
+            new ConnectedRoute(Prefix.parse("10.0.0.0/24"), "Ethernet0"),
+            outputRouteBuilder,
+            eigrpProcess,
+            Direction.OUT));
+    // Connected route on an interface of the target process only
+    assertFalse(
+        routingPolicy.process(
+            new ConnectedRoute(Prefix.parse("10.1.0.0/24"), "Ethernet1"),
+            outputRouteBuilder,
+            eigrpProcess,
+            Direction.OUT));
+  }
+
+  /**
    * Test EIGRP route redistribution. Redistributes a connected route and checks if routing policy
    * accepts OSPF routes given "redistribute ospf 1"
    */
