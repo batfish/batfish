@@ -172,10 +172,13 @@ import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.IntComparator;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
+import org.batfish.datamodel.routing_policy.expr.MatchMetric;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
+import org.batfish.datamodel.routing_policy.expr.MatchSourceProtocol;
 import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
@@ -288,6 +291,15 @@ public final class AristaConfiguration extends VendorConfiguration {
   static final int MAX_ADMINISTRATIVE_COST = 255;
 
   public static final String MANAGEMENT_INTERFACE_PREFIX = "mgmt";
+
+  /** MED of connected routes other than /32s in the BGP RIB. Not sent to peers. */
+  private static final long CONNECTED_ROUTE_MED = 1L;
+
+  /** Matches routes with prefix length shorter than /32. */
+  private static final BooleanExpr NOT_HOST_ROUTE =
+      new MatchPrefixSet(
+          DestinationNetwork.instance(),
+          new ExplicitPrefixSet(new PrefixSpace(PrefixRange.fromString("0.0.0.0/0:0-31"))));
 
   private static final int VLAN_NORMAL_MAX_CISCO = 1005;
 
@@ -888,6 +900,17 @@ public final class AristaConfiguration extends VendorConfiguration {
       }
     }
 
+    // Connected routes that are not /32s are originated with MED 1, but the MED is sent as 0 (see
+    // the redistribution policy below).
+    bgpCommonExportPolicy.addStatement(
+        new If(
+            new Conjunction(
+                ImmutableList.of(
+                    new MatchSourceProtocol(RoutingProtocol.CONNECTED),
+                    NOT_HOST_ROUTE,
+                    new MatchMetric(IntComparator.EQ, new LiteralLong(CONNECTED_ROUTE_MED)))),
+            ImmutableList.of(new SetMetric(new LiteralLong(0L)))));
+
     // Finalize common export policy
     bgpCommonExportPolicy.addStatement(Statements.ReturnTrue.toStaticStatement()).build();
 
@@ -915,7 +938,12 @@ public final class AristaConfiguration extends VendorConfiguration {
     redistributionPolicy.addStatement(
         new If(
             new MatchProtocol(RoutingProtocol.CONNECTED),
-            ImmutableList.of(new SetOrigin(new LiteralOrigin(OriginType.IGP, null)))));
+            ImmutableList.of(
+                new SetOrigin(new LiteralOrigin(OriginType.IGP, null)),
+                // Connected routes other than /32s have MED 1 in the BGP RIB.
+                new If(
+                    NOT_HOST_ROUTE,
+                    ImmutableList.of(new SetMetric(new LiteralLong(CONNECTED_ROUTE_MED)))))));
 
     // Only redistribute default route if `default-information originate` is set.
     //    BooleanExpr redistributeDefaultRoute =

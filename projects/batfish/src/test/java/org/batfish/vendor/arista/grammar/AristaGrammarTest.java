@@ -19,6 +19,7 @@ import static org.batfish.datamodel.acl.AclLineMatchExprs.matchDst;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrc;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.permittedByAcl;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.ALWAYS;
+import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasMetric;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasProtocol;
 import static org.batfish.datamodel.matchers.AddressFamilyCapabilitiesMatchers.hasAllowRemoteAsOut;
@@ -984,6 +985,7 @@ class AristaGrammarTest {
             .setNonRouting(true)
             .setAdmin(bgpAdmin)
             .setLocalPreference(DEFAULT_LOCAL_PREFERENCE)
+            .setMetric(1L) // connected route that is not a /32
             .setNextHop(NextHopDiscard.instance())
             .setOriginType(OriginType.IGP)
             .setOriginMechanism(OriginMechanism.REDISTRIBUTE)
@@ -998,6 +1000,7 @@ class AristaGrammarTest {
             .setOriginType(OriginType.INCOMPLETE)
             .setOriginatorIp(Ip.parse("10.10.10.1"))
             .setSrcProtocol(RoutingProtocol.STATIC)
+            .setMetric(0L)
             .setTag(0) // TODO: should redistribute static preserve tag?
             .build();
     Bgpv4Route bgpRouteVrf2 =
@@ -1008,6 +1011,44 @@ class AristaGrammarTest {
     assertThat(vrf1BgpRoutes, contains(bgpRouteVrf1));
     assertThat(vrf2BgpRoutes, contains(bgpRouteVrf2));
     assertThat(defaultVrfBgpRoutes, contains(bgpRouteDefaultVrf));
+  }
+
+  @Test
+  void testBgpConnectedRouteMed() throws IOException {
+    /*
+     * r1 originates connected routes with `network` statements:
+     * - 1.1.1.1/32: a /32 gets MED 0
+     * - 192.168.1.0/24: a non-/32 gets MED 1
+     * - 192.168.2.0/24 with a route-map that sets metric 5: the route-map wins
+     * The MED of connected non-/32 routes is not sent to the eBGP peer r2; an explicit metric is.
+     */
+    String snapshotName = "arista-bgp-connected-med";
+    Batfish batfish =
+        BatfishTestUtils.getBatfishFromTestrigText(
+            TestrigText.builder()
+                .setConfigurationFiles(
+                    SNAPSHOTS_PREFIX + snapshotName, ImmutableList.of("r1", "r2"))
+                .build(),
+            _folder);
+    batfish.computeDataPlane(batfish.getSnapshot());
+    DataPlane dp = batfish.loadDataPlane(batfish.getSnapshot());
+
+    Prefix loopback = Prefix.parse("1.1.1.1/32");
+    Prefix connected = Prefix.parse("192.168.1.0/24");
+    Prefix withRouteMap = Prefix.parse("192.168.2.0/24");
+
+    assertThat(
+        dp.getBgpRoutes().get("r1", DEFAULT_VRF_NAME),
+        containsInAnyOrder(
+            allOf(hasPrefix(loopback), hasMetric(0L)),
+            allOf(hasPrefix(connected), hasMetric(1L)),
+            allOf(hasPrefix(withRouteMap), hasMetric(5L))));
+    assertThat(
+        dp.getBgpRoutes().get("r2", DEFAULT_VRF_NAME),
+        containsInAnyOrder(
+            allOf(hasPrefix(loopback), hasMetric(0L)),
+            allOf(hasPrefix(connected), hasMetric(0L)),
+            allOf(hasPrefix(withRouteMap), hasMetric(5L))));
   }
 
   @Test

@@ -1,0 +1,30 @@
+! boot system flash:EOS.swi
+hostname r1
+!
+interface Ethernet1
+ no switchport
+ ip address 10.0.12.1/24
+!
+interface Ethernet2
+ no switchport
+ ip address 192.168.1.1/24
+!
+interface Ethernet3
+ no switchport
+ ip address 192.168.2.1/24
+!
+interface Loopback0
+ ip address 1.1.1.1/32
+!
+ip routing
+!
+route-map SET_MED permit 10
+ set metric 5
+!
+router bgp 65001
+ router-id 1.1.1.1
+ neighbor 10.0.12.2 remote-as 65002
+ network 1.1.1.1/32
+ network 192.168.1.0/24
+ network 192.168.2.0/24 route-map SET_MED
+!

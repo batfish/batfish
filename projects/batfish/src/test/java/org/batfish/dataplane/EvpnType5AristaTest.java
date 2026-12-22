@@ -108,6 +108,7 @@ class EvpnType5AristaTest {
             .setReceivedFrom(ReceivedFromSelf.instance())
             .setOriginatorIp(originatorIp)
             .setLocalPreference(BgpRoute.DEFAULT_LOCAL_PREFERENCE)
+            .setMetric(1L) // connected non-/32 route
             .build();
     assertThat(vrf2BgpRoute, equalTo(expectedVrf2BgpRoute));
 
@@ -133,6 +134,7 @@ class EvpnType5AristaTest {
             .setOriginatorIp(originatorIp)
             .setVni(15004)
             .setLocalPreference(BgpRoute.DEFAULT_LOCAL_PREFERENCE)
+            .setMetric(1L)
             .build();
     assertThat(exportedEvpnRoute, equalTo(expectedEvpnRoute));
   }

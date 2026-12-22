@@ -1,0 +1,13 @@
+! boot system flash:EOS.swi
+hostname r2
+!
+interface Ethernet1
+ no switchport
+ ip address 10.0.12.2/24
+!
+ip routing
+!
+router bgp 65002
+ router-id 2.2.2.2
+ neighbor 10.0.12.1 remote-as 65001
+!
