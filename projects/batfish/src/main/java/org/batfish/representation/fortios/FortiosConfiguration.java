@@ -19,6 +19,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedSet;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -53,6 +54,9 @@ import org.batfish.vendor.VendorConfiguration;
 import org.batfish.vendor.VendorStructureId;
 
 public class FortiosConfiguration extends VendorConfiguration {
+
+  /** The VDOM of configuration outside any VDOM, and of a device without VDOMs. */
+  public static final String DEFAULT_VDOM = "root";
 
   public FortiosConfiguration() {
     _accessLists = new HashMap<>();
@@ -151,7 +155,7 @@ public class FortiosConfiguration extends VendorConfiguration {
   }
 
   /** route seq num -> static route */
-  public @Nonnull Map<String, StaticRoute> getStaticRoutes() {
+  public @Nonnull Map<String, Map<String, StaticRoute>> getStaticRoutes() {
     return _staticRoutes;
   }
 
@@ -193,7 +197,7 @@ public class FortiosConfiguration extends VendorConfiguration {
   private final @Nonnull Map<String, RouteMap> _routeMaps;
   private final @Nonnull Map<String, Service> _services;
   private final @Nonnull Map<String, ServiceGroup> _serviceGroups;
-  private final @Nonnull Map<String, StaticRoute> _staticRoutes;
+  private final @Nonnull Map<String, Map<String, StaticRoute>> _staticRoutes;
   private final @Nonnull Map<String, Zone> _zones;
 
   private @Nullable BgpProcess _bgpProcess;
@@ -257,13 +261,38 @@ public class FortiosConfiguration extends VendorConfiguration {
 
     // Convert static routes. Must happen after all VRFs are created (interfaces must be
     // converted). A route is in the VRF of its device. A blackhole route has no device, so it is
-    // added to every VRF.
+    // added to every VRF of its VDOM.
     // TODO Blackhole routes should be in the VRF they are configured for, but extraction does not
     //  track that.
-    for (StaticRoute route : _staticRoutes.values()) {
+    _staticRoutes.forEach((vdom, routes) -> convertVdomStaticRoutes(vdom, routes.values(), c));
+
+    // Count structure references
+    markConcreteStructure(FortiosStructureType.ROUTE_MAP);
+    markConcreteStructure(FortiosStructureType.ADDRESS);
+    markConcreteStructure(FortiosStructureType.ADDRGRP);
+    markConcreteStructure(FortiosStructureType.SERVICE_CUSTOM);
+    markConcreteStructure(FortiosStructureType.SERVICE_GROUP);
+    markConcreteStructure(FortiosStructureType.INTERFACE);
+    markConcreteStructure(FortiosStructureType.ZONE);
+    markConcreteStructure(FortiosStructureType.ACCESS_LIST);
+    markConcreteStructure(FortiosStructureType.PREFIX_LIST);
+    markConcreteStructure(FortiosStructureType.POLICY);
+    return c;
+  }
+
+  /**
+   * Adds the static routes of a VDOM to its VRFs. A route is in the VRF of its device. A blackhole
+   * route has no device, so it is in every VRF of the VDOM.
+   */
+  private void convertVdomStaticRoutes(
+      String vdom, Collection<StaticRoute> routes, Configuration c) {
+    for (StaticRoute route : routes) {
       Set<Vrf> vrfs;
       if (route.getDevice() == null) {
-        vrfs = ImmutableSet.copyOf(c.getVrfs().values());
+        vrfs =
+            c.getVrfs().values().stream()
+                .filter(vrf -> vrf.getName().startsWith(vdom + VRF_NAME_SEPARATOR))
+                .collect(ImmutableSet.toImmutableSet());
       } else {
         Interface device = _interfaces.get(route.getDevice());
         Vrf vrf =
@@ -285,19 +314,6 @@ public class FortiosConfiguration extends VendorConfiguration {
                   .addAll(viRoutes)
                   .build()));
     }
-
-    // Count structure references
-    markConcreteStructure(FortiosStructureType.ROUTE_MAP);
-    markConcreteStructure(FortiosStructureType.ADDRESS);
-    markConcreteStructure(FortiosStructureType.ADDRGRP);
-    markConcreteStructure(FortiosStructureType.SERVICE_CUSTOM);
-    markConcreteStructure(FortiosStructureType.SERVICE_GROUP);
-    markConcreteStructure(FortiosStructureType.INTERFACE);
-    markConcreteStructure(FortiosStructureType.ZONE);
-    markConcreteStructure(FortiosStructureType.ACCESS_LIST);
-    markConcreteStructure(FortiosStructureType.PREFIX_LIST);
-    markConcreteStructure(FortiosStructureType.POLICY);
-    return c;
   }
 
   @VisibleForTesting
@@ -523,8 +539,11 @@ public class FortiosConfiguration extends VendorConfiguration {
   /** Computes the VI name for a VRF in the given VDOM with the given VRF number. */
   @VisibleForTesting
   public static @Nonnull String computeVrfName(String vdom, int vrf) {
-    return String.format("%s:%s", vdom, vrf);
+    return vdom + VRF_NAME_SEPARATOR + vrf;
   }
+
+  /** Separates the VDOM from the VRF number in a VI VRF name. */
+  private static final String VRF_NAME_SEPARATOR = ":";
 
   private static void addIpSpaceForAddress(
       Configuration c, Address address, Warnings w, String filename) {

@@ -10,6 +10,7 @@ import static org.batfish.common.matchers.WarningsMatchers.hasRedFlags;
 import static org.batfish.common.util.Resources.readResource;
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
+import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
 import static org.batfish.datamodel.matchers.BgpProcessMatchers.hasMultipathEbgp;
 import static org.batfish.datamodel.matchers.BgpProcessMatchers.hasMultipathIbgp;
 import static org.batfish.datamodel.matchers.BgpProcessMatchers.hasRouterId;
@@ -43,10 +44,12 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
@@ -2657,10 +2660,12 @@ final class FortiosGrammarTest {
     String hostname = "static_routes";
     FortiosConfiguration vc = parseVendorConfig(hostname);
 
-    assertThat(vc.getStaticRoutes(), hasKeys("0", "1", "2", "4294967295"));
+    assertThat(vc.getStaticRoutes(), hasKeys("root"));
+    Map<String, StaticRoute> routes = vc.getStaticRoutes().get("root");
+    assertThat(routes, hasKeys("0", "1", "2", "4294967295"));
 
     // All values explicitly configured
-    StaticRoute r0 = vc.getStaticRoutes().get("0");
+    StaticRoute r0 = routes.get("0");
     assertThat(r0.getDevice(), equalTo("port1"));
     assertThat(r0.getDistance(), equalTo(20));
     assertThat(r0.getDst(), equalTo(Prefix.parse("1.1.1.0/24")));
@@ -2669,7 +2674,7 @@ final class FortiosGrammarTest {
     assertThat(r0.getStatus(), equalTo(StaticRoute.Status.ENABLE));
 
     // All values default except device (which is required to be set)
-    StaticRoute r1 = vc.getStaticRoutes().get("1");
+    StaticRoute r1 = routes.get("1");
     assertThat(r1.getDevice(), equalTo("port1"));
     assertNull(r1.getDistance());
     assertThat(r1.getDistanceEffective(), equalTo(StaticRoute.DEFAULT_DISTANCE));
@@ -2682,12 +2687,12 @@ final class FortiosGrammarTest {
     assertTrue(r1.getStatusEffective());
 
     // SD-WAN enabled; default distance should reflect that
-    StaticRoute r2 = vc.getStaticRoutes().get("2");
+    StaticRoute r2 = routes.get("2");
     assertThat(r2.getSdwanEnabled(), equalTo(true));
     assertThat(r2.getDistanceEffective(), equalTo(StaticRoute.DEFAULT_DISTANCE_SDWAN));
 
     // Disabled (also max seq num)
-    StaticRoute r4294967295 = vc.getStaticRoutes().get("4294967295");
+    StaticRoute r4294967295 = routes.get("4294967295");
     assertThat(r4294967295.getStatus(), equalTo(StaticRoute.Status.DISABLE));
   }
 
@@ -2754,14 +2759,91 @@ final class FortiosGrammarTest {
         containsInAnyOrder(port2Route, blackholeRoute));
   }
 
+  // A FortiGate VM on an evaluation license cannot create a second VDOM ("Could not create VD, all
+  // VD licenses have been used."), so a lab-validation lab cannot check this against a device.
+  // Static route IDs are unique per VDOM, so both VDOMs here have a route 1.
+  @Test
+  void testStaticRouteVdomExtraction() {
+    FortiosConfiguration vc = parseVendorConfig("static_routes_vdom");
+
+    assertThat(vc.getStaticRoutes(), hasKeys("root", "vd2"));
+    assertThat(vc.getStaticRoutes().get("root"), hasKeys("1"));
+    assertThat(vc.getStaticRoutes().get("vd2"), hasKeys("1", "2"));
+    assertThat(
+        vc.getStaticRoutes().get("root").get("1").getDst(), equalTo(Prefix.parse("192.0.2.0/24")));
+    assertThat(
+        vc.getStaticRoutes().get("vd2").get("1").getDst(),
+        equalTo(Prefix.parse("198.51.100.0/24")));
+  }
+
+  // See testStaticRouteVdomExtraction: not testable against an evaluation-license device.
+  @Test
+  void testStaticRouteVdomConversion() throws IOException {
+    Configuration c = parseConfig("static_routes_vdom");
+
+    org.batfish.datamodel.StaticRoute.Builder builder =
+        org.batfish.datamodel.StaticRoute.builder().setAdmin(StaticRoute.DEFAULT_DISTANCE);
+    // Each VDOM keeps its own route 1. A blackhole route is only in the VRFs of its own VDOM.
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", 0)).getStaticRoutes(),
+        contains(
+            builder
+                .setNetwork(Prefix.parse("192.0.2.0/24"))
+                .setNextHop(NextHopInterface.of("port1", Ip.parse("10.0.1.2")))
+                .build()));
+    assertThat(
+        c.getVrfs().get(computeVrfName("vd2", 0)).getStaticRoutes(),
+        containsInAnyOrder(
+            builder
+                .setNetwork(Prefix.parse("198.51.100.0/24"))
+                .setNextHop(NextHopInterface.of("port2", Ip.parse("10.0.2.2")))
+                .build(),
+            builder
+                .setNetwork(Prefix.parse("203.0.113.0/24"))
+                .setNextHop(NextHopDiscard.instance())
+                .build()));
+  }
+
+  // See testStaticRouteVdomExtraction: not testable against an evaluation-license device.
+  @Test
+  void testStaticRouteVdomUnrecognizedBlocks() throws IOException {
+    // The end of a block the parser does not recognize must not end config global or a VDOM.
+    Batfish batfish = getBatfishForConfigurationNames("static_routes_vdom_unrecognized");
+    batfish.getSettings().setDisableUnrecognized(false);
+    Configuration c =
+        batfish.loadConfigurations(batfish.getSnapshot()).get("static_routes_vdom_unrecognized");
+
+    assertThat(c.getAllInterfaces(), hasKeys("port1", "port2"));
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", 0)).getStaticRoutes(),
+        contains(hasPrefix(Prefix.parse("192.0.2.0/24"))));
+    assertThat(
+        c.getVrfs().get(computeVrfName("vd2", 0)).getStaticRoutes(),
+        containsInAnyOrder(
+            hasPrefix(Prefix.parse("198.51.100.0/24")), hasPrefix(Prefix.parse("203.0.113.0/24"))));
+  }
+
+  @Test
+  void testStaticRouteVdomWarnings() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("static_routes_vdom");
+    batfish.getSettings().setDisableUnrecognized(false);
+    // The config global and config vdom wrappers are recognized, so there are no warnings.
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .values(),
+        everyItem(hasProperty("parseWarnings", empty())));
+  }
+
   @Test
   void testStaticRouteBlackholeExtraction() {
     String hostname = "static_route_blackhole";
     FortiosConfiguration vc = parseVendorConfig(hostname);
 
     // Route 3 has no device and is not a blackhole route, so it is ignored.
-    assertThat(vc.getStaticRoutes(), hasKeys("1", "2"));
-    StaticRoute r1 = vc.getStaticRoutes().get("1");
+    assertThat(vc.getStaticRoutes().get("root"), hasKeys("1", "2"));
+    StaticRoute r1 = vc.getStaticRoutes().get("root").get("1");
     assertThat(r1.getBlackhole(), equalTo(true));
     assertTrue(r1.getBlackholeEffective());
     assertNull(r1.getDevice());
