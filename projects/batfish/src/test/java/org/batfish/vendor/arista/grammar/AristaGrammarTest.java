@@ -256,6 +256,7 @@ import org.batfish.vendor.arista.representation.PrefixList;
 import org.batfish.vendor.arista.representation.PrefixListLine;
 import org.batfish.vendor.arista.representation.RouteMap;
 import org.batfish.vendor.arista.representation.RouteMapClause;
+import org.batfish.vendor.arista.representation.RouteMapMatchAsLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchCommunity;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunity;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityDelete;
@@ -4447,6 +4448,81 @@ class AristaGrammarTest {
             hasNumReferrers(filename, POLICY_MAP, "my-shared-pdp-policy", 1),
             hasNumReferrers(filename, POLICY_MAP, "copp-system-policy", 0),
             hasNoUndefinedReferences()));
+  }
+
+  @Test
+  void testRouteMapMatchAsExtraction() {
+    AristaConfiguration c = parseVendorConfig("arista_route_map_match_as");
+    assertThat(c.getRouteMaps(), hasKeys("MATCH_AS_PLAIN", "MATCH_AS_DOT", "MATCH_AS_LOCAL"));
+    {
+      RouteMapClause clause = c.getRouteMaps().get("MATCH_AS_PLAIN").getClauses().get(10);
+      assertThat(clause.getMatchList(), hasSize(1));
+      assertThat(((RouteMapMatchAsLine) clause.getMatchList().get(0)).getAsn(), equalTo(65001L));
+    }
+    {
+      RouteMapClause clause = c.getRouteMaps().get("MATCH_AS_DOT").getClauses().get(10);
+      assertThat(clause.getMatchList(), hasSize(1));
+      assertThat(
+          ((RouteMapMatchAsLine) clause.getMatchList().get(0)).getAsn(),
+          equalTo(65000L * 65536 + 1));
+    }
+  }
+
+  /**
+   * {@code match as N} matches routes learned from a BGP peer in AS N: the first AS of an
+   * eBGP-learned path, or the local AS (65002 here) for iBGP-learned and local routes. Mirrors a
+   * cEOS 4.37.1F lab.
+   */
+  @Test
+  void testRouteMapMatchAsConversion() {
+    String hostname = "arista_route_map_match_as";
+    assertThat(parseVendorConfig(hostname).getWarnings().getParseWarnings(), empty());
+    Configuration c = parseConfig(hostname);
+    Bgpv4Route base =
+        Bgpv4Route.testBuilder()
+            .setOriginatorIp(Ip.ZERO)
+            .setOriginType(OriginType.INCOMPLETE)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHopIp(Ip.parse("192.0.2.254"))
+            .setNetwork(Prefix.ZERO)
+            .build();
+    Bgpv4Route ebgpFrom65001 =
+        base.toBuilder().setAsPath(AsPath.ofSingletonAsSets(65001L, 65100L)).build();
+    Bgpv4Route ebgpFrom65003Via65001 =
+        base.toBuilder().setAsPath(AsPath.ofSingletonAsSets(65003L, 65001L)).build();
+    Bgpv4Route ibgpVia65001 =
+        base.toBuilder()
+            .setProtocol(RoutingProtocol.IBGP)
+            .setAsPath(AsPath.ofSingletonAsSets(65001L))
+            .build();
+    Bgpv4Route local =
+        base.toBuilder()
+            .setAsPath(AsPath.empty())
+            .setReceivedFrom(ReceivedFromSelf.instance())
+            .build();
+    {
+      RoutingPolicy rp = c.getRoutingPolicies().get("MATCH_AS_PLAIN");
+      assertRoutingPolicyDeniesRoute(rp, ebgpFrom65001);
+      // 65001 deeper in the path, or behind an iBGP peer, does not match
+      assertTrue(rp.processReadOnly(ebgpFrom65003Via65001));
+      assertTrue(rp.processReadOnly(ibgpVia65001));
+      assertTrue(rp.processReadOnly(local));
+    }
+    {
+      RoutingPolicy rp = c.getRoutingPolicies().get("MATCH_AS_LOCAL");
+      assertRoutingPolicyDeniesRoute(rp, ibgpVia65001);
+      assertRoutingPolicyDeniesRoute(rp, local);
+      assertTrue(rp.processReadOnly(ebgpFrom65001));
+      assertTrue(rp.processReadOnly(ebgpFrom65003Via65001));
+    }
+    {
+      long asdot = 65000L * 65536 + 1; // 65000.1
+      RoutingPolicy rp = c.getRoutingPolicies().get("MATCH_AS_DOT");
+      assertRoutingPolicyDeniesRoute(
+          rp, base.toBuilder().setAsPath(AsPath.ofSingletonAsSets(asdot, 65001L)).build());
+      assertTrue(rp.processReadOnly(ebgpFrom65001));
+      assertTrue(rp.processReadOnly(local));
+    }
   }
 
   @Test

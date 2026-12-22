@@ -32,7 +32,7 @@ match_as_path_access_list_rm_stanza
 
 match_as_rm_stanza
 :
-   MATCH AS num = dec NEWLINE
+   AS num = bgp_asn NEWLINE
 ;
 
 match_community_list_rm_stanza

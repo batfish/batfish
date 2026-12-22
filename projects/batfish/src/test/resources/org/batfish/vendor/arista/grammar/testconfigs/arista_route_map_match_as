@@ -1,0 +1,18 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_route_map_match_as
+!
+route-map MATCH_AS_PLAIN deny 10
+  match as 65001
+route-map MATCH_AS_PLAIN permit 20
+!
+route-map MATCH_AS_DOT deny 10
+  match as 65000.1
+route-map MATCH_AS_DOT permit 20
+!
+route-map MATCH_AS_LOCAL deny 10
+  match as 65002
+route-map MATCH_AS_LOCAL permit 20
+!
+router bgp 65002
+!
