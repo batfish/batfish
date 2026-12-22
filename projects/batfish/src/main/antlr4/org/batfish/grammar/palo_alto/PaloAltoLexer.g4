@@ -657,6 +657,10 @@ REJECT_DEFAULT_ROUTE: 'reject-default-route';
 
 REMOTE_PORT: 'remote-port';
 
+REGEX: 'regex';
+
+REMOVE: 'remove';
+
 REMOVE_PRIVATE_AS: 'remove-private-as';
 
 RESET_BOTH: 'reset-both';

@@ -49,6 +49,7 @@ pr_match
     MATCH
     (
         prm_address_prefix
+        | prm_as_path
         | prm_from_peer
     )
 ;
@@ -83,7 +84,16 @@ praa_update
 
 praau_as_path
 :
-    AS_PATH name = variable
+    AS_PATH
+    (
+        NONE
+        | praauap_remove
+    )
+;
+
+praauap_remove
+:
+    REMOVE
 ;
 
 praau_community
@@ -114,6 +124,11 @@ praau_weight
 prm_address_prefix
 :
     ADDRESS_PREFIX ip_prefix EXACT yn = yes_or_no
+;
+
+prm_as_path
+:
+    AS_PATH REGEX regex = variable
 ;
 
 prm_from_peer

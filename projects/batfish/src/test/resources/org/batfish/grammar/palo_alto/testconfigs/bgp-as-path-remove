@@ -1,0 +1,41 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-as-path-remove
+set network interface ethernet ethernet1/1 layer3 ip 192.0.2.1/24
+set network virtual-router vr1 interface ethernet1/1
+set network virtual-router vr1 protocol bgp enable yes
+set network virtual-router vr1 protocol bgp router-id 192.0.2.1
+set network virtual-router vr1 protocol bgp local-as 65002
+
+set network virtual-router vr1 protocol bgp policy export rules remove_65001 match as-path regex _65001_
+set network virtual-router vr1 protocol bgp policy export rules remove_65001 action allow update as-path remove
+set network virtual-router vr1 protocol bgp policy export rules remove_65001 used-by pg1
+set network virtual-router vr1 protocol bgp policy export rules others action allow update as-path none
+set network virtual-router vr1 protocol bgp policy export rules others used-by pg1
+
+# as-path remove without a single-AS regular expression is not supported
+set network virtual-router vr1 protocol bgp policy export rules remove_any match as-path regex "65[0-9]+"
+set network virtual-router vr1 protocol bgp policy export rules remove_any action allow update as-path remove
+set network virtual-router vr1 protocol bgp policy export rules remove_any used-by pg2
+
+# An invalid regular expression matches no routes; remove without a regular expression is not supported
+set network virtual-router vr1 protocol bgp policy export rules bad_regex match as-path regex "*65001"
+set network virtual-router vr1 protocol bgp policy export rules bad_regex action deny
+set network virtual-router vr1 protocol bgp policy export rules bad_regex used-by pg2
+set network virtual-router vr1 protocol bgp policy export rules no_regex action allow update as-path remove
+set network virtual-router vr1 protocol bgp policy export rules no_regex used-by pg2
+
+# A peer group with no enable line is enabled
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 local-address interface ethernet1/1
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 peer-address ip 192.0.2.2
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 peer-as 65001
+set network virtual-router vr1 protocol bgp peer-group pg1 peer peer1 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg2 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg2 peer peer2 local-address interface ethernet1/1
+set network virtual-router vr1 protocol bgp peer-group pg2 peer peer2 peer-address ip 192.0.2.3
+set network virtual-router vr1 protocol bgp peer-group pg2 peer peer2 peer-as 65003
+set network virtual-router vr1 protocol bgp peer-group pg2 peer peer2 enable yes
+set network virtual-router vr1 protocol bgp peer-group pg3 enable no
+set network virtual-router vr1 protocol bgp peer-group pg3 peer peer3 local-address interface ethernet1/1
+set network virtual-router vr1 protocol bgp peer-group pg3 peer peer3 peer-address ip 192.0.2.4
+set network virtual-router vr1 protocol bgp peer-group pg3 peer peer3 peer-as 65004
+set network virtual-router vr1 protocol bgp peer-group pg3 peer peer3 enable yes

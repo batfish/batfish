@@ -175,6 +175,7 @@ import org.antlr.v4.runtime.ParserRuleContext;
 import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.BatfishException;
 import org.batfish.common.BatfishLogger;
+import org.batfish.common.NetworkSnapshot;
 import org.batfish.common.Warning;
 import org.batfish.common.Warnings;
 import org.batfish.common.Warnings.ParseWarning;
@@ -304,6 +305,8 @@ import org.batfish.representation.palo_alto.PaloAltoStructureType;
 import org.batfish.representation.palo_alto.PaloAltoStructureUsage;
 import org.batfish.representation.palo_alto.PolicyRule;
 import org.batfish.representation.palo_alto.PolicyRule.Action;
+import org.batfish.representation.palo_alto.PolicyRuleMatchAsPathRegex;
+import org.batfish.representation.palo_alto.PolicyRuleUpdateAsPathRemove;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateOrigin;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateWeight;
 import org.batfish.representation.palo_alto.RedistProfile;
@@ -1360,6 +1363,73 @@ final class PaloAltoGrammarTest {
     Bgpv4Route denied = rb.setNetwork(Prefix.parse("198.51.100.0/24")).build();
     assertFalse(importPolicy.process(denied, Bgpv4Route.testBuilder(), Direction.IN));
     assertFalse(exportPolicy.process(denied, Bgpv4Route.testBuilder(), Direction.OUT));
+  }
+
+  @Test
+  void testBgpAsPathRemoveExtraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("bgp-as-path-remove");
+    Map<String, PolicyRule> rules =
+        c.getVirtualRouters().get("vr1").getBgp().getExportPolicyRules();
+
+    PolicyRule remove = rules.get("remove_65001");
+    assertThat(remove.getMatchAsPathRegex(), equalTo(new PolicyRuleMatchAsPathRegex("_65001_")));
+    assertThat(remove.getUpdateAsPath(), equalTo(PolicyRuleUpdateAsPathRemove.instance()));
+
+    PolicyRule others = rules.get("others");
+    assertThat(others.getMatchAsPathRegex(), nullValue());
+    assertThat(others.getUpdateAsPath(), nullValue());
+  }
+
+  @Test
+  void testBgpAsPathRemoveConversion() throws IOException {
+    IBatfish batfish = getBatfishForConfigurationNames("bgp-as-path-remove");
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+    Configuration c = batfish.loadConfigurations(snapshot).get("bgp-as-path-remove");
+
+    // pg1 has no enable line; pg3 is disabled
+    assertThat(
+        c.getVrfs().get("vr1").getBgpProcess().getActiveNeighbors().keySet(),
+        containsInAnyOrder(Ip.parse("192.0.2.2"), Ip.parse("192.0.2.3")));
+
+    Bgpv4Route.Builder rb =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("10.0.0.0/24"))
+            .setOriginatorIp(Ip.parse("192.0.2.9"))
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHopIp(Ip.parse("192.0.2.9"));
+    RoutingPolicy peer1 = c.getRoutingPolicies().get("~BGP_PEER_EXPORT_POLICY:vr1:peer1~");
+
+    // only the AS named by the regex is removed
+    Bgpv4Route route = rb.setAsPath(AsPath.ofSingletonAsSets(65222L, 65001L)).build();
+    Bgpv4Route.Builder out =
+        Bgpv4Route.testBuilder().setNetwork(route.getNetwork()).setAsPath(route.getAsPath());
+    assertTrue(peer1.process(route, out, Direction.OUT));
+    assertThat(out.build().getAsPath(), equalTo(AsPath.ofSingletonAsSets(65222L)));
+
+    // "_" does not match inside a longer AS number
+    route = rb.setAsPath(AsPath.ofSingletonAsSets(165001L)).build();
+    out = Bgpv4Route.testBuilder().setNetwork(route.getNetwork()).setAsPath(route.getAsPath());
+    assertTrue(peer1.process(route, out, Direction.OUT));
+    assertThat(out.build().getAsPath(), equalTo(AsPath.ofSingletonAsSets(165001L)));
+
+    // unsupported removal leaves the AS path alone
+    RoutingPolicy peer2 = c.getRoutingPolicies().get("~BGP_PEER_EXPORT_POLICY:vr1:peer2~");
+    route = rb.setAsPath(AsPath.ofSingletonAsSets(65001L)).build();
+    out = Bgpv4Route.testBuilder().setNetwork(route.getNetwork()).setAsPath(route.getAsPath());
+    assertTrue(peer2.process(route, out, Direction.OUT));
+    assertThat(out.build().getAsPath(), equalTo(AsPath.ofSingletonAsSets(65001L)));
+
+    assertThat(
+        batfish
+            .loadConvertConfigurationAnswerElementOrReparse(snapshot)
+            .getWarnings()
+            .get("bgp-as-path-remove")
+            .getRedFlagWarnings(),
+        allOf(
+            hasItem(hasText(containsString("remove_any"))),
+            hasItem(hasText(containsString("no_regex"))),
+            hasItem(hasText(containsString("Unsupported as-path regex *65001")))));
   }
 
   @Test

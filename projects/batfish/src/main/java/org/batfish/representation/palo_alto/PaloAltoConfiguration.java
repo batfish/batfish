@@ -2709,11 +2709,11 @@ public class PaloAltoConfiguration extends VendorConfiguration {
             .build());
 
     ipv4af.setExportPolicy(
-        computeAndSetPerPeerExportPolicy(peer, _c, vr, bgp, pg.getName()).getName());
+        computeAndSetPerPeerExportPolicy(peer, _c, vr, bgp, pg.getName(), _w).getName());
 
     @Nullable
     RoutingPolicy importPolicyForThisPeer =
-        computeAndSetPerPeerImportPolicy(peer, _c, vr, bgp, pg.getName());
+        computeAndSetPerPeerImportPolicy(peer, _c, vr, bgp, pg.getName(), _w);
     ipv4af.setImportPolicy(
         importPolicyForThisPeer == null ? null : importPolicyForThisPeer.getName());
 
