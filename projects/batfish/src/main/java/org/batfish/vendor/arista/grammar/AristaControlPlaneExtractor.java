@@ -708,6 +708,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Mac_access_listContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Management_ssh_ip_access_groupContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Management_telnet_ip_access_groupContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_as_path_access_list_rm_stanzaContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Match_as_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_community_list_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_ip_access_list_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_ip_prefix_list_rm_stanzaContext;
@@ -929,6 +930,7 @@ import org.batfish.vendor.arista.representation.RipProcess;
 import org.batfish.vendor.arista.representation.RouteMap;
 import org.batfish.vendor.arista.representation.RouteMapClause;
 import org.batfish.vendor.arista.representation.RouteMapContinue;
+import org.batfish.vendor.arista.representation.RouteMapMatchAsLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchAsPathAccessListLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchCommunity;
 import org.batfish.vendor.arista.representation.RouteMapMatchIpAccessListLine;
@@ -6104,6 +6106,11 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
     String name = ctx.name.getText();
     int line = ctx.name.getStart().getLine();
     _configuration.referenceStructure(IPV4_ACCESS_LIST, name, MANAGEMENT_TELNET_ACCESS_GROUP, line);
+  }
+
+  @Override
+  public void exitMatch_as_rm_stanza(Match_as_rm_stanzaContext ctx) {
+    _currentRouteMapClause.addMatchLine(new RouteMapMatchAsLine(toAsNum(ctx.asn)));
   }
 
   @Override

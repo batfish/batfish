@@ -1090,12 +1090,13 @@ public final class AristaConfiguration extends VendorConfiguration {
     // Process active neighbors first.
     Map<Ip, BgpActivePeerConfig> activeNeighbors =
         AristaConversions.getNeighbors(
-            c, v, newBgpProcess, bgpGlobal, bgpVrf, _eosVxlan, vxlanSourceInterfaceIp, _w);
+            this, c, v, newBgpProcess, bgpGlobal, bgpVrf, _eosVxlan, vxlanSourceInterfaceIp, _w);
     newBgpProcess.setNeighbors(ImmutableSortedMap.copyOf(activeNeighbors));
 
     // Process passive neighbors next
     Map<Prefix, BgpPassivePeerConfig> passiveNeighbors =
         AristaConversions.getPassiveNeighbors(
+            this,
             c,
             v,
             newBgpProcess,
@@ -1109,6 +1110,7 @@ public final class AristaConfiguration extends VendorConfiguration {
 
     Map<String, BgpUnnumberedPeerConfig> interfaceNeighbors =
         AristaConversions.getInterfaceNeighbors(
+            this,
             c,
             v,
             newBgpProcess,
@@ -2019,7 +2021,8 @@ public final class AristaConfiguration extends VendorConfiguration {
           ImmutableList.of(Statements.ReturnFalse.toStaticStatement()),
           ImmutableList.of(Statements.ExitReject.toStaticStatement()));
 
-  private void convertRouteMap(Configuration c, RouteMap routeMap) {
+  private void convertRouteMap(
+      Configuration c, RouteMap routeMap, @Nullable MatchAsSession session) {
     /*
      * High-level overview:
      * - Group route-map entries into disjoint intervals, where each entry that is the target of a
@@ -2034,6 +2037,7 @@ public final class AristaConfiguration extends VendorConfiguration {
      *   interval and does a context-appropriate return based on that result.
      */
     String routeMapName = routeMap.getName();
+    String policyName = toRoutingPolicyName(routeMapName, session);
 
     // sequence -> next sequence if no match, or null if last sequence
     ImmutableMap.Builder<Integer, Integer> noMatchNextBySeqBuilder = ImmutableMap.builder();
@@ -2081,9 +2085,9 @@ public final class AristaConfiguration extends VendorConfiguration {
     // Build the top-level RoutingPolicy that corresponds to the route-map. All it does is call
     // the first interval and return its result in a context-appropriate way.
     int firstSequence = routeMap.getClauses().firstEntry().getKey();
-    String firstSequenceRoutingPolicyName = computeRoutingPolicyName(routeMapName, firstSequence);
+    String firstSequenceRoutingPolicyName = computeRoutingPolicyName(policyName, firstSequence);
     RoutingPolicy.builder()
-        .setName(routeMapName)
+        .setName(policyName)
         .setOwner(c)
         .setStatements(ImmutableList.of(callInContext(firstSequenceRoutingPolicyName)))
         .build();
@@ -2118,10 +2122,17 @@ public final class AristaConfiguration extends VendorConfiguration {
         // reset statement queue
         currentRoutingPolicyStatements = ImmutableList.builder();
         // generate name for policy that will contain subsequent statements
-        currentRoutingPolicyName = computeRoutingPolicyName(routeMapName, currentSequence);
+        currentRoutingPolicyName = computeRoutingPolicyName(policyName, currentSequence);
       } // or else undefined reference
       currentRoutingPolicyStatements.add(
-          toStatement(c, routeMapName, currentEntry, noMatchNextBySeq, continues, continueTargets));
+          toStatement(
+              c,
+              routeMapName,
+              session,
+              currentEntry,
+              noMatchNextBySeq,
+              continues,
+              continueTargets));
     }
 
     // finalize last routing policy
@@ -2138,11 +2149,12 @@ public final class AristaConfiguration extends VendorConfiguration {
   Statement toStatement(
       Configuration c,
       String routeMapName,
+      @Nullable MatchAsSession session,
       RouteMapClause entry,
       Map<Integer, Integer> noMatchNextBySeq,
       Map<Integer, Integer> continues,
       Set<Integer> continueTargets) {
-    BooleanExpr guard = toMatchBooleanExpr(c, entry);
+    BooleanExpr guard = toMatchBooleanExpr(c, entry, session);
 
     // sets
     List<Statement> trueStatements = new LinkedList<>();
@@ -2169,14 +2181,18 @@ public final class AristaConfiguration extends VendorConfiguration {
         assert action == LineAction.DENY;
         trueStatements.add(Statements.SetLocalDefaultActionReject.toStaticStatement());
       }
-      trueStatements.add(call(computeRoutingPolicyName(routeMapName, continueSeq)));
+      trueStatements.add(
+          call(computeRoutingPolicyName(toRoutingPolicyName(routeMapName, session), continueSeq)));
     }
 
     // final action if not matched
     Integer noMatchNext = noMatchNextBySeq.get(entry.getSeqNum());
     List<Statement> noMatchStatements =
         noMatchNext != null && continueTargets.contains(noMatchNext)
-            ? ImmutableList.of(call(computeRoutingPolicyName(routeMapName, noMatchNext)))
+            ? ImmutableList.of(
+                call(
+                    computeRoutingPolicyName(
+                        toRoutingPolicyName(routeMapName, session), noMatchNext)))
             : ImmutableList.of();
     return new If(
         guard,
@@ -2218,12 +2234,41 @@ public final class AristaConfiguration extends VendorConfiguration {
         ImmutableList.of(Statements.ReturnFalse.toStaticStatement()));
   }
 
-  private @Nonnull BooleanExpr toMatchBooleanExpr(Configuration c, RouteMapClause rmClause) {
+  private static @Nonnull String toRoutingPolicyName(
+      String routeMapName, @Nullable MatchAsSession session) {
+    return session == null ? routeMapName : session.routingPolicyName(routeMapName);
+  }
+
+  /**
+   * Returns the name of the routing policy that applies the route-map {@code routeMapName} to a BGP
+   * neighbor, converting it first if the route-map's behavior depends on the neighbor.
+   */
+  @Nonnull
+  String toNeighborRoutingPolicy(Configuration c, String routeMapName, MatchAsSession session) {
+    RouteMap routeMap = _routeMaps.get(routeMapName);
+    if (routeMap == null
+        || routeMap.getClauses().values().stream()
+            .flatMap(clause -> clause.getMatchList().stream())
+            .noneMatch(RouteMapMatchAsLine.class::isInstance)) {
+      return routeMapName;
+    }
+    String policyName = session.routingPolicyName(routeMapName);
+    if (!c.getRoutingPolicies().containsKey(policyName)) {
+      convertRouteMap(c, routeMap, session);
+    }
+    return policyName;
+  }
+
+  private @Nonnull BooleanExpr toMatchBooleanExpr(
+      Configuration c, RouteMapClause rmClause, @Nullable MatchAsSession session) {
     Conjunction conj = new Conjunction();
     // match ipv4s must be disjoined with match ipv6
     Disjunction matchIpOrPrefix = new Disjunction();
     for (RouteMapMatchLine rmMatch : rmClause.getMatchList()) {
-      BooleanExpr matchExpr = rmMatch.toBooleanExpr(c, this, _w);
+      BooleanExpr matchExpr =
+          rmMatch instanceof RouteMapMatchAsLine matchAs && session != null
+              ? matchAs.toBooleanExpr(session)
+              : rmMatch.toBooleanExpr(c, this, _w);
       if (rmMatch instanceof RouteMapMatchIpAccessListLine
           || rmMatch instanceof RouteMapMatchIpPrefixListLine
           || rmMatch instanceof RouteMapMatchIpv6AccessListLine
@@ -2405,7 +2450,7 @@ public final class AristaConfiguration extends VendorConfiguration {
     // TODO: convert route maps that are used for PBR to PacketPolicies
 
     // convert route maps to RoutingPolicy objects, and install them in the Configuration.
-    _routeMaps.values().forEach(map -> convertRouteMap(c, map));
+    _routeMaps.values().forEach(map -> convertRouteMap(c, map, null));
 
     // convert interfaces
     _interfaces.forEach((ifaceName, iface) -> {

@@ -114,6 +114,7 @@ import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.isA;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
@@ -256,6 +257,7 @@ import org.batfish.vendor.arista.representation.PrefixList;
 import org.batfish.vendor.arista.representation.PrefixListLine;
 import org.batfish.vendor.arista.representation.RouteMap;
 import org.batfish.vendor.arista.representation.RouteMapClause;
+import org.batfish.vendor.arista.representation.RouteMapMatchAsLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchCommunity;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunity;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityDelete;
@@ -3024,6 +3026,136 @@ class AristaGrammarTest {
     Bgpv4Route.Builder builder = Bgpv4Route.testBuilder().setNetwork(connected.getNetwork());
     assertTrue(policy.process(connected, builder, Direction.OUT));
     assertThat(builder.getMetric(), equalTo(0L));
+  }
+
+  @Test
+  void testRouteMapMatchAsExtraction() {
+    AristaConfiguration vc = parseVendorConfig("arista_route_map_match_as");
+    RouteMapClause clause = vc.getRouteMaps().get("IN").getClauses().get(10);
+    assertThat(clause.getMatchList(), contains(isA(RouteMapMatchAsLine.class)));
+    assertThat(((RouteMapMatchAsLine) clause.getMatchList().get(0)).getAsn(), equalTo(65001L));
+  }
+
+  /** On import, {@code match as} matches the remote AS of the session. */
+  @Test
+  void testRouteMapMatchAsImport() {
+    Configuration c = parseConfig("arista_route_map_match_as");
+    // The path does not matter: here it starts with an AS other than the remote AS.
+    Bgpv4Route route = matchAsRoute(RoutingProtocol.BGP, 65019L);
+    assertThat(importLocalPreference(c, "10.0.1.1", 65000, 65001, route), equalTo(101L));
+    assertThat(importLocalPreference(c, "10.0.2.1", 65100, 65002, route), equalTo(199L));
+    assertThat(importLocalPreference(c, "10.0.3.1", 65000, 65000, route), equalTo(120L));
+  }
+
+  /** A dynamic neighbor accepts many remote ASes, so the AS path tells them apart. */
+  @Test
+  void testRouteMapMatchAsImportDynamicNeighbor() {
+    Configuration c = parseConfig("arista_route_map_match_as");
+    String policy =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getPassiveNeighbors()
+            .get(Prefix.parse("10.0.4.0/24"))
+            .getIpv4UnicastAddressFamily()
+            .getImportPolicy();
+    BgpSessionProperties session = matchAsSession("10.0.4.1", 65000, 65001);
+    for (Map.Entry<Long, Long> asnToLocalPref :
+        ImmutableMap.of(65001L, 101L, 65002L, 199L).entrySet()) {
+      Bgpv4Route route = matchAsRoute(RoutingProtocol.BGP, asnToLocalPref.getKey());
+      Bgpv4Route.Builder builder = route.toBuilder();
+      assertTrue(
+          c.getRoutingPolicies()
+              .get(policy)
+              .processBgpRoute(route, builder, session, Direction.IN, null));
+      assertThat(builder.getLocalPreference(), equalTo(asnToLocalPref.getValue()));
+    }
+  }
+
+  /**
+   * On export, {@code match as} matches the AS of the neighbor an eBGP route was learned from, the
+   * {@code router bgp} AS for an iBGP-learned route, and the session's local AS for a local route.
+   */
+  @Test
+  void testRouteMapMatchAsExport() {
+    Configuration c = parseConfig("arista_route_map_match_as");
+    Bgpv4Route ebgp = matchAsRoute(RoutingProtocol.BGP, 65001L);
+    Bgpv4Route ibgp = matchAsRoute(RoutingProtocol.IBGP);
+    Bgpv4Route local = matchAsRoute(RoutingProtocol.CONNECTED);
+
+    // 201 also shows that "continue" reaches the later clauses, which do not match.
+    assertThat(exportMetric(c, "10.0.1.1", 65000, 65001, ebgp), equalTo(201L));
+    assertThat(exportMetric(c, "10.0.2.1", 65100, 65002, ebgp), equalTo(201L));
+    assertThat(exportMetric(c, "10.0.1.1", 65000, 65001, ibgp), equalTo(200L));
+    assertThat(exportMetric(c, "10.0.2.1", 65100, 65002, ibgp), equalTo(200L));
+    assertThat(exportMetric(c, "10.0.1.1", 65000, 65001, local), equalTo(200L));
+    assertThat(exportMetric(c, "10.0.2.1", 65100, 65002, local), equalTo(210L));
+  }
+
+  /** {@code match as} never matches in a {@code network} statement's route-map. */
+  @Test
+  void testRouteMapMatchAsNetwork() {
+    Configuration c = parseConfig("arista_route_map_match_as");
+    RoutingPolicy policy =
+        c.getRoutingPolicies().get(generatedBgpRedistributionPolicyName(DEFAULT_VRF_NAME));
+    ConnectedRoute connected = new ConnectedRoute(Prefix.parse("10.255.1.1/32"), "Loopback1");
+    Bgpv4Route.Builder builder = Bgpv4Route.testBuilder().setNetwork(connected.getNetwork());
+    assertTrue(policy.process(connected, builder, Direction.OUT));
+    assertThat(builder.getMetric(), equalTo(20L));
+  }
+
+  private static @Nonnull Bgpv4Route matchAsRoute(RoutingProtocol srcProtocol, Long... asPath) {
+    return Bgpv4Route.testBuilder()
+        .setNetwork(Prefix.parse("10.1.0.0/24"))
+        .setSrcProtocol(srcProtocol)
+        .setAsPath(AsPath.ofSingletonAsSets(asPath))
+        .build();
+  }
+
+  private static @Nonnull BgpSessionProperties matchAsSession(
+      String peer, long localAs, long remoteAs) {
+    return BgpSessionProperties.builder()
+        .setLocalAs(localAs)
+        .setRemoteAs(remoteAs)
+        .setLocalIp(Ip.create(Ip.parse(peer).asLong() - 1))
+        .setRemoteIp(Ip.parse(peer))
+        .setSessionType(localAs == remoteAs ? SessionType.IBGP : SessionType.EBGP_SINGLEHOP)
+        .build();
+  }
+
+  private static long importLocalPreference(
+      Configuration c, String peer, long localAs, long remoteAs, Bgpv4Route route) {
+    String policy =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse(peer))
+            .getIpv4UnicastAddressFamily()
+            .getImportPolicy();
+    Bgpv4Route.Builder builder = route.toBuilder();
+    assertTrue(
+        c.getRoutingPolicies()
+            .get(policy)
+            .processBgpRoute(
+                route, builder, matchAsSession(peer, localAs, remoteAs), Direction.IN, null));
+    return builder.getLocalPreference();
+  }
+
+  private static long exportMetric(
+      Configuration c, String peer, long localAs, long remoteAs, Bgpv4Route route) {
+    String policy =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse(peer))
+            .getIpv4UnicastAddressFamily()
+            .getExportPolicy();
+    Bgpv4Route.Builder builder = route.toBuilder();
+    assertTrue(
+        c.getRoutingPolicies()
+            .get(policy)
+            .processBgpRoute(
+                route, builder, matchAsSession(peer, localAs, remoteAs), Direction.OUT, null));
+    return builder.getMetric();
   }
 
   @Test
