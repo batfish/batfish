@@ -85,6 +85,7 @@ import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.IntComparator;
+import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchBgpSessionType;
@@ -101,6 +102,7 @@ import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetLocalPreference;
 import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
+import org.batfish.datamodel.routing_policy.statement.SetWeight;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 import org.batfish.datamodel.routing_policy.statement.Statements;
 import org.batfish.vendor.arista.representation.eos.AristaBgpAggregateNetwork;
@@ -200,6 +202,8 @@ final class AristaConversions {
     RoutingPolicy.Builder p = RoutingPolicy.builder().setName(name).setOwner(c);
     // Arista EOS uses origin type incomplete for aggregate routes.
     p.addStatement(new SetOrigin(new LiteralOrigin(OriginType.INCOMPLETE, null)));
+    // Arista EOS gives locally-originated paths weight 0, not the 32768 used by other vendors.
+    p.addStatement(new SetWeight(new LiteralInt(0)));
     if (attributeMap != null) {
       p.addStatement(new If(new CallExpr(attributeMap), ImmutableList.of()));
     }
