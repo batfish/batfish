@@ -1,0 +1,53 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-redist-profile-priority
+
+# vr1 and vr2: the no-redist profile has the lower priority number, so it is evaluated first
+# even though its redist-rule is configured last
+set network virtual-router vr1 protocol redist-profile A-redist filter type connect
+set network virtual-router vr1 protocol redist-profile A-redist priority 2
+set network virtual-router vr1 protocol redist-profile A-redist action redist
+set network virtual-router vr1 protocol redist-profile Z-block filter type connect
+set network virtual-router vr1 protocol redist-profile Z-block filter destination 10.20.1.0/24
+set network virtual-router vr1 protocol redist-profile Z-block priority 1
+set network virtual-router vr1 protocol redist-profile Z-block action no-redist
+
+set network virtual-router vr1 protocol bgp enable yes
+set network virtual-router vr1 protocol bgp router-id 192.0.2.1
+set network virtual-router vr1 protocol bgp local-as 64512
+set network virtual-router vr1 protocol bgp redist-rules A-redist address-family-identifier ipv4
+set network virtual-router vr1 protocol bgp redist-rules A-redist enable yes
+set network virtual-router vr1 protocol bgp redist-rules Z-block address-family-identifier ipv4
+set network virtual-router vr1 protocol bgp redist-rules Z-block enable yes
+
+set network virtual-router vr2 protocol redist-profile Z-redist filter type connect
+set network virtual-router vr2 protocol redist-profile Z-redist priority 2
+set network virtual-router vr2 protocol redist-profile Z-redist action redist
+set network virtual-router vr2 protocol redist-profile A-block filter type connect
+set network virtual-router vr2 protocol redist-profile A-block filter destination 10.20.1.0/24
+set network virtual-router vr2 protocol redist-profile A-block priority 1
+set network virtual-router vr2 protocol redist-profile A-block action no-redist
+
+set network virtual-router vr2 protocol bgp enable yes
+set network virtual-router vr2 protocol bgp router-id 192.0.2.2
+set network virtual-router vr2 protocol bgp local-as 64512
+set network virtual-router vr2 protocol bgp redist-rules Z-redist address-family-identifier ipv4
+set network virtual-router vr2 protocol bgp redist-rules Z-redist enable yes
+set network virtual-router vr2 protocol bgp redist-rules A-block address-family-identifier ipv4
+set network virtual-router vr2 protocol bgp redist-rules A-block enable yes
+
+# vr3: equal priorities (tie-break not documented; Batfish uses configuration order)
+set network virtual-router vr3 protocol redist-profile Z-block filter type connect
+set network virtual-router vr3 protocol redist-profile Z-block filter destination 10.20.1.0/24
+set network virtual-router vr3 protocol redist-profile Z-block priority 1
+set network virtual-router vr3 protocol redist-profile Z-block action no-redist
+set network virtual-router vr3 protocol redist-profile A-redist filter type connect
+set network virtual-router vr3 protocol redist-profile A-redist priority 1
+set network virtual-router vr3 protocol redist-profile A-redist action redist
+
+set network virtual-router vr3 protocol bgp enable yes
+set network virtual-router vr3 protocol bgp router-id 192.0.2.3
+set network virtual-router vr3 protocol bgp local-as 64512
+set network virtual-router vr3 protocol bgp redist-rules Z-block address-family-identifier ipv4
+set network virtual-router vr3 protocol bgp redist-rules Z-block enable yes
+set network virtual-router vr3 protocol bgp redist-rules A-redist address-family-identifier ipv4
+set network virtual-router vr3 protocol bgp redist-rules A-redist enable yes

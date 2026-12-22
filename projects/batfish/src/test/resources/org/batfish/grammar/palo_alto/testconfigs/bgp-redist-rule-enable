@@ -1,0 +1,24 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-redist-rule-enable
+
+set network virtual-router vr1 protocol redist-profile p-on filter type static
+set network virtual-router vr1 protocol redist-profile p-on filter destination 10.20.0.0/16
+set network virtual-router vr1 protocol redist-profile p-on priority 1
+set network virtual-router vr1 protocol redist-profile p-on action redist
+set network virtual-router vr1 protocol redist-profile p-off filter type static
+set network virtual-router vr1 protocol redist-profile p-off filter destination 10.30.0.0/16
+set network virtual-router vr1 protocol redist-profile p-off priority 2
+set network virtual-router vr1 protocol redist-profile p-off action redist
+set network virtual-router vr1 protocol redist-profile p-unset filter type static
+set network virtual-router vr1 protocol redist-profile p-unset filter destination 10.40.0.0/16
+set network virtual-router vr1 protocol redist-profile p-unset priority 3
+set network virtual-router vr1 protocol redist-profile p-unset action redist
+
+set network virtual-router vr1 protocol bgp enable yes
+set network virtual-router vr1 protocol bgp router-id 192.0.2.1
+set network virtual-router vr1 protocol bgp local-as 64512
+set network virtual-router vr1 protocol bgp redist-rules p-on address-family-identifier ipv4
+set network virtual-router vr1 protocol bgp redist-rules p-on enable yes
+set network virtual-router vr1 protocol bgp redist-rules p-off address-family-identifier ipv4
+set network virtual-router vr1 protocol bgp redist-rules p-off enable no
+set network virtual-router vr1 protocol bgp redist-rules p-unset address-family-identifier ipv4

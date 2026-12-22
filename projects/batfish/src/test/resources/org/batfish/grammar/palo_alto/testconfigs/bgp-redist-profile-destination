@@ -1,0 +1,26 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-redist-profile-destination
+
+# vr1: destination 0.0.0.0/0 covers every IPv4 route
+set network virtual-router vr1 protocol redist-profile rdp-any filter type [ connect static ]
+set network virtual-router vr1 protocol redist-profile rdp-any filter destination 0.0.0.0/0
+set network virtual-router vr1 protocol redist-profile rdp-any priority 1
+set network virtual-router vr1 protocol redist-profile rdp-any action redist
+
+set network virtual-router vr1 protocol bgp enable yes
+set network virtual-router vr1 protocol bgp router-id 192.0.2.1
+set network virtual-router vr1 protocol bgp local-as 64512
+set network virtual-router vr1 protocol bgp redist-rules rdp-any address-family-identifier ipv4
+set network virtual-router vr1 protocol bgp redist-rules rdp-any enable yes
+
+# vr2: destinations cover longer connected prefixes
+set network virtual-router vr2 protocol redist-profile rdp-sub filter type connect
+set network virtual-router vr2 protocol redist-profile rdp-sub filter destination [ 10.20.0.0/16 172.20.0.0/23 ]
+set network virtual-router vr2 protocol redist-profile rdp-sub priority 1
+set network virtual-router vr2 protocol redist-profile rdp-sub action redist
+
+set network virtual-router vr2 protocol bgp enable yes
+set network virtual-router vr2 protocol bgp router-id 192.0.2.2
+set network virtual-router vr2 protocol bgp local-as 64512
+set network virtual-router vr2 protocol bgp redist-rules rdp-sub address-family-identifier ipv4
+set network virtual-router vr2 protocol bgp redist-rules rdp-sub enable yes

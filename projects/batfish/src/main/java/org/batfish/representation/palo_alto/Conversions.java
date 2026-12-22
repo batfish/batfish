@@ -6,7 +6,10 @@ import static org.batfish.datamodel.Names.generatedBgpPeerImportPolicyName;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.Maps;
 import com.google.common.primitives.Ints;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -36,6 +39,7 @@ import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
+import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
@@ -160,15 +164,40 @@ final class Conversions {
         });
   }
 
-  /** Returns a routing policy representing all the redist-rules at the BgpVr level */
+  /**
+   * Returns a routing policy representing all the redist-rules at the BgpVr level.
+   *
+   * <p>Rules are evaluated in priority order of their redist profiles (lowest number first). The
+   * order for equal priorities is not documented; Batfish evaluates them in configuration order.
+   */
   static RoutingPolicy getBgpCommonExportPolicy(
       BgpVr bgpVr, VirtualRouter vr, Warnings w, Configuration c) {
     Map<RedistRuleRefNameOrPrefix, RedistRule> redistRules = bgpVr.getRedistRules();
     ImmutableList.Builder<Statement> statementsForCommonExportPolicy = ImmutableList.builder();
 
+    if (!bgpVr.getAllowRedistDefaultRoute()) {
+      // the default route is redistributed only with allow-redist-default-route yes
+      statementsForCommonExportPolicy.add(
+          new If(
+              new Conjunction(
+                  ImmutableList.of(
+                      new Not(new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP)),
+                      new MatchPrefixSet(
+                          DestinationNetwork.instance(),
+                          new ExplicitPrefixSet(
+                              new PrefixSpace(PrefixRange.fromPrefix(Prefix.ZERO)))))),
+              ImmutableList.of(Statements.ReturnFalse.toStaticStatement()),
+              ImmutableList.of()));
+    }
+
+    List<Entry<RedistRule, RedistProfile>> rulesToConvert = new ArrayList<>();
     for (Entry<RedistRuleRefNameOrPrefix, RedistRule> redistRule : redistRules.entrySet()) {
       if (redistRule.getKey().getRedistProfileName() == null) {
         // TODO handle redist-rules with prefix and IP addresses
+        continue;
+      }
+      if (Boolean.FALSE.equals(redistRule.getValue().getEnable())) {
+        // disabled rule; a rule without an enable line is treated as enabled
         continue;
       }
       if (redistRule.getValue().getAddressFamilyIdentifier() != AddressFamilyIdentifier.IPV4) {
@@ -183,7 +212,14 @@ final class Conversions {
             redistRule.getKey().getRedistProfileName(), vr.getName());
         continue;
       }
-      If ifStatement = redistRuleToIfStatement(redistRule.getValue(), redistProfile);
+      rulesToConvert.add(Maps.immutableEntry(redistRule.getValue(), redistProfile));
+    }
+    // List.sort is stable, so rules with the same priority stay in configuration order
+    rulesToConvert.sort(
+        Comparator.comparing(
+            e -> e.getValue().getPriority(), Comparator.nullsLast(Comparator.naturalOrder())));
+    for (Entry<RedistRule, RedistProfile> rule : rulesToConvert) {
+      If ifStatement = redistRuleToIfStatement(rule.getKey(), rule.getValue());
       if (ifStatement == null) {
         continue;
       }
@@ -209,7 +245,6 @@ final class Conversions {
 
   private static @Nullable If redistRuleToIfStatement(
       RedistRule redistRule, RedistProfile redistProfile) {
-    // TODO: handle priority of redist profile
     RedistProfileFilter filter = redistProfile.getFilter();
     if (filter == null) {
       return null;
@@ -227,11 +262,12 @@ final class Conversions {
     }
     redistConditions.add(new MatchProtocol(protocolConditions.build()));
 
-    // If prefixes are specified, match them. If not, any prefix is allowed.
+    // If prefixes are specified, match routes within them (the prefix itself or anything longer).
+    // If not, any prefix is allowed.
     if (!filter.getDestinationPrefixes().isEmpty()) {
       PrefixSpace prefixSpace = new PrefixSpace();
       for (Prefix prefix : filter.getDestinationPrefixes()) {
-        prefixSpace.addPrefix(prefix);
+        prefixSpace.addPrefixRange(PrefixRange.sameAsOrMoreSpecificThan(prefix));
       }
       MatchPrefixSet matchPrefixSet =
           new MatchPrefixSet(DestinationNetwork.instance(), new ExplicitPrefixSet(prefixSpace));
