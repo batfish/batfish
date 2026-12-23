@@ -397,6 +397,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
   private static final String DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY_NAME =
       "~DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY~";
 
+  private static final String DEFAULT_ACCEPT_POLICY_NAME = "~DEFAULT_ACCEPT_POLICY~";
   private static final String DEFAULT_REJECT_POLICY_NAME = "~DEFAULT_REJECT_POLICY~";
 
   private static final Map<RoutingProtocol, String> DEFAULT_IMPORT_POLICIES =
@@ -1768,6 +1769,14 @@ public final class JuniperConfiguration extends VendorConfiguration {
       RoutingPolicy defaultRejectPolicy = new RoutingPolicy(DEFAULT_REJECT_POLICY_NAME, _c);
       _c.getRoutingPolicies().put(DEFAULT_REJECT_POLICY_NAME, defaultRejectPolicy);
       PsThenReject.INSTANCE.applyTo(defaultRejectPolicy.getStatements(), this, _c, _w);
+    }
+  }
+
+  private void initDefaultAcceptPolicy() {
+    if (!_c.getRoutingPolicies().containsKey(DEFAULT_ACCEPT_POLICY_NAME)) {
+      RoutingPolicy defaultAcceptPolicy = new RoutingPolicy(DEFAULT_ACCEPT_POLICY_NAME, _c);
+      _c.getRoutingPolicies().put(DEFAULT_ACCEPT_POLICY_NAME, defaultAcceptPolicy);
+      PsThenAccept.INSTANCE.applyTo(defaultAcceptPolicy.getStatements(), this, _c, _w);
     }
   }
 
@@ -4526,20 +4535,28 @@ public final class JuniperConfiguration extends VendorConfiguration {
     }
 
     String policyName = generateResolutionRibImportPolicyName(ri.getName());
+    initDefaultAcceptPolicy();
     RoutingPolicy.builder()
         .setOwner(_c)
         .setName(policyName)
         .setStatements(
             ImmutableList.of(
-                // Add default policy
-                new SetDefaultPolicy(DEFAULT_REJECT_POLICY_NAME),
+                // A route that no import policy accepts or rejects is accepted
+                new SetDefaultPolicy(DEFAULT_ACCEPT_POLICY_NAME),
                 // Construct a policy chain based on defined import policies
                 new If(
                     new FirstMatchChain(policyCalls.build()),
                     ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
                     ImmutableList.of(ReturnFalse.toStaticStatement()))))
         .build();
-    _c.getVrfs().get(ri.getName()).setResolutionPolicy(policyName);
+    Vrf vrf = _c.getVrfs().get(ri.getName());
+    vrf.setResolutionPolicy(policyName);
+    if (vrf.getBgpProcess() != null) {
+      // BGP next hops are checked separately from the VRF's resolution policy.
+      // TODO: this checks only the longest-prefix match. Junos falls back to a shorter prefix that
+      // the policy accepts: https://github.com/batfish/lab-validation/issues/353
+      vrf.getBgpProcess().setNextHopIpResolverRestrictionPolicy(policyName);
+    }
   }
 
   private void convertForwardingTableExport(RoutingInstance ri) {

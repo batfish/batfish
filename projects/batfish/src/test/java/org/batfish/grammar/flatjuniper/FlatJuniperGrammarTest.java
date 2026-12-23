@@ -10238,6 +10238,8 @@ final class FlatJuniperGrammarTest {
 
     assertTrue(r.processReadOnly(new ConnectedRoute(Prefix.create(ZERO, 24), "blah")));
     assertFalse(r.processReadOnly(new ConnectedRoute(Prefix.create(ZERO, 25), "blah")));
+    // No term matches, so the default applies.
+    assertTrue(r.processReadOnly(new ConnectedRoute(Prefix.create(ZERO, 26), "blah")));
   }
 
   @Test
