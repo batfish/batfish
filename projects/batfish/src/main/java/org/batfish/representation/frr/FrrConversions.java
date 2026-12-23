@@ -102,6 +102,9 @@ import org.batfish.datamodel.ospf.OspfInterfaceSettings;
 import org.batfish.datamodel.ospf.OspfMetricType;
 import org.batfish.datamodel.routing_policy.Common;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchRegex;
+import org.batfish.datamodel.routing_policy.as_path.InputAsPath;
+import org.batfish.datamodel.routing_policy.as_path.MatchAsPath;
 import org.batfish.datamodel.routing_policy.communities.ColonSeparatedRendering;
 import org.batfish.datamodel.routing_policy.communities.CommunityAcl;
 import org.batfish.datamodel.routing_policy.communities.CommunityAclLine;
@@ -690,7 +693,8 @@ public final class FrrConversions {
     RoutingPolicy exportRoutingPolicy =
         computeBgpNeighborExportRoutingPolicy(c, neighbor, bgpVrf, localAs, w);
     @Nullable
-    RoutingPolicy importRoutingPolicy = computeBgpNeighborImportRoutingPolicy(c, neighbor, bgpVrf);
+    RoutingPolicy importRoutingPolicy =
+        computeBgpNeighborImportRoutingPolicy(c, neighbor, bgpVrf, localAs);
 
     @Nullable
     BgpNeighborIpv4UnicastAddressFamily ipv4u =
@@ -888,11 +892,12 @@ public final class FrrConversions {
 
   @VisibleForTesting
   static @Nullable RoutingPolicy computeBgpNeighborImportRoutingPolicy(
-      Configuration c, BgpNeighbor neighbor, BgpVrf bgpVrf) {
-    BooleanExpr peerImportConditions =
-        getBgpNeighborImportPolicyCallExpr(
-            bgpVrf.getIpv4UnicastConfiguration(neighbor.getName()), c);
-    if (peerImportConditions == null) {
+      Configuration c, BgpNeighbor neighbor, BgpVrf bgpVrf, @Nullable Long localAs) {
+    BgpNeighborIpv4UnicastAddressFamily ipv4u =
+        bgpVrf.getIpv4UnicastConfiguration(neighbor.getName());
+    BooleanExpr peerImportConditions = getBgpNeighborImportPolicyCallExpr(ipv4u, c);
+    If rejectExcessLocalAs = rejectExcessLocalAs(ipv4u, localAs);
+    if (peerImportConditions == null && rejectExcessLocalAs == null) {
       return null;
     }
 
@@ -903,14 +908,43 @@ public final class FrrConversions {
             .setOwner(c)
             .setName(generatedBgpPeerImportPolicyName(vrfName, neighbor.getName()));
 
-    peerImportPolicy.addStatement(
-        new If(
-            "peer-import policy main conditional: exitAccept if true / exitReject if false",
-            peerImportConditions,
-            ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
-            ImmutableList.of(Statements.ExitReject.toStaticStatement())));
+    if (rejectExcessLocalAs != null) {
+      peerImportPolicy.addStatement(rejectExcessLocalAs);
+    }
+    if (peerImportConditions == null) {
+      peerImportPolicy.addStatement(Statements.ExitAccept.toStaticStatement());
+    } else {
+      peerImportPolicy.addStatement(
+          new If(
+              "peer-import policy main conditional: exitAccept if true / exitReject if false",
+              peerImportConditions,
+              ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
+              ImmutableList.of(Statements.ExitReject.toStaticStatement())));
+    }
 
     return peerImportPolicy.build();
+  }
+
+  /**
+   * With {@code allowas-in N}, FRR drops a received path that has the local AS more than N times.
+   * The VI model can only allow or disallow the local AS, so the count is checked in the import
+   * policy. Returns {@code null} if there is no count to check.
+   */
+  private static @Nullable If rejectExcessLocalAs(
+      @Nullable BgpNeighborIpv4UnicastAddressFamily ipv4u, @Nullable Long localAs) {
+    int allowAsIn = ipv4u == null ? 0 : firstNonNull(ipv4u.getAllowAsIn(), 0);
+    if (allowAsIn == 0 || localAs == null) {
+      return null;
+    }
+    // Matches allowAsIn + 1 or more occurrences, including members of AS sets. Avoids \b, which
+    // the symbolic route analysis does not support.
+    String regex =
+        String.format(
+            "(^|[^0-9])%d([^0-9](.*[^0-9])?%d){%d}($|[^0-9])", localAs, localAs, allowAsIn);
+    return new If(
+        "reject paths with more occurrences of the local AS than allowas-in permits",
+        MatchAsPath.of(InputAsPath.instance(), AsPathMatchRegex.of(regex)),
+        ImmutableList.of(Statements.ExitReject.toStaticStatement()));
   }
 
   private static BooleanExpr computePeerExportConditions(
