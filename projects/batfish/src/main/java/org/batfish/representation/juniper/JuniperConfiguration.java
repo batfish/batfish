@@ -2690,7 +2690,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
     }
 
     /* Global policy if applicable */
-    if (_masterLogicalSystem.getSecurityPolicies().get(ACL_NAME_GLOBAL_POLICY) != null) {
+    ConcreteFirewallFilter globalPolicy =
+        _masterLogicalSystem.getSecurityPolicies().get(ACL_NAME_GLOBAL_POLICY);
+    if (globalPolicy != null) {
       /* Handle explicit accept/deny lines for global policy, unmatched lines fall-through to next. */
       VendorStructureId vendorStructureId =
           new VendorStructureId(
@@ -2700,7 +2702,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
       zoneAclLines.add(
           new AclAclLine(
               "Match global security policy",
-              ACL_NAME_GLOBAL_POLICY,
+              getOrCreateGlobalPolicyAclForToZone(
+                  globalPolicy, zone == null ? null : zone.getName()),
               TraceElement.builder()
                   .add("Matched ")
                   .add("global security policy", vendorStructureId)
@@ -2720,6 +2723,56 @@ public final class JuniperConfiguration extends VendorConfiguration {
     IpAccessList zoneAcl = IpAccessList.builder().setName(name).setLines(zoneAclLines).build();
     _c.getIpAccessLists().put(name, zoneAcl);
     return zoneAcl;
+  }
+
+  private static boolean hasToZoneConstraints(ConcreteFirewallFilter globalPolicy) {
+    return globalPolicy.getTerms().values().stream().anyMatch(FwTerm::hasToZoneConstraint);
+  }
+
+  /**
+   * Returns the name of the ACL for the global security policy as applied to traffic going to the
+   * given zone. Terms with {@code match to-zone} only apply to traffic going to those zones, so a
+   * dedicated ACL is created per to-zone when any such terms exist.
+   */
+  private @Nonnull String getOrCreateGlobalPolicyAclForToZone(
+      ConcreteFirewallFilter globalPolicy, @Nullable String toZone) {
+    if (!hasToZoneConstraints(globalPolicy)) {
+      return ACL_NAME_GLOBAL_POLICY;
+    }
+    String aclName =
+        toZone == null
+            ? ACL_NAME_GLOBAL_POLICY + "no-zone~"
+            : String.format("%sto~%s~", ACL_NAME_GLOBAL_POLICY, toZone);
+    if (!_c.getIpAccessLists().containsKey(aclName)) {
+      ConcreteFirewallFilter toZonePolicy =
+          new ConcreteFirewallFilter(ACL_NAME_GLOBAL_POLICY, globalPolicy.getFamily());
+      globalPolicy.getTerms().values().stream()
+          .filter(t -> t.matchesToZone(toZone))
+          .forEach(t -> toZonePolicy.getTerms().put(t.getName(), t));
+      _c.getIpAccessLists()
+          .put(
+              aclName,
+              fwTermsToIpAccessList(
+                  aclName, toZonePolicy, null, JuniperStructureType.SECURITY_POLICY));
+    }
+    return aclName;
+  }
+
+  private void warnUndefinedGlobalPolicyZones(ConcreteFirewallFilter globalPolicy) {
+    Set<String> zones = _masterLogicalSystem.getZones().keySet();
+    for (FwTerm term : globalPolicy.getTerms().values()) {
+      Stream.concat(
+              term.getFroms().stream()
+                  .filter(FwFromZone.class::isInstance)
+                  .map(f -> ((FwFromZone) f).getZoneName())
+                  .filter(Objects::nonNull),
+              term.getToZones().stream())
+          .distinct()
+          .filter(zone -> !zones.contains(zone))
+          .forEach(zone ->
+              _w.redFlagf(
+                  "Global security policy %s references undefined zone %s", term.getName(), zone));
+    }
   }
 
   /**
@@ -4671,6 +4724,13 @@ public final class JuniperConfiguration extends VendorConfiguration {
       // TODO: support other filter families
       if (filter.getFamily() != Family.INET) {
         continue;
+      }
+      if (filter.getName().equals(ACL_NAME_GLOBAL_POLICY)) {
+        warnUndefinedGlobalPolicyZones(filter);
+        if (hasToZoneConstraints(filter)) {
+          // A single ACL cannot express to-zone matching, so only per-to-zone ACLs are created.
+          continue;
+        }
       }
       IpAccessList acl = securityPolicyToIpAccessList(filter);
       _c.getIpAccessLists().put(acl.getName(), acl);

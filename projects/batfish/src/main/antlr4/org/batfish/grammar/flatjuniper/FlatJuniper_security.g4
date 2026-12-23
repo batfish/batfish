@@ -1470,9 +1470,11 @@ sepctxp_match
       sepctxpm_application
       | sepctxpm_destination_address
       | sepctxpm_destination_address_excluded
+      | sepctxpm_from_zone
       | sepctxpm_source_address
       | sepctxpm_source_address_excluded
       | sepctxpm_source_identity
+      | sepctxpm_to_zone
    )
 ;
 
@@ -1508,6 +1510,13 @@ sepctxpm_destination_address_excluded
    DESTINATION_ADDRESS_EXCLUDED
 ;
 
+// Only valid in global policies
+sepctxpm_from_zone
+:
+   // "any" is lexed as a zone name
+   FROM_ZONE zone
+;
+
 sepctxpm_source_address
 :
    SOURCE_ADDRESS address_specifier
@@ -1525,6 +1534,13 @@ sepctxpm_source_identity
       ANY
       | name = junos_name
    )
+;
+
+// Only valid in global policies
+sepctxpm_to_zone
+:
+   // "any" is lexed as a zone name
+   TO_ZONE zone
 ;
 
 sepctxpt_count
@@ -1549,6 +1565,7 @@ sepctxpt_permit
    (
       apply
       | sepctxptp_application_services
+      | sepctxptp_no_services_offload
       | sepctxptp_services_offload
       | sepctxptp_tcp_options
       | sepctxptp_tunnel
@@ -1563,6 +1580,11 @@ sepctxptp_application_services
 sepctxpt_trace
 :
    TRACE
+;
+
+sepctxptp_no_services_offload
+:
+   NO_SERVICES_OFFLOAD
 ;
 
 sepctxptp_services_offload

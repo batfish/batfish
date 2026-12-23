@@ -1,0 +1,34 @@
+#
+set system host-name firewall-global-policy-zones
+#
+set interfaces ge-0/0/0 unit 0 family inet address 1.2.3.4/24
+set interfaces ge-0/0/1 unit 0 family inet address 1.2.4.4/24
+set interfaces ge-0/0/2 unit 0 family inet address 1.2.5.4/24
+set security zones security-zone trust interfaces ge-0/0/0.0
+set security zones security-zone untrust interfaces ge-0/0/1.0
+set security zones security-zone dmz interfaces ge-0/0/2.0
+#
+set applications application-set web description "web traffic"
+set applications application-set web application junos-http
+#
+set security policies global policy p1 match source-address any
+set security policies global policy p1 match destination-address any
+set security policies global policy p1 match application junos-ssh
+set security policies global policy p1 match from-zone trust
+set security policies global policy p1 match to-zone untrust
+set security policies global policy p1 then permit
+set security policies global policy p2 description "any to any web"
+set security policies global policy p2 match source-address any
+set security policies global policy p2 match destination-address any
+set security policies global policy p2 match application web
+set security policies global policy p2 match from-zone any
+set security policies global policy p2 match to-zone any
+set security policies global policy p2 then permit no-services-offload
+set security policies global policy p3 match source-address any
+set security policies global policy p3 match destination-address any
+set security policies global policy p3 match application junos-https
+set security policies global policy p3 match from-zone untrust
+set security policies global policy p3 match from-zone dmz
+set security policies global policy p3 match to-zone trust
+set security policies global policy p3 match to-zone dmz
+set security policies global policy p3 then permit

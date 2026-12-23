@@ -3,6 +3,8 @@ package org.batfish.representation.juniper;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
@@ -32,6 +34,7 @@ public final class FwTerm implements Serializable {
     SOURCE_EXCEPT,
     SOURCE_INTERFACE,
     SOURCE_PORT,
+    SOURCE_ZONE,
     TCP_FLAG,
     TTL,
     TTL_EXCEPT
@@ -57,6 +60,12 @@ public final class FwTerm implements Serializable {
 
   private final List<FwThen> _thens;
 
+  private final Set<String> _toZones;
+
+  private boolean _toZoneAny;
+
+  private boolean _toZoneJunosHost;
+
   public FwTerm(String name) {
     _froms = new ArrayList<>();
     _fromApplicationSetMembers = new ArrayList<>();
@@ -64,6 +73,7 @@ public final class FwTerm implements Serializable {
     _fromHostServices = new ArrayList<>();
     _name = name;
     _thens = new ArrayList<>();
+    _toZones = new TreeSet<>();
   }
 
   public List<FwFromApplicationSetMember> getFromApplicationSetMembers() {
@@ -118,6 +128,42 @@ public final class FwTerm implements Serializable {
 
   public List<FwThen> getThens() {
     return _thens;
+  }
+
+  /** Zones from a global policy's {@code match to-zone}. */
+  public @Nonnull Set<String> getToZones() {
+    return _toZones;
+  }
+
+  /** Whether a global policy has {@code match to-zone any}. */
+  public boolean getToZoneAny() {
+    return _toZoneAny;
+  }
+
+  public void setToZoneAny(boolean toZoneAny) {
+    _toZoneAny = toZoneAny;
+  }
+
+  /** Whether a global policy has {@code match to-zone junos-host}. */
+  public boolean getToZoneJunosHost() {
+    return _toZoneJunosHost;
+  }
+
+  public void setToZoneJunosHost(boolean toZoneJunosHost) {
+    _toZoneJunosHost = toZoneJunosHost;
+  }
+
+  /** Whether this term restricts the zones its traffic may go to. */
+  public boolean hasToZoneConstraint() {
+    return !_toZoneAny && (_toZoneJunosHost || !_toZones.isEmpty());
+  }
+
+  /**
+   * Whether this term can match traffic going to the given zone, or to an interface in no zone if
+   * {@code null}.
+   */
+  public boolean matchesToZone(@Nullable String zoneName) {
+    return !hasToZoneConstraint() || (zoneName != null && _toZones.contains(zoneName));
   }
 
   public void setIpv6(boolean ipv6) {
