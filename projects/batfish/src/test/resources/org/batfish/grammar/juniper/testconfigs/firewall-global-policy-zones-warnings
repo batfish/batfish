@@ -1,0 +1,33 @@
+#
+set system host-name firewall-global-policy-zones-warnings
+#
+set interfaces ge-0/0/0 unit 0 family inet address 1.2.3.4/24
+set interfaces ge-0/0/1 unit 0 family inet address 1.2.4.4/24
+set security zones security-zone trust interfaces ge-0/0/0.0
+set security zones security-zone untrust interfaces ge-0/0/1.0
+#
+set security policies global policy from-host match source-address any
+set security policies global policy from-host match destination-address any
+set security policies global policy from-host match application junos-ssh
+set security policies global policy from-host match from-zone junos-host
+set security policies global policy from-host then permit
+set security policies global policy to-host match source-address any
+set security policies global policy to-host match destination-address any
+set security policies global policy to-host match application junos-telnet
+set security policies global policy to-host match from-zone untrust
+set security policies global policy to-host match to-zone junos-host
+set security policies global policy to-host then permit
+set security policies global policy undefined-from match source-address any
+set security policies global policy undefined-from match destination-address any
+set security policies global policy undefined-from match application junos-http
+set security policies global policy undefined-from match from-zone missing-from
+set security policies global policy undefined-from match to-zone any
+set security policies global policy undefined-from then permit
+set security policies global policy undefined-to match source-address any
+set security policies global policy undefined-to match destination-address any
+set security policies global policy undefined-to match application junos-https
+set security policies global policy undefined-to match from-zone any
+set security policies global policy undefined-to match to-zone missing-to
+set security policies global policy undefined-to then permit
+set security policies from-zone untrust to-zone untrust policy zone-pair match from-zone trust
+set security policies from-zone untrust to-zone untrust policy zone-pair then deny
