@@ -51,7 +51,15 @@ s_ip
     ip_domain
     | ip_host_null
     | ip_name
+    | ip_telnet
   )
+;
+
+// `ip telnet server enable`: accept inbound telnet. Rendered only when it differs from the
+// default; the `no` form is noip_telnet.
+ip_telnet
+:
+  TELNET SERVER ENABLE NEWLINE
 ;
 
 ip_host_null
@@ -321,7 +329,16 @@ s_no
 
 no_ip
 :
-  IP noip_domain
+  IP
+  (
+    noip_domain
+    | noip_telnet
+  )
+;
+
+noip_telnet
+:
+  TELNET SERVER ENABLE NEWLINE
 ;
 
 noip_domain
