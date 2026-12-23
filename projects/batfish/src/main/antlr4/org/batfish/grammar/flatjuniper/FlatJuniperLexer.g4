@@ -2564,6 +2564,7 @@ NO_RSVP: 'no-rsvp';
 NO_RSVP_P2MP: 'no-rsvp-p2mp';
 NO_SCP_SERVER: 'no-scp-server';
 NO_SELF_PING: 'no-self-ping';
+NO_SERVICES_OFFLOAD: 'no-services-offload';
 NO_SFTP_SERVER: 'no-sftp-server';
 NO_SNOOP: 'no-snoop';
 NO_STATIC: 'no-static';

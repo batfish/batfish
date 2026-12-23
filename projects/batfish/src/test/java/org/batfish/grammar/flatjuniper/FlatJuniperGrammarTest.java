@@ -466,6 +466,7 @@ import org.batfish.representation.juniper.FwFromPort;
 import org.batfish.representation.juniper.FwFromSourceClass;
 import org.batfish.representation.juniper.FwFromSourcePort;
 import org.batfish.representation.juniper.FwFromTtl;
+import org.batfish.representation.juniper.FwFromZone;
 import org.batfish.representation.juniper.FwTerm;
 import org.batfish.representation.juniper.FwThenAccept;
 import org.batfish.representation.juniper.FwThenPolicer;
@@ -3509,6 +3510,116 @@ final class FlatJuniperGrammarTest {
     assertThat(
         aclTrustOut,
         accepts(untrustToTrustFlow, interfaceNameUntrust, c.getIpAccessLists(), c.getIpSpaces()));
+  }
+
+  @Test
+  void testFirewallGlobalPolicyZonesExtraction() {
+    JuniperConfiguration vc = parseJuniperConfig("firewall-global-policy-zones");
+    assertThat(vc.getWarnings().getParseWarnings(), empty());
+    Map<String, FwTerm> terms =
+        vc.getMasterLogicalSystem().getSecurityPolicies().get(ACL_NAME_GLOBAL_POLICY).getTerms();
+    FwTerm p1 = terms.get("p1");
+    assertThat(p1.getFroms(), hasItem(new FwFromZone("trust")));
+    assertThat(p1.getToZones(), contains("untrust"));
+    assertThat(p1.getToZoneAny(), equalTo(false));
+    FwTerm p2 = terms.get("p2");
+    assertThat(p2.getFroms(), hasItem(FwFromZone.ANY));
+    assertThat(p2.getToZones(), empty());
+    assertThat(p2.getToZoneAny(), equalTo(true));
+    FwTerm p3 = terms.get("p3");
+    assertThat(p3.getFroms(), hasItems(new FwFromZone("untrust"), new FwFromZone("dmz")));
+    assertThat(p3.getToZones(), contains("dmz", "trust"));
+  }
+
+  @Test
+  void testFirewallGlobalPolicyZonesConversion() {
+    Configuration c = parseConfig("firewall-global-policy-zones");
+    String trust = "ge-0/0/0.0";
+    String untrust = "ge-0/0/1.0";
+    String dmz = "ge-0/0/2.0";
+    Ip trustIp = Ip.parse("1.2.3.5");
+    Ip untrustIp = Ip.parse("1.2.4.5");
+    Ip dmzIp = Ip.parse("1.2.5.5");
+    IpAccessList aclTrustOut = c.getAllInterfaces().get(trust).getPreTransformationOutgoingFilter();
+    IpAccessList aclUntrustOut =
+        c.getAllInterfaces().get(untrust).getPreTransformationOutgoingFilter();
+    IpAccessList aclDmzOut = c.getAllInterfaces().get(dmz).getPreTransformationOutgoingFilter();
+    Map<String, IpAccessList> acls = c.getIpAccessLists();
+    Map<String, IpSpace> ipSpaces = c.getIpSpaces();
+
+    // A single global policy ACL cannot express to-zone, so only per-to-zone ACLs exist
+    assertThat(
+        acls.keySet(),
+        allOf(
+            not(hasItem(ACL_NAME_GLOBAL_POLICY)),
+            hasItems(
+                ACL_NAME_GLOBAL_POLICY + "to~trust~",
+                ACL_NAME_GLOBAL_POLICY + "to~untrust~",
+                ACL_NAME_GLOBAL_POLICY + "to~dmz~")));
+
+    // p1: ssh from trust to untrust only
+    assertThat(aclUntrustOut, accepts(tcpFlow(trustIp, untrustIp, 22), trust, acls, ipSpaces));
+    assertThat(aclTrustOut, rejects(tcpFlow(untrustIp, trustIp, 22), untrust, acls, ipSpaces));
+    assertThat(aclUntrustOut, rejects(tcpFlow(dmzIp, untrustIp, 22), dmz, acls, ipSpaces));
+    assertThat(aclDmzOut, rejects(tcpFlow(trustIp, dmzIp, 22), trust, acls, ipSpaces));
+
+    // p2: http from any zone to any zone
+    assertThat(aclTrustOut, accepts(tcpFlow(untrustIp, trustIp, 80), untrust, acls, ipSpaces));
+    assertThat(aclDmzOut, accepts(tcpFlow(trustIp, dmzIp, 80), trust, acls, ipSpaces));
+
+    // p3: https from untrust or dmz to trust or dmz
+    assertThat(aclTrustOut, accepts(tcpFlow(untrustIp, trustIp, 443), untrust, acls, ipSpaces));
+    assertThat(aclTrustOut, accepts(tcpFlow(dmzIp, trustIp, 443), dmz, acls, ipSpaces));
+    assertThat(aclDmzOut, accepts(tcpFlow(untrustIp, dmzIp, 443), untrust, acls, ipSpaces));
+    assertThat(aclUntrustOut, rejects(tcpFlow(dmzIp, untrustIp, 443), dmz, acls, ipSpaces));
+    assertThat(aclDmzOut, rejects(tcpFlow(trustIp, dmzIp, 443), trust, acls, ipSpaces));
+  }
+
+  @Test
+  void testFirewallGlobalPolicyZonesWarnings() throws IOException {
+    String hostname = "firewall-global-policy-zones-warnings";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    String fileKey = "configs/" + hostname;
+    assertThat(
+        pvcae.getWarnings().get(fileKey).getParseWarnings(),
+        hasItem(hasComment("match from-zone is only valid in global security policies")));
+    assertThat(
+        ccae.getWarnings().get(hostname).getRedFlagWarnings(),
+        containsInAnyOrder(
+            WarningMatchers.hasText(
+                "Global security policy undefined references undefined zone missing-from"),
+            WarningMatchers.hasText(
+                "Global security policy undefined references undefined zone missing-to")));
+
+    Configuration c = parseConfig(hostname);
+    String trust = "ge-0/0/0.0";
+    String untrust = "ge-0/0/1.0";
+    Ip trustIp = Ip.parse("1.2.3.5");
+    Ip untrustIp = Ip.parse("1.2.4.5");
+    Map<String, IpAccessList> acls = c.getIpAccessLists();
+    Map<String, IpSpace> ipSpaces = c.getIpSpaces();
+    // junos-host and undefined zones never match transit traffic
+    assertThat(
+        c.getAllInterfaces().get(trust).getPreTransformationOutgoingFilter(),
+        rejects(tcpFlow(untrustIp, trustIp, 22), untrust, acls, ipSpaces));
+    assertThat(
+        c.getAllInterfaces().get(untrust).getPreTransformationOutgoingFilter(),
+        rejects(tcpFlow(trustIp, untrustIp, 22), trust, acls, ipSpaces));
+  }
+
+  private static Flow tcpFlow(Ip src, Ip dst, int dstPort) {
+    return Flow.builder()
+        .setIngressNode("node")
+        .setIpProtocol(IpProtocol.TCP)
+        .setSrcIp(src)
+        .setDstIp(dst)
+        .setSrcPort(12345)
+        .setDstPort(dstPort)
+        .build();
   }
 
   @Test

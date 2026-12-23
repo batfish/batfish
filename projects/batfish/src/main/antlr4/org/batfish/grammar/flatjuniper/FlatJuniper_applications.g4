@@ -46,6 +46,7 @@ a_application_set
    (
       aas_application
       | aas_application_set
+      | aas_description
    )
 ;
 
@@ -82,6 +83,11 @@ aas_application
       junos_application
       | name = junos_name
    )
+;
+
+aas_description
+:
+   description
 ;
 
 aas_application_set
