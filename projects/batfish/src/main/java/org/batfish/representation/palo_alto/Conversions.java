@@ -11,6 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -24,19 +27,26 @@ import org.batfish.datamodel.PrefixSpace;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchRegex;
+import org.batfish.datamodel.routing_policy.as_path.InputAsPath;
+import org.batfish.datamodel.routing_policy.as_path.MatchAsPath;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
+import org.batfish.datamodel.routing_policy.expr.ExplicitAs;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.LiteralAsList;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.Not;
+import org.batfish.datamodel.routing_policy.statement.Comment;
+import org.batfish.datamodel.routing_policy.statement.ExcludeAsPath;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
@@ -63,15 +73,15 @@ final class Conversions {
           ImmutableList.of(Statements.ReturnFalse.toStaticStatement()),
           ImmutableList.of(Statements.ExitReject.toStaticStatement()));
 
-  static @Nonnull Statement toStatement(PolicyRule policyRule) {
+  static @Nonnull Statement toStatement(PolicyRule policyRule, Warnings w) {
     ImmutableList.Builder<Statement> trueStatements = ImmutableList.builder();
     ImmutableList.Builder<BooleanExpr> conjuncts = ImmutableList.builder();
 
     // matches
-    policyRule.getMatches().map(Conversions::toBooleanExpr).forEach(conjuncts::add);
+    policyRule.getMatches().map(match -> toBooleanExpr(match, w)).forEach(conjuncts::add);
 
     // updates
-    policyRule.getUpdates().map(Conversions::toStatement).forEach(trueStatements::add);
+    policyRule.getUpdates().map(u -> toStatement(u, policyRule, w)).forEach(trueStatements::add);
 
     assert policyRule.getAction() != null;
     trueStatements.add(
@@ -93,7 +103,7 @@ final class Conversions {
         .build();
   }
 
-  private static @Nonnull BooleanExpr toBooleanExpr(PolicyRuleMatch match) {
+  private static @Nonnull BooleanExpr toBooleanExpr(PolicyRuleMatch match, Warnings w) {
     return match.accept(
         new PolicyRuleMatchVisitor<BooleanExpr>() {
           @Override
@@ -130,6 +140,21 @@ final class Conversions {
           }
 
           @Override
+          public BooleanExpr visitPolicyRuleMatchAsPathRegex(
+              PolicyRuleMatchAsPathRegex policyRuleMatchAsPathRegex) {
+            String regex = toJavaRegex(policyRuleMatchAsPathRegex.getRegex());
+            try {
+              Pattern.compile(regex);
+            } catch (PatternSyntaxException e) {
+              w.redFlagf(
+                  "Unsupported as-path regex %s: treating it as matching no routes",
+                  policyRuleMatchAsPathRegex.getRegex());
+              return BooleanExprs.FALSE;
+            }
+            return MatchAsPath.of(InputAsPath.instance(), AsPathMatchRegex.of(regex));
+          }
+
+          @Override
           public BooleanExpr visitPolicyRuleMatchFromPeerSet(
               PolicyRuleMatchFromPeerSet policyRuleMatchFromPeerSet) {
             // Cannot be currently represented by any match boolean expressions
@@ -138,9 +163,44 @@ final class Conversions {
         });
   }
 
-  private static @Nonnull Statement toStatement(PolicyRuleUpdate update) {
+  /** Converts a PAN-OS as-path regex, where {@code _} matches an AS number boundary, to Java. */
+  private static @Nonnull String toJavaRegex(String regex) {
+    return regex.replace("_", "(,|\\{|\\}|^|$| )");
+  }
+
+  /** Matches an as-path regex that names exactly one AS number, such as {@code _65001_}. */
+  private static final Pattern SINGLE_AS_REGEX = Pattern.compile("_([0-9]{1,10})_");
+
+  /**
+   * Converts {@code as-path remove}. The only modeled case is a rule whose as-path regex names a
+   * single AS number, in which case PAN-OS removes that AS and keeps the rest of the path.
+   */
+  private static @Nonnull Statement toAsPathRemoveStatement(PolicyRule rule, Warnings w) {
+    PolicyRuleMatchAsPathRegex match = rule.getMatchAsPathRegex();
+    if (match != null) {
+      Matcher matcher = SINGLE_AS_REGEX.matcher(match.getRegex());
+      if (matcher.matches()) {
+        return new ExcludeAsPath(
+            new LiteralAsList(ImmutableList.of(new ExplicitAs(Long.parseLong(matcher.group(1))))));
+      }
+    }
+    w.redFlagf(
+        "Policy rule %s: as-path remove is only supported with an as-path regex naming a single AS,"
+            + " such as _65001_; ignoring it",
+        rule.getName());
+    return new Comment("unsupported as-path remove");
+  }
+
+  private static @Nonnull Statement toStatement(
+      PolicyRuleUpdate update, PolicyRule rule, Warnings w) {
     return update.accept(
         new PolicyRuleUpdateVisitior<Statement>() {
+          @Override
+          public Statement visitPolicyRuleUpdateAsPathRemove(
+              PolicyRuleUpdateAsPathRemove policyRuleUpdateAsPathRemove) {
+            return toAsPathRemoveStatement(rule, w);
+          }
+
           @Override
           public Statement visitPolicyRuleUpdateMetric(
               PolicyRuleUpdateMetric policyRuleUpdateMetric) {
@@ -283,7 +343,12 @@ final class Conversions {
   }
 
   static RoutingPolicy computeAndSetPerPeerExportPolicy(
-      BgpPeer peer, Configuration c, VirtualRouter vr, BgpVr bgpVr, String peerGroupName) {
+      BgpPeer peer,
+      Configuration c,
+      VirtualRouter vr,
+      BgpVr bgpVr,
+      String peerGroupName,
+      Warnings w) {
     List<PolicyRule> exportPolicyRulesUsedByThisPeer =
         bgpVr.getExportPolicyRules().values().stream()
             .filter(Conversions::isPolicyRuleEnabled)
@@ -292,7 +357,7 @@ final class Conversions {
 
     List<Statement> statementsForExportPolicyRules =
         exportPolicyRulesUsedByThisPeer.stream()
-            .map(Conversions::toStatement)
+            .map(rule -> toStatement(rule, w))
             .collect(ImmutableList.toImmutableList());
 
     // making a routing policy for the above statements so we can use it later in a CallExpr (we
@@ -330,7 +395,12 @@ final class Conversions {
   }
 
   static @Nullable RoutingPolicy computeAndSetPerPeerImportPolicy(
-      BgpPeer peer, Configuration c, VirtualRouter vr, BgpVr bgpVr, String peerGroupName) {
+      BgpPeer peer,
+      Configuration c,
+      VirtualRouter vr,
+      BgpVr bgpVr,
+      String peerGroupName,
+      Warnings w) {
     List<PolicyRule> importPolicyRulesUsedByThisPeer =
         bgpVr.getImportPolicyRules().values().stream()
             .filter(Conversions::isPolicyRuleEnabled)
@@ -343,7 +413,7 @@ final class Conversions {
 
     List<Statement> statementsForImportPolicyRules =
         Stream.concat(
-                importPolicyRulesUsedByThisPeer.stream().map(Conversions::toStatement),
+                importPolicyRulesUsedByThisPeer.stream().map(rule -> toStatement(rule, w)),
                 // adding a final false statement to reject anything which didn't match any of the
                 // above policy rules
                 Stream.of(Statements.ReturnFalse.toStaticStatement()))

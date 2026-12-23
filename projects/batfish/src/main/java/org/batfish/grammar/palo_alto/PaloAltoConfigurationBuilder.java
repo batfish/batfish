@@ -235,10 +235,12 @@ import org.batfish.grammar.palo_alto.PaloAltoParser.Pr_enableContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Pr_used_byContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Pra_allowContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Pra_denyContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Praau_as_pathContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Praau_medContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Praau_originContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Praau_weightContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Prm_address_prefixContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Prm_as_pathContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Prm_from_peerContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Protocol_adContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.S_address_definitionContext;
@@ -478,7 +480,9 @@ import org.batfish.representation.palo_alto.PaloAltoStructureType;
 import org.batfish.representation.palo_alto.PaloAltoStructureUsage;
 import org.batfish.representation.palo_alto.PolicyRule;
 import org.batfish.representation.palo_alto.PolicyRule.Action;
+import org.batfish.representation.palo_alto.PolicyRuleMatchAsPathRegex;
 import org.batfish.representation.palo_alto.PolicyRuleMatchFromPeerSet;
+import org.batfish.representation.palo_alto.PolicyRuleUpdateAsPathRemove;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateMetric;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateOrigin;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateWeight;
@@ -990,6 +994,21 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
       originType = OriginType.INCOMPLETE;
     }
     _currentPolicyRule.setUpdateOrigin(new PolicyRuleUpdateOrigin(originType));
+  }
+
+  @Override
+  public void exitPraau_as_path(Praau_as_pathContext ctx) {
+    if (ctx.REMOVE() != null) {
+      _currentPolicyRule.setUpdateAsPath(PolicyRuleUpdateAsPathRemove.instance());
+    } else {
+      assert ctx.NONE() != null;
+      _currentPolicyRule.setUpdateAsPath(null);
+    }
+  }
+
+  @Override
+  public void exitPrm_as_path(Prm_as_pathContext ctx) {
+    _currentPolicyRule.setMatchAsPathRegex(new PolicyRuleMatchAsPathRegex(getText(ctx.regex)));
   }
 
   @Override
