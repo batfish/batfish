@@ -4539,7 +4539,14 @@ public final class JuniperConfiguration extends VendorConfiguration {
                     ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
                     ImmutableList.of(ReturnFalse.toStaticStatement()))))
         .build();
-    _c.getVrfs().get(ri.getName()).setResolutionPolicy(policyName);
+    Vrf vrf = _c.getVrfs().get(ri.getName());
+    vrf.setResolutionPolicy(policyName);
+    if (vrf.getBgpProcess() != null) {
+      // BGP next hops are checked separately from the VRF's resolution policy.
+      // TODO: this checks only the longest-prefix match. Verify whether Junos falls back to a
+      // shorter prefix that the policy accepts.
+      vrf.getBgpProcess().setNextHopIpResolverRestrictionPolicy(policyName);
+    }
   }
 
   private void convertForwardingTableExport(RoutingInstance ri) {

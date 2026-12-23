@@ -1,0 +1,11 @@
+set system host-name resolution-bgp
+set routing-options autonomous-system 65000
+set routing-options resolution rib inet.0 import RESOLVE
+set protocols bgp group G type internal
+set protocols bgp group G neighbor 10.0.0.1
+set policy-options policy-statement RESOLVE term T1 from route-filter 0.0.0.0/0 prefix-length-range /24-/24
+set policy-options policy-statement RESOLVE term T1 then accept
+set policy-options policy-statement RESOLVE term T2 then reject
+set routing-instances VR instance-type virtual-router
+set routing-instances VR protocols bgp group G type internal
+set routing-instances VR protocols bgp group G neighbor 10.0.0.1

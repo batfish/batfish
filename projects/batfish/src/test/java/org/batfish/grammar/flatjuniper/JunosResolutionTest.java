@@ -16,6 +16,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -107,5 +108,20 @@ final class JunosResolutionTest {
     RoutingPolicy clientPolicy = config.getRoutingPolicies().get(clientPolicyName);
     assertFalse(clientPolicy.processReadOnly(new ConnectedRoute(Prefix.create(ZERO, 8), "i")));
     assertTrue(clientPolicy.processReadOnly(new ConnectedRoute(Prefix.parse("1.0.0.0/8"), "i")));
+  }
+
+  @Test
+  void testBgpNextHopResolution() throws IOException {
+    String hostname = "resolution-bgp";
+    Batfish batfish = getBatfish(_folder, hostname);
+    Configuration config = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+
+    assertThat(
+        config.getDefaultVrf().getBgpProcess().getNextHopIpResolverRestrictionPolicy(),
+        equalTo(generateResolutionRibImportPolicyName(DEFAULT_VRF_NAME)));
+    // VR has no resolution settings of its own.
+    assertThat(
+        config.getVrfs().get("VR").getBgpProcess().getNextHopIpResolverRestrictionPolicy(),
+        nullValue());
   }
 }
