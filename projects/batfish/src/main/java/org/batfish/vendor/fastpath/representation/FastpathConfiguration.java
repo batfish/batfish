@@ -17,6 +17,7 @@ import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.DeviceModel;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.Vrf;
+import org.batfish.datamodel.vendor_family.fastpath.FastpathFamily;
 import org.batfish.vendor.VendorConfiguration;
 
 /** Vendor-specific datamodel for a FastPath (Broadcom FASTPATH / ICOS) device configuration. */
@@ -33,6 +34,7 @@ public final class FastpathConfiguration extends VendorConfiguration {
   private final Map<String, Taskgroup> _taskgroups;
   private final Map<String, Usergroup> _usergroups;
   private final PasswordPolicy _passwordPolicy;
+  private @Nullable Boolean _telnetServerEnabled;
 
   private transient Configuration _c;
 
@@ -101,6 +103,18 @@ public final class FastpathConfiguration extends VendorConfiguration {
     return _passwordPolicy;
   }
 
+  /**
+   * {@code TRUE} for {@code ip telnet server enable}, {@code FALSE} for {@code no ip telnet server
+   * enable}, {@code null} if neither appears (the device default applies).
+   */
+  public @Nullable Boolean getTelnetServerEnabled() {
+    return _telnetServerEnabled;
+  }
+
+  public void setTelnetServerEnabled(@Nullable Boolean telnetServerEnabled) {
+    _telnetServerEnabled = telnetServerEnabled;
+  }
+
   private @Nonnull Configuration toVendorIndependentConfiguration() {
     _c = new Configuration(_hostname, ConfigurationFormat.FASTPATH);
     _c.setHumanName(_rawHostname);
@@ -121,6 +135,7 @@ public final class FastpathConfiguration extends VendorConfiguration {
     convertLoggingSourceInterface();
     convertTacacsServers();
     convertTacacsSourceInterface();
+    convertVendorFamily();
 
     return _c;
   }
@@ -169,6 +184,11 @@ public final class FastpathConfiguration extends VendorConfiguration {
     if (_tacacs.getSourceInterface() != null) {
       _c.setTacacsSourceInterface(_tacacs.getSourceInterface());
     }
+  }
+
+  private void convertVendorFamily() {
+    // As configured, no default applied: the default is a device property, not a config one.
+    _c.getVendorFamily().setFastpath(new FastpathFamily(_telnetServerEnabled));
   }
 
   @Override

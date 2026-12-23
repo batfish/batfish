@@ -1,0 +1,6 @@
+!Current Configuration:
+!
+!System Software Version "3.4.3.10"
+!
+hostname "fastpath_telnet"
+ip telnet server enable

@@ -301,6 +301,8 @@ TASKGROUP
   'taskgroup' -> pushMode ( M_Word )
 ;
 
+TELNET: 'telnet';
+
 TIMEOUT: 'timeout';
 
 TRAPS: 'traps';

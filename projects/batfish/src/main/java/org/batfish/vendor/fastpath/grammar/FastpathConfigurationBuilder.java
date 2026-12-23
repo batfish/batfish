@@ -38,6 +38,7 @@ import org.batfish.vendor.fastpath.grammar.FastpathParser.Host_valueContext;
 import org.batfish.vendor.fastpath.grammar.FastpathParser.HostnameContext;
 import org.batfish.vendor.fastpath.grammar.FastpathParser.Interface_nameContext;
 import org.batfish.vendor.fastpath.grammar.FastpathParser.Ip_addressContext;
+import org.batfish.vendor.fastpath.grammar.FastpathParser.Ip_telnetContext;
 import org.batfish.vendor.fastpath.grammar.FastpathParser.Ipd_lookupContext;
 import org.batfish.vendor.fastpath.grammar.FastpathParser.Ipd_nameContext;
 import org.batfish.vendor.fastpath.grammar.FastpathParser.Ipn_serverContext;
@@ -53,6 +54,7 @@ import org.batfish.vendor.fastpath.grammar.FastpathParser.Logging_severityContex
 import org.batfish.vendor.fastpath.grammar.FastpathParser.Logging_severity_keywordContext;
 import org.batfish.vendor.fastpath.grammar.FastpathParser.Ls_enableContext;
 import org.batfish.vendor.fastpath.grammar.FastpathParser.Ls_source_interfaceContext;
+import org.batfish.vendor.fastpath.grammar.FastpathParser.Noip_telnetContext;
 import org.batfish.vendor.fastpath.grammar.FastpathParser.Noipd_lookupContext;
 import org.batfish.vendor.fastpath.grammar.FastpathParser.Nol_consoleContext;
 import org.batfish.vendor.fastpath.grammar.FastpathParser.Passwords_agingContext;
@@ -203,6 +205,16 @@ public final class FastpathConfigurationBuilder extends FastpathParserBaseListen
   @Override
   public void exitNoipd_lookup(Noipd_lookupContext ctx) {
     _c.getDns().setLookupEnabled(false);
+  }
+
+  @Override
+  public void exitIp_telnet(Ip_telnetContext ctx) {
+    _c.setTelnetServerEnabled(true);
+  }
+
+  @Override
+  public void exitNoip_telnet(Noip_telnetContext ctx) {
+    _c.setTelnetServerEnabled(false);
   }
 
   @Override
