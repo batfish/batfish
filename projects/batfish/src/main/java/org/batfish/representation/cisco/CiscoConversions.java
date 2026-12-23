@@ -120,15 +120,18 @@ import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
+import org.batfish.datamodel.routing_policy.expr.LiteralAdministrativeCost;
 import org.batfish.datamodel.routing_policy.expr.LiteralEigrpMetric;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchInterface;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProcessAsn;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
+import org.batfish.datamodel.routing_policy.expr.MatchSourceProtocol;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
 import org.batfish.datamodel.routing_policy.statement.If;
+import org.batfish.datamodel.routing_policy.statement.SetAdministrativeCost;
 import org.batfish.datamodel.routing_policy.statement.SetEigrpMetric;
 import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
@@ -1780,7 +1783,11 @@ public class CiscoConversions {
               .addBgpVrfLeakConfig(
                   BgpVrfLeakConfig.builder()
                       .setImportFromVrf(exportingVrf)
-                      .setImportPolicy(routeMapOrRejectAll(ipv4uaf.getImportMap(), c))
+                      .setImportPolicy(
+                          vrfImportPolicy(
+                              importingVrf.getName(),
+                              routeMapOrRejectAll(ipv4uaf.getImportMap(), c),
+                              c))
                       // TODO: input and honor result of 'bgp distance' command argument 1 (eBGP
                       // admin)
                       .setAdmin(DEFAULT_EBGP_ADMIN)
@@ -1831,6 +1838,45 @@ public class CiscoConversions {
 
   @VisibleForTesting public static final int BGP_VRF_LEAK_IGP_WEIGHT = 32768;
 
+  /**
+   * IOS keeps administrative distance 0 on a connected route leaked between VRFs. Other leaked
+   * routes keep the distance of the leak config.
+   */
+  private static final Statement SET_LEAKED_CONNECTED_ADMIN =
+      new If(
+          new MatchSourceProtocol(RoutingProtocol.CONNECTED),
+          ImmutableList.of(new SetAdministrativeCost(new LiteralAdministrativeCost(0))));
+
+  private static @Nonnull Statement applyVrfImportMap(@Nullable String importMap) {
+    return importMap != null
+        ? new If(
+            new CallExpr(importMap),
+            ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
+            ImmutableList.of(Statements.ReturnFalse.toStaticStatement()))
+        : Statements.ReturnTrue.toStaticStatement();
+  }
+
+  /** Create a policy for importing into a vrf from a vrf with no export map. */
+  private static @Nonnull String vrfImportPolicy(
+      String importingVrf, @Nullable String importMap, Configuration c) {
+    String policyName = computeVrfImportPolicyName(importingVrf);
+    if (c.getRoutingPolicies().containsKey(policyName)) {
+      return policyName;
+    }
+    RoutingPolicy.builder()
+        .setName(policyName)
+        .addStatement(SET_LEAKED_CONNECTED_ADMIN)
+        .addStatement(applyVrfImportMap(importMap))
+        .setOwner(c)
+        .build();
+    return policyName;
+  }
+
+  @VisibleForTesting
+  public static @Nonnull String computeVrfImportPolicyName(String importingVrf) {
+    return String.format("~vrfImport~%s", importingVrf);
+  }
+
   /** Create a policy for exporting from one vrf to another in the presence of an export map. */
   private static @Nonnull String vrfExportImportPolicy(
       String exportingVrf,
@@ -1872,22 +1918,16 @@ public class CiscoConversions {
                         .collect(ImmutableList.toImmutableList()))),
             ImmutableList.of(),
             ImmutableList.of(Statements.ExitReject.toStaticStatement()));
-    Statement applyImportMap =
-        importMap != null
-            ? new If(
-                new CallExpr(importMap),
-                ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
-                ImmutableList.of(Statements.ReturnFalse.toStaticStatement()))
-            : Statements.ReturnTrue.toStaticStatement();
     // TODO: prevent side-effects from a route-map continue that eventually rejects in export map
     RoutingPolicy.builder()
         .setName(policyName)
+        .addStatement(SET_LEAKED_CONNECTED_ADMIN)
         .addStatement(Statements.SetWriteIntermediateBgpAttributes.toStaticStatement())
         .addStatement(addExportRt)
         .addStatement(tryApplyExportMap)
         .addStatement(Statements.SetReadIntermediateBgpAttributes.toStaticStatement())
         .addStatement(filterImportRt)
-        .addStatement(applyImportMap)
+        .addStatement(applyVrfImportMap(importMap))
         .setOwner(c)
         .build();
     return policyName;
