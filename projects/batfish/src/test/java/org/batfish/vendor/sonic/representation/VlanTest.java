@@ -16,6 +16,7 @@ class VlanTest {
             .setDhcpServers(ImmutableList.of("a"))
             .setMembers(ImmutableList.of("a"))
             .setVlanId(1)
+            .setAdminStatusUp(true)
             .build();
     assertEquals(obj, SerializationUtils.clone(obj));
   }
@@ -29,6 +30,7 @@ class VlanTest {
         .addEqualityGroup(builder.setDhcpServers(ImmutableList.of("a")))
         .addEqualityGroup(builder.setMembers(ImmutableList.of("a")).build())
         .addEqualityGroup(builder.setVlanId(1).build())
+        .addEqualityGroup(builder.setAdminStatusUp(false).build())
         .testEquals();
   }
 }
