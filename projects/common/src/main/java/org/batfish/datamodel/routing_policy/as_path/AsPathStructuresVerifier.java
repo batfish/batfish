@@ -52,6 +52,7 @@ import org.batfish.datamodel.routing_policy.statement.Comment;
 import org.batfish.datamodel.routing_policy.statement.ExcludeAsPath;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.PrependAsPath;
+import org.batfish.datamodel.routing_policy.statement.RemovePrivateAsNumbers;
 import org.batfish.datamodel.routing_policy.statement.RemoveTunnelEncapsulationAttribute;
 import org.batfish.datamodel.routing_policy.statement.ReplaceAsesInAsSequence;
 import org.batfish.datamodel.routing_policy.statement.SetAdministrativeCost;
@@ -467,6 +468,12 @@ public final class AsPathStructuresVerifier {
     @Override
     public Void visitSetOriginatorIp(
         SetOriginatorIp setOriginatorIp, AsPathStructuresVerifierContext arg) {
+      return null;
+    }
+
+    @Override
+    public Void visitRemovePrivateAsNumbers(
+        RemovePrivateAsNumbers removePrivateAsNumbers, AsPathStructuresVerifierContext arg) {
       return null;
     }
 

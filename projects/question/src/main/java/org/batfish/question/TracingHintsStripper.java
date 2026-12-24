@@ -8,6 +8,7 @@ import org.batfish.datamodel.routing_policy.statement.Comment;
 import org.batfish.datamodel.routing_policy.statement.ExcludeAsPath;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.PrependAsPath;
+import org.batfish.datamodel.routing_policy.statement.RemovePrivateAsNumbers;
 import org.batfish.datamodel.routing_policy.statement.RemoveTunnelEncapsulationAttribute;
 import org.batfish.datamodel.routing_policy.statement.ReplaceAsesInAsSequence;
 import org.batfish.datamodel.routing_policy.statement.SetAdministrativeCost;
@@ -80,6 +81,12 @@ public final class TracingHintsStripper implements StatementVisitor<Statement, V
   @Override
   public Statement visitSetOriginatorIp(SetOriginatorIp setOriginatorIp, Void arg) {
     return setOriginatorIp;
+  }
+
+  @Override
+  public Statement visitRemovePrivateAsNumbers(
+      RemovePrivateAsNumbers removePrivateAsNumbers, Void arg) {
+    return removePrivateAsNumbers;
   }
 
   @Override
