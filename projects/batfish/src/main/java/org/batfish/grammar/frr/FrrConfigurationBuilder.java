@@ -1852,7 +1852,7 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
 
   @Override
   public void enterBcl_expanded(Bcl_expandedContext ctx) {
-    String name = toString(ctx.name);
+    String name = ctx.number != null ? ctx.number.getText() : toString(ctx.name);
     if (Strings.isNullOrEmpty(name)) {
       return;
     }
@@ -1886,7 +1886,7 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
     if (!communities.isPresent()) {
       return;
     }
-    String name = toString(ctx.name);
+    String name = ctx.number != null ? ctx.number.getText() : toString(ctx.name);
     if (Strings.isNullOrEmpty(name)) {
       return;
     }

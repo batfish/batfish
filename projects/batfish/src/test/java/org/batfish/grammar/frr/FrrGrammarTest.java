@@ -1786,6 +1786,52 @@ class FrrGrammarTest {
   }
 
   @Test
+  void testFrrIpCommunityListNumbered() {
+    // A numbered list takes no standard/expanded keyword: 1-99 is standard, 100-500 is expanded.
+    parseLines(
+        "ip community-list 1 permit 65000:1",
+        "ip community-list 99 seq 7 deny 65000:99",
+        "bgp community-list 11 permit 65000:11 65000:12",
+        "ip community-list 100 permit _65000:1_",
+        "ip community-list 256 seq 7 deny _65000:2_",
+        "bgp community-list 500 permit ^65000:5 65000:6$",
+        "route-map RM permit 10",
+        "match community 11 500");
+
+    assertThat(
+        _frr.getBgpCommunityLists().keySet(),
+        containsInAnyOrder("1", "99", "11", "100", "256", "500"));
+    assertThat(
+        ((BgpCommunityListStandard) _frr.getBgpCommunityLists().get("99")).getLines(),
+        equalTo(
+            ImmutableMap.of(
+                7L,
+                new BgpCommunityListStandardLine(
+                    LineAction.DENY, ImmutableSet.of(StandardCommunity.of(65000, 99))))));
+    assertThat(
+        ((BgpCommunityListStandard) _frr.getBgpCommunityLists().get("11")).getLines(),
+        equalTo(
+            ImmutableMap.of(
+                5L,
+                new BgpCommunityListStandardLine(
+                    LineAction.PERMIT,
+                    ImmutableSet.of(
+                        StandardCommunity.of(65000, 11), StandardCommunity.of(65000, 12))))));
+    assertThat(
+        ((BgpCommunityListExpanded) _frr.getBgpCommunityLists().get("256")).getLines(),
+        equalTo(
+            ImmutableMap.of(7L, new BgpCommunityListExpandedLine(LineAction.DENY, "_65000:2_"))));
+    assertThat(
+        ((BgpCommunityListExpanded) _frr.getBgpCommunityLists().get("500")).getLines(),
+        equalTo(
+            ImmutableMap.of(
+                5L, new BgpCommunityListExpandedLine(LineAction.PERMIT, "^65000:5 65000:6$"))));
+    assertThat(
+        _frr.getRouteMaps().get("RM").getEntries().get(10).getMatchCommunity().getNames(),
+        equalTo(ImmutableList.of("11", "500")));
+  }
+
+  @Test
   void testFrrListSeq() {
     // Expected orders are from FRR 10.7.1 given these lines: entries are sorted by seq, an omitted
     // seq takes the next multiple of 5 after the highest, and a repeated seq replaces the entry.
