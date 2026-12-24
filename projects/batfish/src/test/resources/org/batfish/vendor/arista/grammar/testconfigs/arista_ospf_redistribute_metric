@@ -1,0 +1,24 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_ospf_redistribute_metric
+!
+interface Loopback0
+   ip address 10.0.0.1/32
+!
+interface Loopback1
+   vrf vrf1
+   ip address 10.0.0.2/32
+!
+ip routing
+ip routing vrf vrf1
+!
+router ospf 1
+   redistribute bgp
+   redistribute connected
+   redistribute static
+!
+router ospf 2 vrf vrf1
+   default-metric 50
+   redistribute bgp
+!
+vrf instance vrf1

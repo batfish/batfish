@@ -97,9 +97,14 @@ public class OspfProcess implements Serializable {
     return DEFAULT_REFERENCE_BANDWIDTH;
   }
 
-  public long getEffectiveDefaultMetric() {
+  /** Returns the metric of redistributed routes from {@code protocol} that do not set one. */
+  public long getEffectiveDefaultMetric(RedistributionSourceProtocol protocol) {
     if (_defaultMetric != null) {
       return _defaultMetric;
+    }
+    // EOS advertises redistributed BGP routes with metric 1.
+    if (protocol == RedistributionSourceProtocol.BGP_ANY) {
+      return 1;
     }
 
     // Inferred from Arista manual OSPF v3 default-metric comment.
