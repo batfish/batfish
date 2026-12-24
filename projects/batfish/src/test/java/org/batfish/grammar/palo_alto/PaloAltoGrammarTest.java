@@ -1729,6 +1729,39 @@ final class PaloAltoGrammarTest {
   }
 
   @Test
+  void testBgpRemovePrivateAsConversion() {
+    Configuration c = parseConfig("bgp-remove-private-as");
+    AsPath allPrivate = AsPath.ofSingletonAsSets(65201L, 4200000000L);
+    AsPath mixed = AsPath.ofSingletonAsSets(65401L, 577L, 65537L);
+
+    assertThat(exportedAsPath(c, "peer1", allPrivate), equalTo(AsPath.empty()));
+    // A path with any public AS is left intact
+    assertThat(exportedAsPath(c, "peer1", mixed), equalTo(mixed));
+    // remove-private-as no
+    assertThat(exportedAsPath(c, "peer2", allPrivate), equalTo(allPrivate));
+    // iBGP
+    assertThat(exportedAsPath(c, "peer3", allPrivate), equalTo(allPrivate));
+  }
+
+  /** Returns the AS path of a BGP route with {@code asPath} after {@code peer}'s export policy. */
+  private static AsPath exportedAsPath(Configuration c, String peer, AsPath asPath) {
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("10.0.0.0/24"))
+            .setAsPath(asPath)
+            .setOriginatorIp(Ip.parse("192.0.2.9"))
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHopIp(Ip.parse("192.0.2.9"))
+            .build();
+    Bgpv4Route.Builder out =
+        Bgpv4Route.testBuilder().setNetwork(route.getNetwork()).setAsPath(asPath);
+    RoutingPolicy policy = c.getRoutingPolicies().get("~BGP_PEER_EXPORT_POLICY:vr1:" + peer + "~");
+    assertTrue(policy.process(route, out, Direction.OUT));
+    return out.build().getAsPath();
+  }
+
+  @Test
   void testBgpPolicyRuleEnableConversion() {
     Configuration c = parseConfig("bgp-policy-rule-enable");
     Bgpv4Route route =
