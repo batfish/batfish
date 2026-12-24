@@ -1552,7 +1552,7 @@ public final class AristaConfiguration extends VendorConfiguration {
     // Set the metric type and value.
     ospfExportStatements.add(new SetOspfMetricType(policy.getMetricType()));
     long metric =
-        policy.getMetric() != null ? policy.getMetric() : proc.getEffectiveDefaultMetric();
+        policy.getMetric() != null ? policy.getMetric() : proc.getEffectiveDefaultMetric(protocol);
     // On Arista, the default route gets a special metric of 1.
     // https://www.arista.com/en/um-eos/eos-section-30-5-ospfv2-commands#ww1153059
     ospfExportStatements.add(

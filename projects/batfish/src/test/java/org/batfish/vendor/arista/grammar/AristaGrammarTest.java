@@ -13,6 +13,7 @@ import static org.batfish.datamodel.Names.generatedBgpPeerEvpnExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
 import static org.batfish.datamodel.Names.generatedEvpnToBgpv4VrfLeakPolicyName;
+import static org.batfish.datamodel.Names.generatedOspfExportPolicyName;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.and;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchDst;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrc;
@@ -188,6 +189,7 @@ import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.MultipathEquivalentAsPathMatchMode;
 import org.batfish.datamodel.OriginMechanism;
 import org.batfish.datamodel.OriginType;
+import org.batfish.datamodel.OspfExternalRoute;
 import org.batfish.datamodel.OspfExternalType1Route;
 import org.batfish.datamodel.OspfExternalType2Route;
 import org.batfish.datamodel.OspfInterAreaRoute;
@@ -2948,6 +2950,38 @@ class AristaGrammarTest {
           vrf.getRedistributionPolicies().get(OSPF_NSSA_EXTERNAL_TYPE_2),
           equalTo(new AristaBgpRedistributionPolicy(OSPF_NSSA_EXTERNAL_TYPE_2, "ALLOW_10")));
     }
+  }
+
+  @Test
+  void testOspfRedistributeDefaultMetric() {
+    Configuration c = parseConfig("arista_ospf_redistribute_metric");
+    Prefix prefix = Prefix.parse("10.1.0.0/16");
+    RoutingPolicy policy =
+        c.getRoutingPolicies().get(generatedOspfExportPolicyName(DEFAULT_VRF_NAME, "1"));
+    GeneratedRoute aggregate = GeneratedRoute.builder().setNetwork(prefix).build();
+    Bgpv4Route bgp = Bgpv4Route.testBuilder().setNetwork(prefix).build();
+    ConnectedRoute connected = new ConnectedRoute(prefix, "Loopback0");
+    org.batfish.datamodel.StaticRoute staticRoute =
+        org.batfish.datamodel.StaticRoute.testBuilder().setNetwork(prefix).build();
+
+    // BGP routes, including aggregates, have metric 1. Other protocols have metric 10.
+    assertThat(redistributedMetric(policy, aggregate), equalTo(1L));
+    assertThat(redistributedMetric(policy, bgp), equalTo(1L));
+    assertThat(redistributedMetric(policy, connected), equalTo(10L));
+    assertThat(redistributedMetric(policy, staticRoute), equalTo(10L));
+
+    // default-metric applies to BGP routes too.
+    RoutingPolicy vrfPolicy =
+        c.getRoutingPolicies().get(generatedOspfExportPolicyName("vrf1", "2"));
+    assertThat(redistributedMetric(vrfPolicy, aggregate), equalTo(50L));
+    assertThat(redistributedMetric(vrfPolicy, bgp), equalTo(50L));
+  }
+
+  private static long redistributedMetric(RoutingPolicy policy, AbstractRoute route) {
+    OspfExternalRoute.Builder builder = OspfExternalRoute.builder();
+    builder.setNetwork(route.getNetwork());
+    assertTrue(policy.process(route, builder, Direction.OUT));
+    return builder.getMetric();
   }
 
   @Test
