@@ -1,0 +1,18 @@
+#
+set system host-name bgp-default-address-selection-single-hop
+set system default-address-selection
+#
+set interfaces lo0 unit 0 family inet address 1.1.1.1/32
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.0.1/30
+#
+set routing-options autonomous-system 1
+#
+set protocols bgp group SINGLE type external
+set protocols bgp group SINGLE peer-as 2
+set protocols bgp group SINGLE neighbor 10.0.0.2
+set protocols bgp group MULTI type external
+set protocols bgp group MULTI multihop
+set protocols bgp group MULTI peer-as 3
+set protocols bgp group MULTI neighbor 3.3.3.3
+set protocols bgp group INTERNAL type internal
+set protocols bgp group INTERNAL neighbor 4.4.4.4

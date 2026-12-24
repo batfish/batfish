@@ -629,6 +629,13 @@ public final class JuniperConfiguration extends VendorConfiguration {
                 .setPeerPrefix(prefix)
                 .setRemoteAsns(
                     Optional.ofNullable(remoteAs).map(LongSpace::of).orElse(ALL_AS_NUMBERS));
+      } else if (firstNonNull(ig.getPassive(), Boolean.FALSE)) {
+        // A passive neighbor never initiates: it only accepts connections from its own address.
+        neighbor =
+            BgpPassivePeerConfig.builder()
+                .setPeerPrefix(prefix)
+                .setRemoteAsns(
+                    Optional.ofNullable(remoteAs).map(LongSpace::of).orElse(LongSpace.EMPTY));
       } else {
         neighbor =
             BgpActivePeerConfig.builder()
@@ -914,7 +921,18 @@ public final class JuniperConfiguration extends VendorConfiguration {
       ipv4AfSettingsBuilder.setSendCommunity(true).setSendExtendedCommunity(true);
 
       // inherit update-source
-      neighbor.setLocalIp(ig.getLocalAddress());
+      Ip localIp = ig.getLocalAddress();
+      // default-address-selection does not apply to single-hop eBGP, which sources from the subnet
+      // shared with the neighbor. Set that here, overriding the VRF's constant source address.
+      if (localIp == null
+          && _masterLogicalSystem.getDefaultAddressSelection()
+          && !ibgp
+          && !ebgpMultihop
+          && !ig.getDynamic()
+          && ig.getForwardingContext() == null) {
+        localIp = getConnectedSourceAddress(routingInstance, prefix.getStartIp()).orElse(null);
+      }
+      neighbor.setLocalIp(localIp);
       // forwarding-context: resolve the VRF from which the BGP TCP session is sourced
       String forwardingContext = ig.getForwardingContext();
       if (forwardingContext != null) {
@@ -1006,6 +1024,25 @@ public final class JuniperConfiguration extends VendorConfiguration {
       }
     }
     return Optional.empty();
+  }
+
+  /**
+   * Returns the address this routing instance has in a connected subnet containing {@code
+   * neighbor}.
+   *
+   * <p>Assumes that VI interfaces have been created in {@link #_c}.
+   */
+  private @Nonnull Optional<Ip> getConnectedSourceAddress(
+      RoutingInstance routingInstance, Ip neighbor) {
+    return routingInstance.getInterfaces().values().stream()
+        .filter(Interface::isUnit)
+        .map(iface -> _c.getAllInterfaces().get(iface.getName()))
+        .filter(org.batfish.datamodel.Interface::getActive)
+        .flatMap(iface -> iface.getAllConcreteAddresses().stream())
+        .filter(address -> address.getPrefix().containsIp(neighbor))
+        // Longest prefix, as the route to the neighbor would be chosen.
+        .max(Comparator.comparingInt(ConcreteInterfaceAddress::getNetworkBits))
+        .map(ConcreteInterfaceAddress::getIp);
   }
 
   /**

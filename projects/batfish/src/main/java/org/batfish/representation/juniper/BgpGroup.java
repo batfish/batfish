@@ -57,6 +57,7 @@ public class BgpGroup implements Serializable {
   private @Nullable Boolean _noMalformedRouteLimit;
   private Boolean _noPrependGlobalAs;
   private BgpGroup _parent;
+  private @Nullable Boolean _passive;
   private Long _peerAs;
   private @Nullable Integer _preference;
   private @Nullable Long _receiveBufferBytes;
@@ -174,6 +175,9 @@ public class BgpGroup implements Serializable {
       }
       if (_noPrependGlobalAs == null) {
         _noPrependGlobalAs = _parent._noPrependGlobalAs;
+      }
+      if (_passive == null) {
+        _passive = _parent._passive;
       }
       if (_peerAs == null) {
         _peerAs = _parent._peerAs;
@@ -358,6 +362,15 @@ public class BgpGroup implements Serializable {
 
   public final BgpGroup getParent() {
     return _parent;
+  }
+
+  /** Whether {@code passive} is configured: BGP waits for the neighbor to open the session. */
+  public @Nullable Boolean getPassive() {
+    return _passive;
+  }
+
+  public void setPassive(boolean passive) {
+    _passive = passive;
   }
 
   public Long getPeerAs() {

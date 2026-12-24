@@ -1,0 +1,19 @@
+#
+set system host-name bgp-passive
+#
+set interfaces lo0 unit 0 family inet address 1.1.1.1/32
+#
+set routing-options autonomous-system 1
+#
+set protocols bgp group GROUP type internal
+set protocols bgp group GROUP passive
+set protocols bgp group GROUP neighbor 2.2.2.2
+set protocols bgp group NEIGHBOR type internal
+set protocols bgp group NEIGHBOR neighbor 3.3.3.3 passive
+set protocols bgp group NEIGHBOR neighbor 4.4.4.4
+#
+set routing-instances VRF instance-type virtual-router
+set routing-instances VRF routing-options autonomous-system 1
+set routing-instances VRF protocols bgp passive
+set routing-instances VRF protocols bgp group PROTOCOL type internal
+set routing-instances VRF protocols bgp group PROTOCOL neighbor 5.5.5.5

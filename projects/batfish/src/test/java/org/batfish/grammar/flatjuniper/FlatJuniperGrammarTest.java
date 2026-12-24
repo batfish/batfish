@@ -325,6 +325,7 @@ import org.batfish.datamodel.IsoAddress;
 import org.batfish.datamodel.Line;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.LocalRoute;
+import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.MainRibVrfLeakConfig;
 import org.batfish.datamodel.MultipathEquivalentAsPathMatchMode;
 import org.batfish.datamodel.NamedPort;
@@ -4210,6 +4211,34 @@ final class FlatJuniperGrammarTest {
     assertThat(
         getOnlyElement(config.getDefaultVrf().getBgpProcess().getAllPeerConfigs()).getLocalIp(),
         nullValue());
+  }
+
+  /** With default-address-selection, single-hop eBGP still sources from the shared subnet. */
+  @Test
+  void testBgpDefaultAddressSelectionSingleHop() {
+    Configuration config = parseConfig("bgp-default-address-selection-single-hop");
+    Map<Ip, BgpActivePeerConfig> neighbors =
+        config.getDefaultVrf().getBgpProcess().getActiveNeighbors();
+    assertThat(neighbors.get(Ip.parse("10.0.0.2")).getLocalIp(), equalTo(Ip.parse("10.0.0.1")));
+    assertThat(neighbors.get(Ip.parse("3.3.3.3")).getLocalIp(), nullValue());
+    assertThat(neighbors.get(Ip.parse("4.4.4.4")).getLocalIp(), nullValue());
+  }
+
+  /** A passive neighbor accepts connections from its address but does not initiate them. */
+  @Test
+  void testBgpPassive() {
+    Configuration config = parseConfig("bgp-passive");
+    BgpProcess defaultProc = config.getDefaultVrf().getBgpProcess();
+    assertThat(defaultProc.getActiveNeighbors().keySet(), contains(Ip.parse("4.4.4.4")));
+    assertThat(
+        defaultProc.getPassiveNeighbors().keySet(),
+        containsInAnyOrder(Prefix.parse("2.2.2.2/32"), Prefix.parse("3.3.3.3/32")));
+    assertThat(
+        defaultProc.getPassiveNeighbors().get(Prefix.parse("2.2.2.2/32")).getRemoteAsns(),
+        equalTo(LongSpace.of(1L)));
+    BgpProcess vrfProc = config.getVrfs().get("VRF").getBgpProcess();
+    assertThat(vrfProc.getActiveNeighbors(), anEmptyMap());
+    assertThat(vrfProc.getPassiveNeighbors(), hasKey(Prefix.parse("5.5.5.5/32")));
   }
 
   @Test
