@@ -400,8 +400,6 @@ public final class JuniperConfiguration extends VendorConfiguration {
   private static final String DEFAULT_ACCEPT_POLICY_NAME = "~DEFAULT_ACCEPT_POLICY~";
   private static final String DEFAULT_REJECT_POLICY_NAME = "~DEFAULT_REJECT_POLICY~";
 
-  private static final String DEFAULT_ACCEPT_POLICY_NAME = "~DEFAULT_ACCEPT_POLICY~";
-
   private static final Map<RoutingProtocol, String> DEFAULT_IMPORT_POLICIES =
       ImmutableMap.<RoutingProtocol, String>builder()
           .put(RoutingProtocol.CONNECTED, DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY_NAME)
