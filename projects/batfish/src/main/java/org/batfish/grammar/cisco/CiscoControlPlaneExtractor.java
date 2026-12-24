@@ -1110,6 +1110,7 @@ import org.batfish.representation.cisco.BgpBestpathPrefixValidate;
 import org.batfish.representation.cisco.BgpNetwork;
 import org.batfish.representation.cisco.BgpNetwork6;
 import org.batfish.representation.cisco.BgpPeerGroup;
+import org.batfish.representation.cisco.BgpPeerGroup.RemovePrivateAsMode;
 import org.batfish.representation.cisco.BgpProcess;
 import org.batfish.representation.cisco.BgpRedistributionPolicy;
 import org.batfish.representation.cisco.CiscoAaa;
@@ -8393,7 +8394,8 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
 
   @Override
   public void exitRemove_private_as_bgp_tail(Remove_private_as_bgp_tailContext ctx) {
-    _currentPeerGroup.setRemovePrivateAs(true);
+    _currentPeerGroup.setRemovePrivateAsMode(
+        ctx.ALL() != null ? RemovePrivateAsMode.ALL : RemovePrivateAsMode.BASIC);
   }
 
   @Override
