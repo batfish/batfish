@@ -196,6 +196,7 @@ import org.batfish.grammar.palo_alto.PaloAltoParser.If_commentContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.If_tagContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Interface_addressContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Interface_address_or_referenceContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Interface_mtuContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Ip_addressContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Ip_address_or_slash32Context;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Ip_prefixContext;
@@ -322,6 +323,7 @@ import org.batfish.grammar.palo_alto.PaloAltoParser.Snikegpa_ipContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snikegpv1_ike_crypto_profileContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snikegpv2_ike_crypto_profileContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snil_ipContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Snil_mtuContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snil_unitContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snit_ipContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Snit_mtuContext;
@@ -2491,6 +2493,11 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   }
 
   @Override
+  public void exitSnil_mtu(Snil_mtuContext ctx) {
+    toInteger(ctx, ctx.mtu).ifPresent(_currentInterface::setMtu);
+  }
+
+  @Override
   public void enterSnil_unit(Snil_unitContext ctx) {
     String name = getText(ctx.name);
     _currentInterface =
@@ -3737,6 +3744,12 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
 
   private Optional<Integer> toInteger(ParserRuleContext ctx, Protocol_adContext ad) {
     return toIntegerInSpace(ctx, ad, PROTOCOL_ADMIN_DISTANCE_SPACE, "admin-dist");
+  }
+
+  private static final IntegerSpace INTERFACE_MTU_SPACE = IntegerSpace.of(Range.closed(576, 9216));
+
+  private Optional<Integer> toInteger(ParserRuleContext ctx, Interface_mtuContext mtu) {
+    return toIntegerInSpace(ctx, mtu, INTERFACE_MTU_SPACE, "mtu");
   }
 
   private static final IntegerSpace VLAN_TAG_SPACE = IntegerSpace.of(Range.closed(1, 4094));

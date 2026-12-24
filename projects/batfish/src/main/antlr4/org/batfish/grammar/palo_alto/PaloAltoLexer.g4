@@ -133,6 +133,8 @@ APPLICATION_OVERRIDE: 'application-override';
 
 AREA: 'area';
 
+ARP: 'arp';
+
 AS_FORMAT: 'as-format';
 
 AS_PATH: 'as-path';
@@ -156,6 +158,8 @@ BEFORE: 'before';
 BFD: 'bfd';
 
 BGP: 'bgp';
+
+BONJOUR: 'bonjour';
 
 BOTH: 'both';
 
@@ -206,7 +210,11 @@ DATA_OBJECTS: 'data-objects';
 
 DAYS: 'days';
 
+DDNS_CONFIG: 'ddns-config';
+
 DEAD_COUNTS: 'dead-counts';
+
+DECRYPT_FORWARD: 'decrypt-forward';
 
 DECRYPTION: 'decryption';
 
@@ -246,6 +254,8 @@ DEVICE_ID: 'device-id';
 DEVICECONFIG: 'deviceconfig';
 
 DH_GROUP: 'dh-group';
+
+DHCP_CLIENT: 'dhcp-client';
 
 DISABLE: 'disable';
 
@@ -425,6 +435,8 @@ INCOMPLETE: 'incomplete';
 INSTALL_ROUTE: 'install-route';
 
 INTERFACE: 'interface';
+
+INTERFACE_MANAGEMENT_PROFILE: 'interface-management-profile';
 
 INTERZONE: 'interzone';
 
@@ -617,6 +629,8 @@ PORT: 'port';
 
 POST_RULEBASE: 'post-rulebase';
 
+PPPOE: 'pppoe';
+
 PRE_RULEBASE: 'pre-rulebase';
 
 PRE_SHARED_KEY: 'pre-shared-key';
@@ -696,6 +710,8 @@ RULEBASE: 'rulebase';
 RULES: 'rules';
 
 SCTP: 'sctp';
+
+SDWAN_LINK_SETTINGS: 'sdwan-link-settings';
 
 SECONDARY: 'secondary';
 
