@@ -1,0 +1,27 @@
+#
+set system host-name junos-ospf-aggregate-default-policy
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.0.1/24
+set protocols ospf area 0 interface ge-0/0/0.0
+#
+set policy-options community MARK members 65000:1
+set policy-options policy-statement SUB-MARK then community add MARK
+#
+# a static route matches no `from protocol bgp`, but SUB-MARK still runs and falls through
+set policy-options policy-statement OSPF-EXPORT term T from protocol bgp
+set policy-options policy-statement OSPF-EXPORT term T from policy SUB-MARK
+set policy-options policy-statement OSPF-EXPORT term T then accept
+set policy-options policy-statement OSPF-EXPORT term DA from route-filter 10.62.2.0/24 exact
+set policy-options policy-statement OSPF-EXPORT term DA then default-action accept
+set policy-options policy-statement OSPF-EXPORT term R from route-filter 10.62.3.0/24 exact
+set policy-options policy-statement OSPF-EXPORT term R then reject
+set policy-options policy-statement OSPF-EXPORT-2 term A from route-filter 10.62.3.0/24 exact
+set policy-options policy-statement OSPF-EXPORT-2 term A then accept
+set protocols ospf export OSPF-EXPORT
+set protocols ospf export OSPF-EXPORT-2
+#
+set policy-options policy-statement AGG-FROM-POLICY term T from protocol bgp
+set policy-options policy-statement AGG-FROM-POLICY term T from policy SUB-MARK
+set policy-options policy-statement AGG-FROM-POLICY term T then reject
+set policy-options policy-statement AGG-DEFAULT-REJECT term T then default-action reject
+set routing-options aggregate route 10.70.0.0/16 policy AGG-FROM-POLICY
+set routing-options aggregate route 10.71.0.0/16 policy AGG-DEFAULT-REJECT

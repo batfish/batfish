@@ -2583,6 +2583,43 @@ final class FlatJuniperGrammarTest {
   }
 
   /**
+   * The generated OSPF export and aggregate policies have default policies: reject for OSPF export,
+   * and accept for aggregates.
+   */
+  @Test
+  void testOspfExportAndAggregateDefaultPolicy() {
+    Configuration c = parseConfig("junos-ospf-aggregate-default-policy");
+
+    RoutingPolicy ospfExport =
+        c.getRoutingPolicies().get(computeOspfExportPolicyName(DEFAULT_VRF_NAME));
+    // every policy falls through, including the subroutine
+    assertFalse(exportsToOspf(ospfExport, "10.62.1.0/24"));
+    // default-action accept
+    assertTrue(exportsToOspf(ospfExport, "10.62.2.0/24"));
+    // the first policy rejects, so the second is not evaluated
+    assertFalse(exportsToOspf(ospfExport, "10.62.3.0/24"));
+
+    Map<Prefix, RoutingPolicy> aggregatePolicies =
+        c.getDefaultVrf().getGeneratedRoutes().stream()
+            .collect(
+                Collectors.toMap(
+                    GeneratedRoute::getNetwork,
+                    r -> c.getRoutingPolicies().get(r.getGenerationPolicy())));
+    assertTrue(
+        aggregatePolicies
+            .get(Prefix.parse("10.70.0.0/16"))
+            .processReadOnly(staticRoute("10.70.1.0/24")));
+    assertFalse(
+        aggregatePolicies
+            .get(Prefix.parse("10.71.0.0/16"))
+            .processReadOnly(staticRoute("10.71.1.0/24")));
+  }
+
+  private static boolean exportsToOspf(RoutingPolicy policy, String network) {
+    return policy.process(staticRoute(network), OspfExternalType2Route.builder(), Direction.OUT);
+  }
+
+  /**
    * Runs {@code route} through {@code policy} and returns "R" if it is rejected, and otherwise its
    * sorted output communities.
    */

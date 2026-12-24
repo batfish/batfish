@@ -197,7 +197,6 @@ import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.PrefixExpr;
 import org.batfish.datamodel.routing_policy.expr.PrefixSetExpr;
 import org.batfish.datamodel.routing_policy.expr.TrackSucceeded;
-import org.batfish.datamodel.routing_policy.statement.CallStatement;
 import org.batfish.datamodel.routing_policy.statement.Comment;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetAdministrativeCost;
@@ -1491,9 +1490,11 @@ public final class JuniperConfiguration extends VendorConfiguration {
     // TODO: set default metric-type for special cases based on ospf process
     // settings
     ospfExportPolicy.getStatements().add(new SetOspfMetricType(OspfMetricType.E2));
+    // A route that no export policy accepts or rejects is rejected
+    initDefaultRejectPolicy();
+    ospfExportPolicy.getStatements().add(new SetDefaultPolicy(DEFAULT_REJECT_POLICY_NAME));
     ospfExportPolicy.getStatements().add(ospfExportPolicyConditional);
-    Disjunction matchSomeExportPolicy = new Disjunction();
-    ospfExportPolicyConditional.setGuard(matchSomeExportPolicy);
+    List<BooleanExpr> exportPolicyCalls = new ArrayList<>();
     ospfExportPolicyConditional.getTrueStatements().add(Statements.ExitAccept.toStaticStatement());
     ospfExportPolicyConditional.getFalseStatements().add(Statements.ExitReject.toStaticStatement());
     routingInstance
@@ -1503,9 +1504,10 @@ public final class JuniperConfiguration extends VendorConfiguration {
               _masterLogicalSystem.getPolicyStatements().get(exportPolicyName);
           if (exportPolicy != null) {
             BooleanExpr callPolicy = toPolicyCall(exportPolicyName);
-            matchSomeExportPolicy.getDisjuncts().add(callPolicy);
+            exportPolicyCalls.add(callPolicy);
           }
         });
+    ospfExportPolicyConditional.setGuard(new FirstMatchChain(exportPolicyCalls));
     // areas
     Map<Long, org.batfish.datamodel.ospf.OspfArea.Builder> newAreaBuilders =
         CollectionUtil.toImmutableMap(
@@ -1909,30 +1911,29 @@ public final class JuniperConfiguration extends VendorConfiguration {
         ImmutableList.of(Statements.ExitReject.toStaticStatement()));
     generationPolicy.getStatements().add(contributorCheck);
 
-    /*
-     *  Evaluate policies in order:
-     *  - If a policy accepts, stop evaluation and accept.
-     *  - If a policy rejects, stop evaulation and reject.
-     *  - If no policy takes an action, take default action.
-     *  -- Initially, default action is accept.
-     *  -- Policy can change default action and fall through.
-     */
-    generationPolicy.getStatements().add(Statements.SetDefaultActionAccept.toStaticStatement());
-    if (!route.getPolicies().isEmpty()) {
-      route
-          .getPolicies()
-          .forEach(policyName -> {
-            PolicyStatement policy = _masterLogicalSystem.getPolicyStatements().get(policyName);
-            boolean defined = policy != null;
-            if (defined) {
-              generationPolicy.getStatements().add(new CallStatement(policyName));
-            } else {
-              generationPolicy
-                  .getStatements()
-                  .add(new Comment(String.format("Undefined reference to: %s", policyName)));
-            }
-          });
-    }
+    // The policies are a chain, and the route is generated unless the chain rejects it. A policy
+    // can change that default with `default-action`.
+    initDefaultAcceptPolicy();
+    generationPolicy.getStatements().add(new SetDefaultPolicy(DEFAULT_ACCEPT_POLICY_NAME));
+    List<BooleanExpr> policyCalls = new ArrayList<>();
+    route
+        .getPolicies()
+        .forEach(policyName -> {
+          if (_masterLogicalSystem.getPolicyStatements().containsKey(policyName)) {
+            policyCalls.add(toPolicyCall(policyName));
+          } else {
+            generationPolicy
+                .getStatements()
+                .add(new Comment(String.format("Undefined reference to: %s", policyName)));
+          }
+        });
+    generationPolicy
+        .getStatements()
+        .add(
+            new If(
+                new FirstMatchChain(policyCalls),
+                ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
+                ImmutableList.of(ReturnFalse.toStaticStatement())));
     return generationPolicyName;
   }
 
