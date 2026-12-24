@@ -1194,9 +1194,11 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctx_policyContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctxpm_applicationContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctxpm_destination_addressContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctxpm_destination_address_excludedContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctxpm_from_zoneContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctxpm_source_addressContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctxpm_source_address_excludedContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctxpm_source_identityContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctxpm_to_zoneContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctxpt_denyContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctxpt_permitContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sepctxptp_application_servicesContext;
@@ -1429,6 +1431,7 @@ import org.batfish.representation.juniper.FwFromSourcePrefixList;
 import org.batfish.representation.juniper.FwFromSourcePrefixListExcept;
 import org.batfish.representation.juniper.FwFromTcpFlags;
 import org.batfish.representation.juniper.FwFromTtl;
+import org.batfish.representation.juniper.FwFromZone;
 import org.batfish.representation.juniper.FwTerm;
 import org.batfish.representation.juniper.FwThenAccept;
 import org.batfish.representation.juniper.FwThenDecapsulate;
@@ -11312,6 +11315,40 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   public void exitSepctxpm_source_address_excluded(Sepctxpm_source_address_excludedContext ctx) {
     // This should change the meaning of the from srcIp clause to deny all that match.
     todo(ctx);
+  }
+
+  @Override
+  public void exitSepctxpm_from_zone(Sepctxpm_from_zoneContext ctx) {
+    if (!ACL_NAME_GLOBAL_POLICY.equals(_currentSecurityPolicyName)) {
+      warn(ctx, "match from-zone is only valid in global security policies");
+      return;
+    }
+    String zoneName = toString(ctx.zone());
+    if (zoneName.equals("any")) {
+      _currentFwTerm.getFroms().add(FwFromZone.ANY);
+    } else if (ctx.zone().JUNOS_HOST() != null) {
+      todo(ctx);
+      _currentFwTerm.getFroms().add(FwFromZone.JUNOS_HOST);
+    } else {
+      _currentFwTerm.getFroms().add(new FwFromZone(zoneName));
+    }
+  }
+
+  @Override
+  public void exitSepctxpm_to_zone(Sepctxpm_to_zoneContext ctx) {
+    if (!ACL_NAME_GLOBAL_POLICY.equals(_currentSecurityPolicyName)) {
+      warn(ctx, "match to-zone is only valid in global security policies");
+      return;
+    }
+    String zoneName = toString(ctx.zone());
+    if (zoneName.equals("any")) {
+      _currentFwTerm.setToZoneAny(true);
+    } else if (ctx.zone().JUNOS_HOST() != null) {
+      todo(ctx);
+      _currentFwTerm.setToZoneJunosHost(true);
+    } else {
+      _currentFwTerm.getToZones().add(zoneName);
+    }
   }
 
   @Override
