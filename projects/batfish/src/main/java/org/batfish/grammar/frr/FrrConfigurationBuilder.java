@@ -105,6 +105,7 @@ import org.batfish.grammar.frr.FrrParser.Literal_standard_communityContext;
 import org.batfish.grammar.frr.FrrParser.Origin_typeContext;
 import org.batfish.grammar.frr.FrrParser.Ospf_areaContext;
 import org.batfish.grammar.frr.FrrParser.Ospf_area_range_costContext;
+import org.batfish.grammar.frr.FrrParser.Ospf_intervalContext;
 import org.batfish.grammar.frr.FrrParser.Ospf_redist_typeContext;
 import org.batfish.grammar.frr.FrrParser.Pl6_line_actionContext;
 import org.batfish.grammar.frr.FrrParser.Pl_line_actionContext;
@@ -208,7 +209,10 @@ import org.batfish.grammar.frr.FrrParser.Si_shutdownContext;
 import org.batfish.grammar.frr.FrrParser.Siip_addressContext;
 import org.batfish.grammar.frr.FrrParser.Siipo_areaContext;
 import org.batfish.grammar.frr.FrrParser.Siipo_costContext;
+import org.batfish.grammar.frr.FrrParser.Siipo_dead_intervalContext;
+import org.batfish.grammar.frr.FrrParser.Siipo_hello_intervalContext;
 import org.batfish.grammar.frr.FrrParser.Siipo_network_p2pContext;
+import org.batfish.grammar.frr.FrrParser.Siipo_passiveContext;
 import org.batfish.grammar.frr.FrrParser.Snoip_forwardingContext;
 import org.batfish.grammar.frr.FrrParser.Standard_communityContext;
 import org.batfish.grammar.frr.FrrParser.Sv_routeContext;
@@ -290,6 +294,7 @@ import org.batfish.representation.frr.Vrf;
 public class FrrConfigurationBuilder extends FrrParserBaseListener implements SilentSyntaxListener {
   private static final IntegerSpace OSPF_AREA_RANGE_COST_SPACE =
       IntegerSpace.of(Range.closed(0, 16777215));
+  private static final IntegerSpace OSPF_INTERVAL_SPACE = IntegerSpace.of(Range.closed(1, 65535));
   private static final IntegerSpace PREFIX_LENGTH_SPACE =
       IntegerSpace.of(Range.closed(0, Prefix.MAX_PREFIX_LENGTH));
 
@@ -479,6 +484,10 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
 
   private Optional<Integer> toInteger(ParserRuleContext ctx, Ospf_area_range_costContext cost) {
     return toIntegerInSpace(ctx, cost, OSPF_AREA_RANGE_COST_SPACE, "ospf area range cost");
+  }
+
+  private Optional<Integer> toInteger(ParserRuleContext ctx, Ospf_intervalContext interval) {
+    return toIntegerInSpace(ctx, interval, OSPF_INTERVAL_SPACE, "ospf interval");
   }
 
   private void clearOspfPassiveInterface() {
@@ -1264,6 +1273,23 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
   @Override
   public void exitSiipo_cost(Siipo_costContext ctx) {
     _currentInterface.getOrCreateOspf().setCost(toInteger(ctx.interface_ospf_cost()));
+  }
+
+  @Override
+  public void exitSiipo_dead_interval(Siipo_dead_intervalContext ctx) {
+    toInteger(ctx, ctx.interval)
+        .ifPresent(i -> _currentInterface.getOrCreateOspf().setDeadInterval(i));
+  }
+
+  @Override
+  public void exitSiipo_hello_interval(Siipo_hello_intervalContext ctx) {
+    toInteger(ctx, ctx.interval)
+        .ifPresent(i -> _currentInterface.getOrCreateOspf().setHelloInterval(i));
+  }
+
+  @Override
+  public void exitSiipo_passive(Siipo_passiveContext ctx) {
+    _currentInterface.getOrCreateOspf().setPassive(true);
   }
 
   @Override
