@@ -713,6 +713,7 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_domain_vpn_tagContext
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_enableContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_exportContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_external_preferenceContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_overloadContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_preferenceContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_prefix_export_limitContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.O_reference_bandwidthContext;
@@ -1550,8 +1551,9 @@ import org.batfish.representation.juniper.PsFromNeighbor;
 import org.batfish.representation.juniper.PsFromNextHop;
 import org.batfish.representation.juniper.PsFromNextHop.Hop;
 import org.batfish.representation.juniper.PsFromNlriRouteType;
+import org.batfish.representation.juniper.PsFromPolicyExpression;
+import org.batfish.representation.juniper.PsFromPolicyExpression.Operator;
 import org.batfish.representation.juniper.PsFromPolicyStatement;
-import org.batfish.representation.juniper.PsFromPolicyStatementConjunction;
 import org.batfish.representation.juniper.PsFromPrefixList;
 import org.batfish.representation.juniper.PsFromPrefixListFilterLonger;
 import org.batfish.representation.juniper.PsFromPrefixListFilterOrLonger;
@@ -1724,6 +1726,8 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   private static final IntegerSpace MPLS_LSP_HOP_LIMIT_RANGE =
       IntegerSpace.of(new SubRange(2, 255));
   private static final IntegerSpace DAMPING_HALF_LIFE_RANGE = IntegerSpace.of(new SubRange(1, 45));
+  private static final IntegerSpace OSPF_OVERLOAD_TIMEOUT_RANGE =
+      IntegerSpace.of(new SubRange(60, 1800));
   private static final IntegerSpace DAMPING_MAX_SUPPRESS_RANGE =
       IntegerSpace.of(new SubRange(1, 720));
   private static final IntegerSpace DAMPING_REUSE_OR_SUPPRESS_RANGE =
@@ -6161,9 +6165,6 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitBps_always_compare_med(Bps_always_compare_medContext ctx) {
-    // Batfish always compares MED, including across routes with different first ASes, so explicit
-    // always-compare-med matches the current VI behavior. Its absence is not modeled; see
-    // https://github.com/batfish/batfish/issues/10260.
     _currentRoutingInstance.setBgpAlwaysCompareMed(true);
   }
 
@@ -7932,6 +7933,24 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitO_topology(O_topologyContext ctx) {
     _currentOspfTopology = null;
+  }
+
+  @Override
+  public void exitO_overload(O_overloadContext ctx) {
+    if (isOspf3(ctx)) {
+      todo(ctx);
+      return;
+    }
+    if (ctx.oo_timeout() != null) {
+      Optional<Integer> timeout =
+          toIntegerInSpace(
+              ctx, ctx.oo_timeout().seconds, OSPF_OVERLOAD_TIMEOUT_RANGE, "OSPF overload timeout");
+      if (!timeout.isPresent()) {
+        return;
+      }
+      _currentRoutingInstance.setOspfOverloadTimeout(timeout.get());
+    }
+    _currentRoutingInstance.setOspfOverload(true);
   }
 
   @Override
@@ -12858,6 +12877,30 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
     return ctx.getText();
   }
 
+  /**
+   * Creates a synthetic policy statement for a policy expression and returns its name. Conversion
+   * inlines the expression wherever the policy statement is called.
+   */
+  private String toPolicyExpressionStatement(
+      String name,
+      Operator operator,
+      List<Policy_expressionContext> operandCtxs,
+      JuniperStructureUsage usage) {
+    Set<String> operands = new LinkedHashSet<>();
+    for (Policy_expressionContext operandCtx : operandCtxs) {
+      operands.add(toComplexPolicyStatement(operandCtx, usage));
+    }
+    PsFromPolicyExpression expression =
+        new PsFromPolicyExpression(operator, ImmutableList.copyOf(operands));
+    PolicyStatement policy = new PolicyStatement(name);
+    policy.setExpression(expression);
+    PsTerm term = policy.getDefaultTerm();
+    term.getFroms().addFromPolicyExpression(expression);
+    term.getThens().addPsThen(PsThenAccept.INSTANCE);
+    _currentLogicalSystem.getPolicyStatements().put(name, policy);
+    return name;
+  }
+
   private String toComplexPolicyStatement(
       Policy_expressionContext expr, JuniperStructureUsage usage) {
     if (expr.pe_nested() != null) {
@@ -12868,37 +12911,15 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
           POLICY_STATEMENT, name, usage, getLine(expr.junos_name().getStart()));
       return name;
     } else if (expr.pe_conjunction() != null) {
-      Set<String> conjuncts = new LinkedHashSet<>();
-      for (Policy_expressionContext conjunctCtx : expr.pe_conjunction().policy_expression()) {
-        String conjunctName = toComplexPolicyStatement(conjunctCtx, usage);
-        conjuncts.add(conjunctName);
-      }
-      String conjunctionPolicyName = "~CONJUNCTION_POLICY_" + _conjunctionPolicyIndex + "~";
+      String name = "~CONJUNCTION_POLICY_" + _conjunctionPolicyIndex + "~";
       _conjunctionPolicyIndex++;
-      PolicyStatement conjunctionPolicy = new PolicyStatement(conjunctionPolicyName);
-      PsTerm conjunctionPolicyTerm = conjunctionPolicy.getDefaultTerm();
-      PsFromPolicyStatementConjunction from = new PsFromPolicyStatementConjunction(conjuncts);
-      conjunctionPolicyTerm.getFroms().addFromPolicyStatementConjunction(from);
-      conjunctionPolicyTerm.getThens().addPsThen(PsThenAccept.INSTANCE);
-      _currentLogicalSystem.getPolicyStatements().put(conjunctionPolicyName, conjunctionPolicy);
-      return conjunctionPolicyName;
+      return toPolicyExpressionStatement(
+          name, Operator.AND, expr.pe_conjunction().policy_expression(), usage);
     } else if (expr.pe_disjunction() != null) {
-      Set<String> disjuncts = new LinkedHashSet<>();
-      for (Policy_expressionContext disjunctCtx : expr.pe_disjunction().policy_expression()) {
-        String disjunctName = toComplexPolicyStatement(disjunctCtx, usage);
-        disjuncts.add(disjunctName);
-      }
-      String disjunctionPolicyName = "~DISJUNCTION_POLICY_" + _disjunctionPolicyIndex + "~";
+      String name = "~DISJUNCTION_POLICY_" + _disjunctionPolicyIndex + "~";
       _disjunctionPolicyIndex++;
-      PolicyStatement disjunctionPolicy = new PolicyStatement(disjunctionPolicyName);
-      PsTerm disjunctionPolicyTerm = disjunctionPolicy.getDefaultTerm();
-      for (String disjunct : disjuncts) {
-        PsFromPolicyStatement from = new PsFromPolicyStatement(disjunct);
-        disjunctionPolicyTerm.getFroms().addFromPolicyStatement(from);
-      }
-      disjunctionPolicyTerm.getThens().addPsThen(PsThenAccept.INSTANCE);
-      _currentLogicalSystem.getPolicyStatements().put(disjunctionPolicyName, disjunctionPolicy);
-      return disjunctionPolicyName;
+      return toPolicyExpressionStatement(
+          name, Operator.OR, expr.pe_disjunction().policy_expression(), usage);
     } else {
       throw new BatfishException("Invalid policy expression");
     }

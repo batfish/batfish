@@ -49,7 +49,7 @@ public abstract class BgpPeerGroup implements Serializable {
   protected Boolean _removePrivateAs;
   protected Boolean _routeReflectorClient;
   protected Boolean _sendCommunity;
-  private boolean _sendExtendedCommunity;
+  private @Nullable Boolean _sendExtendedCommunity;
   protected Boolean _shutdown;
   protected Boolean _suppressInactive;
   protected String _updateSource;
@@ -218,7 +218,7 @@ public abstract class BgpPeerGroup implements Serializable {
   }
 
   public boolean getSendExtendedCommunity() {
-    return _sendExtendedCommunity;
+    return Boolean.TRUE.equals(_sendExtendedCommunity);
   }
 
   public Boolean getShutdown() {
@@ -320,6 +320,9 @@ public abstract class BgpPeerGroup implements Serializable {
     }
     if (_sendCommunity == null) {
       _sendCommunity = pg.getSendCommunity();
+    }
+    if (_sendExtendedCommunity == null) {
+      _sendExtendedCommunity = pg._sendExtendedCommunity;
     }
     if (_shutdown == null) {
       _shutdown = pg.getShutdown();

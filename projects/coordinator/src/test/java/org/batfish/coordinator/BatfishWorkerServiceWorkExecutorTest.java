@@ -6,6 +6,7 @@ import static org.batfish.coordinator.SubmissionResult.Type.BUSY;
 import static org.batfish.coordinator.SubmissionResult.Type.ERROR;
 import static org.batfish.coordinator.SubmissionResult.Type.SUCCESS;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.sameInstance;
@@ -15,6 +16,8 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -22,6 +25,7 @@ import org.batfish.common.BatfishLogger;
 import org.batfish.common.BatfishWorkerService;
 import org.batfish.common.BfConsts.TaskStatus;
 import org.batfish.common.LaunchResult;
+import org.batfish.common.NetworkSnapshot;
 import org.batfish.common.Task;
 import org.batfish.common.WorkItem;
 import org.batfish.coordinator.WorkDetails.WorkType;
@@ -113,6 +117,43 @@ final class BatfishWorkerServiceWorkExecutorTest {
 
     assertThat(sr.getType(), equalTo(ERROR));
     assertThat(sr.getMessage(), containsString("Exception submitting work"));
+  }
+
+  @Test
+  void testForget() {
+    List<Object> forgotten = new ArrayList<>();
+    BatfishWorkerServiceWorkExecutor we =
+        new BatfishWorkerServiceWorkExecutor(
+            new BatfishLogger(BatfishLogger.LEVELSTR_ERROR, false),
+            Paths.get("/dev/null"),
+            new BatfishWorkerService() {
+              @Override
+              public @Nullable Task getTaskStatus(String taskId) {
+                return TEST_TASK;
+              }
+
+              @Override
+              public LaunchResult runTask(String taskId, String[] args) {
+                return LaunchResult.launched();
+              }
+
+              @Override
+              public void forgetNetwork(NetworkId network) {
+                forgotten.add(network);
+              }
+
+              @Override
+              public void forgetSnapshot(NetworkSnapshot snapshot) {
+                forgotten.add(snapshot);
+              }
+            });
+    NetworkId network = new NetworkId("n");
+    NetworkSnapshot snapshot = new NetworkSnapshot(network, new SnapshotId("s"));
+
+    we.forgetNetwork(network);
+    we.forgetSnapshot(snapshot);
+
+    assertThat(forgotten, contains(network, snapshot));
   }
 
   private static @Nonnull QueuedWork getTestQueuedWork() {

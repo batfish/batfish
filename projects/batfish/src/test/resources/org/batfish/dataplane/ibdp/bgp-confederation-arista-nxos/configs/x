@@ -1,0 +1,14 @@
+!
+hostname x
+!
+interface Ethernet0/1
+ ip address 10.0.13.1 255.255.255.254
+!
+interface Ethernet0/2
+ ip address 10.0.23.1 255.255.255.254
+!
+router bgp 64496
+ bgp router-id 10.255.0.3
+ neighbor 10.0.13.0 remote-as 64510
+ neighbor 10.0.23.0 remote-as 64510
+!

@@ -1,0 +1,8 @@
+!
+hostname ios-bgp-bestpath-prefix-validate-no-disable
+!
+router bgp 65112
+ bgp bestpath prefix-validate disable
+ no bgp bestpath prefix-validate disable
+ neighbor 1.2.3.4 remote-as 65112
+!

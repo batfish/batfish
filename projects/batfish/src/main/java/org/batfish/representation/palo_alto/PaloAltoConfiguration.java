@@ -151,6 +151,7 @@ import org.batfish.datamodel.acl.TrueExpr;
 import org.batfish.datamodel.bgp.AddressFamilyCapabilities;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily.Builder;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.collections.InsertOrderedMap;
 import org.batfish.datamodel.flow.TransformationStep.TransformationType;
 import org.batfish.datamodel.ospf.NssaSettings;
@@ -2749,12 +2750,18 @@ public class PaloAltoConfiguration extends VendorConfiguration {
             .setSendExtendedCommunity(true)
             .build());
 
+    // remove-private-as is an eBGP option that is enabled by default
+    boolean removePrivateAs =
+        pg.getTypeAndOptions() instanceof EbgpPeerGroupType
+            && firstNonNull(
+                ((EbgpPeerGroupType) pg.getTypeAndOptions()).getRemovePrivateAs(), Boolean.TRUE);
     ipv4af.setExportPolicy(
-        computeAndSetPerPeerExportPolicy(peer, _c, vr, bgp, pg.getName()).getName());
+        computeAndSetPerPeerExportPolicy(peer, _c, vr, bgp, pg.getName(), removePrivateAs, _w)
+            .getName());
 
     @Nullable
     RoutingPolicy importPolicyForThisPeer =
-        computeAndSetPerPeerImportPolicy(peer, _c, vr, bgp, pg.getName());
+        computeAndSetPerPeerImportPolicy(peer, _c, vr, bgp, pg.getName(), _w);
     ipv4af.setImportPolicy(
         importPolicyForThisPeer == null ? null : importPolicyForThisPeer.getName());
 
@@ -2793,6 +2800,10 @@ public class PaloAltoConfiguration extends VendorConfiguration {
             .setNetworkNextHopIpTieBreaker(HIGHEST_NEXT_HOP_IP)
             .setRedistributeNextHopIpTieBreaker(HIGHEST_NEXT_HOP_IP)
             .build();
+    proc.setMedComparisonScope(
+        firstNonNull(bgp.getRoutingOptions().getAlwaysCompareMed(), Boolean.FALSE)
+            ? MedComparisonScope.ALWAYS
+            : MedComparisonScope.NEIGHBOR_AS);
     // common BGP export policy (combination of all redist rules at the BgpVr level)
     RoutingPolicy commonExportPolicy = getBgpCommonExportPolicy(bgp, vr, _w, _c);
     List<org.batfish.datamodel.routing_policy.statement.Statement> prefixStatements =

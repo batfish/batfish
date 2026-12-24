@@ -1,0 +1,10 @@
+#
+set system host-name junos-policy-expression-undefined
+#
+set policy-options policy-statement T then accept
+set policy-options policy-statement OR term X from policy ( UNDEF || T )
+set policy-options policy-statement OR term X then accept
+set policy-options policy-statement OR term Y then reject
+set policy-options policy-statement AND term X from policy ( T && UNDEF )
+set policy-options policy-statement AND term X then accept
+set policy-options policy-statement AND term Y then reject

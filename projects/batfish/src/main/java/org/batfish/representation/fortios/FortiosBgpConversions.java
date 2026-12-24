@@ -1,11 +1,13 @@
 package org.batfish.representation.fortios;
 
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
+import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
 import static org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker.NO_PREFERENCE;
 import static org.batfish.datamodel.bgp.NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -14,6 +16,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
@@ -34,14 +37,17 @@ import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.Not;
-import org.batfish.datamodel.routing_policy.expr.WithEnvironmentExpr;
+import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
 import org.batfish.datamodel.routing_policy.statement.If;
+import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
+import org.batfish.datamodel.routing_policy.statement.SetWeight;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 import org.batfish.datamodel.routing_policy.statement.Statements;
 
@@ -53,8 +59,7 @@ public final class FortiosBgpConversions {
   private static final BooleanExpr MATCH_NOT_BGP_OR_AGGREGATE =
       new Not(
           new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP, RoutingProtocol.AGGREGATE));
-  private static final BooleanExpr REDIST_WITH_ENVIRONMENT_ORIGIN_TYPE_IGP =
-      bgpRedistributeWithEnvironmentExpr(BooleanExprs.TRUE, OriginType.IGP);
+  private static final int BGP_LOCAL_WEIGHT = 32768;
 
   /**
    * Infer the interface that the given {@link BgpNeighbor} will use as its update source. If none
@@ -116,6 +121,9 @@ public final class FortiosBgpConversions {
       return;
     }
 
+    // FortiOS exports from the BGP RIB, which contains locally originated routes
+    c.setExportBgpFromBgpRib(true);
+
     List<PrefixSpace> originatedSpaces =
         generateCommonBgpExportPolicyAndGetOriginatedSpaces(bgpProcess, c);
 
@@ -150,27 +158,20 @@ public final class FortiosBgpConversions {
     ImmutableList.Builder<PrefixSpace> originatedPrefixSpaces = ImmutableList.builder();
 
     // If a route matches any of these export conditions, it should be exported.
-    // TODO: Export disjuncts should include aggregate routes and routes to redistribute if present
+    // TODO: Export disjuncts should include aggregate routes if present
     ImmutableList.Builder<BooleanExpr> exportDisjuncts = ImmutableList.builder();
 
     // Always export BGP or IBGP routes
     exportDisjuncts.add(MATCH_BGP);
 
-    // Export routes matching network statements
+    // Routes matching network statements are originated into the BGP RIB (see
+    // generateRedistributionPolicy), so they are exported as BGP routes.
     bgpProcess
         .getNetworks()
         .values()
         .forEach(network -> {
           assert network.getPrefix() != null; // guaranteed by extraction
-          PrefixSpace exportSpace = new PrefixSpace(PrefixRange.fromPrefix(network.getPrefix()));
-          List<BooleanExpr> exportNetworkConditions =
-              ImmutableList.of(
-                  new MatchPrefixSet(
-                      DestinationNetwork.instance(), new ExplicitPrefixSet(exportSpace)),
-                  MATCH_NOT_BGP_OR_AGGREGATE,
-                  REDIST_WITH_ENVIRONMENT_ORIGIN_TYPE_IGP);
-          originatedPrefixSpaces.add(exportSpace);
-          exportDisjuncts.add(new Conjunction(exportNetworkConditions));
+          originatedPrefixSpaces.add(new PrefixSpace(PrefixRange.fromPrefix(network.getPrefix())));
         });
 
     // Build common export policy (it will be added to the configuration on build())
@@ -189,19 +190,83 @@ public final class FortiosBgpConversions {
     return originatedPrefixSpaces.build();
   }
 
-  private static WithEnvironmentExpr bgpRedistributeWithEnvironmentExpr(
-      BooleanExpr expr, OriginType originType) {
-    WithEnvironmentExpr we = new WithEnvironmentExpr();
-    we.setExpr(expr);
-    we.setPreStatements(
-        ImmutableList.of(Statements.SetWriteIntermediateBgpAttributes.toStaticStatement()));
-    we.setPostStatements(
-        ImmutableList.of(Statements.UnsetWriteIntermediateBgpAttributes.toStaticStatement()));
-    we.setPostTrueStatements(
+  /**
+   * Generates the policy that originates routes matching the given {@link BgpProcess}'s network
+   * statements from the main RIB into the BGP RIB, and returns its name.
+   */
+  private static String generateRedistributionPolicy(
+      BgpProcess bgpProcess, String vrf, Configuration c, Warnings w) {
+    String policyName = generatedBgpRedistributionPolicyName(vrf);
+    RoutingPolicy.Builder policy = RoutingPolicy.builder().setOwner(c).setName(policyName);
+    policy.addStatement(new SetWeight(new LiteralInt(BGP_LOCAL_WEIGHT)));
+    bgpProcess
+        .getNetworks()
+        .values()
+        .forEach(network -> {
+          assert network.getPrefix() != null; // guaranteed by extraction
+          policy.addStatement(
+              new If(
+                  "Add network statement routes to BGP",
+                  new Conjunction(
+                      ImmutableList.of(
+                          new MatchPrefixSet(
+                              DestinationNetwork.instance(),
+                              new ExplicitPrefixSet(
+                                  new PrefixSpace(PrefixRange.fromPrefix(network.getPrefix())))),
+                          MATCH_NOT_BGP_OR_AGGREGATE)),
+                  ImmutableList.of(
+                      new SetOrigin(new LiteralOrigin(OriginType.IGP, null)),
+                      Statements.ExitAccept.toStaticStatement())));
+        });
+    bgpProcess.getRedistributions().values().stream()
+        .filter(BgpRedistribution::getStatusEffective)
+        .sorted(Comparator.comparing(BgpRedistribution::getProtocol))
+        .forEach(redistribution -> {
+          If statement = convertRedistribution(redistribution, c, w);
+          if (statement != null) {
+            policy.addStatement(statement);
+          }
+        });
+    policy.addStatement(Statements.ExitReject.toStaticStatement()).build();
+    return policyName;
+  }
+
+  private static @Nullable If convertRedistribution(
+      BgpRedistribution redistribution, Configuration c, Warnings w) {
+    BgpRedistribution.Protocol protocol = redistribution.getProtocol();
+    RoutingProtocol[] viProtocols =
+        switch (protocol) {
+          case CONNECTED -> new RoutingProtocol[] {RoutingProtocol.CONNECTED};
+          case ISIS -> new RoutingProtocol[] {RoutingProtocol.ISIS_ANY};
+          case OSPF ->
+              new RoutingProtocol[] {
+                RoutingProtocol.OSPF,
+                RoutingProtocol.OSPF_IA,
+                RoutingProtocol.OSPF_E1,
+                RoutingProtocol.OSPF_E2
+              };
+          case RIP -> new RoutingProtocol[] {RoutingProtocol.RIP};
+          case STATIC -> new RoutingProtocol[] {RoutingProtocol.STATIC};
+        };
+    ImmutableList.Builder<BooleanExpr> conditions = ImmutableList.builder();
+    conditions.add(new MatchProtocol(viProtocols));
+    String routeMap = redistribution.getRouteMap();
+    if (routeMap != null) {
+      if (c.getRoutingPolicies().containsKey(routeMap)) {
+        conditions.add(new CallExpr(routeMap));
+      } else {
+        w.redFlagf(
+            "Ignoring route-map %s for BGP redistribution of %s: it was not converted",
+            routeMap, protocol);
+      }
+    }
+    return new If(
+        String.format("BGP redistribution of %s", protocol),
+        new Conjunction(conditions.build()),
         ImmutableList.of(
-            Statements.SetReadIntermediateBgpAttributes.toStaticStatement(),
-            new SetOrigin(new LiteralOrigin(originType, null))));
-    return we;
+            new SetOrigin(new LiteralOrigin(OriginType.INCOMPLETE, null)),
+            Statements.ExitAccept.toStaticStatement()),
+        ImmutableList.of());
   }
 
   private static final int DEFAULT_EBGP_ADMIN_COST = 20;
@@ -266,7 +331,7 @@ public final class FortiosBgpConversions {
           .build();
     }
 
-    // TODO: Redistribution policy
+    viProc.setRedistributionPolicy(generateRedistributionPolicy(bgpProcess, vrf, c, w));
 
     c.getVrfs().get(vrf).setBgpProcess(viProc);
   }
@@ -283,9 +348,11 @@ public final class FortiosBgpConversions {
     String policyName = generatedBgpPeerExportPolicyName(vrf, neighbor.getIp().toString());
     BooleanExpr matchCommonExportPolicy = new CallExpr(BGP_COMMON_EXPORT_POLICY_NAME);
     String exportRm = neighbor.getRouteMapOut();
-    RoutingPolicy.builder()
-        .setName(policyName)
-        .setOwner(c)
+    RoutingPolicy.Builder policy = RoutingPolicy.builder().setName(policyName).setOwner(c);
+    if (neighbor.getNextHopSelfEffective()) {
+      policy.addStatement(new SetNextHop(SelfNextHop.getInstance()));
+    }
+    policy
         // TODO If default-originate is configured, regular export policies probably don't apply to
         //  the default route. (But default-originate is not yet parsed/extracted.)
         .addStatement(
@@ -300,10 +367,15 @@ public final class FortiosBgpConversions {
     return policyName;
   }
 
+  /**
+   * Converts a route-map to a {@link RoutingPolicy}. FortiOS applies rules in rule number order,
+   * not configuration order.
+   */
   public static void convertRouteMap(RouteMap routeMap, Configuration c, Warnings w) {
     String rmName = routeMap.getName();
     List<Statement> statements =
         routeMap.getRules().values().stream()
+            .sorted(Comparator.comparingLong(rule -> Long.parseLong(rule.getNumber())))
             .map(rule -> {
               String listName = rule.getMatchIpAddress();
               Statement action =
@@ -323,7 +395,7 @@ public final class FortiosBgpConversions {
                     new MatchPrefixSet(DestinationNetwork.instance(), new NamedPrefixSet(listName));
                 statement = new If(guard, ImmutableList.of(action));
               } else {
-                // Rule matches unconditionally. TODO Confirm behavior
+                // Rule matches unconditionally
                 statement = new If(BooleanExprs.TRUE, ImmutableList.of(action));
               }
               statement.setComment(String.format("Match rule %s", rule.getNumber()));

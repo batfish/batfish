@@ -9,6 +9,8 @@ import static org.batfish.common.matchers.WarningsMatchers.hasParseWarnings;
 import static org.batfish.common.matchers.WarningsMatchers.hasRedFlags;
 import static org.batfish.common.util.Resources.readResource;
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
+import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
+import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
 import static org.batfish.datamodel.matchers.BgpProcessMatchers.hasMultipathEbgp;
 import static org.batfish.datamodel.matchers.BgpProcessMatchers.hasMultipathIbgp;
 import static org.batfish.datamodel.matchers.BgpProcessMatchers.hasRouterId;
@@ -31,6 +33,7 @@ import static org.batfish.datamodel.matchers.MapMatchers.hasKeys;
 import static org.batfish.main.BatfishTestUtils.DUMMY_SNAPSHOT_1;
 import static org.batfish.main.BatfishTestUtils.configureBatfishTestSettings;
 import static org.batfish.representation.fortios.FortiosConfiguration.computeVrfName;
+import static org.batfish.representation.fortios.FortiosOspfConversions.computeOspfExportPolicyName;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.computeOutgoingFilterName;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.getPolicyName;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -41,9 +44,12 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasEntry;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
@@ -86,6 +92,7 @@ import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
+import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.Flow;
 import org.batfish.datamodel.HeaderSpace;
 import org.batfish.datamodel.IntegerSpace;
@@ -100,15 +107,24 @@ import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.Names;
+import org.batfish.datamodel.OriginType;
+import org.batfish.datamodel.OspfExternalRoute;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RouteFilterList;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.UniverseIpSpace;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.AddressFamily;
+import org.batfish.datamodel.ospf.OspfInterfaceSettings;
+import org.batfish.datamodel.ospf.OspfMetricType;
+import org.batfish.datamodel.ospf.OspfNetworkType;
+import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
 import org.batfish.datamodel.routing_policy.Environment;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
+import org.batfish.datamodel.routing_policy.statement.SetNextHop;
+import org.batfish.datamodel.routing_policy.statement.Statement;
 import org.batfish.datamodel.routing_policy.statement.Statements;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
 import org.batfish.main.Batfish;
@@ -120,6 +136,7 @@ import org.batfish.representation.fortios.Addrgrp;
 import org.batfish.representation.fortios.BgpNeighbor;
 import org.batfish.representation.fortios.BgpNetwork;
 import org.batfish.representation.fortios.BgpProcess;
+import org.batfish.representation.fortios.BgpRedistribution;
 import org.batfish.representation.fortios.FortiosConfiguration;
 import org.batfish.representation.fortios.FortiosStructureType;
 import org.batfish.representation.fortios.FortiosStructureUsage;
@@ -128,8 +145,13 @@ import org.batfish.representation.fortios.Interface.Speed;
 import org.batfish.representation.fortios.Interface.Status;
 import org.batfish.representation.fortios.Interface.Type;
 import org.batfish.representation.fortios.InternetServiceName;
+import org.batfish.representation.fortios.OspfInterface;
+import org.batfish.representation.fortios.OspfProcess;
+import org.batfish.representation.fortios.OspfRedistribution;
 import org.batfish.representation.fortios.Policy;
 import org.batfish.representation.fortios.Policy.Action;
+import org.batfish.representation.fortios.PrefixList;
+import org.batfish.representation.fortios.PrefixListRule;
 import org.batfish.representation.fortios.RouteMap;
 import org.batfish.representation.fortios.RouteMapRule;
 import org.batfish.representation.fortios.SecondaryIp;
@@ -714,7 +736,7 @@ final class FortiosGrammarTest {
     assertThat(ccae, hasDefinedStructure(filename, FortiosStructureType.ROUTE_MAP, "rm1"));
     assertThat(ccae, hasDefinedStructure(filename, FortiosStructureType.ROUTE_MAP, "rm2"));
 
-    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ROUTE_MAP, "rm1", 1));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ROUTE_MAP, "rm1", 2));
     assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ROUTE_MAP, "rm2", 1));
 
     assertThat(
@@ -731,6 +753,13 @@ final class FortiosGrammarTest {
             FortiosStructureType.ROUTE_MAP,
             "UNDEFINED_OUT",
             FortiosStructureUsage.BGP_NEIGHBOR_ROUTE_MAP_OUT));
+    assertThat(
+        ccae,
+        hasUndefinedReference(
+            filename,
+            FortiosStructureType.ROUTE_MAP,
+            "UNDEFINED_REDIST",
+            FortiosStructureUsage.BGP_REDISTRIBUTE_ROUTE_MAP));
   }
 
   @Test
@@ -822,27 +851,48 @@ final class FortiosGrammarTest {
         generatedBgpPeerExportPolicyName(defaultVrfName, ip1.toString());
     assertThat(ipv4Af1.getExportPolicy(), equalTo(neighbor1ExportPolicyName));
 
-    // Test export policy. The BGP process has network statements for 3.3.3.0/24 and 4.4.4.0/24.
-    // The neighbor's route-map-out permits 3.3.3.0/24 and 9.9.9.0/24.
+    // Test export policy. Network statements are originated into the BGP RIB, so only BGP routes
+    // are exported. The neighbor's route-map-out permits 3.3.3.0/24 and 9.9.9.0/24.
     RoutingPolicy neighbor1ExportPolicy = c.getRoutingPolicies().get(neighbor1ExportPolicyName);
-    org.batfish.datamodel.StaticRoute static3330 =
-        staticRouteBuilder.setNetwork(Prefix.parse("3.3.3.0/24")).build();
-    org.batfish.datamodel.StaticRoute static4440 =
-        staticRouteBuilder.setNetwork(Prefix.parse("4.4.4.0/24")).build();
-    org.batfish.datamodel.StaticRoute static9990 =
-        staticRouteBuilder.setNetwork(Prefix.parse("9.9.9.0/24")).build();
+    Bgpv4Route bgp3330 = bgpRouteBuilder.setNetwork(Prefix.parse("3.3.3.0/24")).build();
+    Bgpv4Route bgp4440 = bgpRouteBuilder.setNetwork(Prefix.parse("4.4.4.0/24")).build();
     Bgpv4Route bgp8880 = bgpRouteBuilder.setNetwork(Prefix.parse("8.8.8.0/24")).build();
     Bgpv4Route bgp9990 = bgpRouteBuilder.setNetwork(Prefix.parse("9.9.9.0/24")).build();
-    // Matches network statement; permitted by route-map
-    assertPolicyTakesAction(neighbor1ExportPolicy, true, static3330, c);
-    // Matches network statement, but denied by route-map
-    assertPolicyTakesAction(neighbor1ExportPolicy, false, static4440, c);
-    // Permitted by route-map, but doesn't match network statement
-    assertPolicyTakesAction(neighbor1ExportPolicy, false, static9990, c);
+    org.batfish.datamodel.StaticRoute static3330 =
+        staticRouteBuilder.setNetwork(Prefix.parse("3.3.3.0/24")).build();
+    // Network statement route in the BGP RIB; permitted by route-map
+    assertPolicyTakesAction(neighbor1ExportPolicy, true, bgp3330, c);
+    // Network statement route in the BGP RIB, but denied by route-map
+    assertPolicyTakesAction(neighbor1ExportPolicy, false, bgp4440, c);
+    // Non-BGP routes are not exported directly
+    assertPolicyTakesAction(neighbor1ExportPolicy, false, static3330, c);
     // BGP is allowed out by default, but this route is blocked by route-map
     assertPolicyTakesAction(neighbor1ExportPolicy, false, bgp8880, c);
     // BGP is allowed out by default and this route is permitted by route-map
     assertPolicyTakesAction(neighbor1ExportPolicy, true, bgp9990, c);
+
+    // Test the redistribution policy, which originates network statement routes into the BGP RIB
+    assertTrue(c.getExportBgpFromBgpRib());
+    assertThat(
+        bgpProcessDefaultVrf.getRedistributionPolicy(),
+        equalTo(generatedBgpRedistributionPolicyName(defaultVrfName)));
+    RoutingPolicy redistPolicy =
+        c.getRoutingPolicies().get(bgpProcessDefaultVrf.getRedistributionPolicy());
+    org.batfish.datamodel.StaticRoute static4440 =
+        staticRouteBuilder.setNetwork(Prefix.parse("4.4.4.0/24")).build();
+    org.batfish.datamodel.StaticRoute static9990 =
+        staticRouteBuilder.setNetwork(Prefix.parse("9.9.9.0/24")).build();
+    ConnectedRoute connected3330 = new ConnectedRoute(Prefix.parse("3.3.3.0/24"), "port1");
+    assertPolicyTakesAction(redistPolicy, true, static3330, c);
+    assertPolicyTakesAction(redistPolicy, true, static4440, c);
+    assertPolicyTakesAction(redistPolicy, true, connected3330, c);
+    assertPolicyTakesAction(redistPolicy, false, static9990, c);
+    // Routes learned via BGP are not originated
+    assertPolicyTakesAction(redistPolicy, false, bgp3330, c);
+    Bgpv4Route.Builder originated = Bgpv4Route.testBuilder();
+    assertTrue(redistPolicy.process(connected3330, originated, Environment.Direction.OUT));
+    assertThat(originated.getWeight(), equalTo(32768));
+    assertThat(originated.getOriginType(), equalTo(OriginType.IGP));
 
     // VRF 5 BGP process: should only have neighbor 2
     String vrf5Name = computeVrfName("root", 5);
@@ -862,16 +912,103 @@ final class FortiosGrammarTest {
     String neighbor2ExportPolicyName = generatedBgpPeerExportPolicyName(vrf5Name, ip2.toString());
     assertThat(ipv4Af2.getExportPolicy(), equalTo(neighbor2ExportPolicyName));
 
-    // Test export policy. The BGP process has network statements for 3.3.3.0/24 and 4.4.4.0/24.
-    // There is no route-map-out on the neighbor.
+    // Test export policy. There is no route-map-out on the neighbor.
     RoutingPolicy neighbor2ExportPolicy = c.getRoutingPolicies().get(neighbor2ExportPolicyName);
-    // Match network statements
-    assertPolicyTakesAction(neighbor2ExportPolicy, true, static3330, c);
-    assertPolicyTakesAction(neighbor2ExportPolicy, true, static4440, c);
-    // Doesn't match network statement
-    assertPolicyTakesAction(neighbor2ExportPolicy, false, static9990, c);
+    // Network statement routes are exported once they are in the BGP RIB
+    assertPolicyTakesAction(neighbor2ExportPolicy, true, bgp3330, c);
+    assertPolicyTakesAction(neighbor2ExportPolicy, true, bgp4440, c);
     // BGP is allowed out by default
     assertPolicyTakesAction(neighbor2ExportPolicy, true, bgp9990, c);
+  }
+
+  @Test
+  void testBgpRedistributeExtraction() throws IOException {
+    String hostname = "bgp_redistribute";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    // Ensure no warnings were generated
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        anEmptyMap());
+
+    Map<BgpRedistribution.Protocol, BgpRedistribution> redistributions =
+        vc.getBgpProcess().getRedistributions();
+    assertThat(
+        redistributions.keySet(),
+        containsInAnyOrder(
+            BgpRedistribution.Protocol.CONNECTED,
+            BgpRedistribution.Protocol.STATIC,
+            BgpRedistribution.Protocol.OSPF,
+            BgpRedistribution.Protocol.RIP,
+            BgpRedistribution.Protocol.ISIS));
+    BgpRedistribution connected = redistributions.get(BgpRedistribution.Protocol.CONNECTED);
+    assertTrue(connected.getStatusEffective());
+    assertNull(connected.getRouteMap());
+    BgpRedistribution staticRedist = redistributions.get(BgpRedistribution.Protocol.STATIC);
+    assertTrue(staticRedist.getStatusEffective());
+    assertThat(staticRedist.getRouteMap(), equalTo("rm1"));
+    // The last `set status` wins
+    assertFalse(redistributions.get(BgpRedistribution.Protocol.OSPF).getStatusEffective());
+    // Status defaults to disabled
+    BgpRedistribution rip = redistributions.get(BgpRedistribution.Protocol.RIP);
+    assertNull(rip.getStatus());
+    assertFalse(rip.getStatusEffective());
+    assertThat(rip.getRouteMap(), equalTo("rm1"));
+  }
+
+  @Test
+  void testBgpRedistributeConversion() throws IOException {
+    String hostname = "bgp_redistribute";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+
+    String vrfName = computeVrfName("root", 0);
+    org.batfish.datamodel.BgpProcess bgpProcess = c.getVrfs().get(vrfName).getBgpProcess();
+    RoutingPolicy redistPolicy = c.getRoutingPolicies().get(bgpProcess.getRedistributionPolicy());
+
+    Prefix p3330 = Prefix.parse("3.3.3.0/24");
+    Prefix p4440 = Prefix.parse("4.4.4.0/24");
+    org.batfish.datamodel.StaticRoute.Builder staticRouteBuilder =
+        org.batfish.datamodel.StaticRoute.testBuilder();
+
+    // Connected routes are redistributed without a route-map
+    ConnectedRoute connected = new ConnectedRoute(p4440, "port1");
+    // Static routes are subject to the route-map
+    org.batfish.datamodel.StaticRoute static3330 = staticRouteBuilder.setNetwork(p3330).build();
+    org.batfish.datamodel.StaticRoute static4440 = staticRouteBuilder.setNetwork(p4440).build();
+    assertPolicyTakesAction(redistPolicy, true, connected, c);
+    assertPolicyTakesAction(redistPolicy, true, static3330, c);
+    assertPolicyTakesAction(redistPolicy, false, static4440, c);
+
+    // Routes of protocols that are not enabled are not redistributed; rip is not enabled even
+    // though it has a route-map
+    org.batfish.datamodel.RipInternalRoute rip =
+        org.batfish.datamodel.RipInternalRoute.builder()
+            .setNetwork(p3330)
+            .setNextHopIp(Ip.parse("10.10.10.2"))
+            .setAdmin(120)
+            .setMetric(1)
+            .build();
+    assertPolicyTakesAction(redistPolicy, false, rip, c);
+    org.batfish.datamodel.OspfIntraAreaRoute ospf =
+        org.batfish.datamodel.OspfIntraAreaRoute.builder()
+            .setNetwork(p3330)
+            .setNextHopIp(Ip.parse("10.10.10.2"))
+            .setNextHopInterface("port1")
+            .setAdmin(110)
+            .setMetric(1)
+            .setArea(0)
+            .build();
+    assertPolicyTakesAction(redistPolicy, false, ospf, c);
+    Bgpv4Route bgp = Bgpv4Route.testBuilder().setNetwork(p3330).build();
+    assertPolicyTakesAction(redistPolicy, false, bgp, c);
+
+    // Redistributed routes have incomplete origin and local weight
+    Bgpv4Route.Builder originated = Bgpv4Route.testBuilder();
+    assertTrue(redistPolicy.process(connected, originated, Environment.Direction.OUT));
+    assertThat(originated.getOriginType(), equalTo(OriginType.INCOMPLETE));
+    assertThat(originated.getWeight(), equalTo(32768));
   }
 
   @Test
@@ -902,7 +1039,196 @@ final class FortiosGrammarTest {
                 "Cannot set BGP network prefix 1.1.1.0/24: Another BGP network already has this"
                     + " prefix"),
             hasComment("BGP network edit block ignored: prefix must be set"),
-            hasComment("Redistribution into BGP is not yet supported")));
+            hasComment("Unrecognized BGP redistribution protocol 'unknown'"),
+            hasComment("Route-map UNDEFINED_RM is undefined and cannot be referenced")));
+  }
+
+  @Test
+  void testOspfExtraction() throws IOException {
+    String hostname = "ospf";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    // Ensure no warnings were generated
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        anEmptyMap());
+
+    OspfProcess ospf = vc.getOspfProcess();
+    assertThat(ospf, notNullValue());
+    assertThat(ospf.getRouterId(), equalTo(Ip.parse("1.1.1.1")));
+    assertThat(ospf.getDefaultMetric(), equalTo(20L));
+    assertThat(ospf.getAutoCostRefBandwidthEffective(), equalTo(10000L));
+    assertThat(ospf.getPassiveInterfaces(), contains("port2"));
+    assertThat(ospf.getAreas(), containsInAnyOrder(0L, 5L));
+
+    assertThat(ospf.getOspfInterfaces().keySet(), containsInAnyOrder("oi1", "oi3"));
+    OspfInterface oi1 = ospf.getOspfInterfaces().get("oi1");
+    assertThat(oi1.getInterface(), equalTo("port1"));
+    assertThat(oi1.getCost(), equalTo(5));
+    assertThat(oi1.getNetworkType(), equalTo(OspfInterface.NetworkType.POINT_TO_POINT));
+    assertThat(oi1.getHelloInterval(), equalTo(3));
+    assertThat(oi1.getDeadInterval(), equalTo(12));
+    assertTrue(oi1.getStatusEffective());
+    OspfInterface oi3 = ospf.getOspfInterfaces().get("oi3");
+    assertThat(oi3.getInterface(), equalTo("port3"));
+    assertNull(oi3.getCost());
+    assertThat(oi3.getNetworkTypeEffective(), equalTo(OspfInterface.NetworkType.BROADCAST));
+    assertThat(oi3.getHelloIntervalEffective(), equalTo(10));
+    assertThat(oi3.getDeadIntervalEffective(), equalTo(40));
+    assertFalse(oi3.getStatusEffective());
+
+    assertThat(ospf.getNetworks().keySet(), containsInAnyOrder(1L, 2L, 3L, 4L));
+    assertThat(ospf.getNetworks().get(1L).getPrefix(), equalTo(Prefix.parse("10.0.0.0/8")));
+    assertThat(ospf.getNetworks().get(1L).getArea(), equalTo(5L));
+    assertThat(ospf.getNetworks().get(2L).getArea(), equalTo(7L));
+    assertNull(ospf.getNetworks().get(3L).getArea());
+    assertThat(ospf.getNetworks().get(3L).getAreaEffective(), equalTo(0L));
+
+    assertThat(
+        ospf.getRedistributions().keySet(),
+        containsInAnyOrder(
+            OspfRedistribution.Protocol.CONNECTED,
+            OspfRedistribution.Protocol.STATIC,
+            OspfRedistribution.Protocol.BGP));
+    OspfRedistribution connected =
+        ospf.getRedistributions().get(OspfRedistribution.Protocol.CONNECTED);
+    assertTrue(connected.getStatusEffective());
+    assertThat(connected.getRoutemap(), equalTo("rm1"));
+    assertThat(connected.getMetric(), equalTo(30L));
+    assertThat(connected.getMetricType(), equalTo(OspfRedistribution.MetricType.E1));
+    OspfRedistribution staticRedist =
+        ospf.getRedistributions().get(OspfRedistribution.Protocol.STATIC);
+    assertTrue(staticRedist.getStatusEffective());
+    assertNull(staticRedist.getRoutemap());
+    assertNull(staticRedist.getMetric());
+    assertThat(staticRedist.getMetricTypeEffective(), equalTo(OspfRedistribution.MetricType.E2));
+    assertFalse(
+        ospf.getRedistributions().get(OspfRedistribution.Protocol.BGP).getStatusEffective());
+  }
+
+  @Test
+  void testOspfExtractionWarnings() throws IOException {
+    String hostname = "ospf_warnings";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Warnings parseWarnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    assertThat(
+        parseWarnings.getParseWarnings(),
+        containsInAnyOrder(
+            hasComment("Cannot use 0.0.0.0 as OSPF router-id"),
+            hasComment("Expected OSPF default-metric in range 0-16777214, but got '16777215'"),
+            hasComment("Expected OSPF auto-cost-ref-bandwidth in range 1-1000000, but got '0'"),
+            hasComment("Expected OSPF area ID in range 0-4294967295, but got 'hello'"),
+            hasComment("Expected OSPF interface cost in range 0-65535, but got '65536'"),
+            hasComment("OSPF interface edit block ignored: interface must be set"),
+            hasComment("OSPF network edit block ignored: prefix must be set"),
+            hasComment("Expected OSPF network ID in range 0-4294967295, but got '4294967296'"),
+            hasComment("OSPF network edit block ignored: name is invalid"),
+            hasComment("Unrecognized OSPF redistribution protocol 'unknown'"),
+            hasComment("Expected OSPF metric-type 1 or 2, but got '3'"),
+            hasComment("Route-map undefined is undefined and cannot be referenced")));
+  }
+
+  @Test
+  void testOspfConversion() throws IOException {
+    String hostname = "ospf";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+
+    // Ensure no warnings were generated
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        anEmptyMap());
+
+    String vrfName = computeVrfName("root", 0);
+    assertThat(c.getVrfs().get(vrfName).getOspfProcesses().keySet(), hasSize(1));
+    org.batfish.datamodel.ospf.OspfProcess proc =
+        getOnlyElement(c.getVrfs().get(vrfName).getOspfProcesses().values());
+    assertThat(proc.getRouterId(), equalTo(Ip.parse("1.1.1.1")));
+    assertThat(proc.getReferenceBandwidth(), equalTo(10000e6));
+
+    // port1 matches networks 1 and 2: the more specific one (area 7) wins. port3 is excluded
+    // because its ospf-interface is disabled. port4 matches no network.
+    assertThat(proc.getAreas().keySet(), contains(0L, 7L));
+    assertThat(proc.getAreas().get(7L).getInterfaces(), contains("port1"));
+    assertThat(proc.getAreas().get(0L).getInterfaces(), contains("port2"));
+
+    org.batfish.datamodel.Interface port1 = c.getAllInterfaces().get("port1");
+    OspfInterfaceSettings port1Settings = port1.getOspfSettings();
+    assertThat(port1Settings.getAreaName(), equalTo(7L));
+    assertThat(port1Settings.getCost(), equalTo(5));
+    assertThat(port1Settings.getNetworkType(), equalTo(OspfNetworkType.POINT_TO_POINT));
+    assertThat(port1Settings.getHelloInterval(), equalTo(3));
+    assertThat(port1Settings.getDeadInterval(), equalTo(12));
+    assertFalse(port1Settings.getPassive());
+    assertThat(port1Settings.getProcess(), equalTo(proc.getProcessId()));
+
+    OspfInterfaceSettings port2Settings = c.getAllInterfaces().get("port2").getOspfSettings();
+    assertThat(port2Settings.getAreaName(), equalTo(0L));
+    // No configured cost: computed from the reference bandwidth and the 10 Gbps default bandwidth
+    assertThat(port2Settings.getCost(), equalTo(1));
+    assertThat(port2Settings.getNetworkType(), equalTo(OspfNetworkType.BROADCAST));
+    assertThat(port2Settings.getHelloInterval(), equalTo(10));
+    assertThat(port2Settings.getDeadInterval(), equalTo(40));
+    assertTrue(port2Settings.getPassive());
+
+    assertNull(c.getAllInterfaces().get("port3").getOspfSettings());
+    assertNull(c.getAllInterfaces().get("port4").getOspfSettings());
+
+    // Export policy
+    assertThat(proc.getExportPolicy(), equalTo(computeOspfExportPolicyName(vrfName)));
+    RoutingPolicy exportPolicy = c.getRoutingPolicies().get(proc.getExportPolicy());
+    org.batfish.datamodel.StaticRoute.Builder staticRouteBuilder =
+        org.batfish.datamodel.StaticRoute.testBuilder();
+    ConnectedRoute connected990 = new ConnectedRoute(Prefix.parse("9.9.9.0/24"), "port1");
+    ConnectedRoute connected880 = new ConnectedRoute(Prefix.parse("8.8.8.0/24"), "port1");
+    org.batfish.datamodel.StaticRoute static880 =
+        staticRouteBuilder.setNetwork(Prefix.parse("8.8.8.0/24")).build();
+    Bgpv4Route bgp880 = Bgpv4Route.testBuilder().setNetwork(Prefix.parse("8.8.8.0/24")).build();
+
+    // Connected routes are filtered by route-map rm1, and get its configured metric and type
+    OspfExternalRoute.Builder out = OspfExternalRoute.builder();
+    assertTrue(exportPolicy.process(connected990, out, Environment.Direction.OUT));
+    assertThat(out.getMetric(), equalTo(30L));
+    assertThat(out.getOspfMetricType(), equalTo(OspfMetricType.E1));
+    assertPolicyTakesAction(exportPolicy, false, connected880, c);
+
+    // Static routes are redistributed with the default metric and type
+    out = OspfExternalRoute.builder();
+    assertTrue(exportPolicy.process(static880, out, Environment.Direction.OUT));
+    assertThat(out.getMetric(), equalTo(20L));
+    assertThat(out.getOspfMetricType(), equalTo(OspfMetricType.E2));
+
+    // BGP redistribution is disabled
+    assertPolicyTakesAction(exportPolicy, false, bgp880, c);
+  }
+
+  @Test
+  void testOspfDefaultsConversion() throws IOException {
+    String hostname = "ospf_defaults";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    org.batfish.datamodel.ospf.OspfProcess proc =
+        getOnlyElement(c.getVrfs().get(computeVrfName("root", 0)).getOspfProcesses().values());
+    // Router ID is inferred as the highest interface address, and the reference bandwidth is
+    // 1 Gbps
+    assertThat(proc.getRouterId(), equalTo(Ip.parse("10.10.10.1")));
+    assertThat(proc.getReferenceBandwidth(), equalTo(1000e6));
+
+    RoutingPolicy exportPolicy = c.getRoutingPolicies().get(proc.getExportPolicy());
+    OspfExternalRoute.Builder out = OspfExternalRoute.builder();
+    assertTrue(
+        exportPolicy.process(
+            new ConnectedRoute(Prefix.parse("1.1.1.0/24"), "port1"),
+            out,
+            Environment.Direction.OUT));
+    assertThat(out.getMetric(), equalTo(10L));
+    assertThat(out.getOspfMetricType(), equalTo(OspfMetricType.E2));
   }
 
   @Test
@@ -1009,6 +1335,20 @@ final class FortiosGrammarTest {
     assertThat(
         warnings.getRedFlagWarnings(),
         contains(WarningMatchers.hasText("Ignoring BGP process: No router ID configured")));
+  }
+
+  @Test
+  void testInterfaceIpv6Extraction() {
+    String hostname = "iface_ipv6";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    // The ipv6 block is ignored, and the rest of the interface config is kept.
+    Map<String, Interface> ifaces = vc.getInterfaces();
+    assertThat(ifaces, hasKeys("port1", "port2"));
+    assertThat(
+        ifaces.get("port1").getIp(), equalTo(ConcreteInterfaceAddress.parse("192.0.2.2/24")));
+    assertThat(
+        ifaces.get("port2").getIp(), equalTo(ConcreteInterfaceAddress.parse("198.51.100.1/24")));
   }
 
   @Test
@@ -2320,10 +2660,12 @@ final class FortiosGrammarTest {
     String hostname = "static_routes";
     FortiosConfiguration vc = parseVendorConfig(hostname);
 
-    assertThat(vc.getStaticRoutes(), hasKeys("0", "1", "2", "4294967295"));
+    assertThat(vc.getStaticRoutes(), hasKeys("root"));
+    Map<String, StaticRoute> routes = vc.getStaticRoutes().get("root");
+    assertThat(routes, hasKeys("0", "1", "2", "4294967295"));
 
     // All values explicitly configured
-    StaticRoute r0 = vc.getStaticRoutes().get("0");
+    StaticRoute r0 = routes.get("0");
     assertThat(r0.getDevice(), equalTo("port1"));
     assertThat(r0.getDistance(), equalTo(20));
     assertThat(r0.getDst(), equalTo(Prefix.parse("1.1.1.0/24")));
@@ -2332,7 +2674,7 @@ final class FortiosGrammarTest {
     assertThat(r0.getStatus(), equalTo(StaticRoute.Status.ENABLE));
 
     // All values default except device (which is required to be set)
-    StaticRoute r1 = vc.getStaticRoutes().get("1");
+    StaticRoute r1 = routes.get("1");
     assertThat(r1.getDevice(), equalTo("port1"));
     assertNull(r1.getDistance());
     assertThat(r1.getDistanceEffective(), equalTo(StaticRoute.DEFAULT_DISTANCE));
@@ -2345,12 +2687,12 @@ final class FortiosGrammarTest {
     assertTrue(r1.getStatusEffective());
 
     // SD-WAN enabled; default distance should reflect that
-    StaticRoute r2 = vc.getStaticRoutes().get("2");
+    StaticRoute r2 = routes.get("2");
     assertThat(r2.getSdwanEnabled(), equalTo(true));
     assertThat(r2.getDistanceEffective(), equalTo(StaticRoute.DEFAULT_DISTANCE_SDWAN));
 
     // Disabled (also max seq num)
-    StaticRoute r4294967295 = vc.getStaticRoutes().get("4294967295");
+    StaticRoute r4294967295 = routes.get("4294967295");
     assertThat(r4294967295.getStatus(), equalTo(StaticRoute.Status.DISABLE));
   }
 
@@ -2383,6 +2725,149 @@ final class FortiosGrammarTest {
 
     // Route 4294967295 doesn't get converted because it's disabled
     assertThat(staticRoutes, containsInAnyOrder(expected0, expected1, expected2));
+  }
+
+  @Test
+  void testStaticRouteVrfConversion() throws IOException {
+    Configuration c = parseConfig("static_routes_vrf");
+
+    org.batfish.datamodel.StaticRoute.Builder builder =
+        org.batfish.datamodel.StaticRoute.builder().setAdmin(StaticRoute.DEFAULT_DISTANCE);
+    org.batfish.datamodel.StaticRoute port1Route =
+        builder
+            .setNetwork(Prefix.parse("192.0.2.0/24"))
+            .setNextHop(NextHopInterface.of("port1", Ip.parse("10.0.1.2")))
+            .build();
+    org.batfish.datamodel.StaticRoute port2Route =
+        builder
+            .setNetwork(Prefix.parse("198.51.100.0/24"))
+            .setNextHop(NextHopInterface.of("port2", Ip.parse("10.0.2.2")))
+            .build();
+    org.batfish.datamodel.StaticRoute blackholeRoute =
+        builder
+            .setNetwork(Prefix.parse("203.0.113.0/24"))
+            .setNextHop(NextHopDiscard.instance())
+            .build();
+
+    // A route is only in the VRF of its device. A blackhole route has no device, so it is in every
+    // VRF.
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", 0)).getStaticRoutes(),
+        containsInAnyOrder(port1Route, blackholeRoute));
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", 1)).getStaticRoutes(),
+        containsInAnyOrder(port2Route, blackholeRoute));
+  }
+
+  // A FortiGate VM on an evaluation license cannot create a second VDOM ("Could not create VD, all
+  // VD licenses have been used."), so a lab-validation lab cannot check this against a device.
+  // Static route IDs are unique per VDOM, so both VDOMs here have a route 1.
+  @Test
+  void testStaticRouteVdomExtraction() {
+    FortiosConfiguration vc = parseVendorConfig("static_routes_vdom");
+
+    assertThat(vc.getStaticRoutes(), hasKeys("root", "vd2"));
+    assertThat(vc.getStaticRoutes().get("root"), hasKeys("1"));
+    assertThat(vc.getStaticRoutes().get("vd2"), hasKeys("1", "2"));
+    assertThat(
+        vc.getStaticRoutes().get("root").get("1").getDst(), equalTo(Prefix.parse("192.0.2.0/24")));
+    assertThat(
+        vc.getStaticRoutes().get("vd2").get("1").getDst(),
+        equalTo(Prefix.parse("198.51.100.0/24")));
+  }
+
+  // See testStaticRouteVdomExtraction: not testable against an evaluation-license device.
+  @Test
+  void testStaticRouteVdomConversion() throws IOException {
+    Configuration c = parseConfig("static_routes_vdom");
+
+    org.batfish.datamodel.StaticRoute.Builder builder =
+        org.batfish.datamodel.StaticRoute.builder().setAdmin(StaticRoute.DEFAULT_DISTANCE);
+    // Each VDOM keeps its own route 1. A blackhole route is only in the VRFs of its own VDOM.
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", 0)).getStaticRoutes(),
+        contains(
+            builder
+                .setNetwork(Prefix.parse("192.0.2.0/24"))
+                .setNextHop(NextHopInterface.of("port1", Ip.parse("10.0.1.2")))
+                .build()));
+    assertThat(
+        c.getVrfs().get(computeVrfName("vd2", 0)).getStaticRoutes(),
+        containsInAnyOrder(
+            builder
+                .setNetwork(Prefix.parse("198.51.100.0/24"))
+                .setNextHop(NextHopInterface.of("port2", Ip.parse("10.0.2.2")))
+                .build(),
+            builder
+                .setNetwork(Prefix.parse("203.0.113.0/24"))
+                .setNextHop(NextHopDiscard.instance())
+                .build()));
+  }
+
+  // See testStaticRouteVdomExtraction: not testable against an evaluation-license device.
+  @Test
+  void testStaticRouteVdomUnrecognizedBlocks() throws IOException {
+    // The end of a block the parser does not recognize must not end config global or a VDOM.
+    Batfish batfish = getBatfishForConfigurationNames("static_routes_vdom_unrecognized");
+    batfish.getSettings().setDisableUnrecognized(false);
+    Configuration c =
+        batfish.loadConfigurations(batfish.getSnapshot()).get("static_routes_vdom_unrecognized");
+
+    assertThat(c.getAllInterfaces(), hasKeys("port1", "port2"));
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", 0)).getStaticRoutes(),
+        contains(hasPrefix(Prefix.parse("192.0.2.0/24"))));
+    assertThat(
+        c.getVrfs().get(computeVrfName("vd2", 0)).getStaticRoutes(),
+        containsInAnyOrder(
+            hasPrefix(Prefix.parse("198.51.100.0/24")), hasPrefix(Prefix.parse("203.0.113.0/24"))));
+  }
+
+  @Test
+  void testStaticRouteVdomWarnings() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("static_routes_vdom");
+    batfish.getSettings().setDisableUnrecognized(false);
+    // The config global and config vdom wrappers are recognized, so there are no warnings.
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .values(),
+        everyItem(hasProperty("parseWarnings", empty())));
+  }
+
+  @Test
+  void testStaticRouteBlackholeExtraction() {
+    String hostname = "static_route_blackhole";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    // Route 3 has no device and is not a blackhole route, so it is ignored.
+    assertThat(vc.getStaticRoutes().get("root"), hasKeys("1", "2"));
+    StaticRoute r1 = vc.getStaticRoutes().get("root").get("1");
+    assertThat(r1.getBlackhole(), equalTo(true));
+    assertTrue(r1.getBlackholeEffective());
+    assertNull(r1.getDevice());
+    assertThat(r1.getDistanceEffective(), equalTo(StaticRoute.DEFAULT_DISTANCE));
+  }
+
+  @Test
+  void testStaticRouteBlackholeConversion() throws IOException {
+    String hostname = "static_route_blackhole";
+    Configuration c = parseConfig(hostname);
+
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", Interface.DEFAULT_VRF)).getStaticRoutes(),
+        containsInAnyOrder(
+            org.batfish.datamodel.StaticRoute.builder()
+                .setAdmin(StaticRoute.DEFAULT_DISTANCE)
+                .setNetwork(Prefix.parse("192.0.2.0/24"))
+                .setNextHop(NextHopDiscard.instance())
+                .build(),
+            org.batfish.datamodel.StaticRoute.builder()
+                .setAdmin(254)
+                .setNetwork(Prefix.parse("198.51.100.0/24"))
+                .setNextHop(NextHopDiscard.instance())
+                .build()));
   }
 
   @Test
@@ -2532,15 +3017,15 @@ final class FortiosGrammarTest {
     rb.setNetwork(Prefix.parse("10.10.10.0/24"));
     assertPolicyTakesAction(longName, false, rb.build(), c);
 
-    // rm1 permits 10.10.10.0/24 or longer, then denies 10.10.0.0/16 or longer, then permits all
+    // FortiOS applies rules in rule number order, not configuration order. rm1 denies
+    // 10.10.0.0/16 or longer (rule 1), then permits all (rule 2). Rule 9999, which permits
+    // 10.10.10.0/24 or longer, is configured first but never reached.
 
-    // Networks permitted by rule 9999
+    // Networks denied by rule 1, including those rule 9999 would permit
     rb.setNetwork(Prefix.parse("10.10.10.0/24"));
-    assertPolicyTakesAction(rm1, true, rb.build(), c);
+    assertPolicyTakesAction(rm1, false, rb.build(), c);
     rb.setNetwork(Prefix.parse("10.10.10.128/25"));
-    assertPolicyTakesAction(rm1, true, rb.build(), c);
-
-    // Networks denied by rule 1
+    assertPolicyTakesAction(rm1, false, rb.build(), c);
     rb.setNetwork(Prefix.parse("10.10.0.0/16"));
     assertPolicyTakesAction(rm1, false, rb.build(), c);
     rb.setNetwork(Prefix.parse("10.10.128.0/17"));
@@ -3057,11 +3542,13 @@ final class FortiosGrammarTest {
     assertThat(longName.getLines(), empty());
     assertFalse(longName.permits(Prefix.ZERO));
 
-    // acl1 permits 1.2.3.0/24, then denies everything in 1.0.0.0/8, then permits all
-    assertTrue(acl1.permits(Prefix.parse("1.2.3.0/24")));
-    assertFalse(acl1.permits(Prefix.parse("1.2.3.0/25"))); // permit 1.2.3.0/24 is exact-match
-    assertFalse(acl1.permits(Prefix.parse("1.2.3.0/23")));
+    // FortiOS applies rules in rule number order, not configuration order. acl1 denies
+    // everything in 1.0.0.0/8 (rule 1), then permits all (rule 2). Rule 12, which permits
+    // 1.2.3.0/24, is configured first but never reached.
+    assertFalse(acl1.permits(Prefix.parse("1.2.3.0/24")));
+    assertFalse(acl1.permits(Prefix.parse("1.2.3.0/25")));
     assertFalse(acl1.permits(Prefix.parse("1.0.0.0/8")));
+    assertTrue(acl1.permits(Prefix.parse("2.0.0.0/8")));
     assertTrue(acl1.permits(Prefix.parse("0.0.0.0/0")));
   }
 
@@ -3124,6 +3611,267 @@ final class FortiosGrammarTest {
     // None of the invalid access-lists or rule should make it into VS model
     assertThat(vc.getAccessLists(), hasKeys("acl_name1"));
     assertThat(vc.getAccessLists().get("acl_name1").getRules(), anEmptyMap());
+  }
+
+  @Test
+  void testPrefixListExtraction() {
+    String hostname = "prefix_list";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    assertThat(
+        vc.getPrefixLists(),
+        hasKeys(
+            "the_longest_prefix_list_name_possib",
+            "pl_default",
+            "pl_ranges",
+            "pl_order",
+            "pl_any"));
+    PrefixList longName = vc.getPrefixLists().get("the_longest_prefix_list_name_possib");
+    PrefixList plDefault = vc.getPrefixLists().get("pl_default");
+    PrefixList plRanges = vc.getPrefixLists().get("pl_ranges");
+
+    assertThat(longName.getRules(), anEmptyMap());
+    assertNull(longName.getComments());
+    assertThat(plRanges.getComments(), equalTo("comment for pl_ranges"));
+
+    PrefixListRule defaultRule = plDefault.getRules().get("1");
+    assertThat(defaultRule.getPrefix(), equalTo(Prefix.ZERO));
+    assertNull(defaultRule.getAction());
+    assertThat(defaultRule.getActionEffective(), equalTo(PrefixListRule.DEFAULT_ACTION));
+    assertNull(defaultRule.getGe());
+    assertNull(defaultRule.getLe());
+
+    // Rules should be in original insert order
+    assertThat(plRanges.getRules().keySet(), contains("3", "1", "2", "4"));
+    PrefixListRule rule3 = plRanges.getRules().get("3");
+    PrefixListRule rule1 = plRanges.getRules().get("1");
+    PrefixListRule rule2 = plRanges.getRules().get("2");
+    PrefixListRule rule4 = plRanges.getRules().get("4");
+    assertThat(rule3.getAction(), equalTo(PrefixListRule.Action.DENY));
+    assertThat(rule3.getPrefix(), equalTo(Prefix.parse("192.0.2.0/24")));
+    assertThat(rule3.getGe(), equalTo(26));
+    assertNull(rule3.getLe());
+    assertThat(rule1.getAction(), equalTo(PrefixListRule.Action.PERMIT));
+    assertThat(rule1.getPrefix(), equalTo(Prefix.parse("203.0.113.0/24")));
+    assertNull(rule1.getGe());
+    // le was set, then unset in a later edit block
+    assertNull(rule1.getLe());
+    assertThat(rule2.getPrefix(), equalTo(Prefix.parse("10.80.0.0/16")));
+    assertNull(rule2.getGe());
+    assertThat(rule2.getLe(), equalTo(24));
+    assertThat(rule4.getGe(), equalTo(25));
+    assertThat(rule4.getLe(), equalTo(27));
+    assertFalse(rule4.getAny());
+
+    // set prefix any replaces the earlier prefix
+    PrefixListRule anyRule = vc.getPrefixLists().get("pl_any").getRules().get("1");
+    assertTrue(anyRule.getAny());
+    assertNull(anyRule.getPrefix());
+  }
+
+  @Test
+  void testPrefixListConversion() throws IOException {
+    String hostname = "prefix_list";
+    Configuration c = parseConfig(hostname);
+
+    assertThat(
+        c.getRouteFilterLists(),
+        hasKeys(
+            "the_longest_prefix_list_name_possib",
+            "pl_default",
+            "pl_ranges",
+            "pl_order",
+            "pl_any"));
+    RouteFilterList longName = c.getRouteFilterLists().get("the_longest_prefix_list_name_possib");
+    RouteFilterList plDefault = c.getRouteFilterLists().get("pl_default");
+    RouteFilterList plRanges = c.getRouteFilterLists().get("pl_ranges");
+
+    // Prefix-list with no rules doesn't permit anything
+    assertFalse(longName.permits(Prefix.ZERO));
+
+    // With ge and le unset, 0.0.0.0/0 matches only the default route
+    assertTrue(plDefault.permits(Prefix.ZERO));
+    assertFalse(plDefault.permits(Prefix.parse("10.10.10.0/24")));
+
+    // Rule 1: exact match
+    assertTrue(plRanges.permits(Prefix.parse("203.0.113.0/24")));
+    assertFalse(plRanges.permits(Prefix.parse("203.0.113.0/25")));
+    assertFalse(plRanges.permits(Prefix.parse("203.0.112.0/23")));
+    // Rule 2: le 24 matches lengths 16-24
+    assertFalse(plRanges.permits(Prefix.parse("10.0.0.0/8")));
+    assertTrue(plRanges.permits(Prefix.parse("10.80.0.0/16")));
+    assertTrue(plRanges.permits(Prefix.parse("10.80.1.0/24")));
+    assertFalse(plRanges.permits(Prefix.parse("10.80.1.0/25")));
+    // Rule 3 denies lengths 26-32 before rule 4 permits lengths 25-27
+    assertFalse(plRanges.permits(Prefix.parse("192.0.2.0/24")));
+    assertTrue(plRanges.permits(Prefix.parse("192.0.2.128/25")));
+    assertFalse(plRanges.permits(Prefix.parse("192.0.2.64/26")));
+    assertFalse(plRanges.permits(Prefix.parse("192.0.2.1/32")));
+
+    // Rules are evaluated in rule number order, not configuration order
+    RouteFilterList plOrder = c.getRouteFilterLists().get("pl_order");
+    assertFalse(plOrder.permits(Prefix.parse("10.1.0.0/16")));
+    assertTrue(plOrder.permits(Prefix.parse("10.1.0.0/17")));
+
+    // set prefix any matches every route
+    RouteFilterList plAny = c.getRouteFilterLists().get("pl_any");
+    assertTrue(plAny.permits(Prefix.ZERO));
+    assertTrue(plAny.permits(Prefix.parse("10.10.10.0/24")));
+    assertTrue(plAny.permits(Prefix.parse("192.0.2.1/32")));
+  }
+
+  @Test
+  void testPrefixListWarnings() throws IOException {
+    String hostname = "prefix_list_warnings";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Warnings warnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    FortiosConfiguration vc =
+        (FortiosConfiguration)
+            batfish.loadVendorConfigurations(batfish.getSnapshot()).get(hostname);
+
+    String invalidRange =
+        "Prefix-list rule edit block ignored: Invalid prefix range -- make sure: len < ge-value"
+            + " <= le-value";
+    assertThat(
+        warnings,
+        hasParseWarnings(
+            containsInAnyOrder(
+                allOf(
+                    hasComment("Illegal value for prefix-list name"),
+                    hasText(containsString("longer_than_longest_prefix_list_name_possible"))),
+                hasComment("Prefix-list edit block ignored: name is invalid"),
+                hasComment(
+                    "Prefix-list edit block ignored: access-list name and prefix-list name can not"
+                        + " be same"),
+                hasComment(
+                    "Access-list edit block ignored: access-list name and prefix-list name can not"
+                        + " be same"),
+                hasComment("Prefix-list rule edit block ignored: prefix must be set"),
+                hasComment(
+                    "Expected prefix-list rule number in range 0-4294967295, but got"
+                        + " '4294967296'"),
+                hasComment("Prefix-list rule edit block ignored: name is invalid"),
+                hasComment("Expected prefix-list ge in range 0-32, but got '33'"),
+                hasComment("Expected prefix-list le in range 0-32, but got '33'"),
+                hasComment(invalidRange),
+                hasComment(invalidRange),
+                hasComment(invalidRange),
+                hasComment(invalidRange),
+                hasComment(
+                    "Access-list or prefix-list pl_undefined is undefined and cannot be"
+                        + " referenced"))));
+
+    // The first of an access-list and prefix-list with the same name is kept
+    assertThat(vc.getAccessLists(), hasKeys("acl_first"));
+    assertThat(vc.getPrefixLists(), hasKeys("pl_first", "pl1"));
+    PrefixList pl1 = vc.getPrefixLists().get("pl1");
+    assertThat(pl1.getRules(), hasKeys("2"));
+    assertNull(pl1.getRules().get("2").getGe());
+    assertNull(pl1.getRules().get("2").getLe());
+
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    // No conversion warnings
+    assertThat(
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot()).getWarnings(),
+        not(hasKey(hostname)));
+    // Rule 1 denies 192.0.2.0/24 exactly. Rule 2 has no match after the undefined reference, so
+    // it permits everything else.
+    RoutingPolicy rm = c.getRoutingPolicies().get("route_map1");
+    Bgpv4Route.Builder rb = Bgpv4Route.testBuilder();
+    assertPolicyTakesAction(rm, false, rb.setNetwork(Prefix.parse("192.0.2.0/24")).build(), c);
+    assertPolicyTakesAction(rm, true, rb.setNetwork(Prefix.parse("192.0.2.0/25")).build(), c);
+    assertPolicyTakesAction(rm, true, rb.setNetwork(Prefix.parse("10.10.10.0/24")).build(), c);
+  }
+
+  @Test
+  void testRouteMapPrefixListReferences() throws IOException {
+    String hostname = "route_map_prefix_list";
+    String filename = "configs/" + hostname;
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        anEmptyMap());
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ccae, hasDefinedStructure(filename, FortiosStructureType.PREFIX_LIST, "PL-DENY"));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.PREFIX_LIST, "PL-DENY", 1));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.PREFIX_LIST, "PL-PERMIT", 1));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.PREFIX_LIST, "PL-UNUSED", 0));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ACCESS_LIST, "acl1", 1));
+  }
+
+  @Test
+  void testRouteMapPrefixListConversion() throws IOException {
+    String hostname = "route_map_prefix_list";
+    Configuration c = parseConfig(hostname);
+
+    RoutingPolicy rm = c.getRoutingPolicies().get("TO-R2");
+    Bgpv4Route.Builder rb = Bgpv4Route.testBuilder();
+    // Permitted by rule 2 (PL-PERMIT)
+    for (String permitted : ImmutableList.of("203.0.113.0/24", "10.80.0.0/16", "10.80.1.0/24")) {
+      assertPolicyTakesAction(rm, true, rb.setNetwork(Prefix.parse(permitted)).build(), c);
+    }
+    // Permitted by rule 3 (acl1)
+    assertPolicyTakesAction(rm, true, rb.setNetwork(Prefix.parse("192.0.2.0/24")).build(), c);
+    // Denied by rule 1 (PL-DENY) or by rule 4
+    for (String denied :
+        ImmutableList.of(
+            "10.10.10.0/24",
+            "10.80.1.0/25",
+            "198.51.100.0/24",
+            "198.51.100.0/25",
+            "203.0.113.0/25",
+            "192.0.2.0/25")) {
+      assertPolicyTakesAction(rm, false, rb.setNetwork(Prefix.parse(denied)).build(), c);
+    }
+  }
+
+  @Test
+  void testBgpNextHopSelfExtraction() {
+    String hostname = "route_map_prefix_list";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+
+    Map<Ip, BgpNeighbor> neighbors = vc.getBgpProcess().getNeighbors();
+    BgpNeighbor ebgp = neighbors.get(Ip.parse("10.0.12.2"));
+    BgpNeighbor ebgpDisabled = neighbors.get(Ip.parse("10.0.12.3"));
+    BgpNeighbor ibgp = neighbors.get(Ip.parse("10.0.23.2"));
+    assertNull(ebgp.getNextHopSelf());
+    assertFalse(ebgp.getNextHopSelfEffective());
+    assertThat(ebgpDisabled.getNextHopSelf(), equalTo(false));
+    assertFalse(ebgpDisabled.getNextHopSelfEffective());
+    assertThat(ibgp.getNextHopSelf(), equalTo(true));
+    assertTrue(ibgp.getNextHopSelfEffective());
+  }
+
+  @Test
+  void testBgpNextHopSelfConversion() throws IOException {
+    String hostname = "route_map_prefix_list";
+    Configuration c = parseConfig(hostname);
+    String vrf = computeVrfName("root", Interface.DEFAULT_VRF);
+    Statement setNextHopSelf = new SetNextHop(SelfNextHop.getInstance());
+
+    RoutingPolicy ibgpExport =
+        c.getRoutingPolicies().get(generatedBgpPeerExportPolicyName(vrf, "10.0.23.2"));
+    assertThat(ibgpExport.getStatements().get(0), equalTo(setNextHopSelf));
+    // The route-map-out still applies after setting the next hop
+    Bgpv4Route.Builder rb = Bgpv4Route.testBuilder();
+    assertPolicyTakesAction(
+        ibgpExport, true, rb.setNetwork(Prefix.parse("10.80.1.0/24")).build(), c);
+    assertPolicyTakesAction(
+        ibgpExport, false, rb.setNetwork(Prefix.parse("10.80.1.0/25")).build(), c);
+
+    for (String peer : ImmutableList.of("10.0.12.2", "10.0.12.3")) {
+      RoutingPolicy export =
+          c.getRoutingPolicies().get(generatedBgpPeerExportPolicyName(vrf, peer));
+      assertThat(export.getStatements(), not(hasItem(setNextHopSelf)));
+    }
   }
 
   ////////////////////////

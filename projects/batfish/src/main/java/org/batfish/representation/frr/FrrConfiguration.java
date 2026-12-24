@@ -31,6 +31,7 @@ public class FrrConfiguration implements Serializable {
   private final @Nonnull Map<String, RouteMap> _routeMaps;
   private final @Nonnull Set<StaticRoute> _staticRoutes;
   private @Nonnull Map<String, Vrf> _vrfs;
+  private @Nullable String _version;
   private final @Nonnull Map<String, BgpAsPathAccessList> _bgpAsPathAccessLists;
   private final @Nonnull Map<String, IpPrefixList> _ipPrefixLists;
   private final @Nonnull Map<String, Ipv6PrefixList> _ipv6PrefixLists;
@@ -76,6 +77,15 @@ public class FrrConfiguration implements Serializable {
 
   public @Nullable OspfProcess getOspfProcess() {
     return _ospfProcess;
+  }
+
+  /** The FRR version from the {@code frr version} line, if present. */
+  public @Nullable String getVersion() {
+    return _version;
+  }
+
+  public void setVersion(@Nullable String version) {
+    _version = version;
   }
 
   public void setOspfProcess(@Nullable OspfProcess ospfProcess) {

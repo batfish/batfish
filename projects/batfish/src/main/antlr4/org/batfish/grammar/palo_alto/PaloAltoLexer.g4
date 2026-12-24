@@ -793,6 +793,10 @@ REJECT_DEFAULT_ROUTE: 'reject-default-route';
 
 REMOTE_PORT: 'remote-port';
 
+REGEX: 'regex';
+
+REMOVE: 'remove';
+
 REMOVE_LARGE_COMMUNITY: 'remove-large-community';
 
 REMOVE_PRIVATE_AS: 'remove-private-' [Aa][Ss];

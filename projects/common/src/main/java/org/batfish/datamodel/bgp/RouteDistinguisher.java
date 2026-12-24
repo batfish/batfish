@@ -22,9 +22,9 @@ import org.batfish.datamodel.Ip;
 public final class RouteDistinguisher implements Serializable, Comparable<RouteDistinguisher> {
 
   private static final String ERR_MSG_SHORT_TEMPLATE =
-      "ASN value required to be in range 0 to 0xFFFF, %d was provided";
+      "ASN value required to be in range 0 to 0xFFFF, %s was provided";
   private static final String ERR_MSG_INT_TEMPLATE =
-      "ASN value required to be in range 0 to 0xFFFFFFFF, %d was provided";
+      "ASN value required to be in range 0 to 0xFFFFFFFF, %s was provided";
 
   private enum Type {
     TYPE0,

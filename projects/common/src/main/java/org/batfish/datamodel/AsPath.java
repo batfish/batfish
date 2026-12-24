@@ -10,6 +10,7 @@ import com.google.common.base.Predicates;
 import com.google.common.collect.Comparators;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Ordering;
+import com.google.errorprone.annotations.concurrent.LazyInit;
 import java.io.ObjectStreamException;
 import java.io.Serial;
 import java.io.Serializable;
@@ -98,15 +99,17 @@ public final class AsPath implements Serializable, Comparable<AsPath> {
   }
 
   private final List<AsSet> _asSets;
+  private final transient int _length;
+  @LazyInit private transient int _hashCode;
 
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^16: Just some upper bound on cache size, well less than GiB.
   //   (24 bytes seems smallest possible entry (list(set(long)), would be 1.5 MiB total).
   private static final LoadingCache<ImmutableList<AsSet>, AsPath> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 16).build(AsPath::new);
+      Caffeine.newBuilder().maximumSize(1 << 16).build(AsPath::new);
 
   private AsPath(ImmutableList<AsSet> asSets) {
     _asSets = asSets;
+    _length = (int) asSets.stream().filter(Predicates.not(AsSet::isConfederationAsSet)).count();
   }
 
   @JsonCreator
@@ -220,7 +223,12 @@ public final class AsPath implements Serializable, Comparable<AsPath> {
 
   @Override
   public int hashCode() {
-    return _asSets.hashCode();
+    int h = _hashCode;
+    if (h == 0) {
+      h = _asSets.hashCode();
+      _hashCode = h;
+    }
+    return h;
   }
 
   public int size() {
@@ -229,7 +237,7 @@ public final class AsPath implements Serializable, Comparable<AsPath> {
 
   /** Return the length for this AS path as required for BGP path selection algorithm */
   public int length() {
-    return (int) _asSets.stream().filter(Predicates.not(AsSet::isConfederationAsSet)).count();
+    return _length;
   }
 
   @Override

@@ -1,0 +1,21 @@
+! device: a1 (cEOSLab, EOS-4.36.0.1F)
+hostname a1
+!
+interface Ethernet1
+   no switchport
+   ip address 10.0.12.0/31
+!
+interface Ethernet2
+   no switchport
+   ip address 10.0.13.0/31
+!
+ip routing
+!
+router bgp 65001
+   router-id 10.255.0.1
+   bgp confederation identifier 64510
+   bgp confederation peers 65002
+   neighbor 10.0.12.1 remote-as 65002
+   neighbor 10.0.13.1 remote-as 64496
+!
+end

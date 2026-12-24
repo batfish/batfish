@@ -3564,6 +3564,7 @@
             "redistributionPolicy" : "~BGP_REDISTRIBUTION_POLICY:default~",
             "routerId" : "1.1.1.1",
             "clusterListAsIbgpCost" : true,
+            "medComparisonScope" : "NEIGHBOR_AS",
             "multipathEbgp" : true,
             "multipathEquivalentAsPathMatchMode" : "EXACT_PATH",
             "multipathIbgp" : true,

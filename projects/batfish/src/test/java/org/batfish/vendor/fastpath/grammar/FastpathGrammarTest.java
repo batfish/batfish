@@ -38,6 +38,7 @@ import org.batfish.config.Settings;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.answers.InitInfoAnswerElement;
 import org.batfish.datamodel.answers.ParseStatus;
+import org.batfish.datamodel.vendor_family.fastpath.FastpathFamily;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
 import org.batfish.main.Batfish;
 import org.batfish.main.BatfishTestUtils;
@@ -552,6 +553,44 @@ final class FastpathGrammarTest {
   }
 
   @Test
+  void testTelnetServerExtraction() {
+    // Tri-state: unconfigured -> null (the device default applies); `ip telnet server enable` ->
+    // TRUE; `no ip telnet server enable` -> FALSE.
+    assertThat(
+        parseVendorConfigText("hostname \"telnet\"\n", "telnet").getTelnetServerEnabled(),
+        nullValue());
+    assertThat(
+        parseVendorConfigText("ip telnet server enable\n", "telnet").getTelnetServerEnabled(),
+        equalTo(true));
+    assertThat(
+        parseVendorConfigText("no ip telnet server enable\n", "telnet").getTelnetServerEnabled(),
+        equalTo(false));
+  }
+
+  @Test
+  void testTelnetServerParsesWithoutWarnings() {
+    FastpathConfiguration c =
+        parseVendorConfigText("ip telnet server enable\nno ip telnet server enable\n", "telnet");
+    assertThat(c.getWarnings().getParseWarnings(), empty());
+    assertThat(c.getTelnetServerEnabled(), equalTo(false));
+  }
+
+  @Test
+  void testTelnetServerConversion() throws IOException {
+    Configuration c = parseConfig("fastpath_telnet");
+    assertThat(c.getVendorFamily().getFastpath(), equalTo(new FastpathFamily(true)));
+  }
+
+  @Test
+  void testTelnetServerConversionUnconfigured() throws IOException {
+    // The family is present with a null value, so consumers can tell "FastPath, telnet left at
+    // the device default" from "not FastPath".
+    Configuration c = parseConfig("fastpath_dns");
+    assertThat(c.getVendorFamily().getFastpath(), notNullValue());
+    assertThat(c.getVendorFamily().getFastpath().getTelnetServerEnabled(), nullValue());
+  }
+
+  @Test
   void testUnquotedValuesTolerated() {
     // FastPath's CLI accepts unquoted domain/host values (show running-config renders them
     // quoted); both forms must parse and extract identically.
@@ -743,6 +782,8 @@ final class FastpathGrammarTest {
     assertThat(c.getLoggingSourceInterface(), equalTo("serviceport"));
     // TACACS
     assertThat(c.getTacacsServers(), equalTo(ImmutableSet.of("9.9.9.9")));
+    // Telnet server
+    assertThat(c.getVendorFamily().getFastpath().getTelnetServerEnabled(), equalTo(false));
   }
 
   @Test

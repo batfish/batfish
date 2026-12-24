@@ -31,6 +31,7 @@ import javax.annotation.Nullable;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.BgpConfederation;
 import org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.NextHopIpTieBreaker;
 
 /** Represents a bgp process on a router */
@@ -212,6 +213,7 @@ public class BgpProcess implements Serializable {
   private static final String PROP_MAIN_RIB_INDEPENDENT_NETWORK_POLICY =
       "mainRibIndependentNetworkPolicy";
   private static final String PROP_REDISTRIBUTION_POLICY = "redistributionPolicy";
+  private static final String PROP_MED_COMPARISON_SCOPE = "medComparisonScope";
   private static final String PROP_LOCAL_ORIGINATION_TYPE_TIE_BREAKER =
       "localOriginationTypeTieBreaker";
   private static final String PROP_NETWORK_NEXT_HOP_IP_TIE_BREAKER = "networkNextHopIpTieBreaker";
@@ -234,6 +236,7 @@ public class BgpProcess implements Serializable {
   private MultipathEquivalentAsPathMatchMode _multipathEquivalentAsPathMatchMode;
   private boolean _multipathIbgp;
   private boolean _clusterListAsIbgpCost;
+  private @Nonnull MedComparisonScope _medComparisonScope;
 
   private @Nonnull Map<Prefix, BgpAggregate> _aggregates;
 
@@ -303,6 +306,7 @@ public class BgpProcess implements Serializable {
     _passiveNeighbors = new HashMap<>();
     _routerId = routerId;
     _clusterListAsIbgpCost = false;
+    _medComparisonScope = MedComparisonScope.NEIGHBOR_AS;
     _independentNetworkPolicy = independentNetworkPolicy;
     _mainRibIndependentNetworkPolicy = mainRibIndependentNetworkPolicy;
     _redistributionPolicy = redistributionPolicy;
@@ -562,6 +566,12 @@ public class BgpProcess implements Serializable {
     return _clusterListAsIbgpCost;
   }
 
+  /** Which pairs of paths best-path selection compares the MEDs of. */
+  @JsonProperty(PROP_MED_COMPARISON_SCOPE)
+  public @Nonnull MedComparisonScope getMedComparisonScope() {
+    return _medComparisonScope;
+  }
+
   /**
    * Return an iterable over all types of {@link BgpPeerConfig peer configurations} defined for this
    * process
@@ -628,6 +638,11 @@ public class BgpProcess implements Serializable {
   @JsonProperty(PROP_CLUSTER_LIST_AS_IBGP_COST)
   public void setClusterListAsIbgpCost(boolean clusterListAsIbgpCost) {
     _clusterListAsIbgpCost = clusterListAsIbgpCost;
+  }
+
+  @JsonProperty(PROP_MED_COMPARISON_SCOPE)
+  public void setMedComparisonScope(@Nullable MedComparisonScope medComparisonScope) {
+    _medComparisonScope = firstNonNull(medComparisonScope, MedComparisonScope.NEIGHBOR_AS);
   }
 
   @Deprecated // for old VI model with old JSON name.

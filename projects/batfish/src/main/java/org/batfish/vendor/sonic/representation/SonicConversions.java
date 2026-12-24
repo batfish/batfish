@@ -157,6 +157,7 @@ public class SonicConversions {
                 .setVrf(vrf)
                 .setType(InterfaceType.VLAN)
                 .setVlan(vlanId)
+                .setAdminUp(vlan.getAdminStatusUp().orElse(true)) // default is active
                 .setDhcpRelayAddresses(convertDhcpServers(vlan.getDhcpServers(), w));
         setInterfaceAddresses(ib, vlanInterfaces.get(vlanName));
         ib.build();

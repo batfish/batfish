@@ -14,15 +14,13 @@ import org.batfish.datamodel.Prefix;
 
 public class ImmutableBDDInteger extends BDDInteger implements Serializable {
   private BDD _vars;
-  private BDD[] _negBitvec;
 
+  /**
+   * Create an integer from the given bit vector, most significant bit first. Each element of {@code
+   * bitvec} must be a variable (see {@link BDD#isVar()}), with strictly increasing levels.
+   */
   public ImmutableBDDInteger(BDDFactory factory, BDD[] bitvec) {
     super(factory, bitvec);
-
-    _negBitvec = new BDD[bitvec.length];
-    for (int i = 0; i < _negBitvec.length; i++) {
-      _negBitvec[i] = bitvec[i].not();
-    }
   }
 
   /**
@@ -57,17 +55,18 @@ public class ImmutableBDDInteger extends BDDInteger implements Serializable {
   @Override
   protected BDD firstBitsEqual(long value, int length) {
     checkArgument(length <= _bitvec.length, "Not enough bits");
-    long val = value >> (_bitvec.length - length);
-    BDD[] literals = new BDD[length];
-    for (int i = length - 1; i >= 0; i--) {
-      if ((val & 1) == 1) {
-        literals[i] = _bitvec[i];
-      } else {
-        literals[i] = _negBitvec[i];
-      }
-      val >>= 1;
-    }
-    return _factory.andLiterals(literals);
+    long mask = length == 0 ? 0 : -1L << (_bitvec.length - length);
+    return _factory.cube(_bitvec, mask, value);
+  }
+
+  /**
+   * Returns the union of prefixes of this integer: the assignments in which, for some {@code i},
+   * the first {@code lengths[i]} bits of this integer equal those of {@code values[i]}. Equivalent
+   * to the union of {@link #firstBitsEqual(long, int)} of each prefix, without a BDD per prefix.
+   * Supports integers of up to 57 bits; see {@link BDDFactory#orPrefixes(BDD[], long[], int[])}.
+   */
+  public BDD orPrefixes(long[] values, int[] lengths) {
+    return _factory.orPrefixes(_bitvec, values, lengths);
   }
 
   @Override
@@ -78,31 +77,10 @@ public class ImmutableBDDInteger extends BDDInteger implements Serializable {
           ipWildcard.getIp().asLong(),
           Integer.numberOfLeadingZeros((int) ipWildcard.getWildcardMask()));
     }
-
-    long ip = ipWildcard.getIp().asLong();
-    long wildcard = ipWildcard.getWildcardMask();
-
-    int sigBits = Prefix.MAX_PREFIX_LENGTH - Long.bitCount(wildcard);
-    assert sigBits < Prefix.MAX_PREFIX_LENGTH && sigBits > 0; // can't == 0, since it's not a prefix
-    BDD[] literals = new BDD[sigBits];
-
-    int lit = literals.length - 1; // populating literals back-to-front
-    for (int i = Prefix.MAX_PREFIX_LENGTH - 1; i >= 0; i--) {
-      boolean significant = (wildcard & 1) == 0;
-      if (significant) {
-        boolean bitValue = (ip & 1) == 1;
-        if (bitValue) {
-          literals[lit] = _bitvec[i];
-        } else {
-          literals[lit] = _negBitvec[i];
-        }
-        lit--;
-      }
-      ip >>= 1;
-      wildcard >>= 1;
-    }
-    assert lit == -1; // we populated every element of the array
-    return _factory.andLiterals(literals);
+    // The IP corresponds to the first 32 bits of the bitvector.
+    int shift = _bitvec.length - Prefix.MAX_PREFIX_LENGTH;
+    long significant = ~ipWildcard.getWildcardMask() & 0xFFFFFFFFL;
+    return _factory.cube(_bitvec, significant << shift, ipWildcard.getIp().asLong() << shift);
   }
 
   public int satAssignmentToInt(BitSet bits) {

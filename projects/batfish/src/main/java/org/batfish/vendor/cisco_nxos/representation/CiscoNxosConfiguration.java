@@ -112,6 +112,7 @@ import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.LineAction;
+import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.MacAddress;
 import org.batfish.datamodel.Names;
 import org.batfish.datamodel.OriginType;
@@ -128,6 +129,8 @@ import org.batfish.datamodel.TraceElement;
 import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.AclLineMatchExprs;
 import org.batfish.datamodel.acl.PermittedByAcl;
+import org.batfish.datamodel.bgp.BgpConfederation;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.Community;
 import org.batfish.datamodel.eigrp.ClassicMetric;
 import org.batfish.datamodel.eigrp.EigrpInterfaceSettings;
@@ -162,6 +165,9 @@ import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
 import org.batfish.datamodel.route.nh.NextHopIp;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.as_path.HasAsPathLength;
+import org.batfish.datamodel.routing_policy.as_path.InputAsPath;
+import org.batfish.datamodel.routing_policy.as_path.MatchAsPath;
 import org.batfish.datamodel.routing_policy.communities.AllStandardCommunities;
 import org.batfish.datamodel.routing_policy.communities.ColonSeparatedRendering;
 import org.batfish.datamodel.routing_policy.communities.CommunityAcl;
@@ -185,6 +191,7 @@ import org.batfish.datamodel.routing_policy.communities.InputCommunities;
 import org.batfish.datamodel.routing_policy.communities.LiteralCommunitySet;
 import org.batfish.datamodel.routing_policy.communities.MatchCommunities;
 import org.batfish.datamodel.routing_policy.communities.SetCommunities;
+import org.batfish.datamodel.routing_policy.expr.AsnValue;
 import org.batfish.datamodel.routing_policy.expr.AutoAs;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
@@ -196,7 +203,9 @@ import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.ExplicitAs;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.IntComparator;
+import org.batfish.datamodel.routing_policy.expr.IntComparison;
 import org.batfish.datamodel.routing_policy.expr.IpNextHop;
+import org.batfish.datamodel.routing_policy.expr.LastAs;
 import org.batfish.datamodel.routing_policy.expr.LegacyMatchAsPath;
 import org.batfish.datamodel.routing_policy.expr.LiteralAsList;
 import org.batfish.datamodel.routing_policy.expr.LiteralEigrpMetric;
@@ -602,8 +611,25 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
             .setLocalAdminCost(localAdmin)
             .setClientToClientReflection(clientToClientReflection)
             .build();
+    Long confederationId = nxBgpVrf.getConfederationIdentifier();
+    if (confederationId != null) {
+      // The members are the confederation peers and this router's own member AS.
+      long localAs = firstNonNull(nxBgpVrf.getLocalAs(), _bgpGlobalConfiguration.getLocalAs());
+      newBgpProcess.setConfederation(
+          new BgpConfederation(
+              confederationId,
+              firstNonNull(nxBgpVrf.getConfederationPeers(), LongSpace.EMPTY)
+                  .union(LongSpace.of(localAs))));
+    }
     newBgpProcess.setClusterListAsIbgpCost(true);
-    if (nxBgpVrf.getBestpathCompareRouterId()) {
+    if (firstNonNull(nxBgpVrf.getBestpathAlwaysCompareMed(), false)) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.ALWAYS);
+    } else if (firstNonNull(nxBgpVrf.getBestpathMedConfed(), false)) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION);
+    } else {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS);
+    }
+    if (firstNonNull(nxBgpVrf.getBestpathCompareRouterId(), false)) {
       newBgpProcess.setTieBreaker(BgpTieBreaker.ROUTER_ID);
     }
 
@@ -611,7 +637,7 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
     //  Allows load sharing across providers with different (but equal-length) autonomous system
     //  paths. Without this option, the AS paths must be identical for load sharing.
     newBgpProcess.setMultipathEquivalentAsPathMatchMode(
-        nxBgpVrf.getBestpathAsPathMultipathRelax() ? PATH_LENGTH : EXACT_PATH);
+        firstNonNull(nxBgpVrf.getBestpathAsPathMultipathRelax(), false) ? PATH_LENGTH : EXACT_PATH);
 
     // Process vrf-level address family configuration, such as export policy.
     BgpVrfIpv4AddressFamilyConfiguration ipv4af = nxBgpVrf.getIpv4UnicastAddressFamily();
@@ -1079,6 +1105,7 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
         ImmutableSet.of(
             NxosRoutingProtocol.BGP,
             NxosRoutingProtocol.EIGRP,
+            NxosRoutingProtocol.OSPF,
             NxosRoutingProtocol.DIRECT,
             NxosRoutingProtocol.STATIC);
     List<RedistributionPolicy> redistPolicies =
@@ -1125,11 +1152,10 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
                 return null;
               }
               BooleanExpr matchBgp = new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP);
-              Statement setTag = new SetTag(new LiteralLong(asn));
               return new If(
                   matchBgp,
                   ImmutableList.of(
-                      setTag,
+                      bgpRedistributionTag(policy),
                       new SetEigrpMetric(new LiteralEigrpMetric(defaultMetric)),
                       call(policy.getRouteMap())));
             case EIGRP:
@@ -1154,6 +1180,24 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
               Conjunction redistExpr = new Conjunction(matchConjuncts);
               return new If(
                   redistExpr, ImmutableList.of(Statements.ExitAccept.toStaticStatement()));
+            case OSPF:
+              DefaultVrfOspfProcess ospfProc = _ospfProcesses.get(policy.getInstance().getTag());
+              if (ospfProc == null
+                  || (!vrfName.equals(DEFAULT_VRF_NAME)
+                      && !ospfProc.getVrfs().containsKey(vrfName))) {
+                // There is either no OSPF process with the given tag, or this VRF is not
+                // configured in that process.
+                return null;
+              }
+              return new If(
+                  new MatchProtocol(
+                      RoutingProtocol.OSPF,
+                      RoutingProtocol.OSPF_IA,
+                      RoutingProtocol.OSPF_E1,
+                      RoutingProtocol.OSPF_E2),
+                  ImmutableList.of(
+                      new SetEigrpMetric(new LiteralEigrpMetric(defaultMetric)),
+                      call(policy.getRouteMap())));
             case DIRECT:
               return new If(
                   new MatchProtocol(RoutingProtocol.CONNECTED),
@@ -2941,6 +2985,47 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
         cost);
   }
 
+  /** Default metric of routes redistributed into OSPF, other than BGP routes. */
+  private static final long OSPF_DEFAULT_REDISTRIBUTION_METRIC = 20L;
+
+  /** Default metric of BGP routes redistributed into OSPF. */
+  private static final long OSPF_DEFAULT_BGP_REDISTRIBUTION_METRIC = 1L;
+
+  private void addOspfRedistribution(
+      RedistributionPolicy policy,
+      MatchProtocol matchProtocol,
+      long defaultMetric,
+      @Nullable Statement defaultTag,
+      ImmutableList.Builder<Statement> exportStatementsBuilder,
+      ImmutableSortedSet.Builder<String> exportPolicySourcesBuilder) {
+    String routeMapName = policy.getRouteMap();
+    if (!_c.getRoutingPolicies().containsKey(routeMapName)) {
+      return;
+    }
+    exportPolicySourcesBuilder.add(routeMapName);
+    ImmutableList.Builder<Statement> statements = ImmutableList.builder();
+    statements.add(new SetMetric(new LiteralLong(defaultMetric)));
+    if (defaultTag != null) {
+      statements.add(defaultTag);
+    }
+    statements.add(call(routeMapName));
+    exportStatementsBuilder.add(new If(matchProtocol, statements.build()));
+  }
+
+  /**
+   * Returns the tag NX-OS assigns to BGP routes redistributed into OSPF or EIGRP: the most recent
+   * AS in the AS path, or the local AS if the AS path is empty.
+   */
+  private static @Nonnull Statement bgpRedistributionTag(RedistributionPolicy policy) {
+    long localAs = Long.parseLong(policy.getInstance().getTag());
+    return new If(
+        MatchAsPath.of(
+            InputAsPath.instance(),
+            HasAsPathLength.of(new IntComparison(IntComparator.EQ, new LiteralInt(0)))),
+        ImmutableList.of(new SetTag(new LiteralLong(localAs))),
+        ImmutableList.of(new SetTag(AsnValue.of(LastAs.instance()))));
+  }
+
   private void createOspfExportPolicy(
       OspfProcess proc,
       String processName,
@@ -2998,20 +3083,26 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
                   new MatchProtocol(RoutingProtocol.CONNECTED),
                   ImmutableList.of(call(routeMapName))));
         });
-    List<Statement> exportInnerStatements = exportStatementsBuilder.build();
-    int defaultRedistributionMetric =
-        proc.getAreas().isEmpty()
-            ? OspfArea.DEFAULT_DEFAULT_COST
-            : proc.getAreas().values().iterator().next().getDefaultCost();
-    if (!proc.getAreas().values().stream()
-        .map(OspfArea::getDefaultCost)
-        .allMatch(Predicates.equalTo(defaultRedistributionMetric))) {
-      _w.unimplemented(
-          String.format(
-              "Unimplemented: OSPF process '%s': non-uniform default-cost across areas",
-              processName));
-      return;
+    // Redistribute BGP and EIGRP routes. The route-map (if it sets a metric) overrides the default.
+    for (RedistributionPolicy policy : proc.getRedistributionPolicies(NxosRoutingProtocol.BGP)) {
+      addOspfRedistribution(
+          policy,
+          new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP),
+          OSPF_DEFAULT_BGP_REDISTRIBUTION_METRIC,
+          bgpRedistributionTag(policy),
+          exportStatementsBuilder,
+          exportPolicySourcesBuilder);
     }
+    for (RedistributionPolicy policy : proc.getRedistributionPolicies(NxosRoutingProtocol.EIGRP)) {
+      addOspfRedistribution(
+          policy,
+          new MatchProtocol(RoutingProtocol.EIGRP, RoutingProtocol.EIGRP_EX),
+          OSPF_DEFAULT_REDISTRIBUTION_METRIC,
+          null,
+          exportStatementsBuilder,
+          exportPolicySourcesBuilder);
+    }
+    List<Statement> exportInnerStatements = exportStatementsBuilder.build();
     if (exportInnerStatements.isEmpty()) {
       // nothing to export
       return;
@@ -3023,8 +3114,8 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
             .setOwner(_c)
             .setStatements(
                 ImmutableList.<Statement>builder()
-                    .add(new SetOspfMetricType(OspfMetricType.E1))
-                    .add(new SetMetric(new LiteralLong(defaultRedistributionMetric)))
+                    .add(new SetOspfMetricType(OspfMetricType.E2))
+                    .add(new SetMetric(new LiteralLong(OSPF_DEFAULT_REDISTRIBUTION_METRIC)))
                     .addAll(exportStatementsBuilder.build())
                     .add(Statements.ExitReject.toStaticStatement())
                     .build())

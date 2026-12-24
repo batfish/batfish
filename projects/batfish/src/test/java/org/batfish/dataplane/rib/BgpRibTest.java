@@ -1,5 +1,9 @@
 package org.batfish.dataplane.rib;
 
+import static org.batfish.datamodel.bgp.MedComparisonScope.ALWAYS;
+import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS;
+import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION;
+import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.aMapWithSize;
 import static org.hamcrest.Matchers.contains;
@@ -17,6 +21,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 import org.batfish.datamodel.AsPath;
+import org.batfish.datamodel.AsSet;
 import org.batfish.datamodel.BgpTieBreaker;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Ip;
@@ -31,6 +36,7 @@ import org.batfish.datamodel.ReceivedFromSelf;
 import org.batfish.datamodel.ResolutionRestriction;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.NextHopIpTieBreaker;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
@@ -51,6 +57,7 @@ class BgpRibTest {
             999,
             MultipathEquivalentAsPathMatchMode.PATH_LENGTH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -91,6 +98,7 @@ class BgpRibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -165,6 +173,7 @@ class BgpRibTest {
                 null,
                 MultipathEquivalentAsPathMatchMode.EXACT_PATH,
                 false,
+                MedComparisonScope.NEIGHBOR_AS,
                 LocalOriginationTypeTieBreaker.NO_PREFERENCE,
                 NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
                 NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -270,6 +279,7 @@ class BgpRibTest {
             null,
             MultipathEquivalentAsPathMatchMode.EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -345,6 +355,124 @@ class BgpRibTest {
     }
   }
 
+  /** Asserts {@link BgpRib#shouldCompareMed} gives {@code expected} in both argument orders. */
+  private static void assertShouldCompareMed(
+      MedComparisonScope scope, AsPath lhs, AsPath rhs, boolean expected) {
+    assertThat(BgpRib.shouldCompareMed(scope, lhs, rhs), equalTo(expected));
+    assertThat(BgpRib.shouldCompareMed(scope, rhs, lhs), equalTo(expected));
+  }
+
+  @Test
+  void testShouldCompareMed() {
+    AsPath empty = AsPath.empty();
+    AsPath as1 = AsPath.ofSingletonAsSets(1L, 2L);
+    AsPath as1Other = AsPath.ofSingletonAsSets(1L, 3L, 4L);
+    AsPath as5 = AsPath.ofSingletonAsSets(5L, 2L);
+    AsPath confedThenAs1 = AsPath.ofAsSets(AsSet.confed(65001L), AsSet.of(1L), AsSet.of(2L));
+    AsPath confedOnly = AsPath.ofAsSets(AsSet.confed(65001L));
+    AsPath otherConfedOnly = AsPath.ofAsSets(AsSet.confed(65002L));
+    AsPath asSetFirst = AsPath.ofAsSets(AsSet.of(1L, 5L), AsSet.of(2L));
+    AsPath subAs1ThenAs1 = AsPath.ofAsSets(AsSet.confed(65001L), AsSet.of(1L));
+    AsPath subAs1ThenAs5 = AsPath.ofAsSets(AsSet.confed(65001L), AsSet.of(5L));
+    AsPath subAs2ThenAs5 = AsPath.ofAsSets(AsSet.confed(65002L), AsSet.of(5L));
+    // An AS_CONFED_SET first: no single first confederation sub-AS
+    AsPath confedSetThenAs1 = AsPath.ofAsSets(AsSet.confed(65001L, 65002L), AsSet.of(1L));
+    AsPath confedSetThenAs5 = AsPath.ofAsSets(AsSet.confed(65001L, 65002L), AsSet.of(5L));
+
+    for (MedComparisonScope scope : MedComparisonScope.values()) {
+      if (scope == ALWAYS) {
+        continue;
+      }
+      assertShouldCompareMed(scope, as1, as1Other, true);
+      assertShouldCompareMed(scope, as1, as5, false);
+      // Confederation segments are skipped
+      assertShouldCompareMed(scope, confedThenAs1, as1, true);
+      assertShouldCompareMed(scope, confedSetThenAs1, as1, true);
+      assertShouldCompareMed(scope, empty, as1, false);
+      assertShouldCompareMed(scope, confedOnly, as1, false);
+      // A leading AS_SET has no single neighboring AS
+      assertShouldCompareMed(scope, asSetFirst, asSetFirst, false);
+      assertShouldCompareMed(scope, asSetFirst, as1, false);
+      assertShouldCompareMed(scope, subAs1ThenAs1, subAs2ThenAs5, false);
+    }
+
+    // Routes originated within the local AS
+    assertShouldCompareMed(NEIGHBOR_AS, empty, empty, true);
+    assertShouldCompareMed(NEIGHBOR_AS_OR_CONFEDERATION, empty, empty, true);
+
+    // Paths with no AS outside the local confederation
+    assertShouldCompareMed(NEIGHBOR_AS, confedOnly, otherConfedOnly, false);
+    assertShouldCompareMed(NEIGHBOR_AS, empty, confedOnly, false);
+    assertShouldCompareMed(NEIGHBOR_AS_OR_CONFEDERATION, confedOnly, otherConfedOnly, true);
+    assertShouldCompareMed(NEIGHBOR_AS_OR_CONFEDERATION, empty, confedOnly, true);
+    assertShouldCompareMed(
+        NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS, confedOnly, otherConfedOnly, true);
+
+    // Paths that begin with the same confederation sub-AS, but have different neighboring ASes
+    assertShouldCompareMed(NEIGHBOR_AS, subAs1ThenAs1, subAs1ThenAs5, false);
+    assertShouldCompareMed(NEIGHBOR_AS_OR_CONFEDERATION, subAs1ThenAs1, subAs1ThenAs5, false);
+    assertShouldCompareMed(
+        NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS, subAs1ThenAs1, subAs1ThenAs5, true);
+    // A leading AS_CONFED_SET is not a single sub-AS
+    assertShouldCompareMed(
+        NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS, confedSetThenAs1, confedSetThenAs5, false);
+
+    assertShouldCompareMed(ALWAYS, as1, as5, true);
+    assertShouldCompareMed(ALWAYS, asSetFirst, empty, true);
+  }
+
+  @Test
+  void testMultipathMerge_bestPathReplacedByWorseRouteFromSameNeighbor() {
+    // https://github.com/batfish/batfish/issues/10549
+    Bgpv4Rib bgpRib =
+        new Bgpv4Rib(
+            null,
+            BgpTieBreaker.ROUTER_ID,
+            null,
+            MultipathEquivalentAsPathMatchMode.EXACT_PATH,
+            false,
+            MedComparisonScope.NEIGHBOR_AS,
+            LocalOriginationTypeTieBreaker.NO_PREFERENCE,
+            NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+            NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+            ResolutionRestriction.alwaysTrue());
+    Bgpv4Route.Builder rb = Bgpv4Route.testBuilder().setNetwork(Prefix.parse("10.0.0.0/24"));
+    Bgpv4Route fromA =
+        rb.setOriginatorIp(Ip.parse("1.0.0.1"))
+            .setNextHop(NextHopIp.of(Ip.parse("1.0.0.1")))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("1.0.0.1")))
+            .setLocalPreference(100)
+            .build();
+    Bgpv4Route fromBOld =
+        rb.setOriginatorIp(Ip.parse("2.0.0.1"))
+            .setNextHop(NextHopIp.of(Ip.parse("2.0.0.1")))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("2.0.0.1")))
+            .setLocalPreference(200)
+            .build();
+    // Same neighbor, worse than fromA only by router ID tie-break.
+    Bgpv4Route fromBNew = rb.setLocalPreference(100).build();
+
+    bgpRib.mergeRoute(fromA);
+    bgpRib.mergeRoute(fromBOld);
+    assertThat(bgpRib.getBestPathRoutes(), contains(fromBOld));
+
+    // fromBNew evicts fromBOld without a withdrawal, and fromA becomes the best path.
+    BgpRib.MultipathRibDelta<Bgpv4Route> delta = bgpRib.multipathMergeRouteGetDelta(fromBNew);
+    assertThat(bgpRib.getBestPathRoutes(), contains(fromA));
+    assertThat(
+        delta.getBestPathDelta(),
+        equalTo(
+            RibDelta.<Bgpv4Route>builder().remove(fromBOld, Reason.REPLACE).add(fromA).build()));
+    assertThat(
+        delta.getMultipathDelta(),
+        equalTo(
+            RibDelta.<Bgpv4Route>builder()
+                .remove(fromBOld, Reason.WITHDRAW)
+                .add(fromA)
+                .add(fromBNew)
+                .build()));
+  }
+
   @Test
   void testBestPathComparator() {
     BgpRib<Bgpv4Route> rib =
@@ -354,6 +482,7 @@ class BgpRibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -408,6 +537,7 @@ class BgpRibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -471,6 +601,7 @@ class BgpRibTest {
             1,
             null,
             true,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -520,6 +651,7 @@ class BgpRibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -570,6 +702,7 @@ class BgpRibTest {
             999,
             MultipathEquivalentAsPathMatchMode.PATH_LENGTH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -614,6 +747,7 @@ class BgpRibTest {
         1,
         null,
         false,
+        MedComparisonScope.NEIGHBOR_AS,
         LocalOriginationTypeTieBreaker.NO_PREFERENCE,
         NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
         NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,

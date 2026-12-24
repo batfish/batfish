@@ -1,7 +1,9 @@
 package org.batfish.representation.fortios;
 
+import static com.google.common.base.MoreObjects.firstNonNull;
 import static org.batfish.representation.fortios.FortiosBgpConversions.convertBgp;
 import static org.batfish.representation.fortios.FortiosBgpConversions.convertRouteMap;
+import static org.batfish.representation.fortios.FortiosOspfConversions.convertOspf;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.computeOutgoingFilterName;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.convertPolicies;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.generateCrossZoneFilters;
@@ -16,13 +18,15 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.ImmutableSortedSet;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.SortedSet;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -51,6 +55,9 @@ import org.batfish.vendor.VendorStructureId;
 
 public class FortiosConfiguration extends VendorConfiguration {
 
+  /** The VDOM of configuration outside any VDOM, and of a device without VDOMs. */
+  public static final String DEFAULT_VDOM = "root";
+
   public FortiosConfiguration() {
     _accessLists = new HashMap<>();
     _addresses = new HashMap<>();
@@ -58,6 +65,7 @@ public class FortiosConfiguration extends VendorConfiguration {
     _interfaces = new HashMap<>();
     _internetServiceNames = new HashMap<>();
     _policies = new InsertOrderedMap<>();
+    _prefixLists = new HashMap<>();
     _renameableObjects = new HashMap<>();
     _replacemsgs = new HashMap<>();
     _routeMaps = new HashMap<>();
@@ -116,6 +124,11 @@ public class FortiosConfiguration extends VendorConfiguration {
     return _policies;
   }
 
+  /** name -> prefix-list */
+  public @Nonnull Map<String, PrefixList> getPrefixLists() {
+    return _prefixLists;
+  }
+
   /** majorType -> minorType -> replacemsg config */
   public @Nonnull Map<String, Map<String, Replacemsg>> getReplacemsgs() {
     return _replacemsgs;
@@ -142,13 +155,24 @@ public class FortiosConfiguration extends VendorConfiguration {
   }
 
   /** route seq num -> static route */
-  public @Nonnull Map<String, StaticRoute> getStaticRoutes() {
+  public @Nonnull Map<String, Map<String, StaticRoute>> getStaticRoutes() {
     return _staticRoutes;
   }
 
   /** name -> zone */
   public @Nonnull Map<String, Zone> getZones() {
     return _zones;
+  }
+
+  public @Nullable OspfProcess getOspfProcess() {
+    return _ospfProcess;
+  }
+
+  /** Initializes configuration's {@link OspfProcess} if it isn't already initialized */
+  public void initOspfProcess() {
+    if (_ospfProcess == null) {
+      _ospfProcess = new OspfProcess();
+    }
   }
 
   /** Initializes configuration's {@link BgpProcess} if it isn't already initialized */
@@ -167,15 +191,17 @@ public class FortiosConfiguration extends VendorConfiguration {
   private final @Nonnull Map<String, InternetServiceName> _internetServiceNames;
   // Note: using InsertOrderedMap to preserve insertion order and permit reordering policies
   private final @Nonnull InsertOrderedMap<String, Policy> _policies;
+  private final @Nonnull Map<String, PrefixList> _prefixLists;
   private final @Nonnull Map<BatfishUUID, FortiosRenameableObject> _renameableObjects;
   private final @Nonnull Map<String, Map<String, Replacemsg>> _replacemsgs;
   private final @Nonnull Map<String, RouteMap> _routeMaps;
   private final @Nonnull Map<String, Service> _services;
   private final @Nonnull Map<String, ServiceGroup> _serviceGroups;
-  private final @Nonnull Map<String, StaticRoute> _staticRoutes;
+  private final @Nonnull Map<String, Map<String, StaticRoute>> _staticRoutes;
   private final @Nonnull Map<String, Zone> _zones;
 
   private @Nullable BgpProcess _bgpProcess;
+  private @Nullable OspfProcess _ospfProcess;
 
   private @Nonnull Configuration toVendorIndependentConfiguration() {
     Configuration c = new Configuration(_hostname, ConfigurationFormat.FORTIOS);
@@ -214,8 +240,13 @@ public class FortiosConfiguration extends VendorConfiguration {
     _accessLists.forEach((name, accessList) ->
         c.getRouteFilterLists().put(name, convertAccessList(accessList, _filename)));
 
-    // Convert route-maps. Must happen after access-list conversion (and prefix-list conversion once
-    // they are supported)
+    // Convert prefix-lists. Extraction ensures no access-list has the same name.
+    _prefixLists.forEach((name, prefixList) -> {
+      assert !c.getRouteFilterLists().containsKey(name);
+      c.getRouteFilterLists().put(name, convertPrefixList(prefixList, _filename));
+    });
+
+    // Convert route-maps. Must happen after access-list and prefix-list conversion
     _routeMaps.values().forEach(routeMap -> convertRouteMap(routeMap, c, _w));
 
     // Convert BGP. Must happen after interface conversion
@@ -223,13 +254,17 @@ public class FortiosConfiguration extends VendorConfiguration {
       convertBgp(_bgpProcess, c, _w);
     }
 
-    // TODO Are FortiOS static routes really global? Can't set their VRFs. Perhaps they should
-    //  only exist in their device's VRF.
-    // Convert static routes and add them to every VRF. Must happen after all VRFs are created
-    // (interfaces must be converted).
-    SortedSet<org.batfish.datamodel.StaticRoute> viStaticRoutes =
-        convertStaticRoutes(_staticRoutes.values());
-    c.getVrfs().values().forEach(vrf -> vrf.setStaticRoutes(viStaticRoutes));
+    // Convert OSPF. Must happen after interface and route-map conversion
+    if (_ospfProcess != null) {
+      convertOspf(_ospfProcess, c, _w);
+    }
+
+    // Convert static routes. Must happen after all VRFs are created (interfaces must be
+    // converted). A route is in the VRF of its device. A blackhole route has no device, so it is
+    // added to every VRF of its VDOM.
+    // TODO Blackhole routes should be in the VRF they are configured for, but extraction does not
+    //  track that.
+    _staticRoutes.forEach((vdom, routes) -> convertVdomStaticRoutes(vdom, routes.values(), c));
 
     // Count structure references
     markConcreteStructure(FortiosStructureType.ROUTE_MAP);
@@ -240,8 +275,45 @@ public class FortiosConfiguration extends VendorConfiguration {
     markConcreteStructure(FortiosStructureType.INTERFACE);
     markConcreteStructure(FortiosStructureType.ZONE);
     markConcreteStructure(FortiosStructureType.ACCESS_LIST);
+    markConcreteStructure(FortiosStructureType.PREFIX_LIST);
     markConcreteStructure(FortiosStructureType.POLICY);
     return c;
+  }
+
+  /**
+   * Adds the static routes of a VDOM to its VRFs. A route is in the VRF of its device. A blackhole
+   * route has no device, so it is in every VRF of the VDOM.
+   */
+  private void convertVdomStaticRoutes(
+      String vdom, Collection<StaticRoute> routes, Configuration c) {
+    for (StaticRoute route : routes) {
+      Set<Vrf> vrfs;
+      if (route.getDevice() == null) {
+        vrfs =
+            c.getVrfs().values().stream()
+                .filter(vrf -> vrf.getName().startsWith(vdom + VRF_NAME_SEPARATOR))
+                .collect(ImmutableSet.toImmutableSet());
+      } else {
+        Interface device = _interfaces.get(route.getDevice());
+        Vrf vrf =
+            device == null || device.getVdom() == null
+                ? null
+                : c.getVrfs().get(computeVrfName(device.getVdom(), device.getVrfEffective()));
+        if (vrf == null) {
+          // Device was not converted
+          continue;
+        }
+        vrfs = ImmutableSet.of(vrf);
+      }
+      Set<org.batfish.datamodel.StaticRoute> viRoutes =
+          convertStaticRoutes(ImmutableList.of(route));
+      vrfs.forEach(vrf ->
+          vrf.setStaticRoutes(
+              ImmutableSortedSet.<org.batfish.datamodel.StaticRoute>naturalOrder()
+                  .addAll(vrf.getStaticRoutes())
+                  .addAll(viRoutes)
+                  .build()));
+    }
   }
 
   @VisibleForTesting
@@ -378,11 +450,16 @@ public class FortiosConfiguration extends VendorConfiguration {
     };
   }
 
+  /**
+   * Converts an access-list to a {@link RouteFilterList}. FortiOS applies rules in rule number
+   * order, not configuration order.
+   */
   @VisibleForTesting
   static @Nonnull RouteFilterList convertAccessList(
       AccessList accessList, String vendorConfigFilename) {
     List<RouteFilterLine> lines =
         accessList.getRules().values().stream()
+            .sorted(Comparator.comparingLong(rule -> Long.parseLong(rule.getNumber())))
             .map(rule -> {
               LineAction action =
                   rule.getActionEffective() == AccessListRule.Action.PERMIT
@@ -412,6 +489,47 @@ public class FortiosConfiguration extends VendorConfiguration {
             accessList.getName()));
   }
 
+  /**
+   * Converts a prefix-list to a {@link RouteFilterList}. FortiOS evaluates rules in rule number
+   * order, not configuration order. A rule with neither ge nor le matches its prefix exactly.
+   * Otherwise it matches lengths from ge (or the prefix length) to le (or 32). A rule with {@code
+   * set prefix any} matches every route.
+   */
+  private static @Nonnull RouteFilterList convertPrefixList(
+      PrefixList prefixList, String vendorConfigFilename) {
+    List<RouteFilterLine> lines =
+        prefixList.getRules().values().stream()
+            .sorted(Comparator.comparingLong(rule -> Long.parseLong(rule.getNumber())))
+            .map(FortiosConfiguration::convertPrefixListRule)
+            .collect(ImmutableList.toImmutableList());
+    return new RouteFilterList(
+        prefixList.getName(),
+        lines,
+        new VendorStructureId(
+            vendorConfigFilename,
+            FortiosStructureType.PREFIX_LIST.getDescription(),
+            prefixList.getName()));
+  }
+
+  private static @Nonnull RouteFilterLine convertPrefixListRule(PrefixListRule rule) {
+    LineAction action =
+        rule.getActionEffective() == PrefixListRule.Action.PERMIT
+            ? LineAction.PERMIT
+            : LineAction.DENY;
+    if (rule.getAny()) {
+      return new RouteFilterLine(action, Prefix.ZERO, new SubRange(0, Prefix.MAX_PREFIX_LENGTH));
+    }
+    Prefix prefix = rule.getPrefix();
+    assert prefix != null; // guaranteed by extraction
+    int prefixLength = prefix.getPrefixLength();
+    Integer ge = rule.getGe();
+    Integer le = rule.getLe();
+    // Extraction guarantees prefix length < ge <= le
+    int low = firstNonNull(ge, prefixLength);
+    int high = le != null ? le : ge != null ? Prefix.MAX_PREFIX_LENGTH : prefixLength;
+    return new RouteFilterLine(action, prefix, new SubRange(low, high));
+  }
+
   private static @Nonnull org.batfish.datamodel.Zone convertZone(Zone zone) {
     org.batfish.datamodel.Zone viZone = new org.batfish.datamodel.Zone(zone.getName());
     viZone.setInterfaces(zone.getInterface());
@@ -421,8 +539,11 @@ public class FortiosConfiguration extends VendorConfiguration {
   /** Computes the VI name for a VRF in the given VDOM with the given VRF number. */
   @VisibleForTesting
   public static @Nonnull String computeVrfName(String vdom, int vrf) {
-    return String.format("%s:%s", vdom, vrf);
+    return vdom + VRF_NAME_SEPARATOR + vrf;
   }
+
+  /** Separates the VDOM from the VRF number in a VI VRF name. */
+  private static final String VRF_NAME_SEPARATOR = ":";
 
   private static void addIpSpaceForAddress(
       Configuration c, Address address, Warnings w, String filename) {

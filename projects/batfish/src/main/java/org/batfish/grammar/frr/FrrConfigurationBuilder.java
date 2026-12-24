@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedMap;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.antlr.v4.runtime.ParserRuleContext;
@@ -109,6 +110,7 @@ import org.batfish.grammar.frr.FrrParser.Pl6_line_actionContext;
 import org.batfish.grammar.frr.FrrParser.Pl_line_actionContext;
 import org.batfish.grammar.frr.FrrParser.Prefix6Context;
 import org.batfish.grammar.frr.FrrParser.PrefixContext;
+import org.batfish.grammar.frr.FrrParser.Rb_always_compare_medContext;
 import org.batfish.grammar.frr.FrrParser.Rb_neighborContext;
 import org.batfish.grammar.frr.FrrParser.Rb_networkContext;
 import org.batfish.grammar.frr.FrrParser.Rb_redistributeContext;
@@ -141,6 +143,7 @@ import org.batfish.grammar.frr.FrrParser.Rbb_cluster_idContext;
 import org.batfish.grammar.frr.FrrParser.Rbb_confederationContext;
 import org.batfish.grammar.frr.FrrParser.Rbb_router_idContext;
 import org.batfish.grammar.frr.FrrParser.Rbbb_aspath_multipath_relaxContext;
+import org.batfish.grammar.frr.FrrParser.Rbbb_medContext;
 import org.batfish.grammar.frr.FrrParser.Rbbl_limitContext;
 import org.batfish.grammar.frr.FrrParser.Rbbl_rangeContext;
 import org.batfish.grammar.frr.FrrParser.Rbbmm_administrativeContext;
@@ -149,6 +152,8 @@ import org.batfish.grammar.frr.FrrParser.Rbn_ip6Context;
 import org.batfish.grammar.frr.FrrParser.Rbn_ipContext;
 import org.batfish.grammar.frr.FrrParser.Rbn_nameContext;
 import org.batfish.grammar.frr.FrrParser.Rbn_peer_group_declContext;
+import org.batfish.grammar.frr.FrrParser.Rbnob_always_compare_medContext;
+import org.batfish.grammar.frr.FrrParser.Rbnobb_medContext;
 import org.batfish.grammar.frr.FrrParser.Rbnobd_ipv4_unicastContext;
 import org.batfish.grammar.frr.FrrParser.Rbnp_descriptionContext;
 import org.batfish.grammar.frr.FrrParser.Rbnp_ebgp_multihopContext;
@@ -197,6 +202,7 @@ import org.batfish.grammar.frr.FrrParser.S_routemapContext;
 import org.batfish.grammar.frr.FrrParser.S_router_bgpContext;
 import org.batfish.grammar.frr.FrrParser.S_router_ospfContext;
 import org.batfish.grammar.frr.FrrParser.S_vrfContext;
+import org.batfish.grammar.frr.FrrParser.Sf_versionContext;
 import org.batfish.grammar.frr.FrrParser.Si_descriptionContext;
 import org.batfish.grammar.frr.FrrParser.Si_shutdownContext;
 import org.batfish.grammar.frr.FrrParser.Siip_addressContext;
@@ -522,6 +528,38 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
   @Override
   public void exitRbaf_l2vpn_evpn(Rbaf_l2vpn_evpnContext ctx) {
     _currentBgpL2vpnEvpnAddressFamily = null;
+  }
+
+  @Override
+  public void exitRb_always_compare_med(Rb_always_compare_medContext ctx) {
+    _currentBgpVrf.setAlwaysCompareMed(true);
+  }
+
+  @Override
+  public void exitRbbb_med(Rbbb_medContext ctx) {
+    if (ctx.confed != null) {
+      // Does not change FRR's MED comparison; see FrrConversions#toBgpProcess.
+      _currentBgpVrf.setBestpathMedConfed(true);
+    }
+    if (ctx.missing_as_worst != null) {
+      _currentBgpVrf.setBestpathMedMissingAsWorst(true);
+      todo(ctx);
+    }
+  }
+
+  @Override
+  public void exitRbnob_always_compare_med(Rbnob_always_compare_medContext ctx) {
+    _currentBgpVrf.setAlwaysCompareMed(false);
+  }
+
+  @Override
+  public void exitRbnobb_med(Rbnobb_medContext ctx) {
+    if (ctx.confed != null) {
+      _currentBgpVrf.setBestpathMedConfed(false);
+    }
+    if (ctx.missing_as_worst != null) {
+      _currentBgpVrf.setBestpathMedMissingAsWorst(false);
+    }
   }
 
   @Override
@@ -947,6 +985,11 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
   @Override
   public void exitFrr_configuration(Frr_configurationContext ctx) {
     _frr.setInterfaceInitOrder(Lists.reverse(ImmutableList.copyOf(_reverseInterfaceInitOrder)));
+  }
+
+  @Override
+  public void exitSf_version(Sf_versionContext ctx) {
+    _frr.setVersion(ctx.REMARK_TEXT() == null ? null : ctx.REMARK_TEXT().getText());
   }
 
   @Override
@@ -1829,9 +1872,11 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
       return;
     }
     BgpCommunityListExpanded communityListExpanded = (BgpCommunityListExpanded) communityList;
-    communityListExpanded
-        .getLines()
-        .add(new BgpCommunityListExpandedLine(toLineAction(ctx.action), regex));
+    addLineBySeq(
+        ctx,
+        communityListExpanded.getLines(),
+        ctx.seq,
+        new BgpCommunityListExpandedLine(toLineAction(ctx.action), regex));
     _vc.defineStructure(BGP_COMMUNITY_LIST_EXPANDED, name, ctx);
   }
 
@@ -1857,9 +1902,11 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
       return;
     }
     BgpCommunityListStandard communityListStandard = (BgpCommunityListStandard) communityList;
-    communityListStandard
-        .getLines()
-        .add(new BgpCommunityListStandardLine(toLineAction(ctx.action), communities.get()));
+    addLineBySeq(
+        ctx,
+        communityListStandard.getLines(),
+        ctx.seq,
+        new BgpCommunityListStandardLine(toLineAction(ctx.action), communities.get()));
     _vc.defineStructure(BGP_COMMUNITY_LIST_STANDARD, name, ctx);
   }
 
@@ -1941,9 +1988,11 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
     String name = ctx.name.getText();
     LineAction action = toLineAction(ctx.action);
     String regex = ctx.as_path_regex.getText();
-    _frr.getBgpAsPathAccessLists()
-        .computeIfAbsent(name, BgpAsPathAccessList::new)
-        .addLine(new BgpAsPathAccessListLine(action, regex));
+    addLineBySeq(
+        ctx,
+        _frr.getBgpAsPathAccessLists().computeIfAbsent(name, BgpAsPathAccessList::new).getLines(),
+        ctx.seq,
+        new BgpAsPathAccessListLine(action, regex));
     _vc.defineStructure(BGP_AS_PATH_ACCESS_LIST, name, ctx);
   }
 
@@ -2019,6 +2068,44 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
     }
     Ipv6PrefixListLine pll = new Ipv6PrefixListLine(action, num, prefix, range);
     _currentIpv6PrefixList.getLines().put(num, pll);
+  }
+
+  /**
+   * Adds {@code line} to {@code lines} the way FRR adds an entry to a community-list or as-path
+   * access-list. An entry the list already has is dropped. An omitted sequence number becomes the
+   * next multiple of 5 after the highest one. An entry whose sequence number is already in use
+   * replaces the earlier entry.
+   */
+  private <T> void addLineBySeq(
+      ParserRuleContext ctx, SortedMap<Long, T> lines, @Nullable Uint32Context seqCtx, T line) {
+    @Nullable Long seq = seqCtx == null ? null : toLong(seqCtx);
+    Optional<Long> existingSeq =
+        lines.entrySet().stream()
+            .filter(e -> e.getValue().equals(line))
+            .map(Map.Entry::getKey)
+            .findFirst();
+    if (existingSeq.isPresent()) {
+      if (seq != null && !seq.equals(existingSeq.get())) {
+        _w.addRiskyWarning(
+            ctx,
+            getFullText(ctx),
+            _parser,
+            String.format(
+                "FRR ignores this entry because the list already has it at seq %d",
+                existingSeq.get()));
+      }
+      return;
+    }
+    if (seq == null) {
+      seq = nextMultipleOfFive(lines.isEmpty() ? null : lines.lastKey());
+    } else if (lines.containsKey(seq)) {
+      _w.addRiskyWarning(
+          ctx,
+          getFullText(ctx),
+          _parser,
+          String.format("This entry replaces the earlier entry with seq %d", seq));
+    }
+    lines.put(seq, line);
   }
 
   @VisibleForTesting

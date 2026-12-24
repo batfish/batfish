@@ -1,0 +1,31 @@
+config system global
+    set hostname "ospf_warnings"
+end
+config router ospf
+    set router-id 0.0.0.0
+    set default-metric 16777215
+    set auto-cost-ref-bandwidth 0
+    config area
+        edit hello
+        next
+    end
+    config ospf-interface
+        edit "oi1"
+            set cost 65536
+        next
+    end
+    config network
+        edit 0
+            set area 1
+        next
+        edit 4294967296
+        next
+    end
+    config redistribute "unknown"
+        set status enable
+    end
+    config redistribute "connected"
+        set metric-type 3
+        set routemap undefined
+    end
+end

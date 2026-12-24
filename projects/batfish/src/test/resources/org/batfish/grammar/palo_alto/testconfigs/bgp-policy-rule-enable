@@ -1,0 +1,60 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-policy-rule-enable
+
+# Rules disabled with enable no: peer1 behaves as if pg1 used no rules
+set network interface ethernet ethernet1/3 layer3 units ethernet1/3.5 ip 192.0.2.3/24
+set network virtual-router vr_disabled interface ethernet1/3.5
+set network virtual-router vr_disabled protocol bgp enable yes
+set network virtual-router vr_disabled protocol bgp router-id 192.0.2.3
+set network virtual-router vr_disabled protocol bgp local-as 12
+set network virtual-router vr_disabled protocol bgp policy export rules block_rfc1918 action deny
+set network virtual-router vr_disabled protocol bgp policy export rules block_rfc1918 match address-prefix 10.0.0.0/8 exact no
+set network virtual-router vr_disabled protocol bgp policy export rules block_rfc1918 used-by pg1
+set network virtual-router vr_disabled protocol bgp policy export rules block_rfc1918 enable no
+set network virtual-router vr_disabled protocol bgp policy import rules block_rfc1918 action deny
+set network virtual-router vr_disabled protocol bgp policy import rules block_rfc1918 match address-prefix 10.0.0.0/8 exact no
+set network virtual-router vr_disabled protocol bgp policy import rules block_rfc1918 used-by pg1
+set network virtual-router vr_disabled protocol bgp policy import rules block_rfc1918 enable no
+set network virtual-router vr_disabled protocol bgp peer-group pg1 enable yes
+set network virtual-router vr_disabled protocol bgp peer-group pg1 peer peer1 local-address interface ethernet1/3.5
+set network virtual-router vr_disabled protocol bgp peer-group pg1 peer peer1 peer-address ip 192.0.2.4
+set network virtual-router vr_disabled protocol bgp peer-group pg1 peer peer1 peer-as 2345
+set network virtual-router vr_disabled protocol bgp peer-group pg1 peer peer1 enable yes
+
+# Same rules with enable yes: 10.0.0.0/8 and longer are denied
+set network interface ethernet ethernet1/3 layer3 units ethernet1/3.6 ip 198.51.100.3/24
+set network virtual-router vr_enabled interface ethernet1/3.6
+set network virtual-router vr_enabled protocol bgp enable yes
+set network virtual-router vr_enabled protocol bgp router-id 198.51.100.3
+set network virtual-router vr_enabled protocol bgp local-as 12
+set network virtual-router vr_enabled protocol bgp policy export rules block_rfc1918 action deny
+set network virtual-router vr_enabled protocol bgp policy export rules block_rfc1918 match address-prefix 10.0.0.0/8 exact no
+set network virtual-router vr_enabled protocol bgp policy export rules block_rfc1918 used-by pg1
+set network virtual-router vr_enabled protocol bgp policy export rules block_rfc1918 enable yes
+set network virtual-router vr_enabled protocol bgp policy import rules block_rfc1918 action deny
+set network virtual-router vr_enabled protocol bgp policy import rules block_rfc1918 match address-prefix 10.0.0.0/8 exact no
+set network virtual-router vr_enabled protocol bgp policy import rules block_rfc1918 used-by pg1
+set network virtual-router vr_enabled protocol bgp policy import rules block_rfc1918 enable yes
+set network virtual-router vr_enabled protocol bgp peer-group pg1 enable yes
+set network virtual-router vr_enabled protocol bgp peer-group pg1 peer peer1 local-address interface ethernet1/3.6
+set network virtual-router vr_enabled protocol bgp peer-group pg1 peer peer1 peer-address ip 198.51.100.4
+set network virtual-router vr_enabled protocol bgp peer-group pg1 peer peer1 peer-as 2345
+set network virtual-router vr_enabled protocol bgp peer-group pg1 peer peer1 enable yes
+
+# Same rules with no enable line: treated as enabled
+set network interface ethernet ethernet1/3 layer3 units ethernet1/3.7 ip 203.0.113.3/24
+set network virtual-router vr_default interface ethernet1/3.7
+set network virtual-router vr_default protocol bgp enable yes
+set network virtual-router vr_default protocol bgp router-id 203.0.113.3
+set network virtual-router vr_default protocol bgp local-as 12
+set network virtual-router vr_default protocol bgp policy export rules block_rfc1918 action deny
+set network virtual-router vr_default protocol bgp policy export rules block_rfc1918 match address-prefix 10.0.0.0/8 exact no
+set network virtual-router vr_default protocol bgp policy export rules block_rfc1918 used-by pg1
+set network virtual-router vr_default protocol bgp policy import rules block_rfc1918 action deny
+set network virtual-router vr_default protocol bgp policy import rules block_rfc1918 match address-prefix 10.0.0.0/8 exact no
+set network virtual-router vr_default protocol bgp policy import rules block_rfc1918 used-by pg1
+set network virtual-router vr_default protocol bgp peer-group pg1 enable yes
+set network virtual-router vr_default protocol bgp peer-group pg1 peer peer1 local-address interface ethernet1/3.7
+set network virtual-router vr_default protocol bgp peer-group pg1 peer peer1 peer-address ip 203.0.113.4
+set network virtual-router vr_default protocol bgp peer-group pg1 peer peer1 peer-as 2345
+set network virtual-router vr_default protocol bgp peer-group pg1 peer peer1 enable yes

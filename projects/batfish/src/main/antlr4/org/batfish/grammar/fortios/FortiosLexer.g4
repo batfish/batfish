@@ -5,11 +5,16 @@ options {
 }
 
 tokens {
+  GLOBAL_WRAPPER,
   IGNORED_CONFIG_BLOCK,
   QUOTED_TEXT,
   STR_SEPARATOR,
   UNIMPLEMENTED_PLACEHOLDER,
-  UNQUOTED_WORD_CHARS
+  UNQUOTED_WORD_CHARS,
+  VDOM_EDIT,
+  VDOM_NEXT,
+  VDOM_WRAPPER,
+  VDOM_WRAPPER_END
 }
 
 // Keyword Tokens
@@ -64,6 +69,7 @@ API_USER: 'api-user' {
   }
 };
 APPEND: 'append';
+AREA: 'area' -> pushMode(M_Str);
 AS: 'as' -> pushMode(M_Str);
 ASSOCIATED_INTERFACE: 'associated-interface' -> pushMode(M_Str);
 AUTH: 'auth' {
@@ -72,6 +78,7 @@ AUTH: 'auth' {
   }
 };
 AUTO: 'auto';
+AUTO_COST_REF_BANDWIDTH: 'auto-cost-ref-bandwidth' -> pushMode(M_Str);
 AUTOMATION_ACTION: 'automation-action' {
   // ignore config system automation-action
   if (lastTokenType() == SYSTEM && secondToLastTokenType() == CONFIG) {
@@ -95,6 +102,8 @@ AUTOMATION_TRIGGER: 'automation-trigger' {
 };
 BEFORE: 'before' -> pushMode(M_SingleStr);
 BGP: 'bgp';
+BLACKHOLE: 'blackhole';
+BROADCAST: 'broadcast';
 BUFFER: 'buffer' -> pushMode(M_Str);
 CATEGORY: 'category' {
   // ignore config firewall service category
@@ -110,8 +119,9 @@ CLONE: 'clone' -> pushMode(M_SingleStr);
 COLOR: 'color';
 COMMENT: 'comment' -> pushMode(M_Str);
 COMMENTS: 'comments' -> pushMode(M_Str);
-CONFIG: 'config';
+CONFIG: 'config' { configOpened(); };
 COUNTRY: 'country';
+COST: 'cost' -> pushMode(M_Str);
 CUSTOM: 'custom';
 CUSTOM_LANGUAGE: 'custom-language' {
   // ignore config system custom-language
@@ -121,7 +131,9 @@ CUSTOM_LANGUAGE: 'custom-language' {
   }
 };
 
+DEAD_INTERVAL: 'dead-interval' -> pushMode(M_Str);
 DEFAULT: 'default';
+DEFAULT_METRIC: 'default-metric' -> pushMode(M_Str);
 DELETE: 'delete' -> pushMode(M_Str);
 DENY: 'deny';
 DESCRIPTION: 'description' -> pushMode(M_Str);
@@ -134,7 +146,16 @@ DSTADDR: 'dstaddr' -> pushMode(M_Str);
 DSTINTF: 'dstintf' -> pushMode(M_Str);
 DYNAMIC: 'dynamic';
 EBGP_MULTIPATH: 'ebgp-multipath';
-EDIT: 'edit' -> pushMode(M_Str);
+EDIT:
+  'edit'
+  {
+    // edit <vdom> directly under a top-level config vdom
+    if (atVdomWrapperTop()) {
+      setType(VDOM_EDIT);
+    }
+  }
+  -> pushMode(M_Str)
+;
 EMAC_VLAN: 'emac-vlan';
 EMAIL_SERVER: 'email-server' {
   // ignore config system email-server
@@ -144,7 +165,15 @@ EMAIL_SERVER: 'email-server' {
   }
 };
 ENABLE: 'enable';
-END: 'end';
+END:
+  'end'
+  {
+    // the end of a top-level config global or config vdom
+    if (configClosed()) {
+      setType(VDOM_WRAPPER_END);
+    }
+  }
+;
 END_IP: 'end-ip';
 EXACT_MATCH: 'exact-match';
 EXCLUDE: 'exclude';
@@ -164,9 +193,20 @@ FTP: 'ftp' {
   }
 };
 GATEWAY: 'gateway';
+GE: 'ge';
 GEOGRAPHY: 'geography';
-GLOBAL: 'global';
+GLOBAL:
+  'global'
+  {
+    // config global at the top level; config system global is a GLOBAL
+    if (lastTokenType() == CONFIG && startsWrapper()) {
+      setType(GLOBAL_WRAPPER);
+      enterWrapper(false);
+    }
+  }
+;
 GROUP: 'group';
+HELLO_INTERVAL: 'hello-interval' -> pushMode(M_Str);
 HOSTNAME: 'hostname' -> pushMode(M_Str);
 HTTP: 'http' {
   if (lastTokenType() == REPLACEMSG) {
@@ -191,8 +231,16 @@ INTRAZONE: 'intrazone';
 IP: 'ip';
 IPMASK: 'ipmask';
 IPRANGE: 'iprange';
+IPV6: 'ipv6' {
+  // ignore config ipv6 inside config system interface edit blocks
+  if (lastTokenType() == CONFIG) {
+    setType(IGNORED_CONFIG_BLOCK);
+    pushMode(M_IgnoredConfigBlock);
+  }
+};
 IP_UPPER: 'IP';
 IPSEC: 'ipsec';
+LE: 'le';
 LOCATION: 'location';
 LOOPBACK: 'loopback';
 MAC: 'mac';
@@ -204,6 +252,8 @@ MAIL: 'mail' {
 MATCH_IP_ADDRESS: 'match-ip-address' -> pushMode(M_Str);
 MEMBER: 'member' -> pushMode(M_Str);
 MOVE: 'move' -> pushMode(M_SingleStr);
+METRIC: 'metric' -> pushMode(M_Str);
+METRIC_TYPE: 'metric-type' -> pushMode(M_Str);
 MTU: 'mtu';
 MTU_OVERRIDE: 'mtu-override';
 MULTICAST_ADDRESS: 'multicast-address' {
@@ -221,7 +271,17 @@ NAC_QUAR: 'nac-quar' {
 NAME: 'name' -> pushMode(M_Str);
 NEIGHBOR: 'neighbor';
 NETWORK: 'network';
-NEXT: 'next';
+NETWORK_TYPE: 'network-type';
+NON_BROADCAST: 'non-broadcast';
+NEXT:
+  'next'
+  {
+    if (atVdomWrapperTop()) {
+      setType(VDOM_NEXT);
+    }
+  }
+;
+NEXT_HOP_SELF: 'next-hop-self';
 NP6: 'np6' {
   // ignore config system np6
   if (lastTokenType() == SYSTEM && secondToLastTokenType() == CONFIG) {
@@ -229,10 +289,17 @@ NP6: 'np6' {
     pushMode(M_IgnoredConfigBlock);
   }
 };
+OSPF: 'ospf';
+OSPF_INTERFACE: 'ospf-interface';
+PASSIVE_INTERFACE: 'passive-interface' -> pushMode(M_Str);
 PERMIT: 'permit';
 PHYSICAL: 'physical';
+POINT_TO_MULTIPOINT: 'point-to-multipoint';
+POINT_TO_MULTIPOINT_NON_BROADCAST: 'point-to-multipoint-non-broadcast';
+POINT_TO_POINT: 'point-to-point';
 POLICY: 'policy';
 PREFIX: 'prefix';
+PREFIX_LIST: 'prefix-list';
 PROTOCOL: 'protocol';
 PROTOCOL_NUMBER: 'protocol-number';
 REDISTRIBUTE: 'redistribute' -> pushMode(M_Str);
@@ -247,9 +314,18 @@ REPLACEMSG_IMAGE: 'replacemsg-image'{
     pushMode(M_IgnoredConfigBlock);
   }
 };
-ROUTE_MAP: 'route-map';
+ROUTE_MAP:
+  'route-map'
+  {
+    // 'set route-map' takes a string value; 'config router route-map' does not
+    if (lastTokenType() == SET) {
+      pushMode(M_Str);
+    }
+  }
+;
 ROUTE_MAP_IN: 'route-map-in' -> pushMode(M_Str);
 ROUTE_MAP_OUT: 'route-map-out' -> pushMode(M_Str);
+ROUTEMAP: 'routemap' -> pushMode(M_Str);
 ROUTER: 'router';
 ROUTER_ID: 'router-id';
 RULE: 'rule';
@@ -339,7 +415,17 @@ UTM: 'utm' {
   }
 };
 UUID: 'uuid' -> pushMode(M_Str);
-VDOM: 'vdom' -> pushMode(M_Str);
+VDOM:
+  'vdom'
+  {
+    // config vdom at the top level; set vdom is a VDOM
+    if (lastTokenType() == CONFIG && startsWrapper()) {
+      setType(VDOM_WRAPPER);
+      enterWrapper(true);
+    }
+  }
+  -> pushMode(M_Str)
+;
 VISIBILITY: 'visibility';
 VLAN: 'vlan';
 VLANID: 'vlanid';
@@ -850,7 +936,7 @@ M_IgnoredConfigBlockInner_EDIT: 'edit' F_NonNewline* F_Newline -> more, pushMode
 
 M_IgnoredConfigBlockInner_SINGLE_LINE: ('set' | 'unset') F_NonNewline* F_Newline -> more;
 
-M_IgnoredConfigBlockInner_END: 'end' -> type(END), popMode;
+M_IgnoredConfigBlockInner_END: 'end' { configClosed(); } -> type(END), popMode;
 
 M_IgnoredConfigBlockInner_WS: F_Whitespace+ -> more;
 

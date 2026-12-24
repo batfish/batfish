@@ -35,4 +35,10 @@ config router bgp
     config redistribute "connected"
         set status enable
     end
+    config redistribute "unknown"
+        set status enable
+    end
+    config redistribute "static"
+        set route-map UNDEFINED_RM
+    end
 end

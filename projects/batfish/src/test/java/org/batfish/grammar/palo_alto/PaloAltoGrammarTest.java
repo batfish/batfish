@@ -175,6 +175,7 @@ import org.antlr.v4.runtime.ParserRuleContext;
 import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.BatfishException;
 import org.batfish.common.BatfishLogger;
+import org.batfish.common.NetworkSnapshot;
 import org.batfish.common.Warning;
 import org.batfish.common.Warnings;
 import org.batfish.common.Warnings.ParseWarning;
@@ -239,6 +240,7 @@ import org.batfish.datamodel.TraceElement;
 import org.batfish.datamodel.Vrf;
 import org.batfish.datamodel.acl.AclTracer;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.collections.InsertOrderedMap;
 import org.batfish.datamodel.collections.NodeInterfacePair;
 import org.batfish.datamodel.ipsec.IpsecTopology;
@@ -303,6 +305,8 @@ import org.batfish.representation.palo_alto.PaloAltoStructureType;
 import org.batfish.representation.palo_alto.PaloAltoStructureUsage;
 import org.batfish.representation.palo_alto.PolicyRule;
 import org.batfish.representation.palo_alto.PolicyRule.Action;
+import org.batfish.representation.palo_alto.PolicyRuleMatchAsPathRegex;
+import org.batfish.representation.palo_alto.PolicyRuleUpdateAsPathRemove;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateOrigin;
 import org.batfish.representation.palo_alto.PolicyRuleUpdateWeight;
 import org.batfish.representation.palo_alto.RedistProfile;
@@ -1279,6 +1283,157 @@ final class PaloAltoGrammarTest {
   }
 
   @Test
+  void testBgpPolicyRuleOrderExtraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("bgp-policy-rule-order");
+    assertThat(c.getHostname(), equalTo("bgp-policy-rule-order"));
+    VirtualRouter vr = c.getVirtualRouters().get("vr1");
+    assertThat(vr, notNullValue());
+    assertThat(vr.getInterfaceNames(), contains("ethernet1/3.5"));
+    BgpVr bgp = vr.getBgp();
+    assertThat(bgp, notNullValue());
+    assertThat(bgp.getEnable(), equalTo(true));
+    assertThat(bgp.getRouterId(), equalTo(Ip.parse("192.0.2.1")));
+    assertThat(bgp.getLocalAs(), equalTo(65001L));
+
+    // Rules are kept in configuration order, which differs from hash order for these names.
+    assertThat(bgp.getExportPolicyRules().keySet(), contains("permit_rfc1918", "deny"));
+    assertThat(bgp.getImportPolicyRules().keySet(), contains("permit_rfc1918", "deny"));
+    for (Map<String, PolicyRule> rules :
+        ImmutableList.of(bgp.getExportPolicyRules(), bgp.getImportPolicyRules())) {
+      PolicyRule permit = rules.get("permit_rfc1918");
+      assertThat(permit.getAction(), equalTo(Action.ALLOW));
+      assertThat(permit.getEnable(), equalTo(true));
+      assertThat(permit.getUsedBy(), contains("pg1"));
+      assertThat(permit.getMatchAddressPrefixSet(), notNullValue());
+      assertThat(
+          permit.getMatchAddressPrefixSet().getAddressPrefixes(),
+          contains(new AddressPrefix(Prefix.parse("10.0.0.0/8"), false)));
+
+      PolicyRule deny = rules.get("deny");
+      assertThat(deny.getAction(), equalTo(Action.DENY));
+      assertThat(deny.getEnable(), equalTo(true));
+      assertThat(deny.getUsedBy(), contains("pg1"));
+      assertThat(deny.getMatchAddressPrefixSet(), nullValue());
+    }
+
+    assertThat(bgp.getPeerGroups().keySet(), contains("pg1"));
+    BgpPeerGroup pg = bgp.getPeerGroups().get("pg1");
+    assertThat(pg.getEnable(), equalTo(true));
+    assertThat(pg.getPeers().keySet(), contains("peer1"));
+    BgpPeer peer = pg.getPeers().get("peer1");
+    assertThat(peer.getEnable(), equalTo(true));
+    assertThat(peer.getLocalInterface(), equalTo("ethernet1/3.5"));
+    assertThat(
+        peer.getPeerAddress(),
+        equalTo(new InterfaceAddress(InterfaceAddress.Type.IP_ADDRESS, "192.0.2.2")));
+    assertThat(peer.getPeerAs(), equalTo(65002L));
+  }
+
+  @Test
+  void testBgpPolicyRuleOrderConversion() {
+    Configuration c = parseConfig("bgp-policy-rule-order");
+    org.batfish.datamodel.Interface iface = c.getAllInterfaces().get("ethernet1/3.5");
+    assertThat(iface.getVrfName(), equalTo("vr1"));
+    assertThat(iface.getConcreteAddress(), equalTo(ConcreteInterfaceAddress.parse("192.0.2.1/24")));
+    BgpActivePeerConfig peer =
+        c.getVrfs().get("vr1").getBgpProcess().getActiveNeighbors().get(Ip.parse("192.0.2.2"));
+    assertThat(peer, notNullValue());
+    assertThat(peer.getGroup(), equalTo("pg1"));
+    assertThat(peer.getLocalAs(), equalTo(65001L));
+    assertThat(peer.getRemoteAsns(), equalTo(LongSpace.of(65002)));
+
+    RoutingPolicy importPolicy = c.getRoutingPolicies().get("~BGP_PEER_IMPORT_POLICY:vr1:peer1~");
+    RoutingPolicy exportPolicy = c.getRoutingPolicies().get("~BGP_PEER_EXPORT_POLICY:vr1:peer1~");
+    assertThat(importPolicy, notNullValue());
+    assertThat(exportPolicy, notNullValue());
+
+    Bgpv4Route.Builder rb =
+        Bgpv4Route.testBuilder()
+            .setAsPath(AsPath.ofSingletonAsSets(65002L))
+            .setOriginatorIp(Ip.parse("192.0.2.2"))
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHopIp(Ip.parse("192.0.2.2"));
+
+    // permit_rfc1918 is evaluated before deny, so a route it matches is permitted.
+    Bgpv4Route permitted = rb.setNetwork(Prefix.parse("10.1.0.0/16")).build();
+    assertTrue(importPolicy.process(permitted, Bgpv4Route.testBuilder(), Direction.IN));
+    assertTrue(exportPolicy.process(permitted, Bgpv4Route.testBuilder(), Direction.OUT));
+
+    // Any other route falls through to deny.
+    Bgpv4Route denied = rb.setNetwork(Prefix.parse("198.51.100.0/24")).build();
+    assertFalse(importPolicy.process(denied, Bgpv4Route.testBuilder(), Direction.IN));
+    assertFalse(exportPolicy.process(denied, Bgpv4Route.testBuilder(), Direction.OUT));
+  }
+
+  @Test
+  void testBgpAsPathRemoveExtraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("bgp-as-path-remove");
+    Map<String, PolicyRule> rules =
+        c.getVirtualRouters().get("vr1").getBgp().getExportPolicyRules();
+
+    PolicyRule remove = rules.get("remove_65001");
+    assertThat(remove.getMatchAsPathRegex(), equalTo(new PolicyRuleMatchAsPathRegex("_65001_")));
+    assertThat(remove.getUpdateAsPath(), equalTo(PolicyRuleUpdateAsPathRemove.instance()));
+
+    PolicyRule others = rules.get("others");
+    assertThat(others.getMatchAsPathRegex(), nullValue());
+    assertThat(others.getUpdateAsPath(), nullValue());
+  }
+
+  @Test
+  void testBgpAsPathRemoveConversion() throws IOException {
+    IBatfish batfish = getBatfishForConfigurationNames("bgp-as-path-remove");
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+    Configuration c = batfish.loadConfigurations(snapshot).get("bgp-as-path-remove");
+
+    // pg1 has no enable line; pg3 is disabled
+    assertThat(
+        c.getVrfs().get("vr1").getBgpProcess().getActiveNeighbors().keySet(),
+        containsInAnyOrder(Ip.parse("192.0.2.2"), Ip.parse("192.0.2.3")));
+
+    Bgpv4Route.Builder rb =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("10.0.0.0/24"))
+            .setOriginatorIp(Ip.parse("192.0.2.9"))
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHopIp(Ip.parse("192.0.2.9"));
+    RoutingPolicy peer1 = c.getRoutingPolicies().get("~BGP_PEER_EXPORT_POLICY:vr1:peer1~");
+
+    // only the AS named by the regex is removed
+    Bgpv4Route route = rb.setAsPath(AsPath.ofSingletonAsSets(65222L, 65001L)).build();
+    Bgpv4Route.Builder out =
+        Bgpv4Route.testBuilder().setNetwork(route.getNetwork()).setAsPath(route.getAsPath());
+    assertTrue(peer1.process(route, out, Direction.OUT));
+    assertThat(out.build().getAsPath(), equalTo(AsPath.ofSingletonAsSets(65222L)));
+
+    // "_" does not match inside a longer AS number
+    route = rb.setAsPath(AsPath.ofSingletonAsSets(165001L)).build();
+    out = Bgpv4Route.testBuilder().setNetwork(route.getNetwork()).setAsPath(route.getAsPath());
+    assertTrue(peer1.process(route, out, Direction.OUT));
+    assertThat(out.build().getAsPath(), equalTo(AsPath.ofSingletonAsSets(165001L)));
+
+    // unsupported removal leaves the AS path alone
+    RoutingPolicy peer2 = c.getRoutingPolicies().get("~BGP_PEER_EXPORT_POLICY:vr1:peer2~");
+    route = rb.setAsPath(AsPath.ofSingletonAsSets(65001L)).build();
+    out = Bgpv4Route.testBuilder().setNetwork(route.getNetwork()).setAsPath(route.getAsPath());
+    assertTrue(peer2.process(route, out, Direction.OUT));
+    assertThat(out.build().getAsPath(), equalTo(AsPath.ofSingletonAsSets(65001L)));
+
+    assertThat(
+        batfish
+            .loadConvertConfigurationAnswerElementOrReparse(snapshot)
+            .getWarnings()
+            .get("bgp-as-path-remove")
+            .getRedFlagWarnings(),
+        allOf(
+            hasItem(hasText(containsString("remove_any"))),
+            hasItem(hasText(containsString("no_regex"))),
+            hasItem(hasText(containsString("Unsupported as-path regex *65001")))));
+  }
+
+  @Test
   void testBgpRedistProfilesAndRulesExtraction() {
     PaloAltoConfiguration c = parsePaloAltoConfig("bgp-redist-profile");
 
@@ -1391,6 +1546,7 @@ final class PaloAltoGrammarTest {
     assertThat(c, hasVrf("BGP", hasBgpProcess(any(BgpProcess.class))));
     BgpProcess proc = c.getVrfs().get("BGP").getBgpProcess();
     assertThat(proc, hasRouterId(Ip.parse("1.2.3.4")));
+    assertThat(proc.getMedComparisonScope(), equalTo(MedComparisonScope.ALWAYS));
     assertThat(proc.getActiveNeighbors().keySet(), contains(Ip.parse("5.4.3.2")));
     BgpActivePeerConfig peer = proc.getActiveNeighbors().get(Ip.parse("5.4.3.2"));
     assertThat(peer.getDescription(), equalTo("PEER"));
@@ -1413,6 +1569,15 @@ final class PaloAltoGrammarTest {
     assertThat(c.getRoutingPolicies().get(exportPolicyName), not(nullValue()));
     // No multihop configured: peer should be single-hop
     assertFalse(peer.getEbgpMultihop());
+  }
+
+  @Test
+  void testBgpConversionMedComparisonScopeDefault() {
+    // Without routing-options med always-compare-med.
+    Configuration c = parseConfig("bgp-export-import-policies");
+    assertThat(
+        c.getVrfs().get("vr1").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
   }
 
   @Test
@@ -1548,6 +1713,116 @@ final class PaloAltoGrammarTest {
   }
 
   @Test
+  void testBgpPolicyRuleEnableExtraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("bgp-policy-rule-enable");
+
+    BgpVr disabled = c.getVirtualRouters().get("vr_disabled").getBgp();
+    assertThat(disabled.getExportPolicyRules().get("block_rfc1918").getEnable(), equalTo(false));
+    assertThat(disabled.getImportPolicyRules().get("block_rfc1918").getEnable(), equalTo(false));
+
+    BgpVr enabled = c.getVirtualRouters().get("vr_enabled").getBgp();
+    assertThat(enabled.getExportPolicyRules().get("block_rfc1918").getEnable(), equalTo(true));
+    assertThat(enabled.getImportPolicyRules().get("block_rfc1918").getEnable(), equalTo(true));
+
+    BgpVr unset = c.getVirtualRouters().get("vr_default").getBgp();
+    assertThat(unset.getExportPolicyRules().get("block_rfc1918").getEnable(), nullValue());
+    assertThat(unset.getImportPolicyRules().get("block_rfc1918").getEnable(), nullValue());
+  }
+
+  @Test
+  void testBgpRemovePrivateAsConversion() {
+    Configuration c = parseConfig("bgp-remove-private-as");
+    AsPath allPrivate = AsPath.ofSingletonAsSets(65201L, 4200000000L);
+    AsPath mixed = AsPath.ofSingletonAsSets(65401L, 577L, 65537L);
+
+    assertThat(exportedAsPath(c, "peer1", allPrivate), equalTo(AsPath.empty()));
+    // A path with any public AS is left intact
+    assertThat(exportedAsPath(c, "peer1", mixed), equalTo(mixed));
+    // remove-private-as no
+    assertThat(exportedAsPath(c, "peer2", allPrivate), equalTo(allPrivate));
+    // iBGP
+    assertThat(exportedAsPath(c, "peer3", allPrivate), equalTo(allPrivate));
+  }
+
+  /** Returns the AS path of a BGP route with {@code asPath} after {@code peer}'s export policy. */
+  private static AsPath exportedAsPath(Configuration c, String peer, AsPath asPath) {
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("10.0.0.0/24"))
+            .setAsPath(asPath)
+            .setOriginatorIp(Ip.parse("192.0.2.9"))
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHopIp(Ip.parse("192.0.2.9"))
+            .build();
+    Bgpv4Route.Builder out =
+        Bgpv4Route.testBuilder().setNetwork(route.getNetwork()).setAsPath(asPath);
+    RoutingPolicy policy = c.getRoutingPolicies().get("~BGP_PEER_EXPORT_POLICY:vr1:" + peer + "~");
+    assertTrue(policy.process(route, out, Direction.OUT));
+    return out.build().getAsPath();
+  }
+
+  @Test
+  void testBgpPolicyRuleEnableConversion() {
+    Configuration c = parseConfig("bgp-policy-rule-enable");
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setAsPath(AsPath.ofSingletonAsSets(2345L))
+            .setOriginatorIp(Ip.ZERO)
+            .setOriginType(OriginType.INCOMPLETE)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHopIp(Ip.parse("192.0.2.4"))
+            .setNetwork(Prefix.parse("10.1.0.0/16"))
+            .setTag(0L)
+            .build();
+
+    {
+      // Disabled rules are skipped: peer1 behaves as if pg1 used no rules
+      BgpActivePeerConfig peer =
+          c.getVrfs()
+              .get("vr_disabled")
+              .getBgpProcess()
+              .getActiveNeighbors()
+              .get(Ip.parse("192.0.2.4"));
+      assertThat(peer.getIpv4UnicastAddressFamily().getImportPolicy(), nullValue());
+      assertThat(c.getRoutingPolicies(), not(hasKey("~BGP_PEER_IMPORT_POLICY:vr_disabled:peer1~")));
+      RoutingPolicy export =
+          c.getRoutingPolicies().get(peer.getIpv4UnicastAddressFamily().getExportPolicy());
+      assertTrue(export.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+    {
+      // Enabled rules deny 10.0.0.0/8 and longer in both directions
+      BgpActivePeerConfig peer =
+          c.getVrfs()
+              .get("vr_enabled")
+              .getBgpProcess()
+              .getActiveNeighbors()
+              .get(Ip.parse("198.51.100.4"));
+      RoutingPolicy importPolicy =
+          c.getRoutingPolicies().get(peer.getIpv4UnicastAddressFamily().getImportPolicy());
+      assertFalse(importPolicy.process(route, Bgpv4Route.testBuilder(), Direction.IN));
+      RoutingPolicy export =
+          c.getRoutingPolicies().get(peer.getIpv4UnicastAddressFamily().getExportPolicy());
+      assertFalse(export.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+    {
+      // Rules with no enable line are applied
+      BgpActivePeerConfig peer =
+          c.getVrfs()
+              .get("vr_default")
+              .getBgpProcess()
+              .getActiveNeighbors()
+              .get(Ip.parse("203.0.113.4"));
+      RoutingPolicy importPolicy =
+          c.getRoutingPolicies().get(peer.getIpv4UnicastAddressFamily().getImportPolicy());
+      assertFalse(importPolicy.process(route, Bgpv4Route.testBuilder(), Direction.IN));
+      RoutingPolicy export =
+          c.getRoutingPolicies().get(peer.getIpv4UnicastAddressFamily().getExportPolicy());
+      assertFalse(export.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+  }
+
+  @Test
   void testBgpRedistributeConversion() {
     Configuration c = parseConfig("bgp-redistribute");
 
@@ -1576,6 +1851,60 @@ final class PaloAltoGrammarTest {
       Bgpv4Route.Builder bgpBuilder = Bgpv4Route.testBuilder();
       boolean accepted = bgpCommonExportPolicy.process(connectedRoute, bgpBuilder, Direction.OUT);
       assertTrue(accepted);
+    }
+  }
+
+  @Test
+  void testBgpRedistributePrefixConversion() {
+    Configuration c = parseConfig("bgp-redistribute-prefix");
+    RoutingPolicy policy = c.getRoutingPolicies().get("~BGP_COMMON_EXPORT_POLICY:vr1~");
+
+    // Exact prefix match on a non-BGP route, with the configured origin
+    {
+      Bgpv4Route.Builder bgpBuilder =
+          Bgpv4Route.testBuilder().setNetwork(Prefix.parse("1.1.1.0/24"));
+      org.batfish.datamodel.StaticRoute route =
+          org.batfish.datamodel.StaticRoute.testBuilder()
+              .setNetwork(Prefix.parse("1.1.1.0/24"))
+              .setAdmin(5)
+              .build();
+      assertTrue(policy.process(route, bgpBuilder, Direction.OUT));
+      assertThat(bgpBuilder.build().getOriginType(), equalTo(OriginType.INCOMPLETE));
+    }
+    {
+      ConnectedRoute route =
+          ConnectedRoute.builder()
+              .setNetwork(Prefix.parse("1.1.1.0/24"))
+              .setNextHopInterface("iface")
+              .build();
+      assertTrue(policy.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+    // More and less specific routes do not match
+    for (String prefix : ImmutableList.of("1.1.1.0/25", "1.1.0.0/16", "5.5.5.0/24")) {
+      org.batfish.datamodel.StaticRoute route =
+          org.batfish.datamodel.StaticRoute.testBuilder()
+              .setNetwork(Prefix.parse(prefix))
+              .setAdmin(5)
+              .build();
+      assertFalse(policy.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+    // An IP address is a /32
+    {
+      org.batfish.datamodel.StaticRoute route =
+          org.batfish.datamodel.StaticRoute.testBuilder()
+              .setNetwork(Prefix.parse("2.2.2.2/32"))
+              .setAdmin(5)
+              .build();
+      assertTrue(policy.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
+    }
+    // Disabled and IPv6 rules do not redistribute
+    for (String prefix : ImmutableList.of("3.3.3.0/24", "4.4.4.0/24")) {
+      org.batfish.datamodel.StaticRoute route =
+          org.batfish.datamodel.StaticRoute.testBuilder()
+              .setNetwork(Prefix.parse(prefix))
+              .setAdmin(5)
+              .build();
+      assertFalse(policy.process(route, Bgpv4Route.testBuilder(), Direction.OUT));
     }
   }
 

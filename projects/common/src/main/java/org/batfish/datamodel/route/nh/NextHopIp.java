@@ -18,11 +18,10 @@ import org.batfish.datamodel.Ip;
  * values such as {@link Ip#ZERO}, {@link Ip#AUTO}.
  */
 public final class NextHopIp implements NextHop {
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   //   (8 bytes seems smallest possible entry (long), would be 8 MiB total).
   private static final LoadingCache<Ip, NextHopIp> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(NextHopIp::new);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(NextHopIp::new);
 
   public static @Nonnull NextHopIp of(Ip ip) {
     return CACHE.get(ip);

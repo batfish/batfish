@@ -2,6 +2,8 @@ package org.batfish.grammar.cisco;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.batfish.common.matchers.ParseWarningMatchers.hasComment;
+import static org.batfish.common.matchers.ParseWarningMatchers.hasText;
+import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.common.util.BgpRouteUtil.convertNonBgpRouteToBgpRoute;
 import static org.batfish.common.util.CommonUtil.sha256Digest;
 import static org.batfish.common.util.Resources.readResource;
@@ -37,6 +39,7 @@ import static org.batfish.datamodel.matchers.AaaAuthenticationLoginListMatchers.
 import static org.batfish.datamodel.matchers.AaaAuthenticationLoginMatchers.hasListForKey;
 import static org.batfish.datamodel.matchers.AaaAuthenticationMatchers.hasLogin;
 import static org.batfish.datamodel.matchers.AaaMatchers.hasAuthentication;
+import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasAdministrativeCost;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasNextHop;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasNextHopIp;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
@@ -185,6 +188,7 @@ import static org.batfish.representation.cisco.CiscoConfiguration.eigrpNeighborI
 import static org.batfish.representation.cisco.CiscoConversions.BGP_VRF_LEAK_IGP_WEIGHT;
 import static org.batfish.representation.cisco.CiscoConversions.aclLineStructureName;
 import static org.batfish.representation.cisco.CiscoConversions.computeVrfExportImportPolicyName;
+import static org.batfish.representation.cisco.CiscoConversions.computeVrfImportPolicyName;
 import static org.batfish.representation.cisco.CiscoIosDynamicNat.computeDynamicDestinationNatAclName;
 import static org.batfish.representation.cisco.CiscoStructureType.AAA_SERVER_GROUP_LDAP;
 import static org.batfish.representation.cisco.CiscoStructureType.AAA_SERVER_GROUP_RADIUS;
@@ -345,6 +349,7 @@ import org.batfish.datamodel.IpsecSession;
 import org.batfish.datamodel.Line;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.LineType;
+import org.batfish.datamodel.MultipathEquivalentAsPathMatchMode;
 import org.batfish.datamodel.NamedPort;
 import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.OspfIntraAreaRoute;
@@ -369,8 +374,10 @@ import org.batfish.datamodel.acl.OriginatingFromDevice;
 import org.batfish.datamodel.acl.TrueExpr;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
+import org.batfish.datamodel.bgp.AddressFamilyCapabilities;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.BgpConfederation;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
@@ -429,6 +436,7 @@ import org.batfish.main.Batfish;
 import org.batfish.main.BatfishTestUtils;
 import org.batfish.main.TestrigText;
 import org.batfish.representation.cisco.BgpAggregateIpv4Network;
+import org.batfish.representation.cisco.BgpBestpathPrefixValidate;
 import org.batfish.representation.cisco.BgpRedistributionPolicy;
 import org.batfish.representation.cisco.CiscoConfiguration;
 import org.batfish.representation.cisco.CiscoIosDynamicNat;
@@ -466,6 +474,7 @@ import org.batfish.representation.cisco.RouteMapSetExtcommunityRtLine;
 import org.batfish.representation.cisco.RoutingProtocolInstance;
 import org.batfish.representation.cisco.StandardCommunityList;
 import org.batfish.representation.cisco.StandardCommunityListLine;
+import org.batfish.representation.cisco.StandardExtcommunityListLine;
 import org.batfish.representation.cisco.SyslogTransportProtocol;
 import org.batfish.representation.cisco.TacacsPlusServerGroup;
 import org.batfish.representation.cisco.TrackIpSla;
@@ -587,6 +596,33 @@ final class CiscoGrammarTest {
   void testCryptoParsing() throws IOException {
     // Don't crash
     parseConfig("ios-xe-crypto-parsing");
+  }
+
+  /**
+   * Per-line AAA accounting must not swallow the sub-commands that follow it.
+   *
+   * <p>Real IOS renders {@code accounting commands <level> <method-list>} and {@code accounting
+   * connection <method-list>}; neither was accepted, so the parser error-recovered by skipping to
+   * the next top-level statement and silently dropped every later sub-command in the block. {@code
+   * transport input} is usually last, so the lines came out with no transport at all -- reported as
+   * though the device had never named one, rather than carrying the restriction it actually has.
+   * Ordering is load-bearing in this fixture: a transport named BEFORE the accounting sub-command
+   * survived even when the rule was broken.
+   */
+  @Test
+  void testLineAccountingDoesNotDropLaterSubcommands() throws IOException {
+    SortedMap<String, Line> lines =
+        parseConfig("ios-line-accounting").getVendorFamily().getCisco().getLines();
+
+    assertThat(lines.get("vty0").getTransportInput(), contains("ssh"));
+    assertThat(lines.get("vty4").getTransportInput(), contains("ssh"));
+    assertThat(lines.get("vty5").getTransportInput(), contains("ssh"));
+    assertThat(lines.get("vty15").getTransportInput(), contains("ssh"));
+    assertThat(lines.get("con0").getTransportInput(), contains("none"));
+    assertThat(lines.get("aux0").getTransportInput(), contains("ssh"));
+    // An async line, where dropping the transport loses a real telnet listener instead of
+    // inventing one.
+    assertThat(lines.get("<UNNAMED>0/0/0").getTransportInput(), contains("telnet"));
   }
 
   @Test
@@ -1568,6 +1604,42 @@ final class CiscoGrammarTest {
     // Check if routingPolicy accepts EIGRP route and sets correct metric from original route
     assertTrue(routingPolicy.process(originalRoute, outputRouteBuilder, Direction.OUT));
     assertThat(outputRouteBuilder.build(), hasEigrpMetric(originalRoute.getEigrpMetric()));
+  }
+
+  /**
+   * Redistributing one EIGRP process into another also redistributes connected routes of the
+   * interfaces that the source process runs on, and no other connected routes.
+   */
+  @Test
+  void testIosEigrpRedistributeEigrpConnected() throws IOException {
+    Configuration c = parseConfig("ios-eigrp-redistribute-eigrp");
+    org.batfish.datamodel.eigrp.EigrpProcess eigrpProcess =
+        c.getVrfs().get(DEFAULT_VRF_NAME).getEigrpProcesses().get(2L);
+    RoutingPolicy routingPolicy =
+        c.getRoutingPolicies().get(eigrpProcess.getRedistributionPolicy());
+    assertThat(routingPolicy, notNullValue());
+
+    EigrpExternalRoute.Builder outputRouteBuilder =
+        EigrpExternalRoute.testBuilder()
+            .setEigrpMetricVersion(EigrpMetricVersion.V1)
+            .setDestinationAsn(2L)
+            .setNetwork(Prefix.parse("10.0.0.0/24"))
+            .setProcessAsn(2L);
+
+    // Connected route on an interface of the source process
+    assertTrue(
+        routingPolicy.process(
+            new ConnectedRoute(Prefix.parse("10.0.0.0/24"), "Ethernet0"),
+            outputRouteBuilder,
+            eigrpProcess,
+            Direction.OUT));
+    // Connected route on an interface of the target process only
+    assertFalse(
+        routingPolicy.process(
+            new ConnectedRoute(Prefix.parse("10.1.0.0/24"), "Ethernet1"),
+            outputRouteBuilder,
+            eigrpProcess,
+            Direction.OUT));
   }
 
   /**
@@ -4115,6 +4187,39 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testEigrpToBgpRedistributesEigrpInterfaceConnectedRoutes() throws IOException {
+    // BGP in VRF1 redistributes EIGRP 1. Connected routes for interfaces in EIGRP 1 (passive or
+    // not) are redistributed too; other connected routes and those of EIGRP 2 are not.
+    Configuration c = parseConfig("ios-eigrp-to-bgp-connected");
+    RoutingPolicy bgpRedistPolicy =
+        c.getRoutingPolicies().get(generatedBgpRedistributionPolicyName("VRF1"));
+    Ip bgpRouterId = Ip.parse("1.1.1.1");
+    Ip nextHopIp = Ip.parse("3.3.3.3");
+    BgpSessionProperties ebgpSessionProps =
+        BgpSessionProperties.builder()
+            .setLocalAs(65001L)
+            .setLocalIp(Ip.parse("2.2.2.2"))
+            .setRemoteIp(nextHopIp)
+            .setRemoteAs(2L)
+            .setSessionType(SessionType.EBGP_SINGLEHOP)
+            .build();
+    int ebgpAdmin = RoutingProtocol.BGP.getDefaultAdministrativeCost(c.getConfigurationFormat());
+
+    ConnectedRoute inEigrp1 = new ConnectedRoute(Prefix.parse("10.0.1.0/24"), "GigabitEthernet1");
+    ConnectedRoute noEigrp = new ConnectedRoute(Prefix.parse("10.0.2.0/24"), "GigabitEthernet2");
+    ConnectedRoute inEigrp2 = new ConnectedRoute(Prefix.parse("10.0.3.0/24"), "GigabitEthernet3");
+    for (ConnectedRoute route : ImmutableList.of(inEigrp1, noEigrp, inEigrp2)) {
+      Bgpv4Route.Builder rb =
+          convertNonBgpRouteToBgpRoute(
+              route, bgpRouterId, nextHopIp, ebgpAdmin, RoutingProtocol.BGP, REDISTRIBUTE);
+      assertThat(
+          route.getNetwork().toString(),
+          bgpRedistPolicy.processBgpRoute(route, rb, ebgpSessionProps, Direction.OUT, null),
+          equalTo(route == inEigrp1));
+    }
+  }
+
+  @Test
   void testIosXeEigrpToBgpRedistConversion() throws IOException {
     // BGP redistributes EIGRP with route-map redist_eigrp, which permits 5.5.5.0/24
     Configuration c = parseConfig("ios-xe-eigrp-to-bgp");
@@ -5434,6 +5539,253 @@ final class CiscoGrammarTest {
     assertThat(configurations, hasKey(hostname));
   }
 
+  @Test
+  void testBgpBestpathMedConfed() throws IOException {
+    String hostname = "ios-bgp-med-confed";
+    CiscoConfiguration vc = parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS);
+    assertThat(vc.getDefaultVrf().getBgpProcess().getBestpathMedConfed(), equalTo(true));
+    assertThat(vc.getDefaultVrf().getBgpProcess().getBestpathMedMissingAsWorst(), equalTo(true));
+    // Router-level bestpath settings apply to VRF address families too.
+    assertThat(vc.getVrfs().get("VRF1").getBgpProcess().getBestpathMedConfed(), equalTo(true));
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    assertThat(
+        c.getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+    assertThat(
+        c.getVrfs().get("VRF1").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(allOf(isTodo(), hasText(containsString("missing-as-worst")))));
+  }
+
+  @Test
+  void testBgpBestpathMedAlways() throws IOException {
+    CiscoConfiguration vc = parseCiscoConfig("ios-bgp-med-always", ConfigurationFormat.CISCO_IOS);
+    assertThat(vc.getDefaultVrf().getBgpProcess().getAlwaysCompareMed(), equalTo(true));
+    assertThat(
+        parseConfig("ios-bgp-med-always").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+  }
+
+  @Test
+  void testNoBgpAlwaysCompareMedAndBestpathMedConfed() throws IOException {
+    // `no bgp always-compare-med` and `no bgp bestpath med confed`.
+    String hostname = "ios-bgp-med-no";
+    CiscoConfiguration vc = parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS);
+    for (String vrf : ImmutableList.of(Configuration.DEFAULT_VRF_NAME, "VRF1")) {
+      org.batfish.representation.cisco.BgpProcess proc = vc.getVrfs().get(vrf).getBgpProcess();
+      assertThat(proc.getAlwaysCompareMed(), equalTo(false));
+      assertThat(proc.getBestpathMedConfed(), equalTo(false));
+      assertThat(proc.getBestpathMedMissingAsWorst(), equalTo(true));
+    }
+    Configuration c = parseConfig(hostname);
+    assertThat(
+        c.getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
+    assertThat(
+        c.getVrfs().get("VRF1").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
+  }
+
+  @Test
+  void testNoBgpBestpathMedAlwaysAndMissingAsWorst() {
+    // `no bgp bestpath med always` and `no bgp bestpath med missing-as-worst`.
+    org.batfish.representation.cisco.BgpProcess proc =
+        parseCiscoConfig("ios-bgp-med-no-bestpath", ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess();
+    assertThat(proc.getAlwaysCompareMed(), equalTo(false));
+    assertThat(proc.getBestpathMedConfed(), equalTo(true));
+    assertThat(proc.getBestpathMedMissingAsWorst(), equalTo(false));
+  }
+
+  @Test
+  void testNoBgpBestpathMedConfedMissingAsWorst() {
+    org.batfish.representation.cisco.BgpProcess proc =
+        parseCiscoConfig("ios-bgp-med-no-confed-missing-as-worst", ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess();
+    assertThat(proc.getAlwaysCompareMed(), nullValue());
+    assertThat(proc.getBestpathMedConfed(), equalTo(false));
+    assertThat(proc.getBestpathMedMissingAsWorst(), equalTo(false));
+  }
+
+  @Test
+  void testBgpBestpathOptions() throws IOException {
+    String hostname = "ios-bgp-bestpath-options";
+    org.batfish.representation.cisco.BgpProcess proc =
+        parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS).getDefaultVrf().getBgpProcess();
+    assertThat(proc.getBestpathAigpIgnore(), equalTo(true));
+    assertThat(proc.getBestpathAsPathIgnore(), equalTo(true));
+    assertThat(proc.getBestpathCostCommunityIgnore(), equalTo(true));
+    // `prefix-validate disable` follows `prefix-validate allow-invalid` and replaces it.
+    assertThat(proc.getBestpathPrefixValidate(), equalTo(BgpBestpathPrefixValidate.DISABLE));
+
+    // None of these is modeled.
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(
+            allOf(isTodo(), hasText("aigp ignore")),
+            allOf(isTodo(), hasText("as-path ignore")),
+            allOf(isTodo(), hasText("cost-community ignore")),
+            allOf(isTodo(), hasText("prefix-validate allow-invalid")),
+            allOf(isTodo(), hasText("prefix-validate disable"))));
+  }
+
+  @Test
+  void testNoBgpBestpathOptions() {
+    org.batfish.representation.cisco.BgpProcess proc =
+        parseCiscoConfig("ios-bgp-bestpath-options-no", ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess();
+    assertThat(proc.getBestpathAigpIgnore(), equalTo(false));
+    assertThat(proc.getBestpathAsPathIgnore(), equalTo(false));
+    assertThat(proc.getBestpathCostCommunityIgnore(), equalTo(false));
+    // `no bgp bestpath prefix-validate allow-invalid`.
+    assertThat(proc.getBestpathPrefixValidate(), equalTo(BgpBestpathPrefixValidate.VALIDATE));
+  }
+
+  @Test
+  void testBgpBestpathPrefixValidateAllowInvalid() {
+    // `prefix-validate allow-invalid` follows `prefix-validate disable` and replaces it.
+    org.batfish.representation.cisco.BgpProcess proc =
+        parseCiscoConfig(
+                "ios-bgp-bestpath-prefix-validate-allow-invalid", ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess();
+    assertThat(proc.getBestpathPrefixValidate(), equalTo(BgpBestpathPrefixValidate.ALLOW_INVALID));
+  }
+
+  @Test
+  void testNoBgpBestpathPrefixValidateDisable() {
+    org.batfish.representation.cisco.BgpProcess proc =
+        parseCiscoConfig(
+                "ios-bgp-bestpath-prefix-validate-no-disable", ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess();
+    assertThat(proc.getBestpathPrefixValidate(), equalTo(BgpBestpathPrefixValidate.VALIDATE));
+  }
+
+  @Test
+  void testBgpBestpathOptionsUnset() {
+    org.batfish.representation.cisco.BgpProcess proc =
+        parseCiscoConfig("ios-bgp-enforce-first-as-default", ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess();
+    assertThat(proc.getBestpathAigpIgnore(), nullValue());
+    assertThat(proc.getBestpathAsPathIgnore(), nullValue());
+    assertThat(proc.getBestpathCostCommunityIgnore(), nullValue());
+    assertThat(proc.getBestpathPrefixValidate(), nullValue());
+    assertThat(proc.getAsPathMultipathRelax(), nullValue());
+  }
+
+  @Test
+  void testBgpBestpathAsPathMultipathRelax() throws IOException {
+    String hostname = "ios-bgp-bestpath-multipath-relax";
+    assertThat(
+        parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getAsPathMultipathRelax(),
+        equalTo(true));
+    assertThat(
+        parseConfig(hostname)
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMultipathEquivalentAsPathMatchMode(),
+        equalTo(MultipathEquivalentAsPathMatchMode.PATH_LENGTH));
+  }
+
+  @Test
+  void testNoBgpBestpathAsPathMultipathRelax() throws IOException {
+    String hostname = "ios-bgp-bestpath-multipath-relax-no";
+    assertThat(
+        parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getAsPathMultipathRelax(),
+        equalTo(false));
+    assertThat(
+        parseConfig(hostname)
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMultipathEquivalentAsPathMatchMode(),
+        equalTo(MultipathEquivalentAsPathMatchMode.EXACT_PATH));
+  }
+
+  @Test
+  void testBgpBestpathAsPathMultipathRelaxUnsetConversion() throws IOException {
+    assertThat(
+        parseConfig("ios-bgp-enforce-first-as-default")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMultipathEquivalentAsPathMatchMode(),
+        equalTo(MultipathEquivalentAsPathMatchMode.EXACT_PATH));
+  }
+
+  @Test
+  void testBgpBestpathMedUnset() {
+    org.batfish.representation.cisco.BgpProcess unset =
+        parseCiscoConfig("ios-bgp-enforce-first-as-default", ConfigurationFormat.CISCO_IOS)
+            .getDefaultVrf()
+            .getBgpProcess();
+    assertThat(unset.getAlwaysCompareMed(), nullValue());
+    assertThat(unset.getBestpathMedConfed(), nullValue());
+    assertThat(unset.getBestpathMedMissingAsWorst(), nullValue());
+  }
+
+  @Test
+  void testBgpMedComparisonScopePrecedence() throws IOException {
+    String hostname = "ios-bgp-med-scope";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    // always-compare-med wins over bestpath med confed.
+    assertThat(
+        c.getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        c.getVrfs().get("VRF1").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(allOf(isTodo(), hasText(containsString("missing-as-worst")))));
+  }
+
+  @Test
+  void testBgpAlwaysCompareMed() throws IOException {
+    CiscoConfiguration vc =
+        parseCiscoConfig("ios-bgp-always-compare-med", ConfigurationFormat.CISCO_IOS);
+    assertTrue(vc.getDefaultVrf().getBgpProcess().getAlwaysCompareMed());
+    assertThat(
+        parseConfig("ios-bgp-always-compare-med")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        parseConfig("ios-bgp-enforce-first-as-default")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
+  }
+
   private Configuration parseConfig(String hostname) throws IOException {
     Map<String, Configuration> configs = parseTextConfigs(hostname);
     assertThat(configs, hasKey(hostname.toLowerCase()));
@@ -6587,7 +6939,10 @@ final class CiscoGrammarTest {
     assertThat(
         dstVrf.getVrfLeakConfig().getBgpVrfLeakConfigs(),
         containsInAnyOrder(
-            builder.setImportFromVrf("SRC_VRF").setImportPolicy("IMPORT_MAP").build(),
+            builder
+                .setImportFromVrf("SRC_VRF")
+                .setImportPolicy(computeVrfImportPolicyName("DST_VRF"))
+                .build(),
             builder
                 .setImportFromVrf("SRC_VRF_WITH_EXPORT_MAP")
                 .setImportPolicy(
@@ -6598,7 +6953,10 @@ final class CiscoGrammarTest {
     assertThat(
         notUnderRouterBgp.getVrfLeakConfig().getBgpVrfLeakConfigs(),
         containsInAnyOrder(
-            builder.setImportFromVrf("SRC_VRF").setImportPolicy(null).build(),
+            builder
+                .setImportFromVrf("SRC_VRF")
+                .setImportPolicy(computeVrfImportPolicyName("NOT_UNDER_ROUTER_BGP"))
+                .build(),
             builder
                 .setImportFromVrf("SRC_VRF_WITH_EXPORT_MAP")
                 .setImportPolicy(
@@ -6610,7 +6968,10 @@ final class CiscoGrammarTest {
     assertThat(
         dstImpossible.getVrfLeakConfig().getBgpVrfLeakConfigs(),
         containsInAnyOrder(
-            builder.setImportFromVrf("SRC_VRF").setImportPolicy("UNDEFINED~undefined").build(),
+            builder
+                .setImportFromVrf("SRC_VRF")
+                .setImportPolicy(computeVrfImportPolicyName("DST_IMPOSSIBLE"))
+                .build(),
             builder
                 .setImportFromVrf("SRC_VRF_WITH_EXPORT_MAP")
                 .setImportPolicy(
@@ -6680,6 +7041,28 @@ final class CiscoGrammarTest {
         ribs.get(hostname, "NOT_UNDER_ROUTER_BGP").getRoutes(),
         containsInAnyOrder(leakedRouteMatcher1111, leakedRouteMatcher2220, leakedRouteMatcher3330));
     assertThat(ribs.get(hostname, "DST_IMPOSSIBLE").getRoutes(), empty());
+  }
+
+  @Test
+  void testIosVrfLeakingConnectedRoutesAdmin() throws IOException {
+    String hostname = "ios-vrf-leaking-connected";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+    batfish.computeDataPlane(snapshot);
+    Table<String, String, FinalMainRib> ribs = batfish.loadDataPlane(snapshot).getRibs();
+
+    // Leaked connected routes keep distance 0, whether or not an import or export map applies.
+    Matcher<AbstractRoute> leaked1 =
+        allOf(hasPrefix(Prefix.parse("1.1.1.1/32")), hasAdministrativeCost(equalTo(0L)));
+    assertThat(
+        ribs.get(hostname, "DST_VRF").getRoutes(),
+        containsInAnyOrder(
+            leaked1,
+            allOf(hasPrefix(Prefix.parse("2.2.2.2/32")), hasAdministrativeCost(equalTo(0L))),
+            allOf(hasPrefix(Prefix.parse("3.3.3.3/32")), hasAdministrativeCost(equalTo(0L))),
+            // Other leaked routes get the eBGP distance.
+            allOf(hasPrefix(Prefix.parse("4.4.4.0/24")), hasAdministrativeCost(equalTo(20L)))));
+    assertThat(ribs.get(hostname, "DST_VRF_WITH_IMPORT_MAP").getRoutes(), contains(leaked1));
   }
 
   @Test
@@ -6783,6 +7166,106 @@ final class CiscoGrammarTest {
               ExtendedCommunity.target(Ip.parse("10.0.0.1").asLong(), 2),
               ExtendedCommunity.target((12 << 16) | 34, 5)));
     }
+  }
+
+  @Test
+  void testIosBgpPeerGroupSendCommunityInheritance() throws IOException {
+    Configuration c = parseConfig("ios-bgp-peer-group-send-community");
+    Map<Ip, BgpActivePeerConfig> peers = c.getDefaultVrf().getBgpProcess().getActiveNeighbors();
+    // {standard, extended} per neighbor
+    for (Map.Entry<String, boolean[]> e :
+        ImmutableMap.of(
+                "10.0.0.1", new boolean[] {true, true},
+                "10.0.0.2", new boolean[] {false, true},
+                "10.0.0.3", new boolean[] {true, false},
+                "10.0.0.4", new boolean[] {false, false})
+            .entrySet()) {
+      AddressFamilyCapabilities caps =
+          peers
+              .get(Ip.parse(e.getKey()))
+              .getIpv4UnicastAddressFamily()
+              .getAddressFamilyCapabilities();
+      assertThat(caps.getSendCommunity(), equalTo(e.getValue()[0]));
+      assertThat(caps.getSendExtendedCommunity(), equalTo(e.getValue()[1]));
+    }
+  }
+
+  @Test
+  void testIosRouteMapMatchExtcommunityExtraction() {
+    CiscoConfiguration vc =
+        parseCiscoConfig("ios-route-map-match-extcommunity", ConfigurationFormat.CISCO_IOS);
+    assertThat(
+        vc.getStandardExtcommunityLists(),
+        hasKeys("EC_ONE", "EC_BOTH", "EC_DENY", "EC_NAMED", "EC_SOO", "EC_MIXED"));
+    StandardExtcommunityListLine one =
+        Iterables.getOnlyElement(vc.getStandardExtcommunityLists().get("EC_ONE").getLines());
+    assertThat(one.getAction(), equalTo(LineAction.PERMIT));
+    assertThat(one.getCommunities(), contains(ExtendedCommunity.target(65001, 11)));
+    assertThat(
+        Iterables.getOnlyElement(vc.getStandardExtcommunityLists().get("EC_BOTH").getLines())
+            .getCommunities(),
+        contains(ExtendedCommunity.target(65001, 11), ExtendedCommunity.target(65001, 12)));
+    assertThat(
+        vc.getStandardExtcommunityLists().get("EC_DENY").getLines().stream()
+            .map(StandardExtcommunityListLine::getAction)
+            .collect(ImmutableList.toImmutableList()),
+        contains(LineAction.DENY, LineAction.PERMIT));
+  }
+
+  @Test
+  void testIosRouteMapMatchExtcommunityConversion() throws IOException {
+    String hostname = "ios-route-map-match-extcommunity";
+    Configuration c = parseConfig(hostname);
+    Bgpv4Route.Builder base =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.ZERO)
+            .setProtocol(RoutingProtocol.BGP)
+            .setLocalPreference(DEFAULT_LOCAL_PREFERENCE);
+    Bgpv4Route none = base.build();
+    Bgpv4Route rt11 =
+        base.setCommunities(CommunitySet.of(ExtendedCommunity.target(65001, 11))).build();
+    Bgpv4Route rt11And12 =
+        base.setCommunities(
+                CommunitySet.of(
+                    StandardCommunity.of(1L),
+                    ExtendedCommunity.target(65001, 11),
+                    ExtendedCommunity.target(65001, 12)))
+            .build();
+    Bgpv4Route rt12 =
+        base.setCommunities(CommunitySet.of(ExtendedCommunity.target(65001, 12))).build();
+    Bgpv4Route rt13 =
+        base.setCommunities(CommunitySet.of(ExtendedCommunity.target(65001, 13))).build();
+    Bgpv4Route standard11 =
+        base.setCommunities(CommunitySet.of(StandardCommunity.of(65001, 11))).build();
+
+    assertTrue(matches(c, "rm_one", rt11));
+    assertTrue(matches(c, "rm_one", rt11And12));
+    assertFalse(matches(c, "rm_one", none));
+    assertFalse(matches(c, "rm_one", rt12));
+    assertFalse(matches(c, "rm_one", standard11));
+
+    assertTrue(matches(c, "rm_both", rt11And12));
+    assertFalse(matches(c, "rm_both", rt11));
+
+    assertFalse(matches(c, "rm_deny", rt11));
+    assertFalse(matches(c, "rm_deny", rt11And12));
+    assertTrue(matches(c, "rm_deny", rt12));
+
+    assertTrue(matches(c, "rm_num", rt13));
+    assertFalse(matches(c, "rm_num", rt11));
+
+    assertTrue(matches(c, "rm_multi", rt11));
+    assertTrue(matches(c, "rm_multi", rt13));
+    assertFalse(matches(c, "rm_multi", rt12));
+
+    assertFalse(matches(c, "rm_exp", rt11));
+    assertFalse(matches(c, "rm_undefined", rt11));
+  }
+
+  private static boolean matches(Configuration c, String policyName, Bgpv4Route route) {
+    return c.getRoutingPolicies()
+        .get(policyName)
+        .processBgpRoute(route, route.toBuilder(), null, Direction.IN, null);
   }
 
   @Test

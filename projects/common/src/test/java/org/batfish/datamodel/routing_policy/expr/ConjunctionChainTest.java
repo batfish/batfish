@@ -31,11 +31,11 @@ import org.junit.jupiter.api.Test;
 /** Tests of {@link ConjunctionChain} */
 class ConjunctionChainTest {
 
-  private static Prefix NETWORK_1 = Prefix.parse("1.1.1.0/24");
-  private static Prefix NETWORK_2 = Prefix.parse("2.2.2.0/24");
-  private static Prefix NETWORK_3 = Prefix.parse("3.3.3.0/24");
+  static final Prefix NETWORK_1 = Prefix.parse("1.1.1.0/24");
+  static final Prefix NETWORK_2 = Prefix.parse("2.2.2.0/24");
+  static final Prefix NETWORK_3 = Prefix.parse("3.3.3.0/24");
 
-  private static RoutingPolicy P1 =
+  static final RoutingPolicy P1 =
       RoutingPolicy.builder()
           .setName("p1")
           .setStatements(
@@ -47,7 +47,7 @@ class ConjunctionChainTest {
                       new MatchTag(IntComparator.EQ, new LiteralLong(2)),
                       ImmutableList.of(Statements.ReturnFalse.toStaticStatement()))))
           .build();
-  private static RoutingPolicy P2 =
+  static final RoutingPolicy P2 =
       RoutingPolicy.builder()
           .setName("p2")
           .setStatements(
@@ -65,7 +65,7 @@ class ConjunctionChainTest {
                               new PrefixSpace(PrefixRange.fromPrefix(NETWORK_2)))),
                       ImmutableList.of(Statements.ReturnFalse.toStaticStatement()))))
           .build();
-  private static RoutingPolicy DEFAULT_POLICY =
+  static final RoutingPolicy DEFAULT_POLICY =
       RoutingPolicy.builder()
           .setName("default-policy")
           .setStatements(
@@ -138,47 +138,41 @@ class ConjunctionChainTest {
     Two policies in chain, plus a default policy:
     - P1 accepts routes with tag 1 and rejects routes with tag 2
     - P2 accepts routes with network NETWORK_1 and rejects routes with network NETWORK_2
-    - Default policy sets route's metric to 500 (so we can ascertain whether a route has hit it)
+    - Default policy sets route's metric to 500, so we can tell that the chain never calls it
      */
     ConjunctionChain conjunctionChain =
         new ConjunctionChain(
             ImmutableList.of(new CallExpr(P1.getName()), new CallExpr(P2.getName())));
+    assertThat(evaluate(conjunctionChain, 1L, NETWORK_1), equalTo(new Result(true)));
+    // P1 rejects: P2 is not evaluated
+    assertThat(evaluate(conjunctionChain, 2L, NETWORK_1), equalTo(new Result(false)));
+    // P2 rejects
+    assertThat(evaluate(conjunctionChain, 1L, NETWORK_2), equalTo(new Result(false)));
+    // P1 falls through, which does not stop the chain: P2 accepts
+    assertThat(evaluate(conjunctionChain, 3L, NETWORK_1), equalTo(new Result(true)));
+    // P2 falls through: the chain returns P2's result
+    assertThat(
+        evaluate(conjunctionChain, 1L, NETWORK_3), equalTo(new Result(false, false, true, false)));
+    assertThat(
+        evaluate(conjunctionChain, 3L, NETWORK_3), equalTo(new Result(false, false, true, false)));
+  }
+
+  /** Evaluates {@code expr} on a static route and checks that the default policy is not called. */
+  static Result evaluate(BooleanExpr expr, long tag, Prefix network) {
     NavigableMap<String, RoutingPolicy> policiesMap =
         ImmutableSortedMap.of(
             P1.getName(), P1, P2.getName(), P2, DEFAULT_POLICY.getName(), DEFAULT_POLICY);
-    StaticRoute.Builder srb = StaticRoute.testBuilder().setAdmin(5).setMetric(10L);
-
-    // Route with tag 1 and NETWORK_1 should be accepted by both policies, no metric change
-    Environment environment =
-        buildEnvironment(
-            policiesMap, DEFAULT_POLICY.getName(), srb.setTag(1L).setNetwork(NETWORK_1).build());
-    Result result = conjunctionChain.evaluate(environment);
+    StaticRoute route =
+        StaticRoute.testBuilder()
+            .setAdmin(5)
+            .setMetric(10L)
+            .setTag(tag)
+            .setNetwork(network)
+            .build();
+    Environment environment = buildEnvironment(policiesMap, DEFAULT_POLICY.getName(), route);
+    Result result = expr.evaluate(environment);
     assertThat(environment.getOutputRoute().getMetric(), equalTo(10L));
-    assertThat(result, equalTo(new Result(true, false, false, false)));
-
-    // Route with tag 2 and NETWORK_1 should be rejected by first policy, no metric change
-    environment =
-        buildEnvironment(
-            policiesMap, DEFAULT_POLICY.getName(), srb.setTag(2L).setNetwork(NETWORK_1).build());
-    result = conjunctionChain.evaluate(environment);
-    assertThat(environment.getOutputRoute().getMetric(), equalTo(10L));
-    assertThat(result, equalTo(new Result(false, false, false, false)));
-
-    // Route with tag 1 and NETWORK_2 should be rejected by second policy, no metric change
-    environment =
-        buildEnvironment(
-            policiesMap, DEFAULT_POLICY.getName(), srb.setTag(1L).setNetwork(NETWORK_2).build());
-    result = conjunctionChain.evaluate(environment);
-    assertThat(environment.getOutputRoute().getMetric(), equalTo(10L));
-    assertThat(result, equalTo(new Result(false, false, false, false)));
-
-    // Route with tag 3 and NETWORK_3 should fall through both policies, hit default, update metric
-    environment =
-        buildEnvironment(
-            policiesMap, DEFAULT_POLICY.getName(), srb.setTag(3L).setNetwork(NETWORK_3).build());
-    result = conjunctionChain.evaluate(environment);
-    assertThat(environment.getOutputRoute().getMetric(), equalTo(500L));
-    assertThat(result, equalTo(new Result(false, false, true, false)));
+    return result;
   }
 
   @Test

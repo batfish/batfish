@@ -16,11 +16,10 @@ import javax.annotation.Nullable;
 /** An IPv4 address */
 public class Ip implements Comparable<Ip>, Serializable {
 
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   //   (4 bytes seems smallest possible entry (int), would be 4 MiB total).
   private static final LoadingCache<Ip, Ip> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(x -> x);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(x -> x);
 
   public static final Ip FIRST_CLASS_A_PRIVATE_IP = parse("10.0.0.0");
 

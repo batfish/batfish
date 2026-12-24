@@ -1,0 +1,89 @@
+config system global
+    set hostname "route_map_prefix_list"
+end
+config system interface
+    edit "port1"
+        set vdom "root"
+        set ip 10.0.12.1 255.255.255.0
+        set type physical
+    next
+    edit "port2"
+        set vdom "root"
+        set ip 10.0.23.1 255.255.255.0
+        set type physical
+    next
+end
+config router access-list
+    edit "acl1"
+        config rule
+            edit 1
+                set prefix 192.0.2.0/24
+                set exact-match enable
+            next
+        end
+    next
+end
+config router prefix-list
+    edit "PL-DENY"
+        config rule
+            edit 1
+                set prefix 198.51.100.0 255.255.255.0
+                unset ge
+                unset le
+            next
+        end
+    next
+    edit "PL-PERMIT"
+        config rule
+            edit 1
+                set prefix 203.0.113.0 255.255.255.0
+                unset ge
+                unset le
+            next
+            edit 2
+                set prefix 10.80.0.0 255.255.0.0
+                unset ge
+                set le 24
+            next
+        end
+    next
+    edit "PL-UNUSED"
+    next
+end
+config router route-map
+    edit "TO-R2"
+        config rule
+            edit 1
+                set action deny
+                set match-ip-address "PL-DENY"
+            next
+            edit 2
+                set match-ip-address "PL-PERMIT"
+            next
+            edit 3
+                set match-ip-address "acl1"
+            next
+            edit 4
+                set action deny
+            next
+        end
+    next
+end
+config router bgp
+    set as 65001
+    set router-id 10.255.0.1
+    config neighbor
+        edit "10.0.12.2"
+            set remote-as 65002
+        next
+        edit "10.0.12.3"
+            set remote-as 65003
+            set next-hop-self disable
+        next
+        edit "10.0.23.2"
+            set remote-as 65001
+            set next-hop-self enable
+            set route-map-out "TO-R2"
+        next
+    end
+end

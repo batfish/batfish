@@ -77,6 +77,7 @@ TEST_ONLY_ATTRS = [
     "deploy_manifest_lines",
     "env",
     "env_inherit",
+    "exclude_build_data",
     "flaky",
     "jvm_flags",
     "launcher",
@@ -86,6 +87,7 @@ TEST_ONLY_ATTRS = [
     "size",
     "stamp",
     "test_class",
+    "test_classes",
     "timeout",
     "use_launcher",
     "use_testrunner",
@@ -135,7 +137,7 @@ def junit_tests(name, srcs, skip_pmd = False, **kwargs):
         name = testlib_name,
         srcs = srcs,
         testonly = True,
-        **lib_kwargs
+        **lib_kwargs,
     )
 
     # List the test classes for the runner.
@@ -162,7 +164,7 @@ def junit_tests(name, srcs, skip_pmd = False, **kwargs):
         data = [":" + classes_name] + test_kwargs.pop("data", []),
         jvm_flags = ["-ea"] + test_kwargs.pop("jvm_flags", []),
         runtime_deps = runtime_deps,
-        **test_kwargs
+        **test_kwargs,
     )
 
     # If PMD is on, generate the pmd_test

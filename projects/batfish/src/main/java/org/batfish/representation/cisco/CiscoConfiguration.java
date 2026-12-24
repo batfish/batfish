@@ -143,6 +143,7 @@ import org.batfish.datamodel.acl.TrueExpr;
 import org.batfish.datamodel.bgp.AddressFamilyCapabilities;
 import org.batfish.datamodel.bgp.BgpConfederation;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.Community;
 import org.batfish.datamodel.eigrp.ClassicMetric;
 import org.batfish.datamodel.eigrp.EigrpInterfaceSettings;
@@ -182,6 +183,7 @@ import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
+import org.batfish.datamodel.routing_policy.expr.MatchInterface;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.Not;
@@ -510,6 +512,8 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
   private final Map<String, StandardCommunityList> _standardCommunityLists;
 
+  private final Map<String, StandardExtcommunityList> _standardExtcommunityLists;
+
   private final Map<String, StandardIpv6AccessList> _standardIpv6AccessLists;
 
   private NavigableSet<String> _tacacsServers;
@@ -579,6 +583,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
     _standardAccessLists = new TreeMap<>();
     _standardIpv6AccessLists = new TreeMap<>();
     _standardCommunityLists = new TreeMap<>();
+    _standardExtcommunityLists = new TreeMap<>();
     _aaaServerGroups = new TreeMap<>();
     _users = new TreeMap<>();
     _tacacsServers = new TreeSet<>();
@@ -874,6 +879,18 @@ public final class CiscoConfiguration extends VendorConfiguration {
     return _standardCommunityLists;
   }
 
+  public Map<String, StandardExtcommunityList> getStandardExtcommunityLists() {
+    return _standardExtcommunityLists;
+  }
+
+  /**
+   * Name under which the {@link CommunitySetMatchExpr} for a standard {@code ip extcommunity-list}
+   * is stored, distinct from the namespace of {@code ip community-list}.
+   */
+  public static @Nonnull String computeExtcommunityListName(String name) {
+    return "~EXTCOMMUNITY_LIST~" + name;
+  }
+
   public Map<String, StandardIpv6AccessList> getStandardIpv6Acls() {
     return _standardIpv6AccessLists;
   }
@@ -1054,12 +1071,19 @@ public final class CiscoConfiguration extends VendorConfiguration {
         // TODO: customizable admin distances
         bgpProcessBuilder().setRouterId(bgpRouterId).build();
     newBgpProcess.setClusterListAsIbgpCost(true);
+    if (firstNonNull(proc.getAlwaysCompareMed(), false)) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.ALWAYS);
+    } else if (firstNonNull(proc.getBestpathMedConfed(), false)) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION);
+    } else {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS);
+    }
     BgpTieBreaker tieBreaker = proc.getTieBreaker();
     if (tieBreaker != null) {
       newBgpProcess.setTieBreaker(tieBreaker);
     }
     MultipathEquivalentAsPathMatchMode multipathEquivalentAsPathMatchMode =
-        proc.getAsPathMultipathRelax() ? PATH_LENGTH : EXACT_PATH;
+        firstNonNull(proc.getAsPathMultipathRelax(), false) ? PATH_LENGTH : EXACT_PATH;
     newBgpProcess.setMultipathEquivalentAsPathMatchMode(multipathEquivalentAsPathMatchMode);
     boolean multipathEbgp = false;
     boolean multipathIbgp = false;
@@ -1125,8 +1149,8 @@ public final class CiscoConfiguration extends VendorConfiguration {
             RoutingProtocol.CONNECTED,
             RoutingProtocol.OSPF,
             RoutingProtocol.EIGRP)
-        .forEach(
-            redistProtocol -> matchRedistributedRoutes(proc, redistProtocol, redistributionPolicy));
+        .forEach(redistProtocol ->
+            matchRedistributedRoutes(c, vrfName, proc, redistProtocol, redistributionPolicy));
 
     // cause ip peer groups to inherit unset fields from owning named peer
     // group if it exists, and then always from process master peer group
@@ -1291,6 +1315,8 @@ public final class CiscoConfiguration extends VendorConfiguration {
    * and adds them to the given redistributionPolicy builder.
    */
   private void matchRedistributedRoutes(
+      Configuration c,
+      String vrfName,
       BgpProcess bgpProcess,
       RoutingProtocol srcProtocol,
       RoutingPolicy.Builder redistributionPolicy) {
@@ -1298,7 +1324,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
         .filter(entry -> entry.getKey().getProtocol() == srcProtocol)
         .sorted(Entry.comparingByKey())
         .map(Map.Entry::getValue)
-        .map(policy -> createRedistributionStatements(bgpProcess, policy))
+        .map(policy -> createRedistributionStatements(c, vrfName, bgpProcess, policy))
         .filter(Objects::nonNull)
         .forEach(redistributionPolicy::addStatement);
   }
@@ -1310,13 +1336,16 @@ public final class CiscoConfiguration extends VendorConfiguration {
    * i.e. if the route-map is undefined.
    */
   private @Nullable Statement createRedistributionStatements(
-      BgpProcess bgpProcess, RedistributionPolicy redistributionPolicy) {
+      Configuration c,
+      String vrfName,
+      BgpProcess bgpProcess,
+      RedistributionPolicy redistributionPolicy) {
     String mapName = redistributionPolicy.getRouteMap();
     if (mapName != null && !_routeMaps.containsKey(mapName)) {
       // Route-map is undefined. No redistribution will occur.
       return null;
     }
-    MatchProtocol matchProtocol;
+    BooleanExpr matchProtocol;
     RoutingProtocol srcProtocol = redistributionPolicy.getInstance().getProtocol();
     switch (srcProtocol) {
       case RIP:
@@ -1339,6 +1368,25 @@ public final class CiscoConfiguration extends VendorConfiguration {
       case EIGRP:
         // key EIGRP indicates redist external too; EIGRP_EX is never used as a key
         matchProtocol = new MatchProtocol(RoutingProtocol.EIGRP, RoutingProtocol.EIGRP_EX);
+        // Connected routes of interfaces running this EIGRP process are redistributed as well.
+        String eigrpAsn = redistributionPolicy.getInstance().getTag();
+        Set<String> eigrpInterfaces =
+            c.getAllInterfaces(vrfName).values().stream()
+                .filter(i ->
+                    i.getEigrp() != null
+                        && eigrpAsn != null
+                        && eigrpAsn.equals(Long.toString(i.getEigrp().getAsn())))
+                .map(org.batfish.datamodel.Interface::getName)
+                .collect(ImmutableSet.toImmutableSet());
+        if (!eigrpInterfaces.isEmpty()) {
+          matchProtocol =
+              new Disjunction(
+                  matchProtocol,
+                  new Conjunction(
+                      ImmutableList.of(
+                          new MatchProtocol(RoutingProtocol.CONNECTED),
+                          new MatchInterface(eigrpInterfaces))));
+        }
         break;
       default:
         throw new IllegalStateException(
@@ -3915,6 +3963,24 @@ public final class CiscoConfiguration extends VendorConfiguration {
         c.getCommunityMatchExprs().put(name, toCommunityMatchExpr(ipCommunityListStandard)));
     _expandedCommunityLists.forEach((name, ipCommunityListExpanded) ->
         c.getCommunityMatchExprs().put(name, toCommunityMatchExpr(ipCommunityListExpanded)));
+
+    // create CommunitySetMatchExpr for route-map match extcommunity
+    _standardExtcommunityLists.forEach((name, list) ->
+        c.getCommunitySetMatchExprs()
+            .put(computeExtcommunityListName(name), toCommunitySetMatchExpr(list)));
+  }
+
+  private static CommunitySetMatchExpr toCommunitySetMatchExpr(StandardExtcommunityList list) {
+    return CommunitySetAcl.acl(
+        list.getLines().stream()
+            .map(line ->
+                new CommunitySetAclLine(
+                    line.getAction(),
+                    CommunitySetMatchAll.matchAll(
+                        line.getCommunities().stream()
+                            .map(community -> new HasCommunity(new CommunityIs(community)))
+                            .collect(ImmutableSet.toImmutableSet()))))
+            .collect(ImmutableList.toImmutableList()));
   }
 
   private static CommunitySetMatchExpr toCommunitySetMatchExpr(

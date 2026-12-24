@@ -6,11 +6,15 @@ import static org.batfish.datamodel.Names.generatedBgpPeerImportPolicyName;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.Range;
 import com.google.common.primitives.Ints;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -24,18 +28,29 @@ import org.batfish.datamodel.PrefixSpace;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchAny;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchExpr;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchRegex;
+import org.batfish.datamodel.routing_policy.as_path.AsSetsMatchingRanges;
+import org.batfish.datamodel.routing_policy.as_path.InputAsPath;
+import org.batfish.datamodel.routing_policy.as_path.MatchAsPath;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
+import org.batfish.datamodel.routing_policy.expr.ExplicitAs;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.LiteralAsList;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
+import org.batfish.datamodel.routing_policy.expr.Not;
+import org.batfish.datamodel.routing_policy.statement.Comment;
+import org.batfish.datamodel.routing_policy.statement.ExcludeAsPath;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
@@ -62,15 +77,15 @@ final class Conversions {
           ImmutableList.of(Statements.ReturnFalse.toStaticStatement()),
           ImmutableList.of(Statements.ExitReject.toStaticStatement()));
 
-  static @Nonnull Statement toStatement(PolicyRule policyRule) {
+  static @Nonnull Statement toStatement(PolicyRule policyRule, Warnings w) {
     ImmutableList.Builder<Statement> trueStatements = ImmutableList.builder();
     ImmutableList.Builder<BooleanExpr> conjuncts = ImmutableList.builder();
 
     // matches
-    policyRule.getMatches().map(Conversions::toBooleanExpr).forEach(conjuncts::add);
+    policyRule.getMatches().map(match -> toBooleanExpr(match, w)).forEach(conjuncts::add);
 
     // updates
-    policyRule.getUpdates().map(Conversions::toStatement).forEach(trueStatements::add);
+    policyRule.getUpdates().map(u -> toStatement(u, policyRule, w)).forEach(trueStatements::add);
 
     assert policyRule.getAction() != null;
     trueStatements.add(
@@ -92,7 +107,7 @@ final class Conversions {
         .build();
   }
 
-  private static @Nonnull BooleanExpr toBooleanExpr(PolicyRuleMatch match) {
+  private static @Nonnull BooleanExpr toBooleanExpr(PolicyRuleMatch match, Warnings w) {
     return match.accept(
         new PolicyRuleMatchVisitor<BooleanExpr>() {
           @Override
@@ -129,6 +144,21 @@ final class Conversions {
           }
 
           @Override
+          public BooleanExpr visitPolicyRuleMatchAsPathRegex(
+              PolicyRuleMatchAsPathRegex policyRuleMatchAsPathRegex) {
+            String regex = toJavaRegex(policyRuleMatchAsPathRegex.getRegex());
+            try {
+              Pattern.compile(regex);
+            } catch (PatternSyntaxException e) {
+              w.redFlagf(
+                  "Unsupported as-path regex %s: treating it as matching no routes",
+                  policyRuleMatchAsPathRegex.getRegex());
+              return BooleanExprs.FALSE;
+            }
+            return MatchAsPath.of(InputAsPath.instance(), AsPathMatchRegex.of(regex));
+          }
+
+          @Override
           public BooleanExpr visitPolicyRuleMatchFromPeerSet(
               PolicyRuleMatchFromPeerSet policyRuleMatchFromPeerSet) {
             // Cannot be currently represented by any match boolean expressions
@@ -137,9 +167,44 @@ final class Conversions {
         });
   }
 
-  private static @Nonnull Statement toStatement(PolicyRuleUpdate update) {
+  /** Converts a PAN-OS as-path regex, where {@code _} matches an AS number boundary, to Java. */
+  private static @Nonnull String toJavaRegex(String regex) {
+    return regex.replace("_", "(,|\\{|\\}|^|$| )");
+  }
+
+  /** Matches an as-path regex that names exactly one AS number, such as {@code _65001_}. */
+  private static final Pattern SINGLE_AS_REGEX = Pattern.compile("_([0-9]{1,10})_");
+
+  /**
+   * Converts {@code as-path remove}. The only modeled case is a rule whose as-path regex names a
+   * single AS number, in which case PAN-OS removes that AS and keeps the rest of the path.
+   */
+  private static @Nonnull Statement toAsPathRemoveStatement(PolicyRule rule, Warnings w) {
+    PolicyRuleMatchAsPathRegex match = rule.getMatchAsPathRegex();
+    if (match != null) {
+      Matcher matcher = SINGLE_AS_REGEX.matcher(match.getRegex());
+      if (matcher.matches()) {
+        return new ExcludeAsPath(
+            new LiteralAsList(ImmutableList.of(new ExplicitAs(Long.parseLong(matcher.group(1))))));
+      }
+    }
+    w.redFlagf(
+        "Policy rule %s: as-path remove is only supported with an as-path regex naming a single AS,"
+            + " such as _65001_; ignoring it",
+        rule.getName());
+    return new Comment("unsupported as-path remove");
+  }
+
+  private static @Nonnull Statement toStatement(
+      PolicyRuleUpdate update, PolicyRule rule, Warnings w) {
     return update.accept(
         new PolicyRuleUpdateVisitior<Statement>() {
+          @Override
+          public Statement visitPolicyRuleUpdateAsPathRemove(
+              PolicyRuleUpdateAsPathRemove policyRuleUpdateAsPathRemove) {
+            return toAsPathRemoveStatement(rule, w);
+          }
+
           @Override
           public Statement visitPolicyRuleUpdateMetric(
               PolicyRuleUpdateMetric policyRuleUpdateMetric) {
@@ -167,12 +232,17 @@ final class Conversions {
     ImmutableList.Builder<Statement> statementsForCommonExportPolicy = ImmutableList.builder();
 
     for (Entry<RedistRuleRefNameOrPrefix, RedistRule> redistRule : redistRules.entrySet()) {
-      if (redistRule.getKey().getRedistProfileName() == null) {
-        // TODO handle redist-rules with prefix and IP addresses
-        continue;
-      }
       if (redistRule.getValue().getAddressFamilyIdentifier() != AddressFamilyIdentifier.IPV4) {
         // no export policies will be created for IPv6
+        continue;
+      }
+      Prefix redistPrefix = redistRule.getKey().getPrefix();
+      if (redistPrefix != null) {
+        if (Boolean.FALSE.equals(redistRule.getValue().getEnable())) {
+          continue;
+        }
+        statementsForCommonExportPolicy.add(
+            redistPrefixRuleToIfStatement(redistRule.getValue(), redistPrefix));
         continue;
       }
       RedistProfile redistProfile =
@@ -205,6 +275,28 @@ final class Conversions {
     RoutingPolicy commonExportPolicy = new RoutingPolicy(policyName, c);
     commonExportPolicy.getStatements().addAll(statementsForCommonExportPolicy.build());
     return commonExportPolicy;
+  }
+
+  /**
+   * Returns a statement that redistributes non-BGP routes whose network is exactly {@code prefix}.
+   */
+  private static If redistPrefixRuleToIfStatement(RedistRule redistRule, Prefix prefix) {
+    PrefixSpace prefixSpace = new PrefixSpace();
+    prefixSpace.addPrefix(prefix);
+    ImmutableList.Builder<Statement> trueStatements = ImmutableList.builder();
+    if (redistRule.getOrigin() != null) {
+      trueStatements.add(new SetOrigin(new LiteralOrigin(redistRule.getOrigin(), null)));
+    }
+    trueStatements.add(ROUTE_MAP_PERMIT_STATEMENT);
+    return new If(
+        new Conjunction(
+            ImmutableList.of(
+                new Not(new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP)),
+                new MatchPrefixSet(
+                    DestinationNetwork.instance(), new ExplicitPrefixSet(prefixSpace)))),
+        trueStatements.build(),
+        // just fall through if the conditions are not matched
+        ImmutableList.of());
   }
 
   private static @Nullable If redistRuleToIfStatement(
@@ -255,15 +347,22 @@ final class Conversions {
   }
 
   static RoutingPolicy computeAndSetPerPeerExportPolicy(
-      BgpPeer peer, Configuration c, VirtualRouter vr, BgpVr bgpVr, String peerGroupName) {
+      BgpPeer peer,
+      Configuration c,
+      VirtualRouter vr,
+      BgpVr bgpVr,
+      String peerGroupName,
+      boolean removePrivateAs,
+      Warnings w) {
     List<PolicyRule> exportPolicyRulesUsedByThisPeer =
         bgpVr.getExportPolicyRules().values().stream()
+            .filter(Conversions::isPolicyRuleEnabled)
             .filter(ep -> ep.getUsedBy().contains(peerGroupName))
             .collect(ImmutableList.toImmutableList());
 
     List<Statement> statementsForExportPolicyRules =
         exportPolicyRulesUsedByThisPeer.stream()
-            .map(Conversions::toStatement)
+            .map(rule -> toStatement(rule, w))
             .collect(ImmutableList.toImmutableList());
 
     // making a routing policy for the above statements so we can use it later in a CallExpr (we
@@ -288,22 +387,53 @@ final class Conversions {
                 new CallExpr(generatedBgpCommonExportPolicyName(vr.getName())),
                 new CallExpr(policyRulesRpNameForPeer)));
 
+    ImmutableList.Builder<Statement> statements = ImmutableList.builder();
+    if (removePrivateAs) {
+      // Before the policy rules, so that ASes they prepend are kept.
+      statements.add(REMOVE_PRIVATE_AS_IF_ALL_PRIVATE);
+    }
+    statements.add(
+        new If(
+            canMatchRedistributeAndAllExportRules,
+            ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
+            ImmutableList.of(Statements.ExitReject.toStaticStatement())));
+
     return RoutingPolicy.builder()
         .setOwner(c)
         .setName(generatedBgpPeerExportPolicyName(vr.getName(), peer.getName()))
-        .setStatements(
-            ImmutableList.of(
-                new If(
-                    canMatchRedistributeAndAllExportRules,
-                    ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
-                    ImmutableList.of(Statements.ExitReject.toStaticStatement()))))
+        .setStatements(statements.build())
         .build();
   }
 
+  /** Matches an AS path that contains a public AS number. */
+  private static final AsPathMatchExpr CONTAINS_PUBLIC_AS =
+      AsPathMatchAny.of(
+          Stream.of(
+                  Range.closed(0L, 64511L),
+                  Range.closed(65535L, 4199999999L),
+                  Range.singleton(4294967295L))
+              .map(range -> AsSetsMatchingRanges.of(false, false, ImmutableList.of(range)))
+              .collect(ImmutableList.toImmutableList()));
+
+  /**
+   * PAN-OS {@code remove-private-as}: empties an AS path made up only of private AS numbers. A path
+   * that also has a public AS number is left intact.
+   */
+  private static final Statement REMOVE_PRIVATE_AS_IF_ALL_PRIVATE =
+      new If(
+          new Not(MatchAsPath.of(InputAsPath.instance(), CONTAINS_PUBLIC_AS)),
+          ImmutableList.of(Statements.RemovePrivateAs.toStaticStatement()));
+
   static @Nullable RoutingPolicy computeAndSetPerPeerImportPolicy(
-      BgpPeer peer, Configuration c, VirtualRouter vr, BgpVr bgpVr, String peerGroupName) {
+      BgpPeer peer,
+      Configuration c,
+      VirtualRouter vr,
+      BgpVr bgpVr,
+      String peerGroupName,
+      Warnings w) {
     List<PolicyRule> importPolicyRulesUsedByThisPeer =
         bgpVr.getImportPolicyRules().values().stream()
+            .filter(Conversions::isPolicyRuleEnabled)
             .filter(ep -> ep.getUsedBy().contains(peerGroupName))
             .collect(ImmutableList.toImmutableList());
 
@@ -313,7 +443,7 @@ final class Conversions {
 
     List<Statement> statementsForImportPolicyRules =
         Stream.concat(
-                importPolicyRulesUsedByThisPeer.stream().map(Conversions::toStatement),
+                importPolicyRulesUsedByThisPeer.stream().map(rule -> toStatement(rule, w)),
                 // adding a final false statement to reject anything which didn't match any of the
                 // above policy rules
                 Stream.of(Statements.ReturnFalse.toStaticStatement()))
@@ -324,6 +454,14 @@ final class Conversions {
         .setName(generatedBgpPeerImportPolicyName(vr.getName(), peer.getName()))
         .setStatements(statementsForImportPolicyRules)
         .build();
+  }
+
+  /**
+   * Returns {@code false} only for a policy rule explicitly disabled with {@code enable no}. A rule
+   * with no {@code enable} line is treated as enabled.
+   */
+  private static boolean isPolicyRuleEnabled(PolicyRule rule) {
+    return !Boolean.FALSE.equals(rule.getEnable());
   }
 
   static String getRoutingPolicyNameForExportPolicyRulesForPeer(String vrName, String peerName) {

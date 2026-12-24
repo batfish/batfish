@@ -53,8 +53,29 @@ rbno_bgp
 :
   BGP
   (
-     rbnob_default
+     rbnob_always_compare_med
+     | rbnob_bestpath
+     | rbnob_default
   )
+;
+
+rbnob_always_compare_med
+:
+  ALWAYS_COMPARE_MED NEWLINE
+;
+
+rbnob_bestpath
+:
+  BESTPATH rbnobb_med
+;
+
+rbnobb_med
+:
+  MED
+  (
+    confed = CONFED missing_as_worst = MISSING_AS_WORST?
+    | missing_as_worst = MISSING_AS_WORST confed = CONFED?
+  ) NEWLINE
 ;
 
 rbnob_default
@@ -75,6 +96,7 @@ rbb_bestpath
   BESTPATH
   (
     rbbb_aspath_multipath_relax
+    | rbbb_med
   )
 ;
 
@@ -111,6 +133,15 @@ rbbmm_on_startup_null
 rbbb_aspath_multipath_relax
 :
   AS_PATH MULTIPATH_RELAX NEWLINE
+;
+
+rbbb_med
+:
+  MED
+  (
+    confed = CONFED missing_as_worst = MISSING_AS_WORST?
+    | missing_as_worst = MISSING_AS_WORST confed = CONFED?
+  ) NEWLINE
 ;
 
 rb_redistribute
@@ -153,7 +184,7 @@ rbaf
 
 rbaf_ipv4_unicast
 :
-  IPV4 UNICAST NEWLINE
+  IPV4 UNICAST? NEWLINE
   rbafi_inner*
 ;
 
@@ -170,7 +201,7 @@ rbafi_inner
 
 rbaf_ipv6_unicast
 :
-  IPV6 UNICAST NEWLINE
+  IPV6 UNICAST? NEWLINE
   rbafi6_inner*
 ;
 

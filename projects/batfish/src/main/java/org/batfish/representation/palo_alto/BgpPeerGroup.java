@@ -12,8 +12,8 @@ import javax.annotation.Nullable;
  * NAME}.
  */
 public class BgpPeerGroup implements Serializable {
-  /** TODO From PAN admin UI - only shows in running config if checked (as yes). */
-  private static final boolean DEFAULT_ENABLE = false;
+  /** A peer group with no {@code enable} line is enabled. */
+  private static final boolean DEFAULT_ENABLE = true;
 
   public BgpPeerGroup(String name) {
     this(name, DEFAULT_ENABLE);

@@ -14,19 +14,17 @@ import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
-import org.batfish.common.BatfishException;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.routing_policy.Environment;
 import org.batfish.datamodel.routing_policy.Result;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
 
 /**
- * Juniper subroutine chain. Evaluates a route against a series of routing policies in order.
- * Returns a {@link Result} with a boolean value of true if all of the top-level policies accept the
- * route.
+ * Juniper policy-expression conjunction, {@code (A && B)}. Evaluates subroutines in order and stops
+ * at the first one that exits or returns false. Otherwise returns the last subroutine's result,
+ * including whether it fell through. A subroutine that falls through does not stop the chain.
  *
- * <p>See more info on chains:
- * https://www.juniper.net/documentation/en_US/junos/topics/concept/policy-routing-policies-chain-evaluation-method.html
+ * @see DisjunctionChain
  */
 @ParametersAreNonnullByDefault
 public final class ConjunctionChain extends BooleanExpr {
@@ -62,34 +60,18 @@ public final class ConjunctionChain extends BooleanExpr {
 
   @Override
   public Result evaluate(Environment environment) {
-    /* TODO
-    It is unclear what result's value for _return means here, and it doesn't currently have any
-    impact in any context where ConjunctionChain is used. For now, just set it to false.
-     */
-    // By default move on to the next policy
-    Result subroutineResult = Result.builder().setFallThrough(true).build();
+    Result result = new Result(true);
     for (BooleanExpr subroutine : _subroutines) {
-      subroutineResult = subroutine.evaluate(environment);
-      if (subroutineResult.getExit()) {
+      result = subroutine.evaluate(environment);
+      if (result.getExit()) {
         // Reached an exit/terminal action. Return regardless of boolean value
-        return subroutineResult;
-      } else if (!subroutineResult.getFallThrough() && !subroutineResult.getBooleanValue()) {
-        // Found first match that returns false, short-circuit here
-        return subroutineResult.toBuilder().setReturn(false).build();
+        return result;
+      } else if (!result.getFallThrough() && !result.getBooleanValue()) {
+        // The subroutine rejected the route, short-circuit here
+        return result.toBuilder().setReturn(false).build();
       }
     }
-    // Check if we are allowed to fall through to the default policy, if not, return last result
-    if (!subroutineResult.getFallThrough()) {
-      return subroutineResult.toBuilder().setReturn(false).build();
-    }
-    String defaultPolicy = environment.getDefaultPolicy();
-    if (defaultPolicy != null) {
-      CallExpr callDefaultPolicy = new CallExpr(environment.getDefaultPolicy());
-      Result defaultPolicyResult = callDefaultPolicy.evaluate(environment);
-      return defaultPolicyResult.toBuilder().setReturn(false).build();
-    } else {
-      throw new BatfishException("Default policy is not set");
-    }
+    return result.toBuilder().setReturn(false).build();
   }
 
   @JsonProperty(PROP_SUBROUTINES)

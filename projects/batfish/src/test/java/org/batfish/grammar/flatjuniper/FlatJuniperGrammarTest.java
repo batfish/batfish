@@ -235,6 +235,7 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -249,6 +250,7 @@ import com.google.common.collect.Iterables;
 import com.google.common.collect.Range;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
@@ -362,6 +364,7 @@ import org.batfish.datamodel.bgp.BgpConfederation;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.SessionVrfScope.OwnVrf;
 import org.batfish.datamodel.bgp.SessionVrfScope.SpecificVrf;
+import org.batfish.datamodel.bgp.community.Community;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.collections.NodeInterfacePair;
@@ -2460,6 +2463,197 @@ final class FlatJuniperGrammarTest {
           routingPolicyPermitsRoute(
               rp, base.toBuilder().setCommunities(ImmutableSet.of(other)).build()));
     }
+  }
+
+  /**
+   * Policy expressions and `from policy` lists, from batfish/lab-validation snapshot
+   * junos_policy_expression. Policy A accepts x.x.1.0/24, rejects x.x.2.0/24, and falls through for
+   * x.x.3.0/24; T accepts and F rejects. Expressions 10-15 have their own operands X (like A) and
+   * Yt or Yf (accept or reject), each of which adds a community when it runs. The expected values
+   * are the ones observed on vJunos-router; see {@link #policyExpressionValues} for the encoding.
+   */
+  @Test
+  void testPolicyExpressions() {
+    Configuration c = parseConfig("junos-policy-expression");
+    RoutingPolicy importPolicy =
+        c.getRoutingPolicies().get(generatedBgpPeerImportPolicyName("default", "10.0.12.0/32"));
+    RoutingPolicy exportPolicy =
+        c.getRoutingPolicies().get(generatedBgpPeerExportPolicyName("default", "10.0.23.1/32"));
+    // 1-9: A, (A||F), (A||T), (F||A), (A&&T), (A&&F), (T&&A), [A F], [A T]
+    // 10-15: X, (X||Yt), (X||Yf), (X&&Yt), (X&&Yf), [X Yt]
+    // Static routes are only exported. The default BGP export policy rejects them, so a result of
+    // none is false.
+    assertThat(
+        policyExpressionValues(importPolicy, bgpRoute("10.40.1.0/24"), 1),
+        equalTo("T T T T T F T T T Tx Tx Tx Txy Fxy Tx"));
+    assertThat(
+        policyExpressionValues(importPolicy, bgpRoute("10.40.2.0/24"), 1),
+        equalTo("F F T F F F F F F Fx Txy Fxy Fx Fx Fx"));
+    assertThat(
+        policyExpressionValues(importPolicy, bgpRoute("10.40.3.0/24"), 1),
+        equalTo("T T T T T F T F T Tx Tx Tx Txy Fxy Txy"));
+    assertThat(
+        policyExpressionValues(exportPolicy, bgpRoute("10.40.1.0/24"), 2),
+        equalTo("T T T T T F T T T Tx Tx Tx Txy Fxy Tx"));
+    assertThat(
+        policyExpressionValues(exportPolicy, bgpRoute("10.40.2.0/24"), 2),
+        equalTo("F F T F F F F F F Fx Txy Fxy Fx Fx Fx"));
+    assertThat(
+        policyExpressionValues(exportPolicy, bgpRoute("10.40.3.0/24"), 2),
+        equalTo("T T T T T F T F T Tx Tx Tx Txy Fxy Txy"));
+    assertThat(
+        policyExpressionValues(exportPolicy, staticRoute("10.60.1.0/24"), 2),
+        equalTo("T T T T T F T T T Tx Tx Tx Txy Fxy Tx"));
+    assertThat(
+        policyExpressionValues(exportPolicy, staticRoute("10.60.2.0/24"), 2),
+        equalTo("F F T F F F F F F Fx Txy Fxy Fx Fx Fx"));
+    assertThat(
+        policyExpressionValues(exportPolicy, staticRoute("10.60.3.0/24"), 2),
+        equalTo("F F F F T F F F T Fx Fx Fx Txy Fxy Txy"));
+  }
+
+  @Test
+  void testPolicyExpressionUndefinedOperand() throws IOException {
+    String hostname = "junos-policy-expression-undefined";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    assertThat(ccae, hasUndefinedReference("configs/" + hostname, POLICY_STATEMENT, "UNDEF"));
+
+    // the undefined operand evaluates to false
+    Configuration c = parseConfig(hostname);
+    Bgpv4Route route = bgpRoute("10.0.0.0/24");
+    Bgpv4Route.Builder out = route.toBuilder();
+    assertTrue(c.getRoutingPolicies().get("OR").process(route, out, Direction.IN));
+    assertFalse(c.getRoutingPolicies().get("AND").process(route, out, Direction.IN));
+  }
+
+  /**
+   * `then default-action` and the evaluation of `from policy`, from batfish/lab-validation snapshot
+   * junos_policy_default_action. The expected outcomes are the ones observed on vJunos-router: a
+   * route is rejected ("R") or accepted with the listed marker communities.
+   */
+  @Test
+  void testPolicyDefaultAction() {
+    Configuration c = parseConfig("junos-policy-default-action");
+    RoutingPolicy importPolicy =
+        c.getRoutingPolicies().get(generatedBgpPeerImportPolicyName("default", "10.0.12.0/32"));
+    RoutingPolicy exportPolicy =
+        c.getRoutingPolicies().get(generatedBgpPeerExportPolicyName("default", "10.0.23.1/32"));
+    // `default-action` overrides the default BGP import policy when the chain ends undecided. The
+    // PROBE term's subroutine runs even though its route-filter matches no route, so every route
+    // that reaches IMPORT gets 65002:77.
+    assertThat(policyOutcome(importPolicy, bgpRoute("10.41.1.0/24"), Direction.IN), equalTo("R"));
+    assertThat(
+        policyOutcome(importPolicy, bgpRoute("10.41.2.0/24"), Direction.IN), equalTo("65002:77"));
+    // a subroutine whose only action is `default-action` has that value, and the setting persists
+    assertThat(policyOutcome(importPolicy, bgpRoute("10.41.3.0/24"), Direction.IN), equalTo("R"));
+    assertThat(
+        policyOutcome(importPolicy, bgpRoute("10.41.4.0/24"), Direction.IN),
+        equalTo("65002:1 65002:77"));
+    // export: the default BGP export policy accepts BGP routes and rejects others
+    assertThat(policyOutcome(exportPolicy, bgpRoute("10.42.1.0/24"), Direction.OUT), equalTo("R"));
+    assertThat(
+        policyOutcome(exportPolicy, staticRoute("10.62.1.0/24"), Direction.OUT), equalTo(""));
+    assertThat(policyOutcome(exportPolicy, bgpRoute("10.42.3.0/24"), Direction.OUT), equalTo("R"));
+    assertThat(
+        policyOutcome(exportPolicy, staticRoute("10.62.4.0/24"), Direction.OUT),
+        equalTo("65002:1"));
+    // a connected route matches no term, but the E4 term's subroutine sets default-action accept
+    assertThat(
+        policyOutcome(
+            exportPolicy, new ConnectedRoute(Prefix.parse("2.2.2.2/32"), "lo0.0"), Direction.OUT),
+        equalTo(""));
+  }
+
+  /**
+   * `accept` or `reject` decides the route even when the same term has the opposite
+   * `default-action`. The lab in {@link #testPolicyDefaultAction} covers only `next policy`.
+   */
+  @Test
+  void testPolicyDefaultActionWithTerminalAction() {
+    Configuration c = parseConfig("junos-policy-default-action-terminal");
+    Bgpv4Route route = bgpRoute("10.0.0.0/24");
+    assertThat(
+        policyOutcome(c.getRoutingPolicies().get("REJECT-THEN-ACCEPT"), route, Direction.IN),
+        equalTo(""));
+    assertThat(
+        policyOutcome(c.getRoutingPolicies().get("ACCEPT-THEN-REJECT"), route, Direction.IN),
+        equalTo("R"));
+  }
+
+  /**
+   * Runs {@code route} through {@code policy} and returns "R" if it is rejected, and otherwise its
+   * sorted output communities.
+   */
+  private static String policyOutcome(
+      RoutingPolicy policy, AbstractRoute route, Direction direction) {
+    Bgpv4Route.Builder out =
+        Bgpv4Route.testBuilder()
+            .setNetwork(route.getNetwork())
+            .setOriginatorIp(Ip.parse("10.0.12.0"))
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP);
+    if (!policy.process(route, out, direction)) {
+      return "R";
+    }
+    return out.build().getCommunities().getCommunities().stream()
+        .map(Community::toString)
+        .sorted()
+        .collect(Collectors.joining(" "));
+  }
+
+  private static Bgpv4Route bgpRoute(String network) {
+    return Bgpv4Route.testBuilder()
+        .setNetwork(Prefix.parse(network))
+        .setOriginatorIp(Ip.parse("10.0.12.0"))
+        .setOriginType(OriginType.IGP)
+        .setProtocol(RoutingProtocol.BGP)
+        .setAsPath(AsPath.ofSingletonAsSets(65001L))
+        .build();
+  }
+
+  private static StaticRoute staticRoute(String network) {
+    return StaticRoute.testBuilder().setNetwork(Prefix.parse(network)).setAdmin(5).build();
+  }
+
+  /**
+   * Runs {@code route} through {@code policy}, which must accept it, and returns one
+   * space-separated cell per expression N. A cell is "T" or "F" for the marker community
+   * 65002:{base}N1 or 65002:{base}N0. For N of 10 or more, it is followed by "x" and "y" if the
+   * route carries the community 65002:{base + 2}N1 or 65002:{base + 2}N2 that operand X or Y adds.
+   */
+  private static String policyExpressionValues(
+      RoutingPolicy policy, AbstractRoute route, int base) {
+    Bgpv4Route.Builder out =
+        Bgpv4Route.testBuilder()
+            .setNetwork(route.getNetwork())
+            .setOriginatorIp(Ip.parse("10.0.12.0"))
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP);
+    Direction direction = base == 1 ? Direction.IN : Direction.OUT;
+    assertTrue(policy.process(route, out, direction));
+    Set<Community> communities = out.build().getCommunities().getCommunities();
+    List<String> cells = new ArrayList<>();
+    for (int n = 1; n <= 15; n++) {
+      // markers are base, then N, then the value: 65002:111 for N = 1, 65002:1101 for N = 10
+      int prefix = (n < 10 ? base * 100 : base * 1000) + n * 10;
+      boolean t = communities.contains(StandardCommunity.of(65002, prefix + 1));
+      boolean f = communities.contains(StandardCommunity.of(65002, prefix));
+      assertNotEquals(t, f, "expression " + n + " must have exactly one marker");
+      StringBuilder cell = new StringBuilder(t ? "T" : "F");
+      if (n >= 10) {
+        int operandPrefix = (base + 2) * 1000 + n * 10;
+        if (communities.contains(StandardCommunity.of(65002, operandPrefix + 1))) {
+          cell.append('x');
+        }
+        if (communities.contains(StandardCommunity.of(65002, operandPrefix + 2))) {
+          cell.append('y');
+        }
+      }
+      cells.add(cell.toString());
+    }
+    return String.join(" ", cells);
   }
 
   @Test
@@ -10119,6 +10313,8 @@ final class FlatJuniperGrammarTest {
 
     assertTrue(r.processReadOnly(new ConnectedRoute(Prefix.create(ZERO, 24), "blah")));
     assertFalse(r.processReadOnly(new ConnectedRoute(Prefix.create(ZERO, 25), "blah")));
+    // No term matches, so the default applies.
+    assertTrue(r.processReadOnly(new ConnectedRoute(Prefix.create(ZERO, 26), "blah")));
   }
 
   @Test

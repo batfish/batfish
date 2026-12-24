@@ -14,6 +14,9 @@ import org.batfish.datamodel.Prefix;
 /** BGP configuration for a particular VRF. */
 public class BgpVrf implements Serializable {
 
+  private @Nullable Boolean _alwaysCompareMed;
+  private @Nullable Boolean _bestpathMedConfed;
+  private @Nullable Boolean _bestpathMedMissingAsWorst;
   private boolean _defaultIpv4Unicast;
   private @Nullable Long _autonomousSystem;
   private @Nullable Boolean _asPathMultipathRelax;
@@ -56,6 +59,33 @@ public class BgpVrf implements Serializable {
 
   public void setAsPathMultipathRelax(@Nullable Boolean asPathMultipathRelax) {
     _asPathMultipathRelax = asPathMultipathRelax;
+  }
+
+  /** {@code bgp always-compare-med}, or {@code null} if not configured. */
+  public @Nullable Boolean getAlwaysCompareMed() {
+    return _alwaysCompareMed;
+  }
+
+  public void setAlwaysCompareMed(@Nullable Boolean alwaysCompareMed) {
+    _alwaysCompareMed = alwaysCompareMed;
+  }
+
+  /** {@code bgp bestpath med confed}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathMedConfed() {
+    return _bestpathMedConfed;
+  }
+
+  public void setBestpathMedConfed(@Nullable Boolean bestpathMedConfed) {
+    _bestpathMedConfed = bestpathMedConfed;
+  }
+
+  /** {@code bgp bestpath med missing-as-worst}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathMedMissingAsWorst() {
+    return _bestpathMedMissingAsWorst;
+  }
+
+  public void setBestpathMedMissingAsWorst(@Nullable Boolean bestpathMedMissingAsWorst) {
+    _bestpathMedMissingAsWorst = bestpathMedMissingAsWorst;
   }
 
   public @Nullable Long getMaxMedAdministrative() {

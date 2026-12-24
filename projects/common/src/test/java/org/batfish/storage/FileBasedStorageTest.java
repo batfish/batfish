@@ -1331,6 +1331,7 @@ final class FileBasedStorageTest {
         MockForwardingAnalysis.builder()
             .setArpReplies(ImmutableMap.of("n", ImmutableMap.of("i", UniverseIpSpace.INSTANCE)))
             .setVrfForwardingBehavior(ImmutableMap.of("n", ImmutableMap.of("v", vfb)))
+            .setNamedIpSpaces(ImmutableMap.of("name", Prefix.parse("10.1.0.0/16").toIpSpace()))
             .build();
 
     DataPlane dp =
@@ -1363,6 +1364,7 @@ final class FileBasedStorageTest {
     assertThat(
         dp2.getForwardingAnalysis().getVrfForwardingBehavior(),
         equalTo(fa.getVrfForwardingBehavior()));
+    assertThat(dp2.getForwardingAnalysis().getNamedIpSpaces(), equalTo(fa.getNamedIpSpaces()));
     assertThat(dp2.getLayer2Vnis().rowMap(), hasEntry(equalTo("n"), hasKey("v2")));
     assertThat(dp2.getLayer3Vnis().rowMap(), hasEntry(equalTo("n"), hasKey("v3")));
     assertThat(dp2.getPrefixTracingInfoSummary(), hasEntry(equalTo("n"), hasKey("vp")));

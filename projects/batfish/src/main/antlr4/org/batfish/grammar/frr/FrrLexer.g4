@@ -125,6 +125,8 @@ COMMUNITY
 
 COMMUNITY_LIST: 'community-list';
 
+CONFED: 'confed';
+
 CONFEDERATION: 'confederation';
 
 CONNECT: 'connect';
@@ -318,6 +320,8 @@ MAX_MED: 'max-med';
 
 MAX_METRIC: 'max-metric';
 
+MED: 'med';
+
 MESSAGE_DIGEST: 'message-digest';
 
 MESSAGE_DIGEST_KEY: 'message-digest-key';
@@ -326,6 +330,8 @@ MD5
 :
   'md5' -> pushMode(M_Remark)
 ;
+
+MISSING_AS_WORST: 'missing-as-worst';
 
 MULTIPATH_RELAX: 'multipath-relax';
 
@@ -949,6 +955,16 @@ M_Expanded_WS
 
 mode M_Expanded2;
 
+M_Expanded2_SEQ
+:
+  'seq' -> type ( SEQ )
+;
+
+M_Expanded2_UINT32
+:
+  F_Uint32 -> type ( UINT32 )
+;
+
 M_Expanded2_DENY
 :
   'deny' -> type ( DENY ), mode(M_Expanded3)
@@ -1174,6 +1190,11 @@ M_AccessList_PERMIT
    'permit' -> type(PERMIT)
 ;
 
+M_AccessList_SEQ
+:
+   'seq' -> type(SEQ), mode(M_AccessListSeq)
+;
+
 M_AsPathAccessList_REGEX
 :
    F_Regex -> type(REGEX)
@@ -1190,6 +1211,39 @@ M_AccessList_NEWLINE
 ;
 
 M_AccessList_WS
+:
+   F_Whitespace+ -> channel (HIDDEN)
+;
+
+// After 'seq': either the sequence number, or, for a list named 'seq', what follows the name.
+mode M_AccessListSeq;
+
+M_AccessListSeq_DENY
+:
+   'deny' -> type(DENY), mode(M_AccessList)
+;
+
+M_AccessListSeq_PERMIT
+:
+   'permit' -> type(PERMIT), mode(M_AccessList)
+;
+
+M_AccessListSeq_SEQ
+:
+   'seq' -> type(SEQ)
+;
+
+M_AccessListSeq_UINT32
+:
+   F_Uint32 -> type(UINT32), mode(M_AccessList)
+;
+
+M_AccessListSeq_NEWLINE
+:
+   F_Newline -> type (NEWLINE) , popMode
+;
+
+M_AccessListSeq_WS
 :
    F_Whitespace+ -> channel (HIDDEN)
 ;

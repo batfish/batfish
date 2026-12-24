@@ -1,0 +1,71 @@
+! device: arista_route_map_match_as (vEOS, EOS-4.36.0F)
+!RANCID-CONTENT-TYPE: arista
+hostname arista_route_map_match_as
+!
+ip routing
+!
+interface Ethernet1
+   no switchport
+   ip address 10.0.1.0/31
+!
+interface Ethernet2
+   no switchport
+   ip address 10.0.2.0/31
+!
+interface Ethernet3
+   no switchport
+   ip address 10.0.3.0/31
+!
+route-map IN permit 10
+   match as 65001
+   set local-preference 101
+!
+route-map IN permit 20
+   match as 65000
+   set local-preference 120
+!
+route-map IN permit 30
+   set local-preference 199
+!
+route-map OUT permit 10
+   match as 65001
+   set metric 201
+   continue
+!
+route-map OUT permit 20
+   match as 65000
+   set metric 200
+!
+route-map OUT permit 30
+   match as 65100
+   set metric 210
+!
+route-map OUT permit 40
+!
+route-map NET permit 10
+   match as 65000
+   set metric 10
+!
+route-map NET permit 20
+   set metric 20
+!
+peer-filter PF
+   10 match as-range 65001-65002 result accept
+!
+router bgp 65000
+   router-id 10.255.0.1
+   bgp listen range 10.0.4.0/24 peer-group DYNAMIC peer-filter PF
+   neighbor DYNAMIC peer group
+   neighbor DYNAMIC route-map IN in
+   neighbor 10.0.1.1 remote-as 65001
+   neighbor 10.0.1.1 route-map IN in
+   neighbor 10.0.1.1 route-map OUT out
+   neighbor 10.0.2.1 remote-as 65002
+   neighbor 10.0.2.1 local-as 65100 no-prepend replace-as
+   neighbor 10.0.2.1 route-map IN in
+   neighbor 10.0.2.1 route-map OUT out
+   neighbor 10.0.3.1 remote-as 65000
+   neighbor 10.0.3.1 route-map IN in
+   network 10.255.1.1/32 route-map NET
+!
+end

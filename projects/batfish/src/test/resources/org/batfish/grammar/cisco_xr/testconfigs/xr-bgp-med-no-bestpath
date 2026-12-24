@@ -1,0 +1,10 @@
+!RANCID-CONTENT-TYPE: cisco-xr
+hostname xr-bgp-med-no-bestpath
+!
+router bgp 65112
+ bgp router-id 10.0.0.1
+ bgp bestpath med always
+ bgp bestpath med missing-as-worst
+ no bgp bestpath med always
+ no bgp bestpath med missing-as-worst
+!

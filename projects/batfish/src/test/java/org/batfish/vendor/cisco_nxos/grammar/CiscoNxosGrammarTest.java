@@ -5,6 +5,7 @@ import static com.google.common.collect.Maps.immutableEntry;
 import static com.google.common.collect.MoreCollectors.onlyElement;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.batfish.common.matchers.ParseWarningMatchers.hasComment;
+import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.common.matchers.WarningMatchers.hasText;
 import static org.batfish.common.matchers.WarningsMatchers.hasParseWarning;
 import static org.batfish.common.matchers.WarningsMatchers.hasParseWarnings;
@@ -216,6 +217,7 @@ import org.batfish.datamodel.BgpPeerConfig;
 import org.batfish.datamodel.BgpProcess;
 import org.batfish.datamodel.BgpSessionProperties;
 import org.batfish.datamodel.BgpSessionProperties.SessionType;
+import org.batfish.datamodel.BgpTieBreaker;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Bgpv4ToEvpnVrfLeakConfig;
 import org.batfish.datamodel.BumTransportMethod;
@@ -249,6 +251,7 @@ import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.LocalRoute;
 import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.MacAddress;
+import org.batfish.datamodel.MultipathEquivalentAsPathMatchMode;
 import org.batfish.datamodel.NamedPort;
 import org.batfish.datamodel.Names;
 import org.batfish.datamodel.OriginMechanism;
@@ -273,10 +276,12 @@ import org.batfish.datamodel.acl.AclLineMatchExprs;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
+import org.batfish.datamodel.bgp.BgpConfederation;
 import org.batfish.datamodel.bgp.EvpnAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
 import org.batfish.datamodel.bgp.Layer3VniConfig;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
@@ -550,6 +555,173 @@ final class CiscoNxosGrammarTest {
         Arrays.stream(configurationNames).map(s -> TESTCONFIGS_PREFIX + s).toArray(String[]::new);
     Batfish batfish = BatfishTestUtils.getBatfishForTextConfigs(_folder, names);
     return batfish;
+  }
+
+  @Test
+  void testBgpConfederationExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_bgp_confederation");
+    BgpVrfConfiguration vrf = vc.getBgpGlobalConfiguration().getVrfs().get(DEFAULT_VRF_NAME);
+    assertThat(vrf.getConfederationIdentifier(), equalTo(64510L));
+    assertThat(vrf.getConfederationPeers(), equalTo(LongSpace.of(Range.closed(65002L, 65003L))));
+    BgpVrfConfiguration v1 = vc.getBgpGlobalConfiguration().getVrfs().get("v1");
+    assertThat(v1.getLocalAs(), equalTo(65005L));
+    assertThat(v1.getConfederationIdentifier(), equalTo(64520L));
+    assertThat(v1.getConfederationPeers(), equalTo(LongSpace.of(65006L)));
+    BgpVrfConfiguration v2 = vc.getBgpGlobalConfiguration().getVrfs().get("v2");
+    assertThat(v2.getConfederationIdentifier(), equalTo(64530L));
+    assertThat(v2.getConfederationPeers(), nullValue());
+  }
+
+  @Test
+  void testBgpConfederationConversion() throws IOException {
+    BgpProcess proc = parseConfig("nxos_bgp_confederation").getDefaultVrf().getBgpProcess();
+    assertThat(
+        proc.getConfederation(),
+        equalTo(new BgpConfederation(64510L, LongSpace.of(Range.closed(65001L, 65003L)))));
+    assertThat(
+        proc.getActiveNeighbors().get(Ip.parse("10.0.85.1")).getConfederationAsn(),
+        equalTo(64510L));
+  }
+
+  @Test
+  void testBgpConfederationConversionVrf() throws IOException {
+    Configuration c = parseConfig("nxos_bgp_confederation");
+    // The VRF's local-as is its member AS.
+    assertThat(
+        c.getVrfs().get("v1").getBgpProcess().getConfederation(),
+        equalTo(new BgpConfederation(64520L, LongSpace.of(Range.closed(65005L, 65006L)))));
+    // Without confederation peers, the only member is the router's own AS.
+    assertThat(
+        c.getVrfs().get("v2").getBgpProcess().getConfederation(),
+        equalTo(new BgpConfederation(64530L, LongSpace.of(65001L))));
+  }
+
+  @Test
+  void testBgpBestpathMedConfedConversion() throws IOException {
+    assertThat(
+        parseConfig("nxos_bgp_med_confed").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+  }
+
+  @Test
+  void testBgpAlwaysCompareMed() throws IOException {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_bgp_always_compare_med");
+    assertThat(
+        vc.getBgpGlobalConfiguration()
+            .getVrfs()
+            .get(DEFAULT_VRF_NAME)
+            .getBestpathAlwaysCompareMed(),
+        equalTo(true));
+    assertThat(
+        parseConfig("nxos_bgp_always_compare_med")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        parseConfig("nxos_bgp").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
+  }
+
+  @Test
+  void testBgpMedComparisonScopePrecedence() throws IOException {
+    // always-compare-med wins over bestpath med confed.
+    assertThat(
+        parseConfig("nxos_bgp_med_scope").getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        parseVendorConfig("nxos_bgp_med_scope").getWarnings().getParseWarnings(),
+        contains(
+            allOf(isTodo(), ParseWarningMatchers.hasText(containsString("missing-as-worst")))));
+  }
+
+  @Test
+  void testBgpBestpathMedNo() throws IOException {
+    String hostname = "nxos_bgp_med_no";
+    Map<String, BgpVrfConfiguration> vrfs =
+        parseVendorConfig(hostname).getBgpGlobalConfiguration().getVrfs();
+    BgpVrfConfiguration defaultVrf = vrfs.get(DEFAULT_VRF_NAME);
+    assertThat(defaultVrf.getBestpathAlwaysCompareMed(), equalTo(false));
+    assertThat(defaultVrf.getBestpathMedConfed(), equalTo(false));
+    assertThat(defaultVrf.getBestpathMedMissingAsWorst(), equalTo(false));
+    BgpVrfConfiguration v1 = vrfs.get("v1");
+    assertThat(v1.getBestpathAlwaysCompareMed(), equalTo(false));
+    assertThat(v1.getBestpathMedConfed(), nullValue());
+    assertThat(v1.getBestpathMedMissingAsWorst(), nullValue());
+    Configuration c = parseConfig(hostname);
+    assertThat(
+        c.getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
+    assertThat(
+        c.getVrfs().get("v1").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
+  }
+
+  @Test
+  void testBgpBestpathExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_bgp_bestpath");
+    BgpVrfConfiguration vrf = vc.getBgpGlobalConfiguration().getVrfs().get(DEFAULT_VRF_NAME);
+    assertThat(vrf.getBestpathAsPathIgnore(), equalTo(true));
+    assertThat(vrf.getBestpathAsPathMultipathRelax(), equalTo(true));
+    assertThat(vrf.getBestpathCompareNeighborId(), equalTo(true));
+    assertThat(vrf.getBestpathCompareRouterId(), equalTo(true));
+    assertThat(vrf.getBestpathCostCommunityIgnore(), equalTo(true));
+    assertThat(vrf.getBestpathIgpMetricIgnore(), equalTo(true));
+    assertThat(vrf.getBestpathMedNonDeterministic(), equalTo(true));
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        contains(
+            allOf(isTodo(), ParseWarningMatchers.hasText(containsString("as-path ignore"))),
+            allOf(isTodo(), ParseWarningMatchers.hasText(containsString("compare-neighborid"))),
+            allOf(isTodo(), ParseWarningMatchers.hasText(containsString("igp-metric ignore")))));
+  }
+
+  @Test
+  void testBgpBestpathConversion() throws IOException {
+    BgpProcess proc = parseConfig("nxos_bgp_bestpath").getDefaultVrf().getBgpProcess();
+    assertThat(proc.getTieBreaker(), equalTo(BgpTieBreaker.ROUTER_ID));
+    assertThat(
+        proc.getMultipathEquivalentAsPathMatchMode(),
+        equalTo(MultipathEquivalentAsPathMatchMode.PATH_LENGTH));
+  }
+
+  @Test
+  void testBgpNoBestpathExtraction() {
+    // Each VRF sets one bestpath option and then its no form.
+    Map<String, BgpVrfConfiguration> vrfs =
+        parseVendorConfig("nxos_bgp_no_bestpath").getBgpGlobalConfiguration().getVrfs();
+    BgpVrfConfiguration relax = vrfs.get("relax");
+    assertThat(relax.getBestpathAsPathMultipathRelax(), equalTo(false));
+    assertThat(relax.getBestpathAsPathIgnore(), nullValue());
+    BgpVrfConfiguration asPathIgnore = vrfs.get("aspathignore");
+    assertThat(asPathIgnore.getBestpathAsPathIgnore(), equalTo(false));
+    assertThat(asPathIgnore.getBestpathAsPathMultipathRelax(), nullValue());
+    BgpVrfConfiguration neighborId = vrfs.get("neighborid");
+    assertThat(neighborId.getBestpathCompareNeighborId(), equalTo(false));
+    assertThat(neighborId.getBestpathCompareRouterId(), nullValue());
+    BgpVrfConfiguration routerId = vrfs.get("routerid");
+    assertThat(routerId.getBestpathCompareRouterId(), equalTo(false));
+    assertThat(routerId.getBestpathCompareNeighborId(), nullValue());
+    BgpVrfConfiguration cost = vrfs.get("cost");
+    assertThat(cost.getBestpathCostCommunityIgnore(), equalTo(false));
+    assertThat(cost.getBestpathIgpMetricIgnore(), nullValue());
+    BgpVrfConfiguration igpMetric = vrfs.get("igpmetric");
+    assertThat(igpMetric.getBestpathIgpMetricIgnore(), equalTo(false));
+    assertThat(igpMetric.getBestpathCostCommunityIgnore(), nullValue());
+    BgpVrfConfiguration nonDeterministic = vrfs.get("nondet");
+    assertThat(nonDeterministic.getBestpathMedNonDeterministic(), equalTo(false));
+    assertThat(nonDeterministic.getBestpathCostCommunityIgnore(), nullValue());
+  }
+
+  @Test
+  void testBgpNoBestpathConversion() throws IOException {
+    Configuration c = parseConfig("nxos_bgp_no_bestpath");
+    assertThat(
+        c.getVrfs().get("relax").getBgpProcess().getMultipathEquivalentAsPathMatchMode(),
+        equalTo(MultipathEquivalentAsPathMatchMode.EXACT_PATH));
+    assertThat(
+        c.getVrfs().get("routerid").getBgpProcess().getTieBreaker(),
+        equalTo(BgpTieBreaker.ARRIVAL_ORDER));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) throws IOException {
@@ -2277,7 +2449,22 @@ final class CiscoNxosGrammarTest {
       // Policy should set default EIGRP metric. To check route's EIGRP metric, it needs to be
       // built, so first set other required fields.
       rb.setNetwork(bgpPermittedPrefix).setProcessAsn(1L).setDestinationAsn(2L);
-      assertThat(rb.build().getEigrpMetric(), equalTo(defaultMetric));
+      EigrpExternalRoute redistributed = rb.build();
+      assertThat(redistributed.getEigrpMetric(), equalTo(defaultMetric));
+      // The AS path is empty, so the tag is the local AS.
+      assertThat(redistributed.getTag(), equalTo(1L));
+    }
+    {
+      // The tag of a redistributed BGP route with a non-empty AS path is its most recent AS
+      EigrpExternalRoute.Builder rb =
+          EigrpExternalRoute.testBuilder()
+              .setNextHop(nh)
+              .setEigrpMetricVersion(EigrpMetricVersion.V2);
+      Bgpv4Route route =
+          bgpPermitted.toBuilder().setAsPath(AsPath.ofSingletonAsSets(2L, 3L)).build();
+      assertTrue(redistPolicy.process(route, rb, eigrpProc, Direction.OUT));
+      rb.setNetwork(bgpPermittedPrefix).setProcessAsn(1L).setDestinationAsn(2L);
+      assertThat(rb.build().getTag(), equalTo(2L));
     }
     {
       // Redistribution policy denies EIGRP route that doesn't match eigrp_redist route-map
@@ -2318,6 +2505,64 @@ final class CiscoNxosGrammarTest {
                   .setEigrpMetricVersion(EigrpMetricVersion.V2),
               eigrpProc,
               Direction.OUT));
+    }
+    {
+      // Redistribution policy permits OSPF routes of any type that match redist_ospf, and sets
+      // the default EIGRP metric
+      Prefix ospfPermittedPrefix = Prefix.parse("6.6.6.0/24");
+      OspfIntraAreaRoute ospfDenied =
+          ospfRouteBuilder()
+              .setNetwork(Prefix.parse("7.7.7.0/24"))
+              .setAdmin(110)
+              .setMetric(1)
+              .build();
+      assertFalse(
+          redistPolicy.process(
+              ospfDenied,
+              EigrpExternalRoute.testBuilder()
+                  .setNextHop(nh)
+                  .setEigrpMetricVersion(EigrpMetricVersion.V2),
+              eigrpProc,
+              Direction.OUT));
+      for (AbstractRoute ospfPermitted :
+          ImmutableList.of(
+              ospfRouteBuilder().setNetwork(ospfPermittedPrefix).setAdmin(110).setMetric(1).build(),
+              ospfIARouteBuilder()
+                  .setNetwork(ospfPermittedPrefix)
+                  .setAdmin(110)
+                  .setMetric(1)
+                  .build(),
+              ospfExternalRouteBuilder()
+                  .setNetwork(ospfPermittedPrefix)
+                  .setAdmin(110)
+                  .setOspfMetricType(OspfMetricType.E1)
+                  .build(),
+              ospfExternalRouteBuilder()
+                  .setNetwork(ospfPermittedPrefix)
+                  .setAdmin(110)
+                  .setOspfMetricType(OspfMetricType.E2)
+                  .build())) {
+        EigrpExternalRoute.Builder rb =
+            EigrpExternalRoute.testBuilder()
+                .setNextHop(nh)
+                .setEigrpMetricVersion(EigrpMetricVersion.V2);
+        assertTrue(redistPolicy.process(ospfPermitted, rb, eigrpProc, Direction.OUT));
+        rb.setNetwork(ospfPermittedPrefix).setProcessAsn(1L).setDestinationAsn(2L);
+        assertThat(rb.build().getEigrpMetric(), equalTo(defaultMetric));
+      }
+    }
+    {
+      // OSPF process 1 is not configured in vrf1, so the VRF's redistribution policy denies OSPF
+      // routes.
+      OspfIntraAreaRoute ospfRoute =
+          ospfRouteBuilder()
+              .setNetwork(Prefix.parse("6.6.6.0/24"))
+              .setAdmin(110)
+              .setMetric(1)
+              .build();
+      assertFalse(
+          vrfRedistPolicy.process(
+              ospfRoute, EigrpExternalRoute.testBuilder(), vrfEigrpProc, Direction.OUT));
     }
     {
       // Make sure VRF redistribution policy correctly applies default-metric 1 2 3 4 5
@@ -6107,7 +6352,7 @@ final class CiscoNxosGrammarTest {
             c.getRoutingPolicies()
                 .get(proc.getExportPolicy())
                 .process(staticInputRoute, outputRoute, Direction.OUT));
-        assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E1));
+        assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E2));
       }
       {
         org.batfish.datamodel.ospf.OspfProcess proc =
@@ -6125,7 +6370,7 @@ final class CiscoNxosGrammarTest {
             c.getRoutingPolicies()
                 .get(proc.getExportPolicy())
                 .process(generatedInputRoute, outputRoute, Direction.OUT));
-        assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E1));
+        assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E2));
       }
       {
         org.batfish.datamodel.ospf.OspfProcess proc =
@@ -6232,7 +6477,7 @@ final class CiscoNxosGrammarTest {
           c.getRoutingPolicies()
               .get(proc.getExportPolicy())
               .process(inputRoute, outputRoute, Direction.OUT));
-      assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E1));
+      assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E2));
     }
     // TODO: convert and test OSPF redistribute maximum-prefix
     {
@@ -6249,7 +6494,7 @@ final class CiscoNxosGrammarTest {
           c.getRoutingPolicies()
               .get(proc.getExportPolicy())
               .process(inputRoute, outputRoute, Direction.OUT));
-      assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E1));
+      assertThat(outputRoute.build().getOspfMetricType(), equalTo(OspfMetricType.E2));
     }
     {
       org.batfish.datamodel.ospf.OspfProcess proc = defaultVrf.getOspfProcesses().get("router_id");

@@ -448,7 +448,19 @@ ip_extcommunity_list_standard
     STANDARD name = variable
     | num = COMMUNITY_LIST_NUM_STANDARD
   )
-  null_rest_of_line
+  (
+    ip_extcommunity_list_standard_tail
+    | null_rest_of_line
+  )
+;
+
+ip_extcommunity_list_standard_tail
+:
+  action = access_list_action
+  (
+    RT communities += extended_community_route_target+
+    | SOO soo += extended_community_route_target+
+  )+ NEWLINE
 ;
 
 ip_prefix_list_stanza

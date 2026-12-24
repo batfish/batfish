@@ -2,6 +2,8 @@ package org.batfish.grammar.cisco_asa;
 
 import static com.google.common.collect.Iterables.getOnlyElement;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.batfish.common.matchers.ParseWarningMatchers.hasText;
+import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.common.util.Resources.readResource;
 import static org.batfish.datamodel.AuthenticationMethod.GROUP_USER_DEFINED;
 import static org.batfish.datamodel.AuthenticationMethod.LOCAL_CASE;
@@ -102,6 +104,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.both;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasEntry;
@@ -163,6 +166,7 @@ import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.Line;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.LineType;
+import org.batfish.datamodel.MultipathEquivalentAsPathMatchMode;
 import org.batfish.datamodel.OriginMechanism;
 import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
@@ -173,6 +177,7 @@ import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.AclTracer;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.matchers.EigrpInterfaceSettingsMatchers;
 import org.batfish.datamodel.matchers.IpAccessListMatchers;
@@ -195,6 +200,7 @@ import org.batfish.representation.cisco_asa.AsaConfiguration;
 import org.batfish.representation.cisco_asa.AsaNat;
 import org.batfish.representation.cisco_asa.AsaNat.Section;
 import org.batfish.representation.cisco_asa.BgpAggregateIpv4Network;
+import org.batfish.representation.cisco_asa.BgpProcess;
 import org.batfish.representation.cisco_asa.DnsServerGroup;
 import org.batfish.representation.cisco_asa.EigrpProcess;
 import org.batfish.representation.cisco_asa.ExpandedCommunityList;
@@ -256,6 +262,70 @@ final class CiscoAsaGrammarTest {
         .setIcmpType(icmpType)
         .setIcmpCode(0)
         .build();
+  }
+
+  @Test
+  void testBgpAlwaysCompareMed() throws IOException {
+    String hostname = "asa-bgp-always-compare-med";
+    BgpProcess proc = parseVendorConfig(hostname).getDefaultVrf().getBgpProcess();
+    assertThat(proc.getAlwaysCompareMed(), equalTo(true));
+    assertThat(proc.getAsPathMultipathRelax(), equalTo(true));
+    assertThat(proc.getBestpathAsPathConfed(), equalTo(true));
+    assertThat(proc.getBestpathMedMissingAsWorst(), equalTo(true));
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish
+            .loadConfigurations(batfish.getSnapshot())
+            .get(hostname)
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(
+            allOf(isTodo(), hasText(containsString("missing-as-worst"))),
+            allOf(isTodo(), hasText(containsString("confed")))));
+    assertThat(
+        parseConfig("bgp-network-statements")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
+  }
+
+  @Test
+  void testBgpNoBestpath() throws IOException {
+    BgpProcess proc = parseVendorConfig("asa-bgp-no-bestpath").getDefaultVrf().getBgpProcess();
+    assertThat(proc.getAlwaysCompareMed(), equalTo(false));
+    assertThat(proc.getAsPathMultipathRelax(), equalTo(false));
+    assertThat(proc.getBestpathAsPathConfed(), equalTo(false));
+    assertThat(proc.getBestpathMedMissingAsWorst(), equalTo(false));
+    org.batfish.datamodel.BgpProcess viProc =
+        parseConfig("asa-bgp-no-bestpath").getDefaultVrf().getBgpProcess();
+    assertThat(viProc.getMedComparisonScope(), equalTo(MedComparisonScope.NEIGHBOR_AS));
+    assertThat(
+        viProc.getMultipathEquivalentAsPathMatchMode(),
+        equalTo(MultipathEquivalentAsPathMatchMode.EXACT_PATH));
+  }
+
+  @Test
+  void testBgpNoBestpathMed() {
+    BgpProcess proc = parseVendorConfig("asa-bgp-no-bestpath-med").getDefaultVrf().getBgpProcess();
+    assertThat(proc.getBestpathMedMissingAsWorst(), equalTo(false));
+  }
+
+  @Test
+  void testBgpBestpathUnset() {
+    BgpProcess proc = parseVendorConfig("bgp-network-statements").getDefaultVrf().getBgpProcess();
+    assertThat(proc.getAlwaysCompareMed(), nullValue());
+    assertThat(proc.getAsPathMultipathRelax(), nullValue());
+    assertThat(proc.getBestpathAsPathConfed(), nullValue());
+    assertThat(proc.getBestpathMedMissingAsWorst(), nullValue());
   }
 
   private AsaConfiguration parseVendorConfig(String hostname) {

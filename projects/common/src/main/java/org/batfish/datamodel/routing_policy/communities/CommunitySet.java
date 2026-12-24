@@ -130,11 +130,9 @@ public final class CommunitySet implements Serializable {
     return ImmutableSortedSet.copyOf(_communities);
   }
 
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^24: Just some upper bound on cache size, well less than GiB.
   private static final LoadingCache<Set<? extends Community>, CommunitySet> CACHE =
       Caffeine.newBuilder()
-          .softValues()
           .maximumSize(1 << 24)
           .build(set -> {
             assert set instanceof ImmutableSet;

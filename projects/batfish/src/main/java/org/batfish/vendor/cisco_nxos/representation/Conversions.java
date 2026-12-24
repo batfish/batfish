@@ -459,6 +459,7 @@ public final class Conversions {
       localAs = bgpConfig.getLocalAs();
     }
     newNeighborBuilder.setLocalAs(localAs);
+    newNeighborBuilder.setConfederation(vrfConfig.getConfederationIdentifier());
 
     newNeighborBuilder.setLocalIp(
         computeUpdateSource(

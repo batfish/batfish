@@ -145,7 +145,80 @@ as_override_bgp_tail
 
 as_path_multipath_relax_rb_stanza
 :
-   NO? BGP? BESTPATH AS_PATH MULTIPATH_RELAX NEWLINE
+   BESTPATH AS_PATH MULTIPATH_RELAX NEWLINE
+;
+
+bgp_bestpath_rb_stanza
+:
+   BGP BESTPATH
+   (
+      bgp_bp_as_path
+      | bgp_bp_med
+   )
+;
+
+bgp_bp_as_path
+:
+   AS_PATH
+   (
+      bgp_bpa_confed
+      | bgp_bpa_multipath_relax
+   )
+;
+
+bgp_bpa_confed
+:
+   CONFED NEWLINE
+;
+
+bgp_bpa_multipath_relax
+:
+   MULTIPATH_RELAX NEWLINE
+;
+
+bgp_bp_med
+:
+   MED bgp_bpm_missing_as_worst
+;
+
+bgp_bpm_missing_as_worst
+:
+   MISSING_AS_WORST NEWLINE
+;
+
+no_bgp_bestpath_rb_stanza
+:
+   NO BGP BESTPATH
+   (
+      no_bgp_bp_as_path
+      | no_bgp_bp_med
+   )
+;
+
+no_bgp_bp_as_path
+:
+   AS_PATH
+   (
+      no_bgp_bpa_confed
+      | no_bgp_bpa_multipath_relax
+   )
+;
+
+no_bgp_bpa_confed
+:
+   CONFED NEWLINE
+;
+
+no_bgp_bpa_multipath_relax
+:
+   MULTIPATH_RELAX NEWLINE
+;
+
+// `show bgp system-config` prints `no bgp bestpath med` for the default, and missing-as-worst is
+// the only `bgp bestpath med` option.
+no_bgp_bp_med
+:
+   MED MISSING_AS_WORST? NEWLINE
 ;
 
 bgp_af_import
@@ -460,8 +533,10 @@ vrf_block_rb_stanza
       | aggregate_address_rb_stanza
       | always_compare_med_rb_stanza
       | as_path_multipath_relax_rb_stanza
+      | bgp_bestpath_rb_stanza
       | bgp_listen_range_rb_stanza
       | bgp_tail
+      | no_bgp_bestpath_rb_stanza
       | neighbor_flat_rb_stanza
       | no_neighbor_activate_rb_stanza
       | no_neighbor_shutdown_rb_stanza
@@ -482,6 +557,16 @@ no_bgp_asnotation_dot
 no_bgp_consistency_checker
 :
    NO BGP CONSISTENCY_CHECKER NEWLINE
+;
+
+no_always_compare_med_rb_stanza
+:
+   NO BGP ALWAYS_COMPARE_MED NEWLINE
+;
+
+no_as_path_multipath_relax_rb_stanza
+:
+   NO BESTPATH AS_PATH MULTIPATH_RELAX NEWLINE
 ;
 
 no_bgp_enforce_first_as_stanza
@@ -568,14 +653,6 @@ null_bgp_tail
          (
             AGGREGATE_TIMER
             | ATTRIBUTE_DOWNLOAD
-            |
-            (
-               BESTPATH
-               (
-                  AS_PATH CONFED
-                  | MED
-               )
-            )
             | DAMPENING
             | DEFAULT
             | DETERMINISTIC_MED
@@ -844,6 +921,8 @@ router_bgp_stanza_tail
    | aggregate_address_rb_stanza
    | always_compare_med_rb_stanza
    | as_path_multipath_relax_rb_stanza
+   | bgp_bestpath_rb_stanza
+   | no_bgp_bestpath_rb_stanza
    | bgp_confederation_rb_stanza
    | bgp_enforce_first_as_stanza
    | bgp_listen_range_rb_stanza
@@ -856,6 +935,8 @@ router_bgp_stanza_tail
    | default_information_originate_rb_stanza
    | neighbor_flat_rb_stanza
    | neighbor_group_rb_stanza
+   | no_always_compare_med_rb_stanza
+   | no_as_path_multipath_relax_rb_stanza
    | no_bgp_asnotation_dot
    | no_bgp_consistency_checker
    | no_bgp_enforce_first_as_stanza

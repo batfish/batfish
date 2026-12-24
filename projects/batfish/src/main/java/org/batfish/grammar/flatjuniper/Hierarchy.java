@@ -927,7 +927,7 @@ final class Hierarchy {
     private @Nonnull HierarchyChildNode findExactPathMatchNode(HierarchyPath path) {
       HierarchyNode currentGroupNode = _root;
       HierarchyChildNode matchNode = null;
-      checkArgument(!path._nodes.isEmpty(), "Path must be non-empty", path);
+      checkArgument(!path._nodes.isEmpty(), "Path must be non-empty");
       for (HierarchyChildNode currentPathNode : path._nodes) {
         matchNode = currentGroupNode.getChildNode(currentPathNode._unquotedText);
         checkArgument(matchNode != null, "Path does not exist in tree: %s", path);

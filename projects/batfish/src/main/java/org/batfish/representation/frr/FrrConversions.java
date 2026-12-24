@@ -51,6 +51,8 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -87,6 +89,7 @@ import org.batfish.datamodel.bgp.EvpnAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
 import org.batfish.datamodel.bgp.Layer3VniConfig;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.SessionVrfScope.AnyVrf;
 import org.batfish.datamodel.bgp.community.Community;
@@ -99,6 +102,9 @@ import org.batfish.datamodel.ospf.OspfInterfaceSettings;
 import org.batfish.datamodel.ospf.OspfMetricType;
 import org.batfish.datamodel.routing_policy.Common;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchRegex;
+import org.batfish.datamodel.routing_policy.as_path.InputAsPath;
+import org.batfish.datamodel.routing_policy.as_path.MatchAsPath;
 import org.batfish.datamodel.routing_policy.communities.ColonSeparatedRendering;
 import org.batfish.datamodel.routing_policy.communities.CommunityAcl;
 import org.batfish.datamodel.routing_policy.communities.CommunityAclLine;
@@ -493,6 +499,12 @@ public final class FrrConversions {
     Cluster List Length functions like IGP cost in FRR/Quagga
     */
     newProc.setClusterListAsIbgpCost(true);
+    // By default, FRR also compares the MEDs of paths with no AS outside the confederation, and of
+    // paths that begin with the same confederation sub-AS. `bgp bestpath med confed` adds nothing.
+    newProc.setMedComparisonScope(
+        firstNonNull(bgpVrf.getAlwaysCompareMed(), false)
+            ? MedComparisonScope.ALWAYS
+            : MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS);
 
     Long confederationId = bgpProcess.getDefaultVrf().getConfederationId();
     Long asn = bgpProcess.getDefaultVrf().getAutonomousSystem();
@@ -681,7 +693,8 @@ public final class FrrConversions {
     RoutingPolicy exportRoutingPolicy =
         computeBgpNeighborExportRoutingPolicy(c, neighbor, bgpVrf, localAs, w);
     @Nullable
-    RoutingPolicy importRoutingPolicy = computeBgpNeighborImportRoutingPolicy(c, neighbor, bgpVrf);
+    RoutingPolicy importRoutingPolicy =
+        computeBgpNeighborImportRoutingPolicy(c, neighbor, bgpVrf, localAs);
 
     @Nullable
     BgpNeighborIpv4UnicastAddressFamily ipv4u =
@@ -879,11 +892,12 @@ public final class FrrConversions {
 
   @VisibleForTesting
   static @Nullable RoutingPolicy computeBgpNeighborImportRoutingPolicy(
-      Configuration c, BgpNeighbor neighbor, BgpVrf bgpVrf) {
-    BooleanExpr peerImportConditions =
-        getBgpNeighborImportPolicyCallExpr(
-            bgpVrf.getIpv4UnicastConfiguration(neighbor.getName()), c);
-    if (peerImportConditions == null) {
+      Configuration c, BgpNeighbor neighbor, BgpVrf bgpVrf, @Nullable Long localAs) {
+    BgpNeighborIpv4UnicastAddressFamily ipv4u =
+        bgpVrf.getIpv4UnicastConfiguration(neighbor.getName());
+    BooleanExpr peerImportConditions = getBgpNeighborImportPolicyCallExpr(ipv4u, c);
+    If rejectExcessLocalAs = rejectExcessLocalAs(ipv4u, localAs);
+    if (peerImportConditions == null && rejectExcessLocalAs == null) {
       return null;
     }
 
@@ -894,14 +908,43 @@ public final class FrrConversions {
             .setOwner(c)
             .setName(generatedBgpPeerImportPolicyName(vrfName, neighbor.getName()));
 
-    peerImportPolicy.addStatement(
-        new If(
-            "peer-import policy main conditional: exitAccept if true / exitReject if false",
-            peerImportConditions,
-            ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
-            ImmutableList.of(Statements.ExitReject.toStaticStatement())));
+    if (rejectExcessLocalAs != null) {
+      peerImportPolicy.addStatement(rejectExcessLocalAs);
+    }
+    if (peerImportConditions == null) {
+      peerImportPolicy.addStatement(Statements.ExitAccept.toStaticStatement());
+    } else {
+      peerImportPolicy.addStatement(
+          new If(
+              "peer-import policy main conditional: exitAccept if true / exitReject if false",
+              peerImportConditions,
+              ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
+              ImmutableList.of(Statements.ExitReject.toStaticStatement())));
+    }
 
     return peerImportPolicy.build();
+  }
+
+  /**
+   * With {@code allowas-in N}, FRR drops a received path that has the local AS more than N times.
+   * The VI model can only allow or disallow the local AS, so the count is checked in the import
+   * policy. Returns {@code null} if there is no count to check.
+   */
+  private static @Nullable If rejectExcessLocalAs(
+      @Nullable BgpNeighborIpv4UnicastAddressFamily ipv4u, @Nullable Long localAs) {
+    int allowAsIn = ipv4u == null ? 0 : firstNonNull(ipv4u.getAllowAsIn(), 0);
+    if (allowAsIn == 0 || localAs == null) {
+      return null;
+    }
+    // Matches allowAsIn + 1 or more occurrences, including members of AS sets. Avoids \b, which
+    // the symbolic route analysis does not support.
+    String regex =
+        String.format(
+            "(^|[^0-9])%d([^0-9](.*[^0-9])?%d){%d}($|[^0-9])", localAs, localAs, allowAsIn);
+    return new If(
+        "reject paths with more occurrences of the local AS than allowas-in permits",
+        MatchAsPath.of(InputAsPath.instance(), AsPathMatchRegex.of(regex)),
+        ImmutableList.of(Statements.ExitReject.toStaticStatement()));
   }
 
   private static BooleanExpr computePeerExportConditions(
@@ -1096,6 +1139,10 @@ public final class FrrConversions {
 
     // TODO Does FRR clear next hop info when redistributing a route into BGP? If so, do:
     //     bgpRedistributionPolicy.addStatement(new SetNextHop(DiscardNextHop.INSTANCE));
+
+    // locally originated routes have a default weight of 32768. Set it first so that a
+    // redistribution route-map can override it.
+    bgpRedistributionPolicy.addStatement(new SetWeight(new LiteralInt(BGP_LOCAL_WEIGHT)));
 
     // Add redistribution conditions
     addRedistributionStatements(bgpVrf, routeMaps, bgpRedistributionPolicy);
@@ -1548,6 +1595,30 @@ public final class FrrConversions {
     return bgpVrf.getClusterId() != null ? bgpVrf.getClusterId().asLong() : routerId.asLong();
   }
 
+  private static final Pattern FRR_VERSION = Pattern.compile("^(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
+
+  /**
+   * Whether this FRR version advertises a loopback with its configured {@code ip ospf cost}.
+   *
+   * <p>A loopback's cost defaults to 0. Before 8.5.2, FRR also advertised 0 when a cost was
+   * configured (https://github.com/FRRouting/frr/issues/2922). FRRouting/frr#13485 changed that in
+   * 9.0, backported to 8.5.2. An unparseable or missing version gets the old behavior.
+   */
+  @VisibleForTesting
+  static boolean advertisesConfiguredLoopbackCost(@Nullable String version) {
+    if (version == null) {
+      return false;
+    }
+    Matcher m = FRR_VERSION.matcher(version);
+    if (!m.find()) {
+      return false;
+    }
+    int major = Integer.parseInt(m.group(1));
+    int minor = Integer.parseInt(m.group(2));
+    int patch = m.group(3) == null ? 0 : Integer.parseInt(m.group(3));
+    return major > 8 || (major == 8 && (minor > 5 || (minor == 5 && patch >= 2)));
+  }
+
   @VisibleForTesting
   static void addOspfInterfaces(
       FrrVendorConfiguration vc,
@@ -1563,9 +1634,8 @@ public final class FrrConversions {
 
       OspfInterface ospfInterface = ospfOpt.get();
       @Nullable Integer ospfCost = ospfInterface.getCost();
-      if (iface.getInterfaceType() == InterfaceType.LOOPBACK) {
-        // FRR does not include loopback cost, even if explicitly configured, in the LSA.
-        // See: https://github.com/FRRouting/frr/issues/2922
+      if (iface.getInterfaceType() == InterfaceType.LOOPBACK
+          && (ospfCost == null || !advertisesConfiguredLoopbackCost(frr.getVersion()))) {
         ospfCost = 0;
       }
       iface.setOspfSettings(
@@ -1715,7 +1785,7 @@ public final class FrrConversions {
     Set<Community> blacklist = new HashSet<>();
 
     // TODO: support set comm-list delete semantics for line with more than one community
-    for (BgpCommunityListStandardLine line : bgpCommunityListStandard.getLines()) {
+    for (BgpCommunityListStandardLine line : bgpCommunityListStandard.getLines().values()) {
       if (line.getCommunities().size() != 1) {
         continue;
       }
@@ -1738,7 +1808,7 @@ public final class FrrConversions {
   static @Nonnull CommunityMatchExpr toCommunityMatchExpr(
       BgpCommunityListExpanded bgpCommunityListExpanded) {
     return CommunityAcl.acl(
-        bgpCommunityListExpanded.getLines().stream()
+        bgpCommunityListExpanded.getLines().values().stream()
             .map(FrrConversions::toCommunityAclLine)
             .collect(ImmutableList.toImmutableList()));
   }
@@ -1746,7 +1816,7 @@ public final class FrrConversions {
   private static @Nonnull CommunitySetMatchExpr toCommunitySetMatchExpr(
       BgpCommunityListStandard bgpCommunityListStandard) {
     return CommunitySetAcl.acl(
-        bgpCommunityListStandard.getLines().stream()
+        bgpCommunityListStandard.getLines().values().stream()
             .map(FrrConversions::toCommunitySetAclLine)
             .collect(ImmutableList.toImmutableList()));
   }
@@ -1754,7 +1824,7 @@ public final class FrrConversions {
   private static @Nonnull CommunitySetMatchExpr toCommunitySetMatchExpr(
       BgpCommunityListExpanded bgpCommunityListExpanded) {
     return CommunitySetAcl.acl(
-        bgpCommunityListExpanded.getLines().stream()
+        bgpCommunityListExpanded.getLines().values().stream()
             .map(FrrConversions::toCommunitySetAclLine)
             .collect(ImmutableList.toImmutableList()));
   }
@@ -1801,7 +1871,7 @@ public final class FrrConversions {
   static @Nonnull AsPathAccessList toAsPathAccessList(BgpAsPathAccessList asPathAccessList) {
     String name = asPathAccessList.getName();
     List<AsPathAccessListLine> lines =
-        asPathAccessList.getLines().stream()
+        asPathAccessList.getLines().values().stream()
             // TODO Check FRR AS path match semantics.
             // This regex assumes we should match any path containing the specified ASN anywhere.
             .map(line -> new AsPathAccessListLine(line.getAction(), line.getRegex()))

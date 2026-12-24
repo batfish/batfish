@@ -1,0 +1,10 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_bgp_always_compare_med
+!
+feature bgp
+!
+router bgp 65112
+  router-id 10.0.0.1
+  bestpath always-compare-med
+!

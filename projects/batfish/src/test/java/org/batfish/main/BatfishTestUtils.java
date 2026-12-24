@@ -19,14 +19,12 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collections;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import org.apache.commons.collections4.map.LRUMap;
 import org.batfish.common.BatfishLogger;
 import org.batfish.common.BfConsts;
 import org.batfish.common.NetworkSnapshot;
@@ -67,8 +65,9 @@ public class BatfishTestUtils {
     return Caffeine.newBuilder().softValues().maximumSize(5).build();
   }
 
-  private static Map<NetworkSnapshot, SortedMap<String, BgpAdvertisementsByVrf>> makeEnvBgpCache() {
-    return Collections.synchronizedMap(new LRUMap<>(4));
+  private static Cache<NetworkSnapshot, SortedMap<String, BgpAdvertisementsByVrf>>
+      makeEnvBgpCache() {
+    return Caffeine.newBuilder().softValues().maximumSize(4).build();
   }
 
   private static Cache<NetworkSnapshot, DataPlane> makeDataPlaneCache() {

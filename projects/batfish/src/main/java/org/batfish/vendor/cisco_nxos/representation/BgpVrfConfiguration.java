@@ -9,6 +9,7 @@ import java.util.Map;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
+import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.Prefix6;
 import org.batfish.vendor.cisco_nxos.representation.BgpVrfAddressFamilyConfiguration.Type;
@@ -115,59 +116,93 @@ public final class BgpVrfConfiguration implements Serializable {
     return _passiveNeighbors6;
   }
 
-  public boolean getBestpathAlwaysCompareMed() {
+  /** {@code bestpath always-compare-med}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathAlwaysCompareMed() {
     return _bestpathAlwaysCompareMed;
   }
 
-  public void setBestpathAlwaysCompareMed(boolean bestpathAlwaysCompareMed) {
+  public void setBestpathAlwaysCompareMed(@Nullable Boolean bestpathAlwaysCompareMed) {
     _bestpathAlwaysCompareMed = bestpathAlwaysCompareMed;
   }
 
-  public boolean getBestpathAsPathMultipathRelax() {
+  /** {@code bestpath as-path ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathAsPathIgnore() {
+    return _bestpathAsPathIgnore;
+  }
+
+  public void setBestpathAsPathIgnore(@Nullable Boolean bestpathAsPathIgnore) {
+    _bestpathAsPathIgnore = bestpathAsPathIgnore;
+  }
+
+  /** {@code bestpath compare-neighborid}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathCompareNeighborId() {
+    return _bestpathCompareNeighborId;
+  }
+
+  public void setBestpathCompareNeighborId(@Nullable Boolean bestpathCompareNeighborId) {
+    _bestpathCompareNeighborId = bestpathCompareNeighborId;
+  }
+
+  /** {@code bestpath igp-metric ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathIgpMetricIgnore() {
+    return _bestpathIgpMetricIgnore;
+  }
+
+  public void setBestpathIgpMetricIgnore(@Nullable Boolean bestpathIgpMetricIgnore) {
+    _bestpathIgpMetricIgnore = bestpathIgpMetricIgnore;
+  }
+
+  /** {@code bestpath as-path multipath-relax}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathAsPathMultipathRelax() {
     return _bestpathAsPathMultipathRelax;
   }
 
-  public void setBestpathAsPathMultipathRelax(boolean bestpathAsPathMultipathRelax) {
+  public void setBestpathAsPathMultipathRelax(@Nullable Boolean bestpathAsPathMultipathRelax) {
     _bestpathAsPathMultipathRelax = bestpathAsPathMultipathRelax;
   }
 
-  public boolean getBestpathCompareRouterId() {
+  /** {@code bestpath compare-routerid}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathCompareRouterId() {
     return _bestpathCompareRouterId;
   }
 
-  public void setBestpathCompareRouterId(boolean bestpathCompareRouterId) {
+  public void setBestpathCompareRouterId(@Nullable Boolean bestpathCompareRouterId) {
     _bestpathCompareRouterId = bestpathCompareRouterId;
   }
 
-  public boolean getBestpathCostCommunityIgnore() {
+  /** {@code bestpath cost-community ignore}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathCostCommunityIgnore() {
     return _bestpathCostCommunityIgnore;
   }
 
-  public void setBestpathCostCommunityIgnore(boolean bestpathCostCommunityIgnore) {
+  public void setBestpathCostCommunityIgnore(@Nullable Boolean bestpathCostCommunityIgnore) {
     _bestpathCostCommunityIgnore = bestpathCostCommunityIgnore;
   }
 
-  public boolean getBestpathMedConfed() {
+  /** {@code bestpath med confed}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathMedConfed() {
     return _bestpathMedConfed;
   }
 
-  public void setBestpathMedConfed(boolean bestpathMedConfed) {
+  public void setBestpathMedConfed(@Nullable Boolean bestpathMedConfed) {
     _bestpathMedConfed = bestpathMedConfed;
   }
 
-  public boolean getBestpathMedMissingAsWorst() {
+  /** {@code bestpath med missing-as-worst}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathMedMissingAsWorst() {
     return _bestpathMedMissingAsWorst;
   }
 
-  public void setBestpathMedMissingAsWorst(boolean bestpathMedMissingAsWorst) {
+  public void setBestpathMedMissingAsWorst(@Nullable Boolean bestpathMedMissingAsWorst) {
     _bestpathMedMissingAsWorst = bestpathMedMissingAsWorst;
   }
 
-  public boolean getBestpathMedNonDeterministic() {
+  /** {@code bestpath med non-deterministic}, or {@code null} if not configured. */
+  public @Nullable Boolean getBestpathMedNonDeterministic() {
     return _bestpathMedNonDeterministic;
   }
 
-  public void setBestpathMedNonDeterministic(boolean bestpathMedNonDeterministic) {
+  public void setBestpathMedNonDeterministic(@Nullable Boolean bestpathMedNonDeterministic) {
     _bestpathMedNonDeterministic = bestpathMedNonDeterministic;
   }
 
@@ -177,6 +212,22 @@ public final class BgpVrfConfiguration implements Serializable {
 
   public void setLocalAs(long localAs) {
     _localAs = localAs;
+  }
+
+  public @Nullable Long getConfederationIdentifier() {
+    return _confederationIdentifier;
+  }
+
+  public void setConfederationIdentifier(@Nullable Long confederationIdentifier) {
+    _confederationIdentifier = confederationIdentifier;
+  }
+
+  public @Nullable LongSpace getConfederationPeers() {
+    return _confederationPeers;
+  }
+
+  public void setConfederationPeers(@Nullable LongSpace confederationPeers) {
+    _confederationPeers = confederationPeers;
   }
 
   public @Nullable Ip getClusterId() {
@@ -212,14 +263,19 @@ public final class BgpVrfConfiguration implements Serializable {
   }
 
   private final Map<Type, BgpVrfAddressFamilyConfiguration> _addressFamilies;
-  private boolean _bestpathAlwaysCompareMed;
-  private boolean _bestpathAsPathMultipathRelax;
-  private boolean _bestpathCompareRouterId;
-  private boolean _bestpathCostCommunityIgnore;
-  private boolean _bestpathMedConfed;
-  private boolean _bestpathMedMissingAsWorst;
-  private boolean _bestpathMedNonDeterministic;
+  private @Nullable Boolean _bestpathAlwaysCompareMed;
+  private @Nullable Boolean _bestpathAsPathIgnore;
+  private @Nullable Boolean _bestpathAsPathMultipathRelax;
+  private @Nullable Boolean _bestpathCompareNeighborId;
+  private @Nullable Boolean _bestpathCompareRouterId;
+  private @Nullable Boolean _bestpathCostCommunityIgnore;
+  private @Nullable Boolean _bestpathIgpMetricIgnore;
+  private @Nullable Boolean _bestpathMedConfed;
+  private @Nullable Boolean _bestpathMedMissingAsWorst;
+  private @Nullable Boolean _bestpathMedNonDeterministic;
   private @Nullable Ip _clusterId;
+  private @Nullable Long _confederationIdentifier;
+  private @Nullable LongSpace _confederationPeers;
   private @Nullable Long _localAs;
   private boolean _logNeighborChanges;
   private @Nullable Integer _maxAsLimit;

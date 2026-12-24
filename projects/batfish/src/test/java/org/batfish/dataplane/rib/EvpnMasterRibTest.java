@@ -1,11 +1,15 @@
 package org.batfish.dataplane.rib;
 
 import static org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker.NO_PREFERENCE;
+import static org.batfish.datamodel.bgp.MedComparisonScope.ALWAYS;
+import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 
+import org.batfish.datamodel.AsPath;
 import org.batfish.datamodel.BgpTieBreaker;
 import org.batfish.datamodel.EvpnType5Route;
 import org.batfish.datamodel.Ip;
@@ -25,7 +29,7 @@ final class EvpnMasterRibTest {
   @Test
   void testRdIndependence() {
     EvpnMasterRib<EvpnType5Route> rib =
-        new EvpnMasterRib<>(BgpTieBreaker.ROUTER_ID, null, false, NO_PREFERENCE);
+        new EvpnMasterRib<>(BgpTieBreaker.ROUTER_ID, null, false, NEIGHBOR_AS, NO_PREFERENCE);
     EvpnType5Route.Builder rb =
         EvpnType5Route.builder()
             .setNetwork(Prefix.ZERO)
@@ -55,9 +59,49 @@ final class EvpnMasterRibTest {
   }
 
   @Test
+  void testMedComparisonScope() {
+    EvpnType5Route.Builder rb =
+        EvpnType5Route.builder()
+            .setNetwork(Prefix.ZERO)
+            .setProtocol(RoutingProtocol.BGP)
+            .setOriginMechanism(OriginMechanism.LEARNED)
+            .setOriginType(OriginType.IGP)
+            .setRouteDistinguisher(RouteDistinguisher.from(1, 1L))
+            .setLocalPreference(100)
+            .setVni(1);
+    // Different neighboring ASes; the lower MED and the lower originator IP disagree.
+    EvpnType5Route lowerMed =
+        rb.setAsPath(AsPath.ofSingletonAsSets(1L))
+            .setMetric(10)
+            .setNextHop(NextHopIp.of(Ip.parse("10.0.0.2")))
+            .setOriginatorIp(Ip.parse("10.0.0.2"))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("10.0.0.2")))
+            .build();
+    EvpnType5Route lowerOriginator =
+        rb.setAsPath(AsPath.ofSingletonAsSets(2L))
+            .setMetric(100)
+            .setNextHop(NextHopIp.of(Ip.parse("10.0.0.1")))
+            .setOriginatorIp(Ip.parse("10.0.0.1"))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("10.0.0.1")))
+            .build();
+
+    EvpnMasterRib<EvpnType5Route> always =
+        new EvpnMasterRib<>(BgpTieBreaker.ROUTER_ID, null, false, ALWAYS, NO_PREFERENCE);
+    always.mergeRouteGetDelta(lowerOriginator);
+    always.mergeRouteGetDelta(lowerMed);
+    assertThat(always.getRoutes(), contains(lowerMed));
+
+    EvpnMasterRib<EvpnType5Route> neighborAs =
+        new EvpnMasterRib<>(BgpTieBreaker.ROUTER_ID, null, false, NEIGHBOR_AS, NO_PREFERENCE);
+    neighborAs.mergeRouteGetDelta(lowerMed);
+    neighborAs.mergeRouteGetDelta(lowerOriginator);
+    assertThat(neighborAs.getRoutes(), contains(lowerOriginator));
+  }
+
+  @Test
   void testMergeAndRemove() {
     EvpnMasterRib<EvpnType5Route> rib =
-        new EvpnMasterRib<>(BgpTieBreaker.ROUTER_ID, null, false, NO_PREFERENCE);
+        new EvpnMasterRib<>(BgpTieBreaker.ROUTER_ID, null, false, NEIGHBOR_AS, NO_PREFERENCE);
     EvpnType5Route route =
         EvpnType5Route.builder()
             .setNetwork(Prefix.ZERO)

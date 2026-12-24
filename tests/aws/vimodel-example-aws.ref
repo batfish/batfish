@@ -4213,6 +4213,7 @@
                   "replaceNonLocalAsesOnExport" : false
                 }
               },
+              "medComparisonScope" : "NEIGHBOR_AS",
               "multipathEbgp" : false,
               "multipathIbgp" : false,
               "tieBreaker" : "ARRIVAL_ORDER"
@@ -32982,6 +32983,7 @@
                   "replaceNonLocalAsesOnExport" : false
                 }
               },
+              "medComparisonScope" : "NEIGHBOR_AS",
               "multipathEbgp" : false,
               "multipathIbgp" : false,
               "tieBreaker" : "ARRIVAL_ORDER"
@@ -33177,6 +33179,7 @@
                   "replaceNonLocalAsesOnExport" : false
                 }
               },
+              "medComparisonScope" : "NEIGHBOR_AS",
               "multipathEbgp" : false,
               "multipathIbgp" : false,
               "tieBreaker" : "ARRIVAL_ORDER"
@@ -33371,6 +33374,7 @@
                   "replaceNonLocalAsesOnExport" : false
                 }
               },
+              "medComparisonScope" : "NEIGHBOR_AS",
               "multipathEbgp" : false,
               "multipathIbgp" : false,
               "tieBreaker" : "ARRIVAL_ORDER"
@@ -33537,6 +33541,7 @@
                   "replaceNonLocalAsesOnExport" : false
                 }
               },
+              "medComparisonScope" : "NEIGHBOR_AS",
               "multipathEbgp" : true,
               "multipathEquivalentAsPathMatchMode" : "PATH_LENGTH",
               "multipathIbgp" : false,
@@ -38627,6 +38632,7 @@
                   "replaceNonLocalAsesOnExport" : false
                 }
               },
+              "medComparisonScope" : "NEIGHBOR_AS",
               "multipathEbgp" : true,
               "multipathIbgp" : false,
               "tieBreaker" : "ARRIVAL_ORDER"
@@ -74544,6 +74550,7 @@
               "redistributionPolicy" : "~BGP_REDISTRIBUTION_POLICY:default~",
               "routerId" : "10.10.255.8",
               "clusterListAsIbgpCost" : true,
+              "medComparisonScope" : "NEIGHBOR_AS",
               "multipathEbgp" : false,
               "multipathEquivalentAsPathMatchMode" : "EXACT_PATH",
               "multipathIbgp" : false,
@@ -79769,6 +79776,7 @@
               "redistributeNextHopIpTieBreaker" : "HIGHEST_NEXT_HOP_IP",
               "routerId" : "169.254.0.1",
               "clusterListAsIbgpCost" : false,
+              "medComparisonScope" : "NEIGHBOR_AS",
               "multipathEbgp" : false,
               "multipathEquivalentAsPathMatchMode" : "EXACT_PATH",
               "multipathIbgp" : false,
@@ -79884,6 +79892,7 @@
                   "replaceNonLocalAsesOnExport" : false
                 }
               },
+              "medComparisonScope" : "NEIGHBOR_AS",
               "multipathEbgp" : false,
               "multipathIbgp" : false,
               "tieBreaker" : "ARRIVAL_ORDER"

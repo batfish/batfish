@@ -14,6 +14,7 @@ import org.batfish.datamodel.Prefix;
 /** BGP configuration for a particular VRF. */
 public class BgpVrf implements Serializable {
 
+  private boolean _alwaysCompareMed;
   private boolean _defaultIpv4Unicast;
   private @Nullable Long _autonomousSystem;
   private @Nullable Boolean _asPathMultipathRelax;
@@ -56,6 +57,14 @@ public class BgpVrf implements Serializable {
 
   public void setAsPathMultipathRelax(@Nullable Boolean asPathMultipathRelax) {
     _asPathMultipathRelax = asPathMultipathRelax;
+  }
+
+  public boolean getAlwaysCompareMed() {
+    return _alwaysCompareMed;
+  }
+
+  public void setAlwaysCompareMed(boolean alwaysCompareMed) {
+    _alwaysCompareMed = alwaysCompareMed;
   }
 
   public @Nullable Long getMaxMedAdministrative() {

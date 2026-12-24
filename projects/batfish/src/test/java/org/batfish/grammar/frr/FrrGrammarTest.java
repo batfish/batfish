@@ -6,6 +6,7 @@ import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.datamodel.Configuration.DEFAULT_VRF_NAME;
 import static org.batfish.datamodel.Names.bgpNeighborStructureName;
 import static org.batfish.datamodel.Names.generatedBgpMainRibIndependentNetworkPolicyName;
+import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasMetric;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasNextHop;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
@@ -127,6 +128,8 @@ import org.batfish.representation.frr.BgpAsPathAccessList;
 import org.batfish.representation.frr.BgpAsPathAccessListLine;
 import org.batfish.representation.frr.BgpCommunityListExpanded;
 import org.batfish.representation.frr.BgpCommunityListExpandedLine;
+import org.batfish.representation.frr.BgpCommunityListStandard;
+import org.batfish.representation.frr.BgpCommunityListStandardLine;
 import org.batfish.representation.frr.BgpInterfaceNeighbor;
 import org.batfish.representation.frr.BgpIpNeighbor;
 import org.batfish.representation.frr.BgpNeighbor;
@@ -139,6 +142,7 @@ import org.batfish.representation.frr.BgpNeighborSourceInterface;
 import org.batfish.representation.frr.BgpNetwork;
 import org.batfish.representation.frr.BgpPeerGroupNeighbor;
 import org.batfish.representation.frr.BgpRedistributionPolicy;
+import org.batfish.representation.frr.BgpVrf;
 import org.batfish.representation.frr.BgpVrfAddressFamilyAggregateNetworkConfiguration;
 import org.batfish.representation.frr.FrrConfiguration;
 import org.batfish.representation.frr.FrrInterface;
@@ -269,6 +273,26 @@ class FrrGrammarTest {
   void testBgpAddressFamily_ipv4Unicast() {
     parse("router bgp 1\n address-family ipv4 unicast\n exit-address-family\n");
     assertNotNull(_frr.getBgpProcess().getDefaultVrf().getIpv4Unicast());
+  }
+
+  /** FRR treats {@code address-family ipv4} and {@code address-family ipv6} as unicast. */
+  @Test
+  void testBgpAddressFamily_noSafi() {
+    parseLines(
+        "router bgp 1",
+        " neighbor N peer-group",
+        " address-family ipv4",
+        "  neighbor N activate",
+        "  neighbor N route-map R in",
+        " exit-address-family",
+        " address-family ipv6",
+        "  neighbor N route-map R6 in",
+        "  maximum-paths 4",
+        " exit-address-family");
+    BgpNeighborIpv4UnicastAddressFamily af =
+        _frr.getBgpProcess().getDefaultVrf().getIpv4UnicastConfiguration("N");
+    assertTrue(af.getActivated());
+    assertThat(af.getRouteMapIn(), equalTo("R"));
   }
 
   @Test
@@ -645,6 +669,92 @@ class FrrGrammarTest {
   @Test
   void testBgpAlwaysCompareMed() {
     parse("router bgp 1\n bgp always-compare-med\n");
+    assertThat(_frr.getBgpProcess().getDefaultVrf().getAlwaysCompareMed(), equalTo(true));
+  }
+
+  @Test
+  void testBgpBestpathMedConfed() {
+    parseLines("router bgp 1", " bgp bestpath med confed");
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    assertThat(vrf.getBestpathMedConfed(), equalTo(true));
+    assertThat(vrf.getBestpathMedMissingAsWorst(), nullValue());
+    assertThat(vrf.getAlwaysCompareMed(), nullValue());
+    assertThat(_warnings.getParseWarnings(), empty());
+  }
+
+  @Test
+  void testBgpBestpathMedMissingAsWorstConfed() {
+    parseLines("router bgp 1", " bgp bestpath med missing-as-worst confed");
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    assertThat(vrf.getBestpathMedConfed(), equalTo(true));
+    assertThat(vrf.getBestpathMedMissingAsWorst(), equalTo(true));
+    assertThat(
+        _warnings.getParseWarnings(), contains(hasText(equalTo("med missing-as-worst confed"))));
+  }
+
+  @Test
+  void testBgpBestpathMedConfedMissingAsWorst() {
+    // The order FRR's running-config prints.
+    parseLines("router bgp 1", " bgp bestpath med confed missing-as-worst");
+    assertThat(
+        _warnings.getParseWarnings(), contains(hasText(equalTo("med confed missing-as-worst"))));
+  }
+
+  @Test
+  void testBgpBestpathMedMissingAsWorst() {
+    parseLines("router bgp 1", " bgp bestpath med missing-as-worst");
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    assertThat(vrf.getBestpathMedConfed(), nullValue());
+    assertThat(vrf.getBestpathMedMissingAsWorst(), equalTo(true));
+    assertThat(_warnings.getParseWarnings(), contains(hasText(equalTo("med missing-as-worst"))));
+  }
+
+  @Test
+  void testNoBgpAlwaysCompareMed() {
+    parseLines("router bgp 1", " bgp always-compare-med", " no bgp always-compare-med");
+    assertThat(_frr.getBgpProcess().getDefaultVrf().getAlwaysCompareMed(), equalTo(false));
+  }
+
+  @Test
+  void testNoBgpBestpathMedConfed() {
+    parseLines(
+        "router bgp 1", " bgp bestpath med confed missing-as-worst", " no bgp bestpath med confed");
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    assertThat(vrf.getBestpathMedConfed(), equalTo(false));
+    assertThat(vrf.getBestpathMedMissingAsWorst(), equalTo(true));
+  }
+
+  @Test
+  void testNoBgpBestpathMedMissingAsWorst() {
+    parseLines(
+        "router bgp 1",
+        " bgp bestpath med confed missing-as-worst",
+        " no bgp bestpath med missing-as-worst");
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    assertThat(vrf.getBestpathMedConfed(), equalTo(true));
+    assertThat(vrf.getBestpathMedMissingAsWorst(), equalTo(false));
+  }
+
+  @Test
+  void testNoBgpBestpathMedConfedMissingAsWorst() {
+    parseLines(
+        "router bgp 1",
+        " bgp bestpath med confed missing-as-worst",
+        " no bgp bestpath med confed missing-as-worst");
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    assertThat(vrf.getBestpathMedConfed(), equalTo(false));
+    assertThat(vrf.getBestpathMedMissingAsWorst(), equalTo(false));
+  }
+
+  @Test
+  void testNoBgpBestpathMedMissingAsWorstConfed() {
+    parseLines(
+        "router bgp 1",
+        " bgp bestpath med confed missing-as-worst",
+        " no bgp bestpath med missing-as-worst confed");
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    assertThat(vrf.getBestpathMedConfed(), equalTo(false));
+    assertThat(vrf.getBestpathMedMissingAsWorst(), equalTo(false));
   }
 
   @Test
@@ -1658,7 +1768,8 @@ class FrrGrammarTest {
     List<BgpCommunityListExpandedLine> expected =
         Lists.newArrayList(
             new BgpCommunityListExpandedLine(LineAction.PERMIT, "10000:10 20000:20"));
-    List<BgpCommunityListExpandedLine> actual = communityList.getLines();
+    List<BgpCommunityListExpandedLine> actual =
+        ImmutableList.copyOf(communityList.getLines().values());
     assertThat(expected.size(), equalTo(actual.size()));
     assertThat(expected.get(0).getAction(), equalTo(actual.get(0).getAction()));
     assertThat(expected.get(0).getRegex(), equalTo(actual.get(0).getRegex()));
@@ -1672,6 +1783,168 @@ class FrrGrammarTest {
     BgpCommunityListExpanded communityList =
         (BgpCommunityListExpanded) _frr.getBgpCommunityLists().get(name);
     assertNotNull(communityList);
+  }
+
+  @Test
+  void testFrrListSeq() {
+    // Expected orders are from FRR 10.7.1 given these lines: entries are sorted by seq, an omitted
+    // seq takes the next multiple of 5 after the highest, and a repeated seq replaces the entry.
+    parseLines(
+        "bgp community-list standard A seq 20 permit 65000:20",
+        "bgp community-list standard A seq 10 deny 65000:10",
+        "bgp community-list standard A permit 65000:99",
+        "bgp community-list standard A seq 10 permit 65000:11",
+        "bgp community-list expanded E seq 15 permit _65000:1_",
+        "bgp community-list expanded E seq 5 deny _65000:2_",
+        "bgp community-list expanded E permit .*",
+        "bgp as-path access-list P seq 30 permit ^65001_",
+        "bgp as-path access-list P seq 7 deny _65002$",
+        "bgp as-path access-list P permit .*",
+        "bgp as-path access-list P seq 7 permit _65003$");
+
+    assertThat(
+        ((BgpCommunityListStandard) _frr.getBgpCommunityLists().get("A"))
+            .getLines().values().stream()
+                .map(l -> l.getAction() + " " + l.getCommunities())
+                .collect(ImmutableList.toImmutableList()),
+        contains("PERMIT [65000:11]", "PERMIT [65000:20]", "PERMIT [65000:99]"));
+    assertThat(
+        ((BgpCommunityListExpanded) _frr.getBgpCommunityLists().get("E"))
+            .getLines().values().stream()
+                .map(l -> l.getAction() + " " + l.getRegex())
+                .collect(ImmutableList.toImmutableList()),
+        contains("DENY _65000:2_", "PERMIT _65000:1_", "PERMIT .*"));
+    assertThat(
+        _frr.getBgpAsPathAccessLists().get("P").getLines().values().stream()
+            .map(l -> l.getAction() + " " + l.getRegex())
+            .collect(ImmutableList.toImmutableList()),
+        contains("PERMIT _65003$", "PERMIT ^65001_", "PERMIT .*"));
+  }
+
+  @Test
+  void testFrrListDuplicateSeq() {
+    // FRR replaces the entry that has the same seq (community_list_entry_add in bgp_clist.c,
+    // as_list_filter_add in bgp_filter.c)
+    parseLines(
+        "bgp community-list standard A seq 10 deny 65000:10",
+        "bgp community-list standard A seq 10 permit 65000:11",
+        "bgp community-list expanded E seq 5 deny _65000:2_",
+        "bgp community-list expanded E seq 5 permit _65000:3_",
+        "bgp as-path access-list P seq 7 deny _65002$",
+        "bgp as-path access-list P seq 7 permit _65003$");
+
+    assertThat(
+        ((BgpCommunityListStandard) _frr.getBgpCommunityLists().get("A")).getLines(),
+        equalTo(
+            ImmutableMap.of(
+                10L,
+                new BgpCommunityListStandardLine(
+                    LineAction.PERMIT, ImmutableSet.of(StandardCommunity.of(65000, 11))))));
+    assertThat(
+        ((BgpCommunityListExpanded) _frr.getBgpCommunityLists().get("E")).getLines(),
+        equalTo(
+            ImmutableMap.of(5L, new BgpCommunityListExpandedLine(LineAction.PERMIT, "_65000:3_"))));
+    assertThat(
+        _frr.getBgpAsPathAccessLists().get("P").getLines(),
+        equalTo(ImmutableMap.of(7L, new BgpAsPathAccessListLine(LineAction.PERMIT, "_65003$"))));
+    assertThat(
+        _warnings.getRiskyParseWarnings(),
+        contains(
+            allOf(
+                hasText("standard A seq 10 permit 65000:11"),
+                hasComment("RISK: This entry replaces the earlier entry with seq 10")),
+            allOf(
+                hasText("expanded E seq 5 permit _65000:3_"),
+                hasComment("RISK: This entry replaces the earlier entry with seq 5")),
+            allOf(
+                hasText("as-path access-list P seq 7 permit _65003$"),
+                hasComment("RISK: This entry replaces the earlier entry with seq 7"))));
+  }
+
+  @Test
+  void testFrrListDuplicateEntry() {
+    // FRR drops an entry the list already has, whatever its seq (community_list_dup_check in
+    // bgp_clist.c, as_list_dup_check in bgp_filter.c). Here the last line of each list would
+    // otherwise replace the deny entry.
+    parseLines(
+        "bgp community-list standard A seq 5 permit 65000:1",
+        "bgp community-list standard A seq 10 deny 65000:2",
+        "bgp community-list standard A seq 10 permit 65000:1",
+        "bgp community-list expanded E seq 5 permit _65000:1_",
+        "bgp community-list expanded E seq 10 deny _65000:2_",
+        "bgp community-list expanded E seq 10 permit _65000:1_",
+        "bgp as-path access-list P seq 5 permit _65001$",
+        "bgp as-path access-list P seq 10 deny _65002$",
+        "bgp as-path access-list P seq 10 permit _65001$",
+        // repeated as is, with the same seq or with none: dropped without a warning
+        "bgp as-path access-list P seq 5 permit _65001$",
+        "bgp as-path access-list P permit _65001$");
+
+    assertThat(
+        ((BgpCommunityListStandard) _frr.getBgpCommunityLists().get("A")).getLines(),
+        equalTo(
+            ImmutableMap.of(
+                5L,
+                new BgpCommunityListStandardLine(
+                    LineAction.PERMIT, ImmutableSet.of(StandardCommunity.of(65000, 1))),
+                10L,
+                new BgpCommunityListStandardLine(
+                    LineAction.DENY, ImmutableSet.of(StandardCommunity.of(65000, 2))))));
+    assertThat(
+        ((BgpCommunityListExpanded) _frr.getBgpCommunityLists().get("E")).getLines(),
+        equalTo(
+            ImmutableMap.of(
+                5L,
+                new BgpCommunityListExpandedLine(LineAction.PERMIT, "_65000:1_"),
+                10L,
+                new BgpCommunityListExpandedLine(LineAction.DENY, "_65000:2_"))));
+    assertThat(
+        _frr.getBgpAsPathAccessLists().get("P").getLines(),
+        equalTo(
+            ImmutableMap.of(
+                5L,
+                new BgpAsPathAccessListLine(LineAction.PERMIT, "_65001$"),
+                10L,
+                new BgpAsPathAccessListLine(LineAction.DENY, "_65002$"))));
+    assertThat(
+        _warnings.getRiskyParseWarnings(),
+        contains(
+            allOf(
+                hasText("standard A seq 10 permit 65000:1"),
+                hasComment(
+                    "RISK: FRR ignores this entry because the list already has it at seq 5")),
+            allOf(
+                hasText("expanded E seq 10 permit _65000:1_"),
+                hasComment(
+                    "RISK: FRR ignores this entry because the list already has it at seq 5")),
+            allOf(
+                hasText("as-path access-list P seq 10 permit _65001$"),
+                hasComment(
+                    "RISK: FRR ignores this entry because the list already has it at seq 5"))));
+  }
+
+  @Test
+  void testFrrAsPathAccessListNamedSeq() {
+    parseLines(
+        "bgp as-path access-list seq permit .*", "bgp as-path access-list seq seq 1 deny _65001_");
+    assertThat(
+        _frr.getBgpAsPathAccessLists().get("seq").getLines().values().stream()
+            .map(l -> l.getAction() + " " + l.getRegex())
+            .collect(ImmutableList.toImmutableList()),
+        contains("DENY _65001_", "PERMIT .*"));
+  }
+
+  @Test
+  void testFrrAsPathAccessListSeqWithoutNumber() {
+    // 'seq' with no number is invalid, but only that line should be unrecognized
+    Settings settings = new Settings();
+    settings.setDisableUnrecognized(false);
+    settings.setThrowOnLexerError(false);
+    settings.setThrowOnParserError(false);
+    parseFromTextWithSettings(
+        "bgp as-path access-list P seq permit .*\nbgp as-path access-list Q permit .*\n", settings);
+    assertThat(_frr.getBgpAsPathAccessLists(), not(hasKey("P")));
+    assertThat(_frr.getBgpAsPathAccessLists(), hasKey("Q"));
   }
 
   @Test
@@ -1818,17 +2091,19 @@ class FrrGrammarTest {
     assertThat(_frr.getBgpAsPathAccessLists().keySet(), contains(name));
     BgpAsPathAccessList asPathAccessList = _frr.getBgpAsPathAccessLists().get(name);
     assertThat(asPathAccessList.getName(), equalTo(name));
-    assertThat(asPathAccessList.getLines(), hasSize(8));
+    List<BgpAsPathAccessListLine> lines =
+        ImmutableList.copyOf(asPathAccessList.getLines().values());
+    assertThat(lines, hasSize(8));
 
     // Check that lines look as expected
-    BgpAsPathAccessListLine line0 = asPathAccessList.getLines().get(0);
-    BgpAsPathAccessListLine line1 = asPathAccessList.getLines().get(1);
-    BgpAsPathAccessListLine line2 = asPathAccessList.getLines().get(2);
-    BgpAsPathAccessListLine line3 = asPathAccessList.getLines().get(3);
-    BgpAsPathAccessListLine line4 = asPathAccessList.getLines().get(4);
-    BgpAsPathAccessListLine line5 = asPathAccessList.getLines().get(5);
-    BgpAsPathAccessListLine line6 = asPathAccessList.getLines().get(6);
-    BgpAsPathAccessListLine line7 = asPathAccessList.getLines().get(7);
+    BgpAsPathAccessListLine line0 = lines.get(0);
+    BgpAsPathAccessListLine line1 = lines.get(1);
+    BgpAsPathAccessListLine line2 = lines.get(2);
+    BgpAsPathAccessListLine line3 = lines.get(3);
+    BgpAsPathAccessListLine line4 = lines.get(4);
+    BgpAsPathAccessListLine line5 = lines.get(5);
+    BgpAsPathAccessListLine line6 = lines.get(6);
+    BgpAsPathAccessListLine line7 = lines.get(7);
 
     assertThat(line0.getAction(), equalTo(LineAction.PERMIT));
     assertThat(line1.getAction(), equalTo(LineAction.PERMIT));
@@ -2000,8 +2275,20 @@ class FrrGrammarTest {
 
   @Test
   void testFrrVersion() {
+    parse("frr version 10.7.1_git\n");
+    assertThat(_frr.getVersion(), equalTo("10.7.1_git"));
+  }
+
+  @Test
+  void testFrrVersion_empty() {
     parse("frr version\n");
+    assertNull(_frr.getVersion());
+  }
+
+  @Test
+  void testFrrVersion_arbitraryText() {
     parse("frr version sV4@%)!@#$%^&**()_+|\n");
+    assertThat(_frr.getVersion(), equalTo("sV4@%)!@#$%^&**()_+|"));
   }
 
   @Test
@@ -2121,6 +2408,26 @@ class FrrGrammarTest {
         isBgpv4RouteThat(allOf(hasWeight(32768), hasNextHop(NextHopDiscard.instance()))));
 
     assertFalse(networkPolicy.processReadOnly(routeNetworkNoMatch));
+  }
+
+  @Test
+  void testRedistributeStaticConversionSetsLocalWeight() throws IOException {
+    parseLines("router bgp 10000", "address-family ipv4 unicast", "redistribute static");
+    Configuration c = _config.toVendorIndependentConfigurations().get(0);
+    RoutingPolicy redistPolicy =
+        c.getRoutingPolicies().get(generatedBgpRedistributionPolicyName(DEFAULT_VRF_NAME));
+
+    Prefix prefix = Prefix.strict("10.0.0.0/24");
+    org.batfish.datamodel.StaticRoute staticRoute =
+        org.batfish.datamodel.StaticRoute.testBuilder()
+            .setNetwork(prefix)
+            .setNextHop(NextHopDiscard.instance())
+            .setAdministrativeCost(1)
+            .build();
+    Bgpv4Route.Builder bgpRoute = Bgpv4Route.testBuilder().setNetwork(prefix);
+    assertTrue(
+        redistPolicy.processBgpRoute(staticRoute, bgpRoute, null, Environment.Direction.OUT, null));
+    assertThat(bgpRoute.build(), isBgpv4RouteThat(hasWeight(32768)));
   }
 
   @Test
@@ -2402,6 +2709,28 @@ class FrrGrammarTest {
     assertThat(area5.getRange(prefix).getCost(), nullValue());
   }
 
+  private static Integer convertedLoopbackOspfCost(String version) {
+    parseLines(
+        "frr version " + version,
+        "interface lo",
+        " ip address 10.255.0.1/32",
+        " ip ospf area 0",
+        " ip ospf cost 3",
+        "router ospf");
+    Configuration c = _config.toVendorIndependentConfigurations().get(0);
+    return c.getAllInterfaces().get("lo").getOspfCost();
+  }
+
+  @Test
+  void testOspfLoopbackCostConversion_configuredCostAdvertised() {
+    assertThat(convertedLoopbackOspfCost("10.7.1"), equalTo(3));
+  }
+
+  @Test
+  void testOspfLoopbackCostConversion_configuredCostIgnored() {
+    assertThat(convertedLoopbackOspfCost("4.0+cl3u8"), equalTo(0));
+  }
+
   @Test
   void testRouterOspfAreaRangeConversion() {
     parse(
@@ -2650,7 +2979,8 @@ class FrrGrammarTest {
       over cost-40000 links. abr1 has max-metric router-lsa administrative, so FRR advertises its
       inter-area networks with metric 0xFF0000 and traffic between the areas goes through abr2.
       r1 redistributes 192.0.2.0/24 as E1; abr1 does not max the metric of its route to r1 as an
-      ASBR, so r0 still prefers abr1 for it.
+      ASBR, so r0 still prefers abr1 for it. abr1's loopback and swp3 (broadcast, no neighbor) are
+      stub links in area 1, which max-metric does not max.
     */
     String snapshotName = "ospf-max-metric-router-lsa";
     List<String> configurationNames = ImmutableList.of("r0", "abr1", "abr2", "r1");
@@ -2689,6 +3019,30 @@ class FrrGrammarTest {
                 hasProtocol(RoutingProtocol.OSPF_E1),
                 hasMetric(65565L),
                 hasNextHop(NextHopInterface.of("swp1", Ip.parse("10.0.1.1"))))));
+    assertThat(
+        dp.getRibs().get("r1", DEFAULT_VRF_NAME).getRoutes(),
+        hasItem(
+            allOf(
+                hasPrefix(Prefix.parse("10.255.0.1/32")),
+                hasProtocol(RoutingProtocol.OSPF),
+                hasMetric(10L),
+                hasNextHop(NextHopInterface.of("swp1", Ip.parse("10.11.0.0"))))));
+    assertThat(
+        dp.getRibs().get("abr2", DEFAULT_VRF_NAME).getRoutes(),
+        hasItem(
+            allOf(
+                hasPrefix(Prefix.parse("10.255.0.1/32")),
+                hasProtocol(RoutingProtocol.OSPF),
+                hasMetric(40010L),
+                hasNextHop(NextHopInterface.of("swp2", Ip.parse("10.12.0.1"))))));
+    assertThat(
+        dp.getRibs().get("abr2", DEFAULT_VRF_NAME).getRoutes(),
+        hasItem(
+            allOf(
+                hasPrefix(Prefix.parse("10.13.0.0/24")),
+                hasProtocol(RoutingProtocol.OSPF),
+                hasMetric(40017L),
+                hasNextHop(NextHopInterface.of("swp2", Ip.parse("10.12.0.1"))))));
   }
 
   @Test

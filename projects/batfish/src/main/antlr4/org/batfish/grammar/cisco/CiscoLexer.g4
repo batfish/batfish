@@ -275,6 +275,8 @@ AH_SHA_HMAC: 'ah-sha-hmac';
 
 AHP: 'ahp';
 
+AIGP: 'aigp';
+
 AIRGROUP: 'airgroup';
 
 AIRGROUPSERVICE: 'airgroupservice';
@@ -315,6 +317,8 @@ ALLOW_CONNECTIONS: 'allow-connections';
 ALLOW_DEFAULT: 'allow-default';
 
 ALLOW_FAIL_THROUGH: 'allow-fail-through';
+
+ALLOW_INVALID: 'allow-invalid';
 
 ALLOW_NOPASSWORD_REMOTE_LOGIN: 'allow-nopassword-remote-login';
 
@@ -1153,6 +1157,8 @@ COS_MAPPING: 'cos-mapping';
 COS_QUEUE_GROUP: 'cos-queue-group';
 
 COST: 'cost';
+
+COST_COMMUNITY: 'cost-community';
 
 COUNT: 'count';
 
@@ -3478,6 +3484,8 @@ MINPOLL: 'minpoll';
 
 MIRROR: 'mirror';
 
+MISSING_AS_WORST: 'missing-as-worst';
+
 MISMATCH: 'mismatch';
 
 MKA: 'mka';
@@ -4309,6 +4317,8 @@ PREFIX_PRIORITY: 'prefix-priority';
 
 PREFIX_SET: 'prefix-set';
 
+PREFIX_VALIDATE: 'prefix-validate';
+
 PREPEND: 'prepend';
 
 PRF: 'prf';
@@ -4839,7 +4849,15 @@ RSVP: 'rsvp';
 
 RSYNC: 'rsync';
 
-RT: 'rt';
+RT
+:
+  'rt'
+  {
+    if (lastTokenType() == PERMIT || lastTokenType() == DENY) {
+      pushMode(M_Extcommunity);
+    }
+  }
+;
 
 RTCP_INACTIVITY: 'rtcp-inactivity';
 
@@ -7282,6 +7300,11 @@ M_AsPath_DEC
    F_Digit+ -> type ( DEC ) , popMode
 ;
 
+M_AsPath_IGNORE
+:
+   'ignore' -> type ( IGNORE ) , popMode
+;
+
 M_AsPath_MULTIPATH_RELAX
 :
    'multipath-relax' -> type ( MULTIPATH_RELAX ) , popMode
@@ -7823,6 +7846,11 @@ M_Extcommunity_PERIOD: '.' -> type(PERIOD);
 M_Extcommunity_RT
 :
    'rt' -> type ( RT )
+;
+
+M_Extcommunity_SOO
+:
+   'soo' -> type ( SOO )
 ;
 
 M_Extcommunity_UINT8

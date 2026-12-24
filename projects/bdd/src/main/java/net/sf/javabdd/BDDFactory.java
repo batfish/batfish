@@ -317,6 +317,19 @@ public abstract class BDDFactory {
   public abstract BDD andLiterals(BDD... literals);
 
   /**
+   * Returns the conjunction of literals over a subset of {@code vars}, selected and assigned by bit
+   * masks. Bit {@code vars.length - 1 - i} of {@code mask} selects {@code vars[i]}, and the same
+   * bit of {@code value} determines whether {@code vars[i]} must be true (1) or false (0); i.e.,
+   * {@code vars[0]} corresponds to the most significant bit. Equivalent to {@link
+   * #andLiterals(BDD...)} on the selected literals, without allocating intermediate arrays or BDDs.
+   * Does not consume any inputs, and returns a fresh BDD.
+   *
+   * <p>Preconditions: {@code vars.length <= 64}, each selected element of {@code vars} is a
+   * variable (see {@link BDD#isVar()}), and the selected variables' levels are strictly increasing.
+   */
+  public abstract BDD cube(BDD[] vars, long mask, long value);
+
+  /**
    * Returns the logical 'and' of zero or more BDDs. None of the input BDDs are consumed or mutated.
    * More efficient than using {@link BDD::and} or {@link BDD::andWith} iteratively, especially for
    * large numbers of operands, because it creates fewer intermediate BDDs.
@@ -372,6 +385,25 @@ public abstract class BDDFactory {
 
   /** Implementation of {@link #orAll(Collection)} and {@link #orAllAndFree(Collection)}. */
   protected abstract BDD orAll(Collection<BDD> bdds, boolean free);
+
+  /**
+   * Returns the union of prefixes of the integer whose bits are {@code vars}: the assignments in
+   * which, for some {@code i}, the first {@code lengths[i]} elements of {@code vars} have the
+   * values of the corresponding bits of {@code values[i]}. Bits are numbered as in {@link
+   * #cube(BDD[], long, long)}: bit {@code vars.length - 1 - j} of a value belongs to {@code
+   * vars[j]}, i.e., {@code vars[0]} corresponds to the most significant bit. The bits of a value
+   * after its length, and above {@code vars.length}, are ignored. Prefixes may be given in any
+   * order, repeat, and contain one another; no prefixes yield {@link #zero()}.
+   *
+   * <p>Equivalent to {@link #orAll(BDD...)} of the {@link #cube(BDD[], long, long)} of each prefix,
+   * but built directly from the prefixes, without a BDD per prefix. Does not consume or modify any
+   * inputs, and returns a fresh BDD.
+   *
+   * <p>Preconditions: {@code vars.length <= 57}, {@code values.length == lengths.length}, each
+   * length is between 0 and {@code vars.length}, each of the first {@code max(lengths)} elements of
+   * {@code vars} is a variable (see {@link BDD#isVar()}), and their levels are strictly increasing.
+   */
+  public abstract BDD orPrefixes(BDD[] vars, long[] values, int[] lengths);
 
   /**
    * Returns the condition that exactly one of the given BDDs is true.

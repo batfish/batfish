@@ -4,6 +4,7 @@ import com.google.common.base.Strings;
 import com.google.common.base.Throwables;
 import java.io.IOException;
 import java.util.Date;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.annotation.Nonnull;
@@ -19,6 +20,8 @@ import org.batfish.common.Task;
 import org.batfish.config.Settings;
 import org.batfish.datamodel.answers.Answer;
 import org.batfish.datamodel.answers.AnswerStatus;
+import org.batfish.identifiers.NetworkId;
+import org.batfish.topology.TopologyProviderImpl;
 import org.glassfish.grizzly.http.server.HttpServer;
 
 public class Driver {
@@ -115,7 +118,27 @@ public class Driver {
         public LaunchResult runTask(String taskId, String[] args) {
           return runBatfishThroughService(taskId, args);
         }
+
+        @Override
+        public void forgetNetwork(NetworkId network) {
+          evictCaches(snapshot -> snapshot.getNetwork().equals(network));
+        }
+
+        @Override
+        public void forgetSnapshot(NetworkSnapshot snapshot) {
+          evictCaches(snapshot::equals);
+        }
       };
+
+  /**
+   * Evicts everything this process caches for the snapshots that {@code deleted} matches. Each
+   * cache keeps a fixed number of snapshots, so entries of deleted snapshots would otherwise stay
+   * until enough other snapshots displaced them.
+   */
+  private static void evictCaches(Predicate<NetworkSnapshot> deleted) {
+    BfCache.evict(deleted);
+    TopologyProviderImpl.evict(deleted);
+  }
 
   private static synchronized void makeIdle() {
     _idle = true;

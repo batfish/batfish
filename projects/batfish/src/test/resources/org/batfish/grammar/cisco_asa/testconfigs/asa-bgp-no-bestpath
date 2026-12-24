@@ -1,0 +1,16 @@
+! This is an ASA device.
+ASA Version 9.9
+!
+hostname asa-bgp-no-bestpath
+!
+router bgp 65100
+  bgp router-id 10.10.10.1
+  bgp always-compare-med
+  bgp bestpath as-path multipath-relax
+  bgp bestpath as-path confed
+  bgp bestpath med missing-as-worst
+  no bgp always-compare-med
+  no bgp bestpath as-path multipath-relax
+  no bgp bestpath as-path confed
+  no bgp bestpath med missing-as-worst
+!

@@ -494,6 +494,8 @@ import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbib_missing_policyCon
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbib_next_hop_unchangedContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibbp_tie_breakContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibbpa_multipath_relaxContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibbpm_confedContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibbpm_missing_as_worstContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibconf_identifierContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibconf_peersContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibd_ipv4u_enabledContext;
@@ -529,6 +531,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_advertise_in
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_allowas_inContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_always_compare_medContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_bpa_multipath_relaxContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_bpm_confedContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_bpt_cluster_list_lengthContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_bpt_router_idContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbino_bgp_client_to_clientContext;
@@ -705,6 +708,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Mac_access_listContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Management_ssh_ip_access_groupContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Management_telnet_ip_access_groupContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_as_path_access_list_rm_stanzaContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Match_as_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_community_list_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_ip_access_list_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_ip_prefix_list_rm_stanzaContext;
@@ -926,6 +930,7 @@ import org.batfish.vendor.arista.representation.RipProcess;
 import org.batfish.vendor.arista.representation.RouteMap;
 import org.batfish.vendor.arista.representation.RouteMapClause;
 import org.batfish.vendor.arista.representation.RouteMapContinue;
+import org.batfish.vendor.arista.representation.RouteMapMatchAsLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchAsPathAccessListLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchCommunity;
 import org.batfish.vendor.arista.representation.RouteMapMatchIpAccessListLine;
@@ -2662,7 +2667,6 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   @Override
   public void exitEos_rbib_always_compare_med(Eos_rbib_always_compare_medContext ctx) {
-    todo(ctx); // No support for this in VI.
     _currentAristaBgpVrf.setAlwaysCompareMed(true);
   }
 
@@ -2705,6 +2709,16 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   @Override
   public void exitEos_rbibbpa_multipath_relax(Eos_rbibbpa_multipath_relaxContext ctx) {
     _currentAristaBgpVrf.setBestpathAsPathMultipathRelax(true);
+  }
+
+  @Override
+  public void exitEos_rbibbpm_confed(Eos_rbibbpm_confedContext ctx) {
+    _currentAristaBgpVrf.setBestpathMedConfed(true);
+  }
+
+  @Override
+  public void exitEos_rbibbpm_missing_as_worst(Eos_rbibbpm_missing_as_worstContext ctx) {
+    todo(ctx);
   }
 
   @Override
@@ -3138,6 +3152,11 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   @Override
   public void exitEos_rbino_bgp_bpa_multipath_relax(Eos_rbino_bgp_bpa_multipath_relaxContext ctx) {
     _currentAristaBgpVrf.setBestpathAsPathMultipathRelax(false);
+  }
+
+  @Override
+  public void exitEos_rbino_bgp_bpm_confed(Eos_rbino_bgp_bpm_confedContext ctx) {
+    _currentAristaBgpVrf.setBestpathMedConfed(false);
   }
 
   @Override
@@ -6087,6 +6106,11 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
     String name = ctx.name.getText();
     int line = ctx.name.getStart().getLine();
     _configuration.referenceStructure(IPV4_ACCESS_LIST, name, MANAGEMENT_TELNET_ACCESS_GROUP, line);
+  }
+
+  @Override
+  public void exitMatch_as_rm_stanza(Match_as_rm_stanzaContext ctx) {
+    _currentRouteMapClause.addMatchLine(new RouteMapMatchAsLine(toAsNum(ctx.asn)));
   }
 
   @Override

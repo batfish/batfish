@@ -1,0 +1,18 @@
+!
+hostname ios-bgp-med-scope
+!
+vrf definition VRF1
+ rd 1:1
+ address-family ipv4
+ exit-address-family
+!
+router bgp 65112
+ bgp always-compare-med
+ bgp bestpath med confed
+ bgp bestpath med missing-as-worst
+ neighbor 1.2.3.4 remote-as 65112
+ !
+ address-family ipv4 vrf VRF1
+  neighbor 10.0.0.1 remote-as 65113
+ exit-address-family
+!

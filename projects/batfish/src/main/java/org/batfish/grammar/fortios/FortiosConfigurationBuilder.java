@@ -1,6 +1,7 @@
 package org.batfish.grammar.fortios;
 
 import static org.batfish.grammar.fortios.FortiosLexer.UNQUOTED_WORD_CHARS;
+import static org.batfish.representation.fortios.FortiosConfiguration.DEFAULT_VDOM;
 import static org.batfish.representation.fortios.FortiosStructureUsage.BGP_UPDATE_SOURCE_INTERFACE;
 
 import com.google.common.annotations.VisibleForTesting;
@@ -120,16 +121,27 @@ import org.batfish.grammar.fortios.FortiosParser.Cralecre_set_wildcardContext;
 import org.batfish.grammar.fortios.FortiosParser.Crb_set_asContext;
 import org.batfish.grammar.fortios.FortiosParser.Crb_set_router_idContext;
 import org.batfish.grammar.fortios.FortiosParser.Crbcn_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Crbcne_set_next_hop_selfContext;
 import org.batfish.grammar.fortios.FortiosParser.Crbcne_set_remote_asContext;
 import org.batfish.grammar.fortios.FortiosParser.Crbcne_set_route_map_inContext;
 import org.batfish.grammar.fortios.FortiosParser.Crbcne_set_route_map_outContext;
 import org.batfish.grammar.fortios.FortiosParser.Crbcr_set_statusContext;
+import org.batfish.grammar.fortios.FortiosParser.Crpl_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Crple_set_commentsContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecr_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_set_actionContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_set_geContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_set_leContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_set_prefixContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_unset_geContext;
+import org.batfish.grammar.fortios.FortiosParser.Crplecre_unset_leContext;
 import org.batfish.grammar.fortios.FortiosParser.Crrm_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Crrme_set_commentsContext;
 import org.batfish.grammar.fortios.FortiosParser.Crrmecr_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Crrmecre_set_actionContext;
 import org.batfish.grammar.fortios.FortiosParser.Crrmecre_set_match_ip_addressContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Crs_set_blackholeContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_deviceContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_distanceContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_dstContext;
@@ -190,11 +202,16 @@ import org.batfish.grammar.fortios.FortiosParser.Policy_nameContext;
 import org.batfish.grammar.fortios.FortiosParser.Policy_numberContext;
 import org.batfish.grammar.fortios.FortiosParser.Policy_statusContext;
 import org.batfish.grammar.fortios.FortiosParser.Port_rangeContext;
+import org.batfish.grammar.fortios.FortiosParser.Prefix_list_actionContext;
+import org.batfish.grammar.fortios.FortiosParser.Prefix_list_lengthContext;
+import org.batfish.grammar.fortios.FortiosParser.Prefix_list_nameContext;
+import org.batfish.grammar.fortios.FortiosParser.Prefix_list_rule_numberContext;
 import org.batfish.grammar.fortios.FortiosParser.Replacemsg_major_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.Replacemsg_minor_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.Route_distanceContext;
 import org.batfish.grammar.fortios.FortiosParser.Route_map_actionContext;
 import org.batfish.grammar.fortios.FortiosParser.Route_map_nameContext;
+import org.batfish.grammar.fortios.FortiosParser.S_vdom_wrapperContext;
 import org.batfish.grammar.fortios.FortiosParser.Service_nameContext;
 import org.batfish.grammar.fortios.FortiosParser.Service_namesContext;
 import org.batfish.grammar.fortios.FortiosParser.Service_port_rangeContext;
@@ -203,6 +220,7 @@ import org.batfish.grammar.fortios.FortiosParser.Service_protocolContext;
 import org.batfish.grammar.fortios.FortiosParser.Single_quoted_stringContext;
 import org.batfish.grammar.fortios.FortiosParser.StrContext;
 import org.batfish.grammar.fortios.FortiosParser.Subnet_maskContext;
+import org.batfish.grammar.fortios.FortiosParser.Svw_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Uint16Context;
 import org.batfish.grammar.fortios.FortiosParser.Uint8Context;
 import org.batfish.grammar.fortios.FortiosParser.Up_or_downContext;
@@ -218,6 +236,7 @@ import org.batfish.representation.fortios.Addrgrp;
 import org.batfish.representation.fortios.BatfishUUID;
 import org.batfish.representation.fortios.BgpNeighbor;
 import org.batfish.representation.fortios.BgpNetwork;
+import org.batfish.representation.fortios.BgpRedistribution;
 import org.batfish.representation.fortios.FortiosConfiguration;
 import org.batfish.representation.fortios.FortiosStructureType;
 import org.batfish.representation.fortios.FortiosStructureUsage;
@@ -225,9 +244,14 @@ import org.batfish.representation.fortios.Interface;
 import org.batfish.representation.fortios.Interface.Speed;
 import org.batfish.representation.fortios.Interface.Type;
 import org.batfish.representation.fortios.InternetServiceName;
+import org.batfish.representation.fortios.OspfInterface;
+import org.batfish.representation.fortios.OspfNetwork;
+import org.batfish.representation.fortios.OspfRedistribution;
 import org.batfish.representation.fortios.Policy;
 import org.batfish.representation.fortios.Policy.Action;
 import org.batfish.representation.fortios.Policy.Status;
+import org.batfish.representation.fortios.PrefixList;
+import org.batfish.representation.fortios.PrefixListRule;
 import org.batfish.representation.fortios.Replacemsg;
 import org.batfish.representation.fortios.RouteMap;
 import org.batfish.representation.fortios.RouteMapRule;
@@ -1068,6 +1092,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   }
 
   @Override
+  public void exitCrbcne_set_next_hop_self(Crbcne_set_next_hop_selfContext ctx) {
+    _currentBgpNeighbor.setNextHopSelf(toBoolean(ctx.enable_or_disable()));
+  }
+
+  @Override
   public void exitCrbcne_set_remote_as(Crbcne_set_remote_asContext ctx) {
     toLong(ctx, ctx.bgp_remote_as()).ifPresent(_currentBgpNeighbor::setRemoteAs);
   }
@@ -1129,17 +1158,291 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   }
 
   @Override
-  public void exitCrbcr_set_status(Crbcr_set_statusContext ctx) {
-    if (toBoolean(ctx.enable_or_disable())) {
-      warn(ctx, "Redistribution into BGP is not yet supported");
+  public void enterCrbc_redistribute(FortiosParser.Crbc_redistributeContext ctx) {
+    String protocolStr = toString(ctx.bgp_redist_protocol().str());
+    BgpRedistribution.Protocol protocol = BGP_REDISTRIBUTE_PROTOCOLS.get(protocolStr);
+    if (protocol == null) {
+      warn(ctx, String.format("Unrecognized BGP redistribution protocol '%s'", protocolStr));
+      // Use a throwaway object so that nested settings can still be processed
+      _currentBgpRedistribution = new BgpRedistribution(BgpRedistribution.Protocol.STATIC);
+      _currentBgpRedistributionValid = false;
+      return;
     }
+    _currentBgpRedistributionValid = true;
+    _currentBgpRedistribution =
+        Optional.ofNullable(_c.getBgpProcess().getRedistributions().get(protocol))
+            .map(SerializationUtils::clone)
+            .orElseGet(() -> new BgpRedistribution(protocol));
+  }
+
+  @Override
+  public void exitCrbc_redistribute(FortiosParser.Crbc_redistributeContext ctx) {
+    if (_currentBgpRedistributionValid) {
+      _c.getBgpProcess()
+          .getRedistributions()
+          .put(_currentBgpRedistribution.getProtocol(), _currentBgpRedistribution);
+    }
+    _currentBgpRedistribution = null;
+  }
+
+  @Override
+  public void exitCrbcr_set_route_map(FortiosParser.Crbcr_set_route_mapContext ctx) {
+    toRouteMap(ctx.route_map_name(), FortiosStructureUsage.BGP_REDISTRIBUTE_ROUTE_MAP)
+        .ifPresent(_currentBgpRedistribution::setRouteMap);
+  }
+
+  @Override
+  public void exitCrbcr_set_status(Crbcr_set_statusContext ctx) {
+    _currentBgpRedistribution.setStatus(toBoolean(ctx.enable_or_disable()));
+  }
+
+  @Override
+  public void enterCr_ospf(FortiosParser.Cr_ospfContext ctx) {
+    _c.initOspfProcess();
+  }
+
+  @Override
+  public void exitCro_set_auto_cost_ref_bandwidth(
+      FortiosParser.Cro_set_auto_cost_ref_bandwidthContext ctx) {
+    toLongInSpace(
+            ctx,
+            ctx.ospf_ref_bandwidth().str(),
+            OSPF_REF_BANDWIDTH_SPACE,
+            "OSPF auto-cost-ref-bandwidth")
+        .ifPresent(_c.getOspfProcess()::setAutoCostRefBandwidth);
+  }
+
+  @Override
+  public void exitCro_set_default_metric(FortiosParser.Cro_set_default_metricContext ctx) {
+    toLongInSpace(ctx, ctx.ospf_metric().str(), OSPF_METRIC_SPACE, "OSPF default-metric")
+        .ifPresent(_c.getOspfProcess()::setDefaultMetric);
+  }
+
+  @Override
+  public void exitCro_set_passive_interface(FortiosParser.Cro_set_passive_interfaceContext ctx) {
+    _c.getOspfProcess().getPassiveInterfaces().clear();
+    ctx.interface_names()
+        .interface_name()
+        .forEach(name ->
+            toInterface(ctx, name, FortiosStructureUsage.OSPF_PASSIVE_INTERFACE)
+                .ifPresent(_c.getOspfProcess().getPassiveInterfaces()::add));
+  }
+
+  @Override
+  public void exitCro_set_router_id(FortiosParser.Cro_set_router_idContext ctx) {
+    Ip routerId = toIp(ctx.router_id);
+    if (routerId.equals(Ip.ZERO)) {
+      warn(ctx, "Cannot use 0.0.0.0 as OSPF router-id");
+    } else {
+      _c.getOspfProcess().setRouterId(routerId);
+    }
+  }
+
+  @Override
+  public void exitCrocarea_edit(FortiosParser.Crocarea_editContext ctx) {
+    toAreaId(ctx, ctx.ospf_area_id()).ifPresent(_c.getOspfProcess().getAreas()::add);
+  }
+
+  @Override
+  public void enterCrocn_edit(FortiosParser.Crocn_editContext ctx) {
+    Optional<Long> networkId =
+        toLongInSpace(ctx, ctx.ospf_network_id().str(), OSPF_NETWORK_ID_SPACE, "OSPF network ID");
+    if (networkId.isPresent() && networkId.get() == 0) {
+      // "edit 0" picks a new non-zero ID based on the existing network IDs
+      networkId = getNextVal(_c.getOspfProcess().getNetworks().keySet(), OSPF_NETWORK_ID_SPACE);
+    }
+    // Using 0 as a dummy ID for edit blocks with invalid network IDs
+    long id = networkId.orElse(0L);
+    _currentOspfNetwork =
+        Optional.ofNullable(_c.getOspfProcess().getNetworks().get(id))
+            .map(SerializationUtils::clone)
+            .orElseGet(() -> new OspfNetwork(id));
+  }
+
+  @Override
+  public void exitCrocn_edit(FortiosParser.Crocn_editContext ctx) {
+    if (_currentOspfNetwork.getId() == 0L) {
+      warn(ctx, "OSPF network edit block ignored: name is invalid");
+    } else if (_currentOspfNetwork.getPrefix() == null) {
+      warn(ctx, "OSPF network edit block ignored: prefix must be set");
+    } else {
+      _c.getOspfProcess().getNetworks().put(_currentOspfNetwork.getId(), _currentOspfNetwork);
+    }
+    _currentOspfNetwork = null;
+  }
+
+  @Override
+  public void exitCrocne_set_area(FortiosParser.Crocne_set_areaContext ctx) {
+    toAreaId(ctx, ctx.ospf_area_id()).ifPresent(_currentOspfNetwork::setArea);
+  }
+
+  @Override
+  public void exitCrocne_set_prefix(FortiosParser.Crocne_set_prefixContext ctx) {
+    _currentOspfNetwork.setPrefix(toPrefix(ctx.network));
+  }
+
+  @Override
+  public void enterCrocoi_edit(FortiosParser.Crocoi_editContext ctx) {
+    String name = toString(ctx.ospf_interface_name().str());
+    _currentOspfInterface =
+        Optional.ofNullable(_c.getOspfProcess().getOspfInterfaces().get(name))
+            .map(SerializationUtils::clone)
+            .orElseGet(() -> new OspfInterface(name));
+  }
+
+  @Override
+  public void exitCrocoi_edit(FortiosParser.Crocoi_editContext ctx) {
+    if (_currentOspfInterface.getInterface() == null) {
+      warn(ctx, "OSPF interface edit block ignored: interface must be set");
+    } else {
+      _c.getOspfProcess()
+          .getOspfInterfaces()
+          .put(_currentOspfInterface.getName(), _currentOspfInterface);
+    }
+    _currentOspfInterface = null;
+  }
+
+  @Override
+  public void exitCrocoie_set_cost(FortiosParser.Crocoie_set_costContext ctx) {
+    toLongInSpace(ctx, ctx.ospf_cost().str(), OSPF_COST_SPACE, "OSPF interface cost")
+        .ifPresent(cost -> _currentOspfInterface.setCost(cost.intValue()));
+  }
+
+  @Override
+  public void exitCrocoie_set_dead_interval(FortiosParser.Crocoie_set_dead_intervalContext ctx) {
+    toLongInSpace(ctx, ctx.ospf_interval().str(), OSPF_INTERVAL_SPACE, "OSPF dead-interval")
+        .ifPresent(interval -> _currentOspfInterface.setDeadInterval(interval.intValue()));
+  }
+
+  @Override
+  public void exitCrocoie_set_hello_interval(FortiosParser.Crocoie_set_hello_intervalContext ctx) {
+    toLongInSpace(ctx, ctx.ospf_interval().str(), OSPF_INTERVAL_SPACE, "OSPF hello-interval")
+        .ifPresent(interval -> _currentOspfInterface.setHelloInterval(interval.intValue()));
+  }
+
+  @Override
+  public void exitCrocoie_set_interface(FortiosParser.Crocoie_set_interfaceContext ctx) {
+    toInterface(ctx, ctx.interface_name(), FortiosStructureUsage.OSPF_INTERFACE_INTERFACE)
+        .ifPresent(_currentOspfInterface::setInterface);
+  }
+
+  @Override
+  public void exitCrocoie_set_network_type(FortiosParser.Crocoie_set_network_typeContext ctx) {
+    OspfInterface.NetworkType type;
+    if (ctx.BROADCAST() != null) {
+      type = OspfInterface.NetworkType.BROADCAST;
+    } else if (ctx.NON_BROADCAST() != null) {
+      type = OspfInterface.NetworkType.NON_BROADCAST;
+    } else if (ctx.POINT_TO_MULTIPOINT() != null) {
+      type = OspfInterface.NetworkType.POINT_TO_MULTIPOINT;
+    } else if (ctx.POINT_TO_MULTIPOINT_NON_BROADCAST() != null) {
+      type = OspfInterface.NetworkType.POINT_TO_MULTIPOINT_NON_BROADCAST;
+    } else {
+      assert ctx.POINT_TO_POINT() != null;
+      type = OspfInterface.NetworkType.POINT_TO_POINT;
+    }
+    _currentOspfInterface.setNetworkType(type);
+  }
+
+  @Override
+  public void exitCrocoie_set_status(FortiosParser.Crocoie_set_statusContext ctx) {
+    _currentOspfInterface.setStatus(toBoolean(ctx.enable_or_disable()));
+  }
+
+  @Override
+  public void enterCroc_redistribute(FortiosParser.Croc_redistributeContext ctx) {
+    String protocolStr = toString(ctx.ospf_redist_protocol().str());
+    OspfRedistribution.Protocol protocol = OSPF_REDISTRIBUTE_PROTOCOLS.get(protocolStr);
+    if (protocol == null) {
+      warn(ctx, String.format("Unrecognized OSPF redistribution protocol '%s'", protocolStr));
+      // Use a throwaway object so that nested settings can still be processed
+      _currentOspfRedistribution = new OspfRedistribution(OspfRedistribution.Protocol.STATIC);
+      _currentOspfRedistributionValid = false;
+      return;
+    }
+    _currentOspfRedistributionValid = true;
+    _currentOspfRedistribution =
+        Optional.ofNullable(_c.getOspfProcess().getRedistributions().get(protocol))
+            .map(SerializationUtils::clone)
+            .orElseGet(() -> new OspfRedistribution(protocol));
+  }
+
+  @Override
+  public void exitCroc_redistribute(FortiosParser.Croc_redistributeContext ctx) {
+    if (_currentOspfRedistributionValid) {
+      _c.getOspfProcess()
+          .getRedistributions()
+          .put(_currentOspfRedistribution.getProtocol(), _currentOspfRedistribution);
+    }
+    _currentOspfRedistribution = null;
+  }
+
+  @Override
+  public void exitCrocr_set_metric(FortiosParser.Crocr_set_metricContext ctx) {
+    toLongInSpace(ctx, ctx.ospf_metric().str(), OSPF_METRIC_SPACE, "OSPF redistribution metric")
+        .ifPresent(_currentOspfRedistribution::setMetric);
+  }
+
+  @Override
+  public void exitCrocr_set_metric_type(FortiosParser.Crocr_set_metric_typeContext ctx) {
+    String type = toString(ctx.ospf_metric_type().str());
+    if (type.equals("1")) {
+      _currentOspfRedistribution.setMetricType(OspfRedistribution.MetricType.E1);
+    } else if (type.equals("2")) {
+      _currentOspfRedistribution.setMetricType(OspfRedistribution.MetricType.E2);
+    } else {
+      warn(ctx, String.format("Expected OSPF metric-type 1 or 2, but got '%s'", type));
+    }
+  }
+
+  @Override
+  public void exitCrocr_set_routemap(FortiosParser.Crocr_set_routemapContext ctx) {
+    toRouteMap(ctx.route_map_name(), FortiosStructureUsage.OSPF_REDISTRIBUTE_ROUTE_MAP)
+        .ifPresent(_currentOspfRedistribution::setRoutemap);
+  }
+
+  @Override
+  public void exitCrocr_set_status(FortiosParser.Crocr_set_statusContext ctx) {
+    _currentOspfRedistribution.setStatus(toBoolean(ctx.enable_or_disable()));
+  }
+
+  /** Converts an OSPF area ID, either an IP address or a 32-bit integer, to its numeric value. */
+  private @Nonnull Optional<Long> toAreaId(
+      ParserRuleContext messageCtx, FortiosParser.Ospf_area_idContext ctx) {
+    String str = toString(ctx.str());
+    if (str.indexOf('.') >= 0) {
+      try {
+        return Optional.of(Ip.parse(str).asLong());
+      } catch (IllegalArgumentException e) {
+        warn(messageCtx, String.format("Cannot parse %s as an OSPF area ID", str));
+        return Optional.empty();
+      }
+    }
+    return toLongInSpace(messageCtx, str, OSPF_AREA_ID_SPACE, "OSPF area ID");
+  }
+
+  @Override
+  public void exitSvw_edit(Svw_editContext ctx) {
+    _currentVdom = toString(ctx.vdom);
+  }
+
+  @Override
+  public void exitS_vdom_wrapper(S_vdom_wrapperContext ctx) {
+    if (ctx.VDOM_NEXT() != null || ctx.VDOM_WRAPPER_END() != null) {
+      _currentVdom = DEFAULT_VDOM;
+    }
+  }
+
+  /** Static routes of the VDOM being configured, by sequence number. */
+  private @Nonnull Map<String, StaticRoute> currentVdomStaticRoutes() {
+    return _c.getStaticRoutes().computeIfAbsent(_currentVdom, vdom -> new HashMap<>());
   }
 
   @Override
   public void enterCrs_edit(Crs_editContext ctx) {
     Optional<Long> routeNum = toLong(ctx, ctx.route_num());
     StaticRoute existing =
-        routeNum.map(Object::toString).map(_c.getStaticRoutes()::get).orElse(null);
+        routeNum.map(Object::toString).map(currentVdomStaticRoutes()::get).orElse(null);
     if (existing != null) {
       // Make a clone to edit
       _currentStaticRoute = SerializationUtils.clone(existing);
@@ -1153,11 +1456,16 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   public void exitCrs_edit(Crs_editContext ctx) {
     String invalidReason = staticRouteValid(_currentStaticRoute, _currentStaticRouteNumValid);
     if (invalidReason == null) {
-      _c.getStaticRoutes().put(_currentStaticRoute.getSeqNum(), _currentStaticRoute);
+      currentVdomStaticRoutes().put(_currentStaticRoute.getSeqNum(), _currentStaticRoute);
     } else {
       warn(ctx, String.format("Static route edit block ignored: %s", invalidReason));
     }
     _currentStaticRoute = null;
+  }
+
+  @Override
+  public void exitCrs_set_blackhole(Crs_set_blackholeContext ctx) {
+    _currentStaticRoute.setBlackhole(toBoolean(ctx.enabled));
   }
 
   @Override
@@ -1264,7 +1572,10 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       _c.referenceStructure(FortiosStructureType.ACCESS_LIST, name, usage, line);
       return Optional.of(name);
     }
-    // TODO check if name exists in prefix-lists
+    if (_c.getPrefixLists().containsKey(name)) {
+      _c.referenceStructure(FortiosStructureType.PREFIX_LIST, name, usage, line);
+      return Optional.of(name);
+    }
     warn(
         ctx,
         String.format("Access-list or prefix-list %s is undefined and cannot be referenced", name));
@@ -1986,12 +2297,14 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   @Override
   public void exitCral_edit(Cral_editContext ctx) {
     // If edited item is valid, add/update the entry in VS map
-    if (_currentAccessListNameValid) {
+    if (!_currentAccessListNameValid) {
+      warn(ctx, "Access-list edit block ignored: name is invalid");
+    } else if (_c.getPrefixLists().containsKey(_currentAccessList.getName())) {
+      warn(ctx, "Access-list edit block ignored: " + ACCESS_LIST_PREFIX_LIST_NAME_CONFLICT);
+    } else {
       String name = _currentAccessList.getName();
       _c.defineStructure(FortiosStructureType.ACCESS_LIST, name, ctx);
       _c.getAccessLists().put(name, _currentAccessList);
-    } else {
-      warn(ctx, "Access-list edit block ignored: name is invalid");
     }
     _currentAccessList = null;
   }
@@ -2064,6 +2377,125 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     // wildcard, meaning that 0s in the mask indicate bits that matter. This matches the convention
     // in the VI IpWildcard class, so do not invert the mask bits when converting this wildcard.
     _currentAccessListRule.setWildcard(toIpWildcard(ctx.ip_wildcard(), false));
+  }
+
+  @Override
+  public void enterCrpl_edit(Crpl_editContext ctx) {
+    Optional<String> name = toString(ctx, ctx.prefix_list_name());
+    PrefixList existing = name.map(_c.getPrefixLists()::get).orElse(null);
+    _currentPrefixListNameValid = name.isPresent();
+    _currentPrefixList =
+        existing == null ? new PrefixList(toString(ctx.prefix_list_name().str())) : existing;
+  }
+
+  @Override
+  public void exitCrpl_edit(Crpl_editContext ctx) {
+    // If edited item is valid, add/update the entry in VS map
+    if (!_currentPrefixListNameValid) {
+      warn(ctx, "Prefix-list edit block ignored: name is invalid");
+    } else if (_c.getAccessLists().containsKey(_currentPrefixList.getName())) {
+      warn(ctx, "Prefix-list edit block ignored: " + ACCESS_LIST_PREFIX_LIST_NAME_CONFLICT);
+    } else {
+      String name = _currentPrefixList.getName();
+      _c.defineStructure(FortiosStructureType.PREFIX_LIST, name, ctx);
+      _c.getPrefixLists().put(name, _currentPrefixList);
+    }
+    _currentPrefixList = null;
+  }
+
+  @Override
+  public void exitCrple_set_comments(Crple_set_commentsContext ctx) {
+    _currentPrefixList.setComments(toString(ctx.comment));
+  }
+
+  @Override
+  public void enterCrplecr_edit(Crplecr_editContext ctx) {
+    Optional<Long> name = toLong(ctx, ctx.prefix_list_rule_number());
+    PrefixListRule existing =
+        name.map(l -> _currentPrefixList.getRules().get(l.toString())).orElse(null);
+    _currentPrefixListRuleNameValid = name.isPresent();
+    if (existing != null) {
+      // Make a clone to edit
+      _currentPrefixListRule = SerializationUtils.clone(existing);
+    } else {
+      _currentPrefixListRule = new PrefixListRule(toString(ctx.prefix_list_rule_number().str()));
+    }
+  }
+
+  /**
+   * Returns message indicating why this prefix-list rule can't be committed in the CLI, or null if
+   * it can
+   */
+  private static @Nullable String getPrefixListRuleInvalidReason(
+      PrefixListRule rule, boolean nameValid) {
+    if (!nameValid) {
+      return "name is invalid";
+    } else if (rule.getPrefix() == null && !rule.getAny()) {
+      return "prefix must be set";
+    }
+    Integer ge = rule.getGe();
+    Integer le = rule.getLe();
+    if (rule.getAny()) {
+      // FortiOS rejects ge and le with prefix any
+      return ge == null && le == null ? null : INVALID_PREFIX_RANGE;
+    }
+    int prefixLength = rule.getPrefix().getPrefixLength();
+    if ((ge != null && ge <= prefixLength)
+        || (le != null && le <= prefixLength)
+        || (ge != null && le != null && ge > le)) {
+      return INVALID_PREFIX_RANGE;
+    }
+    return null;
+  }
+
+  @Override
+  public void exitCrplecr_edit(Crplecr_editContext ctx) {
+    // If edited item is valid, add/update the entry in VS map
+    String invalidReason =
+        getPrefixListRuleInvalidReason(_currentPrefixListRule, _currentPrefixListRuleNameValid);
+    if (invalidReason == null) { // is valid
+      String name = _currentPrefixListRule.getNumber();
+      _currentPrefixList.getRules().put(name, _currentPrefixListRule);
+    } else {
+      warn(ctx, String.format("Prefix-list rule edit block ignored: %s", invalidReason));
+    }
+    _currentPrefixListRule = null;
+  }
+
+  @Override
+  public void exitCrplecre_set_action(Crplecre_set_actionContext ctx) {
+    _currentPrefixListRule.setAction(toAction(ctx.prefix_list_action()));
+  }
+
+  @Override
+  public void exitCrplecre_set_ge(Crplecre_set_geContext ctx) {
+    toInteger(ctx, ctx.prefix_list_length(), "prefix-list ge")
+        .ifPresent(_currentPrefixListRule::setGe);
+  }
+
+  @Override
+  public void exitCrplecre_set_le(Crplecre_set_leContext ctx) {
+    toInteger(ctx, ctx.prefix_list_length(), "prefix-list le")
+        .ifPresent(_currentPrefixListRule::setLe);
+  }
+
+  @Override
+  public void exitCrplecre_set_prefix(Crplecre_set_prefixContext ctx) {
+    if (ctx.ANY() != null) {
+      _currentPrefixListRule.setAny();
+    } else {
+      _currentPrefixListRule.setPrefix(toPrefix(ctx.ip_address_with_mask_or_prefix()));
+    }
+  }
+
+  @Override
+  public void exitCrplecre_unset_ge(Crplecre_unset_geContext ctx) {
+    _currentPrefixListRule.setGe(null);
+  }
+
+  @Override
+  public void exitCrplecre_unset_le(Crplecre_unset_leContext ctx) {
+    _currentPrefixListRule.setLe(null);
   }
 
   private IntrazoneAction toIntrazoneAction(Allow_or_denyContext ctx) {
@@ -2496,6 +2928,14 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     return RouteMapRule.Action.DENY;
   }
 
+  private @Nonnull PrefixListRule.Action toAction(Prefix_list_actionContext ctx) {
+    if (ctx.permit_or_deny().PERMIT() != null) {
+      return PrefixListRule.Action.PERMIT;
+    }
+    assert ctx.permit_or_deny().DENY() != null;
+    return PrefixListRule.Action.DENY;
+  }
+
   private @Nonnull AccessListRule.Action toAction(Permit_or_denyContext ctx) {
     if (ctx.PERMIT() != null) {
       return AccessListRule.Action.PERMIT;
@@ -2634,6 +3074,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private @Nonnull Optional<String> toString(
       ParserRuleContext messageCtx, Access_list_nameContext ctx) {
     return toString(messageCtx, ctx.str(), "access-list name", ACCESS_LIST_NAME_PATTERN);
+  }
+
+  private @Nonnull Optional<String> toString(
+      ParserRuleContext messageCtx, Prefix_list_nameContext ctx) {
+    return toString(messageCtx, ctx.str(), "prefix-list name", PREFIX_LIST_NAME_PATTERN);
   }
 
   private @Nonnull Optional<String> toString(
@@ -2782,6 +3227,12 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   }
 
   private @Nonnull Optional<Long> toLong(
+      ParserRuleContext messageCtx, Prefix_list_rule_numberContext ctx) {
+    return toLongInSpace(
+        messageCtx, ctx.str(), PREFIX_LIST_RULE_NUMBER_SPACE, "prefix-list rule number");
+  }
+
+  private @Nonnull Optional<Long> toLong(
       ParserRuleContext messageCtx, Internet_service_idContext ctx) {
     return toLongInSpace(
         messageCtx, ctx.str(), INTERNET_SERVICE_ID_NUMBER_SPACE, "internet-service-id");
@@ -2885,6 +3336,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
 
   private Optional<Integer> toInteger(ParserRuleContext ctx, Ip_protocol_numberContext num) {
     return toIntegerInSpace(ctx, num.uint8(), IP_PROTOCOL_NUMBER_SPACE, "ip protocol-number");
+  }
+
+  private Optional<Integer> toInteger(
+      ParserRuleContext ctx, Prefix_list_lengthContext length, String name) {
+    return toIntegerInSpace(ctx, length.uint8(), PREFIX_LIST_LENGTH_SPACE, name);
   }
 
   private Optional<Integer> toInteger(ParserRuleContext ctx, MtuContext mtu) {
@@ -3084,7 +3540,7 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private static @Nullable String staticRouteValid(StaticRoute staticRoute, boolean seqNumValid) {
     if (!seqNumValid) {
       return "sequence number is invalid";
-    } else if (staticRoute.getDevice() == null) {
+    } else if (staticRoute.getDevice() == null && !staticRoute.getBlackholeEffective()) {
       return "device must be set";
     }
     return null;
@@ -3125,6 +3581,12 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     private final Set<BatfishUUID> _zones;
   }
 
+  // FortiOS error messages, reused in warnings
+  private static final String ACCESS_LIST_PREFIX_LIST_NAME_CONFLICT =
+      "access-list name and prefix-list name can not be same";
+  private static final String INVALID_PREFIX_RANGE =
+      "Invalid prefix range -- make sure: len < ge-value <= le-value";
+
   // TODO determine more precise limitations on allowed chars; at least no spaces or quotes
   private static final Pattern ACCESS_LIST_NAME_PATTERN =
       Pattern.compile("^[^ \r\n()'\"#<>]{1,35}$");
@@ -3138,6 +3600,9 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       Pattern.compile("^[^\n" + "]{1,63}$");
   private static final Pattern INTERFACE_ALIAS_PATTERN = Pattern.compile("^[^\r\n]{0,25}$");
   private static final Pattern POLICY_NAME_PATTERN = Pattern.compile("^[^\r\n]{1,35}$");
+  // TODO determine more precise limitations on allowed chars for prefix-list name
+  private static final Pattern PREFIX_LIST_NAME_PATTERN =
+      Pattern.compile("^[^ \r\n()'\"#<>]{1,35}$");
   // TODO determine more precise limitations on allowed chars for route-map name
   private static final Pattern ROUTE_MAP_NAME_PATTERN = Pattern.compile("^[^ \r\n()'\"#<>]{1,35}$");
   private static final Pattern SERVICE_NAME_PATTERN = Pattern.compile("^[^\r\n]{1,79}$");
@@ -3154,6 +3619,33 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private static final IntegerSpace MTU_SPACE = IntegerSpace.of(Range.closed(68, 65535));
   private static final LongSpace INTERNET_SERVICE_ID_NUMBER_SPACE =
       LongSpace.of(Range.closed(0L, 4294967295L));
+  private static final IntegerSpace PREFIX_LIST_LENGTH_SPACE =
+      IntegerSpace.of(Range.closed(0, Prefix.MAX_PREFIX_LENGTH));
+  private static final LongSpace PREFIX_LIST_RULE_NUMBER_SPACE =
+      LongSpace.of(Range.closed(0L, 4294967295L));
+  private static final LongSpace OSPF_AREA_ID_SPACE = LongSpace.of(Range.closed(0L, 4294967295L));
+  private static final LongSpace OSPF_COST_SPACE = LongSpace.of(Range.closed(0L, 65535L));
+  private static final LongSpace OSPF_INTERVAL_SPACE = LongSpace.of(Range.closed(1L, 65535L));
+  private static final LongSpace OSPF_METRIC_SPACE = LongSpace.of(Range.closed(0L, 16777214L));
+  private static final LongSpace OSPF_NETWORK_ID_SPACE =
+      LongSpace.of(Range.closed(0L, 4294967295L));
+  private static final LongSpace OSPF_REF_BANDWIDTH_SPACE =
+      LongSpace.of(Range.closed(1L, 1000000L));
+  private static final Map<String, BgpRedistribution.Protocol> BGP_REDISTRIBUTE_PROTOCOLS =
+      ImmutableMap.of(
+          "connected", BgpRedistribution.Protocol.CONNECTED,
+          "isis", BgpRedistribution.Protocol.ISIS,
+          "ospf", BgpRedistribution.Protocol.OSPF,
+          "rip", BgpRedistribution.Protocol.RIP,
+          "static", BgpRedistribution.Protocol.STATIC);
+
+  private static final Map<String, OspfRedistribution.Protocol> OSPF_REDISTRIBUTE_PROTOCOLS =
+      ImmutableMap.of(
+          "bgp", OspfRedistribution.Protocol.BGP,
+          "connected", OspfRedistribution.Protocol.CONNECTED,
+          "isis", OspfRedistribution.Protocol.ISIS,
+          "rip", OspfRedistribution.Protocol.RIP,
+          "static", OspfRedistribution.Protocol.STATIC);
   private static final LongSpace POLICY_NUMBER_SPACE = LongSpace.of(Range.closed(0L, 4294967294L));
   private static final LongSpace ROUTE_MAP_RULE_NUM_SPACE =
       LongSpace.of(Range.closed(0L, 4294967295L));
@@ -3182,7 +3674,17 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private Addrgrp _currentAddrgrp;
   private boolean _currentAddrgrpNameValid;
   private BgpNeighbor _currentBgpNeighbor;
+  private PrefixList _currentPrefixList;
+  private boolean _currentPrefixListNameValid;
+  private PrefixListRule _currentPrefixListRule;
+  private boolean _currentPrefixListRuleNameValid;
   private BgpNetwork _currentBgpNetwork;
+  private OspfInterface _currentOspfInterface;
+  private OspfNetwork _currentOspfNetwork;
+  private BgpRedistribution _currentBgpRedistribution;
+  private boolean _currentBgpRedistributionValid;
+  private OspfRedistribution _currentOspfRedistribution;
+  private boolean _currentOspfRedistributionValid;
   private Interface _currentInterface;
   private boolean _currentInterfaceNameValid;
   private InternetServiceName _currentInternetServiceName;
@@ -3219,6 +3721,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private boolean _currentServiceGroupNameValid;
 
   private StaticRoute _currentStaticRoute;
+  // VDOM whose configuration is being parsed. Without VDOMs, everything is in the default VDOM.
+  private @Nonnull String _currentVdom = DEFAULT_VDOM;
   private boolean _currentStaticRouteNumValid;
   private Zone _currentZone;
 

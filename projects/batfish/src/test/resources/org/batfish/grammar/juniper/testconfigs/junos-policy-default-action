@@ -1,0 +1,71 @@
+#
+set system host-name junos-policy-default-action
+#
+# From batfish/lab-validation snapshot junos_policy_default_action (dut).
+#
+set interfaces ge-0/0/0 description "link to sender"
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.12.1/31
+set interfaces ge-0/0/1 description "link to receiver"
+set interfaces ge-0/0/1 unit 0 family inet address 10.0.23.0/31
+set interfaces lo0 unit 0 family inet address 2.2.2.2/32
+set policy-options policy-statement EXPORT term E1 from route-filter 10.42.1.0/24 exact
+set policy-options policy-statement EXPORT term E1 then default-action reject
+set policy-options policy-statement EXPORT term E1 then next policy
+set policy-options policy-statement EXPORT term E2 from route-filter 10.62.1.0/24 exact
+set policy-options policy-statement EXPORT term E2 then default-action accept
+set policy-options policy-statement EXPORT term E2 then next policy
+set policy-options policy-statement EXPORT term E3-TRUE from policy SUB-DEFAULT-REJECT
+set policy-options policy-statement EXPORT term E3-TRUE from route-filter 10.42.3.0/24 exact
+set policy-options policy-statement EXPORT term E3-TRUE then community add SUB-TRUE
+set policy-options policy-statement EXPORT term E3-TRUE then next policy
+set policy-options policy-statement EXPORT term E3-FALSE from route-filter 10.42.3.0/24 exact
+set policy-options policy-statement EXPORT term E3-FALSE then community add SUB-FALSE
+set policy-options policy-statement EXPORT term E3-FALSE then next policy
+set policy-options policy-statement EXPORT term E4-TRUE from policy SUB-DEFAULT-ACCEPT
+set policy-options policy-statement EXPORT term E4-TRUE from route-filter 10.62.4.0/24 exact
+set policy-options policy-statement EXPORT term E4-TRUE then community add SUB-TRUE
+set policy-options policy-statement EXPORT term E4-TRUE then next policy
+set policy-options policy-statement EXPORT term E4-FALSE from route-filter 10.62.4.0/24 exact
+set policy-options policy-statement EXPORT term E4-FALSE then community add SUB-FALSE
+set policy-options policy-statement EXPORT term E4-FALSE then next policy
+set policy-options policy-statement IMPORT term PROBE from policy SUB-MARK
+set policy-options policy-statement IMPORT term PROBE from route-filter 10.99.0.0/16 exact
+set policy-options policy-statement IMPORT term PROBE then accept
+set policy-options policy-statement IMPORT term I1 from route-filter 10.41.1.0/24 exact
+set policy-options policy-statement IMPORT term I1 then default-action reject
+set policy-options policy-statement IMPORT term I1 then next policy
+set policy-options policy-statement IMPORT term I2 from route-filter 10.41.2.0/24 exact
+set policy-options policy-statement IMPORT term I2 then default-action accept
+set policy-options policy-statement IMPORT term I2 then next policy
+set policy-options policy-statement IMPORT term I3-TRUE from policy SUB-DEFAULT-REJECT
+set policy-options policy-statement IMPORT term I3-TRUE from route-filter 10.41.3.0/24 exact
+set policy-options policy-statement IMPORT term I3-TRUE then community add SUB-TRUE
+set policy-options policy-statement IMPORT term I3-TRUE then next policy
+set policy-options policy-statement IMPORT term I3-FALSE from route-filter 10.41.3.0/24 exact
+set policy-options policy-statement IMPORT term I3-FALSE then community add SUB-FALSE
+set policy-options policy-statement IMPORT term I3-FALSE then next policy
+set policy-options policy-statement IMPORT term I4-TRUE from policy SUB-DEFAULT-ACCEPT
+set policy-options policy-statement IMPORT term I4-TRUE from route-filter 10.41.4.0/24 exact
+set policy-options policy-statement IMPORT term I4-TRUE then community add SUB-TRUE
+set policy-options policy-statement IMPORT term I4-TRUE then next policy
+set policy-options policy-statement IMPORT term I4-FALSE from route-filter 10.41.4.0/24 exact
+set policy-options policy-statement IMPORT term I4-FALSE then community add SUB-FALSE
+set policy-options policy-statement IMPORT term I4-FALSE then next policy
+set policy-options policy-statement IMPORT term EXPORT-SCENARIOS from route-filter 10.42.0.0/16 longer
+set policy-options policy-statement IMPORT term EXPORT-SCENARIOS then accept
+set policy-options policy-statement SUB-DEFAULT-ACCEPT then default-action accept
+set policy-options policy-statement SUB-DEFAULT-REJECT then default-action reject
+set policy-options policy-statement SUB-MARK then community add PROBE
+set policy-options community PROBE members 65002:77
+set policy-options community SUB-FALSE members 65002:0
+set policy-options community SUB-TRUE members 65002:1
+set routing-options router-id 2.2.2.2
+set routing-options autonomous-system 65002
+set routing-options static route 10.62.1.0/24 discard
+set routing-options static route 10.62.4.0/24 discard
+set protocols bgp group FROM-SENDER type external
+set protocols bgp group FROM-SENDER peer-as 65001
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMPORT
+set protocols bgp group TO-RECEIVER type external
+set protocols bgp group TO-RECEIVER peer-as 65003
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXPORT

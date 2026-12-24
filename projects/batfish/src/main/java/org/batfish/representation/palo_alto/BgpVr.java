@@ -3,6 +3,7 @@ package org.batfish.representation.palo_alto;
 import java.io.Serializable;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -24,8 +25,8 @@ public class BgpVr implements Serializable {
 
   public BgpVr() {
     _enable = DEFAULT_ENABLE;
-    _importPolicyRules = new HashMap<>();
-    _exportPolicyRules = new HashMap<>();
+    _importPolicyRules = new LinkedHashMap<>();
+    _exportPolicyRules = new LinkedHashMap<>();
     _installRoute = DEFAULT_INSTALL_ROUTE;
     _peerGroups = new HashMap<>(0);
     _redistRules = new HashMap<>(0);
@@ -41,6 +42,7 @@ public class BgpVr implements Serializable {
     _enable = enable;
   }
 
+  /** Export policy rules in configuration order, which is the order they are evaluated. */
   public Map<String, PolicyRule> getExportPolicyRules() {
     return _exportPolicyRules;
   }
@@ -49,6 +51,7 @@ public class BgpVr implements Serializable {
     return _exportPolicyRules.computeIfAbsent(name, PolicyRule::new);
   }
 
+  /** Import policy rules in configuration order, which is the order they are evaluated. */
   public Map<String, PolicyRule> getImportPolicyRules() {
     return _importPolicyRules;
   }

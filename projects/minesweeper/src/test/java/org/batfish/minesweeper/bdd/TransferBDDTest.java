@@ -7,6 +7,7 @@ import static org.batfish.minesweeper.question.searchroutepolicies.SearchRoutePo
 import static org.batfish.question.testroutepolicies.TestRoutePoliciesAnswerer.simulatePolicy;
 import static org.batfish.question.testroutepolicies.TestRoutePoliciesAnswerer.toQuestionBgpRoute;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -92,12 +93,14 @@ import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
+import org.batfish.datamodel.routing_policy.expr.ConjunctionChain;
 import org.batfish.datamodel.routing_policy.expr.DecrementAdministrativeCost;
 import org.batfish.datamodel.routing_policy.expr.DecrementLocalPreference;
 import org.batfish.datamodel.routing_policy.expr.DecrementMetric;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.DiscardNextHop;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
+import org.batfish.datamodel.routing_policy.expr.DisjunctionChain;
 import org.batfish.datamodel.routing_policy.expr.ExplicitAs;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.FirstMatchChain;
@@ -4040,8 +4043,426 @@ class TransferBDDTest {
     _baseConfig.setRoutingPolicies(ImmutableMap.of(policy1Name, policy1, POLICY_NAME, policy));
     _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
 
+    // like concrete evaluation, symbolic analysis throws
     TransferBDD tbdd = new TransferBDD(_configAPs);
-    assertThrows(BatfishException.class, () -> tbdd.computePaths(policy, true));
+    BatfishException e =
+        assertThrows(BatfishException.class, () -> tbdd.computePaths(policy, true));
+    assertThat(e.getMessage(), containsString("no default policy is set"));
+    assertThat(e.getMessage(), containsString(POLICY_NAME));
+  }
+
+  /** A Junos-style policy body end: fall through in a call-expression context, else return. */
+  private static Statement junosEndOfPolicy() {
+    return new If(
+        BooleanExprs.CALL_EXPR_CONTEXT,
+        ImmutableList.of(),
+        ImmutableList.of(new StaticStatement(Statements.Return)));
+  }
+
+  /** A Junos-style terminal action: return in a call-expression context, else exit. */
+  private static Statement junosTerminal(boolean accept) {
+    return new If(
+        BooleanExprs.CALL_EXPR_CONTEXT,
+        ImmutableList.of(
+            new StaticStatement(accept ? Statements.ReturnTrue : Statements.ReturnFalse)),
+        ImmutableList.of(
+            new StaticStatement(accept ? Statements.ExitAccept : Statements.ExitReject)));
+  }
+
+  /** The end of an IOS-XR policy body, as in {@code CiscoXrConfiguration#toRoutingPolicy}. */
+  private static Statement xrEndOfPolicy() {
+    return new If(
+        BooleanExprs.CALL_EXPR_CONTEXT,
+        ImmutableList.of(new StaticStatement(Statements.ReturnLocalDefaultAction)),
+        ImmutableList.of(
+            new If(
+                BooleanExprs.CALL_STATEMENT_CONTEXT,
+                ImmutableList.of(new StaticStatement(Statements.Return)),
+                ImmutableList.of(new StaticStatement(Statements.DefaultAction)))));
+  }
+
+  /**
+   * An IOS-XR `set` statement, as in {@code RoutePolicySetStatement#applyTo}: the attribute change,
+   * then a check of how the policy was called. When the policy is called as a condition (`if apply
+   * P`), `set` makes the local default action accept; otherwise, including under `apply P`, it
+   * makes the default action accept.
+   */
+  private static List<Statement> xrSet(Statement setStatement) {
+    return ImmutableList.of(
+        setStatement,
+        new If(
+            BooleanExprs.CALL_EXPR_CONTEXT,
+            ImmutableList.of(new StaticStatement(Statements.SetLocalDefaultActionAccept)),
+            ImmutableList.of(new StaticStatement(Statements.SetDefaultActionAccept))));
+  }
+
+  private static final String ACCEPT_ALL = "acceptAll";
+  private static final String REJECT_ALL = "rejectAll";
+
+  /**
+   * Defines Junos-style policies {@link #ACCEPT_ALL} and {@link #REJECT_ALL}, a policy {@code
+   * subName} with the given statements followed by a Junos end of policy, and {@code policy}.
+   */
+  private void defineDefaultActionPolicies(
+      String subName, List<Statement> subStatements, RoutingPolicy policy) {
+    _baseConfig.setRoutingPolicies(
+        ImmutableMap.of(
+            ACCEPT_ALL,
+            junosPolicy(ACCEPT_ALL, junosTerminal(true)),
+            REJECT_ALL,
+            junosPolicy(REJECT_ALL, junosTerminal(false)),
+            subName,
+            _nf.routingPolicyBuilder()
+                .setName(subName)
+                .setOwner(_baseConfig)
+                .setStatements(
+                    ImmutableList.<Statement>builder()
+                        .addAll(subStatements)
+                        .add(junosEndOfPolicy())
+                        .build())
+                .build(),
+            POLICY_NAME,
+            policy));
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+  }
+
+  @Test
+  void testFromPolicyUsesDefaultPolicySetBySubroutine() {
+    // Junos `from policy SUB` where SUB's only action is `default-action reject`: SUB falls
+    // through, and the default policy it set decides its value.
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new SetDefaultPolicy(ACCEPT_ALL))
+            .addStatement(
+                new If(
+                    new FirstMatchChain(ImmutableList.of(new CallExpr("sub"))),
+                    ImmutableList.of(new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(new StaticStatement(Statements.ExitReject))))
+            .build();
+    defineDefaultActionPolicies("sub", ImmutableList.of(new SetDefaultPolicy(REJECT_ALL)), policy);
+    assertSingleResult(policy, false);
+  }
+
+  @Test
+  void testDefaultPolicySetInGuardPersists() {
+    // A default policy set by a policy called in an If guard persists after the If.
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new SetDefaultPolicy(ACCEPT_ALL))
+            .addStatement(new If(new CallExpr("sub"), ImmutableList.of()))
+            .addStatement(
+                new If(
+                    new FirstMatchChain(ImmutableList.of()),
+                    ImmutableList.of(new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(new StaticStatement(Statements.ExitReject))))
+            .build();
+    defineDefaultActionPolicies("sub", ImmutableList.of(new SetDefaultPolicy(REJECT_ALL)), policy);
+    assertSingleResult(policy, false);
+  }
+
+  @Test
+  void testDefaultActionSetInGuardPersists() {
+    // A default action set by a policy called in an If guard persists after the If.
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new If(new CallExpr("sub"), ImmutableList.of()))
+            .addStatement(new StaticStatement(Statements.DefaultAction))
+            .build();
+    defineDefaultActionPolicies(
+        "sub", ImmutableList.of(new StaticStatement(Statements.SetDefaultActionAccept)), policy);
+    assertSingleResult(policy, true);
+  }
+
+  @Test
+  void testCallStatementKeepsCalleeDefaultAction() {
+    // IOS-XR: the parent's only statement is `apply CHILD`, and CHILD only does `set med 5`.
+    // `apply` is a CallStatement, so CHILD's `set` makes the default action accept, and the
+    // parent's end of policy then accepts the route.
+    setup(ConfigurationFormat.CISCO_IOS_XR);
+    String childName = "child";
+    RoutingPolicy child =
+        _nf.routingPolicyBuilder()
+            .setName(childName)
+            .setOwner(_baseConfig)
+            .setStatements(
+                ImmutableList.<Statement>builder()
+                    .addAll(xrSet(new SetMetric(new LiteralLong(5))))
+                    .add(xrEndOfPolicy())
+                    .build())
+            .build();
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new CallStatement(childName))
+            .addStatement(xrEndOfPolicy())
+            .build();
+    _baseConfig.setRoutingPolicies(ImmutableMap.of(childName, child, POLICY_NAME, policy));
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute expected = new BDDRoute(anyRoute(tbdd.getFactory()));
+    expected.setMed(MutableBDDInteger.makeFromValue(tbdd.getFactory(), 32, 5));
+    assertEquals(
+        ImmutableList.of(new TransferReturn(expected, tbdd.getFactory().one(), true)), paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
+  }
+
+  @Test
+  void testCallExprFallThroughTakesDefaultAction() {
+    // The policy Junos generates for a forwarding-table export policy: the export policy is
+    // called with the default action set to accept, so a route that no term decides is accepted.
+    setup(ConfigurationFormat.JUNIPER);
+    String exportName = "export";
+    RoutingPolicy export =
+        _nf.routingPolicyBuilder()
+            .setName(exportName)
+            .setOwner(_baseConfig)
+            .addStatement(junosEndOfPolicy())
+            .build();
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new StaticStatement(Statements.SetDefaultActionAccept))
+            .addStatement(
+                new If(
+                    new CallExpr(exportName),
+                    ImmutableList.of(new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(new StaticStatement(Statements.ExitReject))))
+            .build();
+    _baseConfig.setRoutingPolicies(ImmutableMap.of(exportName, export, POLICY_NAME, policy));
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute any = anyRoute(tbdd.getFactory());
+    assertEquals(ImmutableList.of(new TransferReturn(any, tbdd.getFactory().one(), true)), paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
+  }
+
+  @Test
+  void testPolicyFallThroughTakesDefaultAction() {
+    // A policy that reaches its end without exiting or returning takes the default action.
+    RoutingPolicy policy =
+        _policyBuilder.addStatement(new StaticStatement(Statements.SetDefaultActionAccept)).build();
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute any = anyRoute(tbdd.getFactory());
+    assertEquals(ImmutableList.of(new TransferReturn(any, tbdd.getFactory().one(), true)), paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
+  }
+
+  @Test
+  void testFromPolicyFallThroughUsesDefaultPolicy() {
+    // Junos `from policy SUB` where SUB has no terminal action, under the BGP export default
+    // policy: SUB is true for BGP routes and false otherwise.
+    setup(ConfigurationFormat.JUNIPER);
+
+    String subName = "sub";
+    RoutingPolicy sub =
+        _nf.routingPolicyBuilder()
+            .setName(subName)
+            .setOwner(_baseConfig)
+            .addStatement(junosEndOfPolicy())
+            .build();
+
+    String defaultName = "default";
+    RoutingPolicy defaultPolicy =
+        _nf.routingPolicyBuilder()
+            .setName(defaultName)
+            .setOwner(_baseConfig)
+            .addStatement(
+                new If(
+                    new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP),
+                    ImmutableList.of(junosTerminal(true)),
+                    ImmutableList.of(junosTerminal(false))))
+            .build();
+
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new SetDefaultPolicy(defaultName))
+            .addStatement(
+                new If(
+                    new FirstMatchChain(ImmutableList.of(new CallExpr(subName))),
+                    ImmutableList.of(
+                        new SetTag(new LiteralLong(1)), new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(
+                        new SetTag(new LiteralLong(2)),
+                        new StaticStatement(Statements.ExitAccept))))
+            .build();
+
+    _baseConfig.setRoutingPolicies(
+        ImmutableMap.of(subName, sub, defaultName, defaultPolicy, POLICY_NAME, policy));
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute any = anyRoute(tbdd.getFactory());
+    BDDDomain<RoutingProtocol> protocol = any.getProtocolHistory();
+    BDD isBgp = protocol.value(RoutingProtocol.BGP).or(protocol.value(RoutingProtocol.IBGP));
+    BDDRoute tag1 = new BDDRoute(any);
+    tag1.setTag(MutableBDDInteger.makeFromValue(tbdd.getFactory(), 32, 1));
+    BDDRoute tag2 = new BDDRoute(any);
+    tag2.setTag(MutableBDDInteger.makeFromValue(tbdd.getFactory(), 32, 2));
+
+    assertEquals(
+        ImmutableList.of(
+            new TransferReturn(tag1, isBgp, true), new TransferReturn(tag2, isBgp.not(), true)),
+        paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
+  }
+
+  @Test
+  void testConjunctionChainContinuesAfterTrue() {
+    // A subroutine that returns true does not end the chain; the next subroutine is evaluated.
+    setup(ConfigurationFormat.JUNIPER);
+
+    String sub1Name = "sub1";
+    RoutingPolicy sub1 =
+        _nf.routingPolicyBuilder()
+            .setName(sub1Name)
+            .setOwner(_baseConfig)
+            .addStatement(junosTerminal(true))
+            .build();
+
+    String sub2Name = "sub2";
+    RoutingPolicy sub2 =
+        _nf.routingPolicyBuilder()
+            .setName(sub2Name)
+            .setOwner(_baseConfig)
+            .addStatement(junosTerminal(false))
+            .build();
+
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(
+                new If(
+                    new ConjunctionChain(
+                        ImmutableList.of(new CallExpr(sub1Name), new CallExpr(sub2Name))),
+                    ImmutableList.of(new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(new StaticStatement(Statements.ExitReject))))
+            .build();
+
+    _baseConfig.setRoutingPolicies(
+        ImmutableMap.of(sub1Name, sub1, sub2Name, sub2, POLICY_NAME, policy));
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute any = anyRoute(tbdd.getFactory());
+    assertEquals(ImmutableList.of(new TransferReturn(any, tbdd.getFactory().one(), false)), paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
+  }
+
+  @Test
+  void testConjunctionChainContinuesAfterFallThrough() {
+    // A subroutine that falls through does not end the chain; the next subroutine is evaluated.
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        chainPolicy(new ConjunctionChain(ImmutableList.of(call(SUB_NONE), call(SUB_TRUE))));
+    assertSingleResult(policy, true);
+  }
+
+  @Test
+  void testConjunctionChainReturnsLastFallThrough() {
+    // When the last subroutine falls through, so does the chain, and the default policy decides.
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        chainPolicy(
+            new FirstMatchChain(
+                ImmutableList.of(
+                    new ConjunctionChain(ImmutableList.of(call(SUB_TRUE), call(SUB_NONE))))));
+    assertSingleResult(policy, false);
+  }
+
+  @Test
+  void testDisjunctionChainStopsAtFallThrough() {
+    // A subroutine that falls through ends the chain, and the default policy decides.
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        chainPolicy(
+            new FirstMatchChain(
+                ImmutableList.of(
+                    new DisjunctionChain(ImmutableList.of(call(SUB_NONE), call(SUB_TRUE))))));
+    assertSingleResult(policy, false);
+  }
+
+  @Test
+  void testDisjunctionChainContinuesAfterFalse() {
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        chainPolicy(new DisjunctionChain(ImmutableList.of(call(SUB_FALSE), call(SUB_TRUE))));
+    assertSingleResult(policy, true);
+  }
+
+  @Test
+  void testDisjunctionChainStopsAtTrue() {
+    setup(ConfigurationFormat.JUNIPER);
+    RoutingPolicy policy =
+        chainPolicy(new DisjunctionChain(ImmutableList.of(call(SUB_TRUE), call(SUB_FALSE))));
+    assertSingleResult(policy, true);
+  }
+
+  private static final String SUB_TRUE = "subTrue";
+  private static final String SUB_FALSE = "subFalse";
+  private static final String SUB_NONE = "subNone";
+  private static final String DEFAULT_REJECT = "defaultReject";
+
+  private static CallExpr call(String name) {
+    return new CallExpr(name);
+  }
+
+  /**
+   * Returns a policy that sets a default policy that rejects, then accepts if {@code guard} is true
+   * and rejects otherwise. Defines Junos-style subroutines that accept, reject, and fall through.
+   */
+  private RoutingPolicy chainPolicy(BooleanExpr guard) {
+    ImmutableMap.Builder<String, RoutingPolicy> policies = ImmutableMap.builder();
+    policies.put(SUB_TRUE, junosPolicy(SUB_TRUE, junosTerminal(true)));
+    policies.put(SUB_FALSE, junosPolicy(SUB_FALSE, junosTerminal(false)));
+    policies.put(SUB_NONE, junosPolicy(SUB_NONE, junosEndOfPolicy()));
+    policies.put(DEFAULT_REJECT, junosPolicy(DEFAULT_REJECT, junosTerminal(false)));
+    RoutingPolicy policy =
+        _policyBuilder
+            .addStatement(new SetDefaultPolicy(DEFAULT_REJECT))
+            .addStatement(
+                new If(
+                    guard,
+                    ImmutableList.of(new StaticStatement(Statements.ExitAccept)),
+                    ImmutableList.of(new StaticStatement(Statements.ExitReject))))
+            .build();
+    policies.put(POLICY_NAME, policy);
+    _baseConfig.setRoutingPolicies(policies.build());
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+    return policy;
+  }
+
+  private RoutingPolicy junosPolicy(String name, Statement statement) {
+    return _nf.routingPolicyBuilder()
+        .setName(name)
+        .setOwner(_baseConfig)
+        .addStatement(statement)
+        .build();
+  }
+
+  /**
+   * Asserts that symbolic analysis finds one path, with the given action, that matches concrete.
+   */
+  private void assertSingleResult(RoutingPolicy policy, boolean accepted) {
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+    BDDRoute any = anyRoute(tbdd.getFactory());
+    assertEquals(
+        ImmutableList.of(new TransferReturn(any, tbdd.getFactory().one(), accepted)), paths);
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
   }
 
   @Test

@@ -20,4 +20,10 @@ config router bgp
             set route-map-out UNDEFINED_OUT
         next
     end
+    config redistribute "connected"
+        set route-map rm1
+    end
+    config redistribute "static"
+        set route-map UNDEFINED_REDIST
+    end
 end

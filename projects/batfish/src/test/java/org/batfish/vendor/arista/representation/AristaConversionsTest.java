@@ -1,5 +1,6 @@
 package org.batfish.vendor.arista.representation;
 
+import static org.batfish.vendor.arista.representation.AristaConversions.generateAggregateAttributePolicy;
 import static org.batfish.vendor.arista.representation.AristaConversions.getAsnSpace;
 import static org.batfish.vendor.arista.representation.AristaConversions.toOspfRedistributionProtocols;
 import static org.batfish.vendor.arista.representation.Conversions.toRouteFilterList;
@@ -9,10 +10,16 @@ import static org.hamcrest.Matchers.equalTo;
 
 import com.google.common.collect.ImmutableMap;
 import org.batfish.datamodel.BgpPeerConfig;
+import org.batfish.datamodel.Bgpv4Route;
+import org.batfish.datamodel.Configuration;
+import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.LongSpace;
+import org.batfish.datamodel.NetworkFactory;
+import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RouteFilterList;
 import org.batfish.datamodel.RoutingProtocol;
+import org.batfish.datamodel.routing_policy.Environment.Direction;
 import org.batfish.vendor.VendorStructureId;
 import org.batfish.vendor.arista.representation.eos.AristaBgpPeerFilter;
 import org.batfish.vendor.arista.representation.eos.AristaBgpPeerFilterLine;
@@ -109,5 +116,27 @@ class AristaConversionsTest {
     assertThat(
         toOspfRedistributionProtocols(RedistributionSourceProtocol.STATIC),
         containsInAnyOrder(RoutingProtocol.STATIC));
+  }
+
+  /** Locally-generated aggregates have weight 0 and origin incomplete on Arista. */
+  @Test
+  void testGenerateAggregateAttributePolicy_setsWeightZero() {
+    Configuration c =
+        new NetworkFactory()
+            .configurationBuilder()
+            .setHostname("c")
+            .setConfigurationFormat(ConfigurationFormat.ARISTA)
+            .build();
+    String name = generateAggregateAttributePolicy(null, c);
+    Bgpv4Route.Builder out =
+        Bgpv4Route.testBuilder().setNetwork(Prefix.parse("10.0.0.0/8")).setWeight(32768);
+    Bgpv4Route in =
+        Bgpv4Route.testBuilder().setNetwork(Prefix.parse("10.0.0.0/8")).setWeight(32768).build();
+    assertThat(
+        c.getRoutingPolicies().get(name).processBgpRoute(in, out, null, Direction.OUT, null),
+        equalTo(true));
+    Bgpv4Route result = out.build();
+    assertThat(result.getWeight(), equalTo(0));
+    assertThat(result.getOriginType(), equalTo(OriginType.INCOMPLETE));
   }
 }

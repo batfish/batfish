@@ -462,6 +462,9 @@ import org.batfish.grammar.cisco_asa.AsaParser.Asa_twice_nat_dynamicContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Asa_twice_nat_staticContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Bgp_address_familyContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Bgp_asnContext;
+import org.batfish.grammar.cisco_asa.AsaParser.Bgp_bpa_confedContext;
+import org.batfish.grammar.cisco_asa.AsaParser.Bgp_bpa_multipath_relaxContext;
+import org.batfish.grammar.cisco_asa.AsaParser.Bgp_bpm_missing_as_worstContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Bgp_conf_identifier_rb_stanzaContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Bgp_conf_peers_rb_stanzaContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Bgp_enforce_first_as_stanzaContext;
@@ -702,6 +705,11 @@ import org.batfish.grammar.cisco_asa.AsaParser.Net_is_stanzaContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Network6_bgp_tailContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Network_bgp_tailContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Next_hop_self_bgp_tailContext;
+import org.batfish.grammar.cisco_asa.AsaParser.No_always_compare_med_rb_stanzaContext;
+import org.batfish.grammar.cisco_asa.AsaParser.No_as_path_multipath_relax_rb_stanzaContext;
+import org.batfish.grammar.cisco_asa.AsaParser.No_bgp_bp_medContext;
+import org.batfish.grammar.cisco_asa.AsaParser.No_bgp_bpa_confedContext;
+import org.batfish.grammar.cisco_asa.AsaParser.No_bgp_bpa_multipath_relaxContext;
 import org.batfish.grammar.cisco_asa.AsaParser.No_bgp_enforce_first_as_stanzaContext;
 import org.batfish.grammar.cisco_asa.AsaParser.No_ip_prefix_list_stanzaContext;
 import org.batfish.grammar.cisco_asa.AsaParser.No_neighbor_activate_rb_stanzaContext;
@@ -3839,13 +3847,55 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
 
   @Override
   public void exitAlways_compare_med_rb_stanza(Always_compare_med_rb_stanzaContext ctx) {
-    BgpProcess proc = currentVrf().getBgpProcess();
-    proc.setAlwaysCompareMed(true);
+    currentVrf().getBgpProcess().setAlwaysCompareMed(true);
+  }
+
+  @Override
+  public void exitNo_always_compare_med_rb_stanza(No_always_compare_med_rb_stanzaContext ctx) {
+    currentVrf().getBgpProcess().setAlwaysCompareMed(false);
+  }
+
+  @Override
+  public void exitBgp_bpa_confed(Bgp_bpa_confedContext ctx) {
+    currentVrf().getBgpProcess().setBestpathAsPathConfed(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitBgp_bpa_multipath_relax(Bgp_bpa_multipath_relaxContext ctx) {
+    currentVrf().getBgpProcess().setAsPathMultipathRelax(true);
+  }
+
+  @Override
+  public void exitBgp_bpm_missing_as_worst(Bgp_bpm_missing_as_worstContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedMissingAsWorst(true);
+    todo(ctx);
+  }
+
+  @Override
+  public void exitNo_bgp_bpa_confed(No_bgp_bpa_confedContext ctx) {
+    currentVrf().getBgpProcess().setBestpathAsPathConfed(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bpa_multipath_relax(No_bgp_bpa_multipath_relaxContext ctx) {
+    currentVrf().getBgpProcess().setAsPathMultipathRelax(false);
+  }
+
+  @Override
+  public void exitNo_bgp_bp_med(No_bgp_bp_medContext ctx) {
+    currentVrf().getBgpProcess().setBestpathMedMissingAsWorst(false);
   }
 
   @Override
   public void exitAs_path_multipath_relax_rb_stanza(As_path_multipath_relax_rb_stanzaContext ctx) {
-    currentVrf().getBgpProcess().setAsPathMultipathRelax(ctx.NO() == null);
+    currentVrf().getBgpProcess().setAsPathMultipathRelax(true);
+  }
+
+  @Override
+  public void exitNo_as_path_multipath_relax_rb_stanza(
+      No_as_path_multipath_relax_rb_stanzaContext ctx) {
+    currentVrf().getBgpProcess().setAsPathMultipathRelax(false);
   }
 
   @Override

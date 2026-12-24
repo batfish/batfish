@@ -100,6 +100,7 @@ import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.BgpTopology;
 import org.batfish.datamodel.bgp.BgpTopology.EdgeId;
 import org.batfish.datamodel.bgp.EvpnAddressFamily;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.dataplane.rib.RibGroup;
@@ -481,6 +482,7 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
     MultipathEquivalentAsPathMatchMode multiPathMatchMode =
         firstNonNull(_process.getMultipathEquivalentAsPathMatchMode(), EXACT_PATH);
     boolean clusterListAsIbgpCost = _process.getClusterListAsIbgpCost();
+    MedComparisonScope medComparisonScope = _process.getMedComparisonScope();
     ResolutionRestriction<AnnotatedRoute<AbstractRoute>> nextHopIpResolverRestriction;
     String nextHopIpResolverRestrictionPolicyName = process.getNextHopIpResolverRestrictionPolicy();
     if (nextHopIpResolverRestrictionPolicyName == null) {
@@ -497,6 +499,7 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
             _process.getMultipathEbgp() ? null : 1,
             multiPathMatchMode,
             clusterListAsIbgpCost,
+            medComparisonScope,
             _process.getLocalOriginationTypeTieBreaker(),
             _process.getNetworkNextHopIpTieBreaker(),
             _process.getRedistributeNextHopIpTieBreaker(),
@@ -514,6 +517,7 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
             _process.getMultipathEbgp() || _process.getMultipathIbgp() ? null : 1,
             multiPathMatchMode,
             clusterListAsIbgpCost,
+            medComparisonScope,
             _process.getLocalOriginationTypeTieBreaker(),
             _process.getNetworkNextHopIpTieBreaker(),
             _process.getRedistributeNextHopIpTieBreaker(),
@@ -527,36 +531,42 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
             bestPathTieBreaker,
             multiPathMatchMode,
             clusterListAsIbgpCost,
+            medComparisonScope,
             _process.getLocalOriginationTypeTieBreaker());
     _ibgpType3EvpnRib =
         new EvpnMasterRib<>(
             bestPathTieBreaker,
             multiPathMatchMode,
             clusterListAsIbgpCost,
+            medComparisonScope,
             _process.getLocalOriginationTypeTieBreaker());
     _evpnType3Rib =
         new EvpnMasterRib<>(
             bestPathTieBreaker,
             multiPathMatchMode,
             clusterListAsIbgpCost,
+            medComparisonScope,
             _process.getLocalOriginationTypeTieBreaker());
     _ebgpType5EvpnRib =
         new EvpnMasterRib<>(
             bestPathTieBreaker,
             multiPathMatchMode,
             clusterListAsIbgpCost,
+            medComparisonScope,
             _process.getLocalOriginationTypeTieBreaker());
     _ibgpType5EvpnRib =
         new EvpnMasterRib<>(
             bestPathTieBreaker,
             multiPathMatchMode,
             clusterListAsIbgpCost,
+            medComparisonScope,
             _process.getLocalOriginationTypeTieBreaker());
     _evpnType5Rib =
         new EvpnMasterRib<>(
             bestPathTieBreaker,
             multiPathMatchMode,
             clusterListAsIbgpCost,
+            medComparisonScope,
             _process.getLocalOriginationTypeTieBreaker());
     _evpnInitializationDelta = RibDelta.empty();
     _mainRibIndependentNetworkInitializationDelta = RibDelta.empty();

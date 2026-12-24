@@ -1,0 +1,454 @@
+#
+set system host-name junos-policy-expression
+#
+# From batfish/lab-validation snapshot junos_policy_expression (dut).
+#
+set interfaces ge-0/0/0 description "link to sender"
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.12.1/31
+set interfaces ge-0/0/1 description "link to receiver"
+set interfaces ge-0/0/1 unit 0 family inet address 10.0.23.0/31
+set interfaces lo0 unit 0 family inet address 2.2.2.2/32
+set policy-options policy-statement A term ACC from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement A term ACC from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement A term ACC then accept
+set policy-options policy-statement A term REJ from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement A term REJ from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement A term REJ then reject
+set policy-options policy-statement EXP-1 term YES from policy A
+set policy-options policy-statement EXP-1 term YES then community add EXP-1-TRUE
+set policy-options policy-statement EXP-1 term YES then next policy
+set policy-options policy-statement EXP-1 term NO then community add EXP-1-FALSE
+set policy-options policy-statement EXP-1 term NO then next policy
+set policy-options policy-statement EXP-10 term YES from policy EXP-10-X
+set policy-options policy-statement EXP-10 term YES then community add EXP-10-TRUE
+set policy-options policy-statement EXP-10 term YES then next policy
+set policy-options policy-statement EXP-10 term NO then community add EXP-10-FALSE
+set policy-options policy-statement EXP-10 term NO then next policy
+set policy-options policy-statement EXP-10-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement EXP-10-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement EXP-10-X term T1 then community add EXP-10-X-RAN
+set policy-options policy-statement EXP-10-X term T1 then accept
+set policy-options policy-statement EXP-10-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement EXP-10-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement EXP-10-X term T2 then community add EXP-10-X-RAN
+set policy-options policy-statement EXP-10-X term T2 then reject
+set policy-options policy-statement EXP-10-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement EXP-10-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement EXP-10-X term T3 then community add EXP-10-X-RAN
+set policy-options policy-statement EXP-11 term YES from policy ( EXP-11-X || EXP-11-Y )
+set policy-options policy-statement EXP-11 term YES then community add EXP-11-TRUE
+set policy-options policy-statement EXP-11 term YES then next policy
+set policy-options policy-statement EXP-11 term NO then community add EXP-11-FALSE
+set policy-options policy-statement EXP-11 term NO then next policy
+set policy-options policy-statement EXP-11-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement EXP-11-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement EXP-11-X term T1 then community add EXP-11-X-RAN
+set policy-options policy-statement EXP-11-X term T1 then accept
+set policy-options policy-statement EXP-11-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement EXP-11-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement EXP-11-X term T2 then community add EXP-11-X-RAN
+set policy-options policy-statement EXP-11-X term T2 then reject
+set policy-options policy-statement EXP-11-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement EXP-11-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement EXP-11-X term T3 then community add EXP-11-X-RAN
+set policy-options policy-statement EXP-11-Y then community add EXP-11-Y-RAN
+set policy-options policy-statement EXP-11-Y then accept
+set policy-options policy-statement EXP-12 term YES from policy ( EXP-12-X || EXP-12-Y )
+set policy-options policy-statement EXP-12 term YES then community add EXP-12-TRUE
+set policy-options policy-statement EXP-12 term YES then next policy
+set policy-options policy-statement EXP-12 term NO then community add EXP-12-FALSE
+set policy-options policy-statement EXP-12 term NO then next policy
+set policy-options policy-statement EXP-12-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement EXP-12-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement EXP-12-X term T1 then community add EXP-12-X-RAN
+set policy-options policy-statement EXP-12-X term T1 then accept
+set policy-options policy-statement EXP-12-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement EXP-12-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement EXP-12-X term T2 then community add EXP-12-X-RAN
+set policy-options policy-statement EXP-12-X term T2 then reject
+set policy-options policy-statement EXP-12-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement EXP-12-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement EXP-12-X term T3 then community add EXP-12-X-RAN
+set policy-options policy-statement EXP-12-Y then community add EXP-12-Y-RAN
+set policy-options policy-statement EXP-12-Y then reject
+set policy-options policy-statement EXP-13 term YES from policy ( EXP-13-X && EXP-13-Y )
+set policy-options policy-statement EXP-13 term YES then community add EXP-13-TRUE
+set policy-options policy-statement EXP-13 term YES then next policy
+set policy-options policy-statement EXP-13 term NO then community add EXP-13-FALSE
+set policy-options policy-statement EXP-13 term NO then next policy
+set policy-options policy-statement EXP-13-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement EXP-13-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement EXP-13-X term T1 then community add EXP-13-X-RAN
+set policy-options policy-statement EXP-13-X term T1 then accept
+set policy-options policy-statement EXP-13-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement EXP-13-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement EXP-13-X term T2 then community add EXP-13-X-RAN
+set policy-options policy-statement EXP-13-X term T2 then reject
+set policy-options policy-statement EXP-13-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement EXP-13-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement EXP-13-X term T3 then community add EXP-13-X-RAN
+set policy-options policy-statement EXP-13-Y then community add EXP-13-Y-RAN
+set policy-options policy-statement EXP-13-Y then accept
+set policy-options policy-statement EXP-14 term YES from policy ( EXP-14-X && EXP-14-Y )
+set policy-options policy-statement EXP-14 term YES then community add EXP-14-TRUE
+set policy-options policy-statement EXP-14 term YES then next policy
+set policy-options policy-statement EXP-14 term NO then community add EXP-14-FALSE
+set policy-options policy-statement EXP-14 term NO then next policy
+set policy-options policy-statement EXP-14-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement EXP-14-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement EXP-14-X term T1 then community add EXP-14-X-RAN
+set policy-options policy-statement EXP-14-X term T1 then accept
+set policy-options policy-statement EXP-14-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement EXP-14-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement EXP-14-X term T2 then community add EXP-14-X-RAN
+set policy-options policy-statement EXP-14-X term T2 then reject
+set policy-options policy-statement EXP-14-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement EXP-14-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement EXP-14-X term T3 then community add EXP-14-X-RAN
+set policy-options policy-statement EXP-14-Y then community add EXP-14-Y-RAN
+set policy-options policy-statement EXP-14-Y then reject
+set policy-options policy-statement EXP-15 term YES from policy EXP-15-X
+set policy-options policy-statement EXP-15 term YES from policy EXP-15-Y
+set policy-options policy-statement EXP-15 term YES then community add EXP-15-TRUE
+set policy-options policy-statement EXP-15 term YES then next policy
+set policy-options policy-statement EXP-15 term NO then community add EXP-15-FALSE
+set policy-options policy-statement EXP-15 term NO then next policy
+set policy-options policy-statement EXP-15-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement EXP-15-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement EXP-15-X term T1 then community add EXP-15-X-RAN
+set policy-options policy-statement EXP-15-X term T1 then accept
+set policy-options policy-statement EXP-15-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement EXP-15-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement EXP-15-X term T2 then community add EXP-15-X-RAN
+set policy-options policy-statement EXP-15-X term T2 then reject
+set policy-options policy-statement EXP-15-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement EXP-15-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement EXP-15-X term T3 then community add EXP-15-X-RAN
+set policy-options policy-statement EXP-15-Y then community add EXP-15-Y-RAN
+set policy-options policy-statement EXP-15-Y then accept
+set policy-options policy-statement EXP-2 term YES from policy ( A || F )
+set policy-options policy-statement EXP-2 term YES then community add EXP-2-TRUE
+set policy-options policy-statement EXP-2 term YES then next policy
+set policy-options policy-statement EXP-2 term NO then community add EXP-2-FALSE
+set policy-options policy-statement EXP-2 term NO then next policy
+set policy-options policy-statement EXP-3 term YES from policy ( A || T )
+set policy-options policy-statement EXP-3 term YES then community add EXP-3-TRUE
+set policy-options policy-statement EXP-3 term YES then next policy
+set policy-options policy-statement EXP-3 term NO then community add EXP-3-FALSE
+set policy-options policy-statement EXP-3 term NO then next policy
+set policy-options policy-statement EXP-4 term YES from policy ( F || A )
+set policy-options policy-statement EXP-4 term YES then community add EXP-4-TRUE
+set policy-options policy-statement EXP-4 term YES then next policy
+set policy-options policy-statement EXP-4 term NO then community add EXP-4-FALSE
+set policy-options policy-statement EXP-4 term NO then next policy
+set policy-options policy-statement EXP-5 term YES from policy ( A && T )
+set policy-options policy-statement EXP-5 term YES then community add EXP-5-TRUE
+set policy-options policy-statement EXP-5 term YES then next policy
+set policy-options policy-statement EXP-5 term NO then community add EXP-5-FALSE
+set policy-options policy-statement EXP-5 term NO then next policy
+set policy-options policy-statement EXP-6 term YES from policy ( A && F )
+set policy-options policy-statement EXP-6 term YES then community add EXP-6-TRUE
+set policy-options policy-statement EXP-6 term YES then next policy
+set policy-options policy-statement EXP-6 term NO then community add EXP-6-FALSE
+set policy-options policy-statement EXP-6 term NO then next policy
+set policy-options policy-statement EXP-7 term YES from policy ( T && A )
+set policy-options policy-statement EXP-7 term YES then community add EXP-7-TRUE
+set policy-options policy-statement EXP-7 term YES then next policy
+set policy-options policy-statement EXP-7 term NO then community add EXP-7-FALSE
+set policy-options policy-statement EXP-7 term NO then next policy
+set policy-options policy-statement EXP-8 term YES from policy A
+set policy-options policy-statement EXP-8 term YES from policy F
+set policy-options policy-statement EXP-8 term YES then community add EXP-8-TRUE
+set policy-options policy-statement EXP-8 term YES then next policy
+set policy-options policy-statement EXP-8 term NO then community add EXP-8-FALSE
+set policy-options policy-statement EXP-8 term NO then next policy
+set policy-options policy-statement EXP-9 term YES from policy A
+set policy-options policy-statement EXP-9 term YES from policy T
+set policy-options policy-statement EXP-9 term YES then community add EXP-9-TRUE
+set policy-options policy-statement EXP-9 term YES then next policy
+set policy-options policy-statement EXP-9 term NO then community add EXP-9-FALSE
+set policy-options policy-statement EXP-9 term NO then next policy
+set policy-options policy-statement EXP-FINAL term TEST-ROUTES from route-filter 10.40.0.0/16 longer
+set policy-options policy-statement EXP-FINAL term TEST-ROUTES from route-filter 10.60.0.0/16 longer
+set policy-options policy-statement EXP-FINAL term TEST-ROUTES then accept
+set policy-options policy-statement EXP-FINAL term REST then reject
+set policy-options policy-statement F then reject
+set policy-options policy-statement IMP-1 term YES from policy A
+set policy-options policy-statement IMP-1 term YES then community add IMP-1-TRUE
+set policy-options policy-statement IMP-1 term YES then next policy
+set policy-options policy-statement IMP-1 term NO then community add IMP-1-FALSE
+set policy-options policy-statement IMP-1 term NO then next policy
+set policy-options policy-statement IMP-10 term YES from policy IMP-10-X
+set policy-options policy-statement IMP-10 term YES then community add IMP-10-TRUE
+set policy-options policy-statement IMP-10 term YES then next policy
+set policy-options policy-statement IMP-10 term NO then community add IMP-10-FALSE
+set policy-options policy-statement IMP-10 term NO then next policy
+set policy-options policy-statement IMP-10-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement IMP-10-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement IMP-10-X term T1 then community add IMP-10-X-RAN
+set policy-options policy-statement IMP-10-X term T1 then accept
+set policy-options policy-statement IMP-10-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement IMP-10-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement IMP-10-X term T2 then community add IMP-10-X-RAN
+set policy-options policy-statement IMP-10-X term T2 then reject
+set policy-options policy-statement IMP-10-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement IMP-10-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement IMP-10-X term T3 then community add IMP-10-X-RAN
+set policy-options policy-statement IMP-11 term YES from policy ( IMP-11-X || IMP-11-Y )
+set policy-options policy-statement IMP-11 term YES then community add IMP-11-TRUE
+set policy-options policy-statement IMP-11 term YES then next policy
+set policy-options policy-statement IMP-11 term NO then community add IMP-11-FALSE
+set policy-options policy-statement IMP-11 term NO then next policy
+set policy-options policy-statement IMP-11-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement IMP-11-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement IMP-11-X term T1 then community add IMP-11-X-RAN
+set policy-options policy-statement IMP-11-X term T1 then accept
+set policy-options policy-statement IMP-11-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement IMP-11-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement IMP-11-X term T2 then community add IMP-11-X-RAN
+set policy-options policy-statement IMP-11-X term T2 then reject
+set policy-options policy-statement IMP-11-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement IMP-11-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement IMP-11-X term T3 then community add IMP-11-X-RAN
+set policy-options policy-statement IMP-11-Y then community add IMP-11-Y-RAN
+set policy-options policy-statement IMP-11-Y then accept
+set policy-options policy-statement IMP-12 term YES from policy ( IMP-12-X || IMP-12-Y )
+set policy-options policy-statement IMP-12 term YES then community add IMP-12-TRUE
+set policy-options policy-statement IMP-12 term YES then next policy
+set policy-options policy-statement IMP-12 term NO then community add IMP-12-FALSE
+set policy-options policy-statement IMP-12 term NO then next policy
+set policy-options policy-statement IMP-12-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement IMP-12-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement IMP-12-X term T1 then community add IMP-12-X-RAN
+set policy-options policy-statement IMP-12-X term T1 then accept
+set policy-options policy-statement IMP-12-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement IMP-12-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement IMP-12-X term T2 then community add IMP-12-X-RAN
+set policy-options policy-statement IMP-12-X term T2 then reject
+set policy-options policy-statement IMP-12-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement IMP-12-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement IMP-12-X term T3 then community add IMP-12-X-RAN
+set policy-options policy-statement IMP-12-Y then community add IMP-12-Y-RAN
+set policy-options policy-statement IMP-12-Y then reject
+set policy-options policy-statement IMP-13 term YES from policy ( IMP-13-X && IMP-13-Y )
+set policy-options policy-statement IMP-13 term YES then community add IMP-13-TRUE
+set policy-options policy-statement IMP-13 term YES then next policy
+set policy-options policy-statement IMP-13 term NO then community add IMP-13-FALSE
+set policy-options policy-statement IMP-13 term NO then next policy
+set policy-options policy-statement IMP-13-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement IMP-13-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement IMP-13-X term T1 then community add IMP-13-X-RAN
+set policy-options policy-statement IMP-13-X term T1 then accept
+set policy-options policy-statement IMP-13-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement IMP-13-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement IMP-13-X term T2 then community add IMP-13-X-RAN
+set policy-options policy-statement IMP-13-X term T2 then reject
+set policy-options policy-statement IMP-13-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement IMP-13-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement IMP-13-X term T3 then community add IMP-13-X-RAN
+set policy-options policy-statement IMP-13-Y then community add IMP-13-Y-RAN
+set policy-options policy-statement IMP-13-Y then accept
+set policy-options policy-statement IMP-14 term YES from policy ( IMP-14-X && IMP-14-Y )
+set policy-options policy-statement IMP-14 term YES then community add IMP-14-TRUE
+set policy-options policy-statement IMP-14 term YES then next policy
+set policy-options policy-statement IMP-14 term NO then community add IMP-14-FALSE
+set policy-options policy-statement IMP-14 term NO then next policy
+set policy-options policy-statement IMP-14-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement IMP-14-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement IMP-14-X term T1 then community add IMP-14-X-RAN
+set policy-options policy-statement IMP-14-X term T1 then accept
+set policy-options policy-statement IMP-14-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement IMP-14-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement IMP-14-X term T2 then community add IMP-14-X-RAN
+set policy-options policy-statement IMP-14-X term T2 then reject
+set policy-options policy-statement IMP-14-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement IMP-14-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement IMP-14-X term T3 then community add IMP-14-X-RAN
+set policy-options policy-statement IMP-14-Y then community add IMP-14-Y-RAN
+set policy-options policy-statement IMP-14-Y then reject
+set policy-options policy-statement IMP-15 term YES from policy IMP-15-X
+set policy-options policy-statement IMP-15 term YES from policy IMP-15-Y
+set policy-options policy-statement IMP-15 term YES then community add IMP-15-TRUE
+set policy-options policy-statement IMP-15 term YES then next policy
+set policy-options policy-statement IMP-15 term NO then community add IMP-15-FALSE
+set policy-options policy-statement IMP-15 term NO then next policy
+set policy-options policy-statement IMP-15-X term T1 from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement IMP-15-X term T1 from route-filter 10.60.1.0/24 exact
+set policy-options policy-statement IMP-15-X term T1 then community add IMP-15-X-RAN
+set policy-options policy-statement IMP-15-X term T1 then accept
+set policy-options policy-statement IMP-15-X term T2 from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement IMP-15-X term T2 from route-filter 10.60.2.0/24 exact
+set policy-options policy-statement IMP-15-X term T2 then community add IMP-15-X-RAN
+set policy-options policy-statement IMP-15-X term T2 then reject
+set policy-options policy-statement IMP-15-X term T3 from route-filter 10.40.3.0/24 exact
+set policy-options policy-statement IMP-15-X term T3 from route-filter 10.60.3.0/24 exact
+set policy-options policy-statement IMP-15-X term T3 then community add IMP-15-X-RAN
+set policy-options policy-statement IMP-15-Y then community add IMP-15-Y-RAN
+set policy-options policy-statement IMP-15-Y then accept
+set policy-options policy-statement IMP-2 term YES from policy ( A || F )
+set policy-options policy-statement IMP-2 term YES then community add IMP-2-TRUE
+set policy-options policy-statement IMP-2 term YES then next policy
+set policy-options policy-statement IMP-2 term NO then community add IMP-2-FALSE
+set policy-options policy-statement IMP-2 term NO then next policy
+set policy-options policy-statement IMP-3 term YES from policy ( A || T )
+set policy-options policy-statement IMP-3 term YES then community add IMP-3-TRUE
+set policy-options policy-statement IMP-3 term YES then next policy
+set policy-options policy-statement IMP-3 term NO then community add IMP-3-FALSE
+set policy-options policy-statement IMP-3 term NO then next policy
+set policy-options policy-statement IMP-4 term YES from policy ( F || A )
+set policy-options policy-statement IMP-4 term YES then community add IMP-4-TRUE
+set policy-options policy-statement IMP-4 term YES then next policy
+set policy-options policy-statement IMP-4 term NO then community add IMP-4-FALSE
+set policy-options policy-statement IMP-4 term NO then next policy
+set policy-options policy-statement IMP-5 term YES from policy ( A && T )
+set policy-options policy-statement IMP-5 term YES then community add IMP-5-TRUE
+set policy-options policy-statement IMP-5 term YES then next policy
+set policy-options policy-statement IMP-5 term NO then community add IMP-5-FALSE
+set policy-options policy-statement IMP-5 term NO then next policy
+set policy-options policy-statement IMP-6 term YES from policy ( A && F )
+set policy-options policy-statement IMP-6 term YES then community add IMP-6-TRUE
+set policy-options policy-statement IMP-6 term YES then next policy
+set policy-options policy-statement IMP-6 term NO then community add IMP-6-FALSE
+set policy-options policy-statement IMP-6 term NO then next policy
+set policy-options policy-statement IMP-7 term YES from policy ( T && A )
+set policy-options policy-statement IMP-7 term YES then community add IMP-7-TRUE
+set policy-options policy-statement IMP-7 term YES then next policy
+set policy-options policy-statement IMP-7 term NO then community add IMP-7-FALSE
+set policy-options policy-statement IMP-7 term NO then next policy
+set policy-options policy-statement IMP-8 term YES from policy A
+set policy-options policy-statement IMP-8 term YES from policy F
+set policy-options policy-statement IMP-8 term YES then community add IMP-8-TRUE
+set policy-options policy-statement IMP-8 term YES then next policy
+set policy-options policy-statement IMP-8 term NO then community add IMP-8-FALSE
+set policy-options policy-statement IMP-8 term NO then next policy
+set policy-options policy-statement IMP-9 term YES from policy A
+set policy-options policy-statement IMP-9 term YES from policy T
+set policy-options policy-statement IMP-9 term YES then community add IMP-9-TRUE
+set policy-options policy-statement IMP-9 term YES then next policy
+set policy-options policy-statement IMP-9 term NO then community add IMP-9-FALSE
+set policy-options policy-statement IMP-9 term NO then next policy
+set policy-options policy-statement IMP-FINAL then accept
+set policy-options policy-statement T then accept
+set policy-options community EXP-1-FALSE members 65002:210
+set policy-options community EXP-1-TRUE members 65002:211
+set policy-options community EXP-10-FALSE members 65002:2100
+set policy-options community EXP-10-TRUE members 65002:2101
+set policy-options community EXP-10-X-RAN members 65002:4101
+set policy-options community EXP-11-FALSE members 65002:2110
+set policy-options community EXP-11-TRUE members 65002:2111
+set policy-options community EXP-11-X-RAN members 65002:4111
+set policy-options community EXP-11-Y-RAN members 65002:4112
+set policy-options community EXP-12-FALSE members 65002:2120
+set policy-options community EXP-12-TRUE members 65002:2121
+set policy-options community EXP-12-X-RAN members 65002:4121
+set policy-options community EXP-12-Y-RAN members 65002:4122
+set policy-options community EXP-13-FALSE members 65002:2130
+set policy-options community EXP-13-TRUE members 65002:2131
+set policy-options community EXP-13-X-RAN members 65002:4131
+set policy-options community EXP-13-Y-RAN members 65002:4132
+set policy-options community EXP-14-FALSE members 65002:2140
+set policy-options community EXP-14-TRUE members 65002:2141
+set policy-options community EXP-14-X-RAN members 65002:4141
+set policy-options community EXP-14-Y-RAN members 65002:4142
+set policy-options community EXP-15-FALSE members 65002:2150
+set policy-options community EXP-15-TRUE members 65002:2151
+set policy-options community EXP-15-X-RAN members 65002:4151
+set policy-options community EXP-15-Y-RAN members 65002:4152
+set policy-options community EXP-2-FALSE members 65002:220
+set policy-options community EXP-2-TRUE members 65002:221
+set policy-options community EXP-3-FALSE members 65002:230
+set policy-options community EXP-3-TRUE members 65002:231
+set policy-options community EXP-4-FALSE members 65002:240
+set policy-options community EXP-4-TRUE members 65002:241
+set policy-options community EXP-5-FALSE members 65002:250
+set policy-options community EXP-5-TRUE members 65002:251
+set policy-options community EXP-6-FALSE members 65002:260
+set policy-options community EXP-6-TRUE members 65002:261
+set policy-options community EXP-7-FALSE members 65002:270
+set policy-options community EXP-7-TRUE members 65002:271
+set policy-options community EXP-8-FALSE members 65002:280
+set policy-options community EXP-8-TRUE members 65002:281
+set policy-options community EXP-9-FALSE members 65002:290
+set policy-options community EXP-9-TRUE members 65002:291
+set policy-options community IMP-1-FALSE members 65002:110
+set policy-options community IMP-1-TRUE members 65002:111
+set policy-options community IMP-10-FALSE members 65002:1100
+set policy-options community IMP-10-TRUE members 65002:1101
+set policy-options community IMP-10-X-RAN members 65002:3101
+set policy-options community IMP-11-FALSE members 65002:1110
+set policy-options community IMP-11-TRUE members 65002:1111
+set policy-options community IMP-11-X-RAN members 65002:3111
+set policy-options community IMP-11-Y-RAN members 65002:3112
+set policy-options community IMP-12-FALSE members 65002:1120
+set policy-options community IMP-12-TRUE members 65002:1121
+set policy-options community IMP-12-X-RAN members 65002:3121
+set policy-options community IMP-12-Y-RAN members 65002:3122
+set policy-options community IMP-13-FALSE members 65002:1130
+set policy-options community IMP-13-TRUE members 65002:1131
+set policy-options community IMP-13-X-RAN members 65002:3131
+set policy-options community IMP-13-Y-RAN members 65002:3132
+set policy-options community IMP-14-FALSE members 65002:1140
+set policy-options community IMP-14-TRUE members 65002:1141
+set policy-options community IMP-14-X-RAN members 65002:3141
+set policy-options community IMP-14-Y-RAN members 65002:3142
+set policy-options community IMP-15-FALSE members 65002:1150
+set policy-options community IMP-15-TRUE members 65002:1151
+set policy-options community IMP-15-X-RAN members 65002:3151
+set policy-options community IMP-15-Y-RAN members 65002:3152
+set policy-options community IMP-2-FALSE members 65002:120
+set policy-options community IMP-2-TRUE members 65002:121
+set policy-options community IMP-3-FALSE members 65002:130
+set policy-options community IMP-3-TRUE members 65002:131
+set policy-options community IMP-4-FALSE members 65002:140
+set policy-options community IMP-4-TRUE members 65002:141
+set policy-options community IMP-5-FALSE members 65002:150
+set policy-options community IMP-5-TRUE members 65002:151
+set policy-options community IMP-6-FALSE members 65002:160
+set policy-options community IMP-6-TRUE members 65002:161
+set policy-options community IMP-7-FALSE members 65002:170
+set policy-options community IMP-7-TRUE members 65002:171
+set policy-options community IMP-8-FALSE members 65002:180
+set policy-options community IMP-8-TRUE members 65002:181
+set policy-options community IMP-9-FALSE members 65002:190
+set policy-options community IMP-9-TRUE members 65002:191
+set routing-options router-id 2.2.2.2
+set routing-options autonomous-system 65002
+set routing-options static route 10.60.1.0/24 discard
+set routing-options static route 10.60.2.0/24 discard
+set routing-options static route 10.60.3.0/24 discard
+set protocols bgp group FROM-SENDER type external
+set protocols bgp group FROM-SENDER peer-as 65001
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-1
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-2
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-3
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-4
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-5
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-6
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-7
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-8
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-9
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-10
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-11
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-12
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-13
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-14
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-15
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-FINAL
+set protocols bgp group TO-RECEIVER type external
+set protocols bgp group TO-RECEIVER peer-as 65003
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-1
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-2
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-3
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-4
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-5
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-6
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-7
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-8
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-9
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-10
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-11
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-12
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-13
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-14
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-15
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export EXP-FINAL

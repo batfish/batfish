@@ -85,6 +85,7 @@ import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.IntComparator;
+import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchBgpSessionType;
@@ -101,6 +102,7 @@ import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetLocalPreference;
 import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
+import org.batfish.datamodel.routing_policy.statement.SetWeight;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 import org.batfish.datamodel.routing_policy.statement.Statements;
 import org.batfish.vendor.arista.representation.eos.AristaBgpAggregateNetwork;
@@ -200,6 +202,8 @@ final class AristaConversions {
     RoutingPolicy.Builder p = RoutingPolicy.builder().setName(name).setOwner(c);
     // Arista EOS uses origin type incomplete for aggregate routes.
     p.addStatement(new SetOrigin(new LiteralOrigin(OriginType.INCOMPLETE, null)));
+    // Arista EOS gives locally-originated paths weight 0, not the 32768 used by other vendors.
+    p.addStatement(new SetWeight(new LiteralInt(0)));
     if (attributeMap != null) {
       p.addStatement(new If(new CallExpr(attributeMap), ImmutableList.of()));
     }
@@ -237,6 +241,7 @@ final class AristaConversions {
   }
 
   static @Nonnull Map<Ip, BgpActivePeerConfig> getNeighbors(
+      AristaConfiguration vsConfig,
       Configuration c,
       Vrf vrf,
       BgpProcess proc,
@@ -254,6 +259,7 @@ final class AristaConversions {
                 e ->
                     (BgpActivePeerConfig)
                         AristaConversions.toBgpNeighbor(
+                            vsConfig,
                             c,
                             vrf,
                             proc,
@@ -272,6 +278,7 @@ final class AristaConversions {
   private static final Ip ARISTA_BGP_UNNUMBERED_IP = Ip.parse("169.254.0.1");
 
   static @Nonnull Map<String, BgpUnnumberedPeerConfig> getInterfaceNeighbors(
+      AristaConfiguration vsConfig,
       Configuration c,
       Vrf vrf,
       BgpProcess proc,
@@ -291,6 +298,7 @@ final class AristaConversions {
                 e ->
                     (BgpUnnumberedPeerConfig)
                         AristaConversions.toBgpNeighbor(
+                            vsConfig,
                             c,
                             vrf,
                             proc,
@@ -314,6 +322,7 @@ final class AristaConversions {
   }
 
   static @Nonnull Map<Prefix, BgpPassivePeerConfig> getPassiveNeighbors(
+      AristaConfiguration vsConfig,
       Configuration c,
       Vrf vrf,
       BgpProcess proc,
@@ -332,6 +341,7 @@ final class AristaConversions {
                 e ->
                     (BgpPassivePeerConfig)
                         AristaConversions.toBgpNeighbor(
+                            vsConfig,
                             c,
                             vrf,
                             proc,
@@ -417,6 +427,7 @@ final class AristaConversions {
   }
 
   private static @Nonnull BgpPeerConfig toBgpNeighbor(
+      AristaConfiguration vsConfig,
       Configuration c,
       Vrf vrf,
       BgpProcess proc,
@@ -432,9 +443,10 @@ final class AristaConversions {
     String peerStrRepr = neighbor.getPeerString();
 
     BgpPeerConfig.Builder<?, ?> newNeighborBuilder;
+    LongSpace remoteAsns;
     if (neighbor instanceof AristaBgpInterfaceNeighbor) {
       AristaBgpInterfaceNeighbor unnumbered = (AristaBgpInterfaceNeighbor) neighbor;
-      LongSpace remoteAsns = getAsnSpace(unnumbered, peerFilters);
+      remoteAsns = getAsnSpace(unnumbered, peerFilters);
       if (remoteAsns.isEmpty()) {
         warnings.redFlagf("No acceptable remote-as for %s", neighbor.getTextDesc(vrf));
       }
@@ -444,7 +456,7 @@ final class AristaConversions {
               .setPeerInterface(unnumbered.getInterfaceName());
     } else if (dynamic) {
       assert neighbor instanceof AristaBgpV4DynamicNeighbor;
-      LongSpace remoteAsns = getAsnSpace((AristaBgpV4DynamicNeighbor) neighbor, peerFilters);
+      remoteAsns = getAsnSpace((AristaBgpV4DynamicNeighbor) neighbor, peerFilters);
       if (remoteAsns.isEmpty()) {
         warnings.redFlagf("No acceptable remote-as for %s", neighbor.getTextDesc(vrf));
       }
@@ -453,7 +465,7 @@ final class AristaConversions {
     } else {
       assert neighbor instanceof AristaBgpV4Neighbor;
       assert prefix != null;
-      LongSpace remoteAsns =
+      remoteAsns =
           Optional.ofNullable(neighbor.getRemoteAs()).map(LongSpace::of).orElse(LongSpace.EMPTY);
       if (remoteAsns.isEmpty()) {
         warnings.redFlagf("No remote-as configured for %s", neighbor.getTextDesc(vrf));
@@ -480,13 +492,14 @@ final class AristaConversions {
       newNeighborBuilder.setGroup(neighbor.getPeerGroup());
     }
 
-    if (neighbor.getLocalAs() != null) {
-      newNeighborBuilder.setLocalAs(neighbor.getLocalAs());
-    } else if (vrfConfig.getLocalAs() != null) {
-      newNeighborBuilder.setLocalAs(vrfConfig.getLocalAs());
-    } else {
-      newNeighborBuilder.setLocalAs(bgpConfig.getAsn());
-    }
+    long localAs =
+        firstNonNull(
+            neighbor.getLocalAs(), firstNonNull(vrfConfig.getLocalAs(), bgpConfig.getAsn()));
+    newNeighborBuilder.setLocalAs(localAs);
+    long routerAs = firstNonNull(vrfConfig.getLocalAs(), bgpConfig.getAsn());
+    MatchAsSession importSession = MatchAsSession.in(remoteAsns, localAs, routerAs);
+    MatchAsSession exportSession = MatchAsSession.out(remoteAsns, localAs, routerAs);
+    newNeighborBuilder.setConfederation(vrfConfig.getConfederationIdentifier());
 
     if (neighbor instanceof AristaBgpInterfaceNeighbor) {
       newNeighborBuilder.setLocalIp(ARISTA_BGP_UNNUMBERED_IP);
@@ -530,9 +543,9 @@ final class AristaConversions {
             "Inbound prefix list %s + route map %s not supported for neighbor %s. Preferring"
                 + " route map.",
             inboundPrefixList, inboundMap, peerStrRepr);
-        policy = inboundMap;
+        policy = vsConfig.toNeighborRoutingPolicy(c, inboundMap, importSession);
       } else if (inboundMap != null && c.getRoutingPolicies().containsKey(inboundMap)) {
-        policy = inboundMap;
+        policy = vsConfig.toNeighborRoutingPolicy(c, inboundMap, importSession);
       } else if (inboundPrefixList != null
           && c.getRouteFilterLists().containsKey(inboundPrefixList)) {
         policy = generatedBgpPeerImportPolicyName(vrf.getName(), peerStrRepr);
@@ -655,9 +668,11 @@ final class AristaConversions {
             "Outbound prefix list %s + route map %s not supported for neighbor %s. Preferring"
                 + " route map.",
             outboundPrefixList, outboundMap, peerStrRepr);
-        peerExportConditions.add(new CallExpr(outboundMap));
+        peerExportConditions.add(
+            new CallExpr(vsConfig.toNeighborRoutingPolicy(c, outboundMap, exportSession)));
       } else if (outboundMap != null && c.getRoutingPolicies().containsKey(outboundMap)) {
-        peerExportConditions.add(new CallExpr(outboundMap));
+        peerExportConditions.add(
+            new CallExpr(vsConfig.toNeighborRoutingPolicy(c, outboundMap, exportSession)));
       } else if (outboundPrefixList != null
           && c.getRouteFilterLists().containsKey(outboundPrefixList)) {
         peerExportConditions.add(
@@ -804,7 +819,8 @@ final class AristaConversions {
       evpnFamilyBuilder.setExportPolicy(policyName);
       String importPolicyName = nEvpn.getRouteMapIn();
       if (importPolicyName != null && c.getRoutingPolicies().get(importPolicyName) != null) {
-        evpnFamilyBuilder.setImportPolicy(importPolicyName);
+        evpnFamilyBuilder.setImportPolicy(
+            vsConfig.toNeighborRoutingPolicy(c, importPolicyName, importSession));
       }
       evpnFamilyBuilder.setRouteReflectorClient(
           firstNonNull(neighbor.getRouteReflectorClient(), Boolean.FALSE));

@@ -146,6 +146,7 @@ import org.batfish.datamodel.VrfLeakConfig;
 import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.AclLineMatchExprs;
 import org.batfish.datamodel.bgp.BgpConfederation;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.isis.IsisInterfaceLevelSettings;
 import org.batfish.datamodel.isis.IsisInterfaceMode;
 import org.batfish.datamodel.isis.IsisInterfaceSettings;
@@ -831,6 +832,13 @@ public final class AristaConfiguration extends VendorConfiguration {
       tieBreaker = BgpTieBreaker.CLUSTER_LIST_LENGTH;
     }
     newBgpProcess.setTieBreaker(tieBreaker);
+    if (firstNonNull(bgpVrf.getAlwaysCompareMed(), Boolean.FALSE)) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.ALWAYS);
+    } else if (firstNonNull(bgpVrf.getBestpathMedConfed(), Boolean.FALSE)) {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION);
+    } else {
+      newBgpProcess.setMedComparisonScope(MedComparisonScope.NEIGHBOR_AS);
+    }
 
     // Client-to-client reflection is on by default.
     newBgpProcess.setClientToClientReflection(
@@ -838,12 +846,12 @@ public final class AristaConfiguration extends VendorConfiguration {
 
     // If confederations are present, convert
     if (bgpVrf.getConfederationIdentifier() != null) {
-      LongSpace peers =
-          firstNonNull(
-              bgpVrf.getConfederationPeers(),
-              LongSpace.of(firstNonNull(bgpVrf.getLocalAs(), bgpGlobal.getAsn())));
+      // The members are the confederation peers and this router's own member AS.
+      LongSpace members =
+          firstNonNull(bgpVrf.getConfederationPeers(), LongSpace.EMPTY)
+              .union(LongSpace.of(firstNonNull(bgpVrf.getLocalAs(), bgpGlobal.getAsn())));
       newBgpProcess.setConfederation(
-          new BgpConfederation(bgpVrf.getConfederationIdentifier(), peers));
+          new BgpConfederation(bgpVrf.getConfederationIdentifier(), members));
     }
 
     // Process vrf-level address family configuration, such as export policy.
@@ -920,11 +928,12 @@ public final class AristaConfiguration extends VendorConfiguration {
         ipv4af == null ? null : bgpVrf.getRedistributionPolicies().get(STATIC);
     if (staticPolicy != null) {
       ImmutableList.Builder<BooleanExpr> conditions = ImmutableList.builder();
+      // Match the protocol first so the route-map's set actions apply only to static routes.
+      conditions.add(new MatchProtocol(RoutingProtocol.STATIC));
       Optional.ofNullable(staticPolicy.getRouteMap())
           .filter(_routeMaps::containsKey)
           .map(CallExpr::new)
           .ifPresent(conditions::add);
-      conditions.add(new MatchProtocol(RoutingProtocol.STATIC));
       // TODO redistributeDefaultRoute
       Conjunction staticRedist = new Conjunction(conditions.build());
       staticRedist.setComment("Redistribute static routes into BGP");
@@ -936,11 +945,11 @@ public final class AristaConfiguration extends VendorConfiguration {
         ipv4af == null ? null : bgpVrf.getRedistributionPolicies().get(CONNECTED);
     if (connectedPolicy != null) {
       ImmutableList.Builder<BooleanExpr> conditions = ImmutableList.builder();
+      conditions.add(new MatchProtocol(RoutingProtocol.CONNECTED));
       Optional.ofNullable(connectedPolicy.getRouteMap())
           .filter(_routeMaps::containsKey)
           .map(CallExpr::new)
           .ifPresent(conditions::add); /* Confirmed in lab: redistribute undefined is permit all. */
-      conditions.add(new MatchProtocol(RoutingProtocol.CONNECTED));
       // TODO redistributeDefaultRoute
       Conjunction connected = new Conjunction(conditions.build());
       connected.setComment("Redistribute connected routes into BGP");
@@ -982,11 +991,11 @@ public final class AristaConfiguration extends VendorConfiguration {
         continue;
       }
       ImmutableList.Builder<BooleanExpr> conditions = ImmutableList.builder();
+      conditions.add(protocolConversions.get(type));
       Optional.ofNullable(ospfPolicy.getRouteMap())
           .filter(_routeMaps::containsKey)
           .<BooleanExpr>map(CallExpr::new)
           .ifPresent(conditions::add);
-      conditions.add(protocolConversions.get(type));
       // TODO redistributeDefaultRoute
       Conjunction ospf = new Conjunction(conditions.build());
       ospf.setComment(String.format("Redistribute %s routes into BGP", type));
@@ -1081,12 +1090,13 @@ public final class AristaConfiguration extends VendorConfiguration {
     // Process active neighbors first.
     Map<Ip, BgpActivePeerConfig> activeNeighbors =
         AristaConversions.getNeighbors(
-            c, v, newBgpProcess, bgpGlobal, bgpVrf, _eosVxlan, vxlanSourceInterfaceIp, _w);
+            this, c, v, newBgpProcess, bgpGlobal, bgpVrf, _eosVxlan, vxlanSourceInterfaceIp, _w);
     newBgpProcess.setNeighbors(ImmutableSortedMap.copyOf(activeNeighbors));
 
     // Process passive neighbors next
     Map<Prefix, BgpPassivePeerConfig> passiveNeighbors =
         AristaConversions.getPassiveNeighbors(
+            this,
             c,
             v,
             newBgpProcess,
@@ -1100,6 +1110,7 @@ public final class AristaConfiguration extends VendorConfiguration {
 
     Map<String, BgpUnnumberedPeerConfig> interfaceNeighbors =
         AristaConversions.getInterfaceNeighbors(
+            this,
             c,
             v,
             newBgpProcess,
@@ -1541,7 +1552,7 @@ public final class AristaConfiguration extends VendorConfiguration {
     // Set the metric type and value.
     ospfExportStatements.add(new SetOspfMetricType(policy.getMetricType()));
     long metric =
-        policy.getMetric() != null ? policy.getMetric() : proc.getEffectiveDefaultMetric();
+        policy.getMetric() != null ? policy.getMetric() : proc.getEffectiveDefaultMetric(protocol);
     // On Arista, the default route gets a special metric of 1.
     // https://www.arista.com/en/um-eos/eos-section-30-5-ospfv2-commands#ww1153059
     ospfExportStatements.add(
@@ -2010,7 +2021,8 @@ public final class AristaConfiguration extends VendorConfiguration {
           ImmutableList.of(Statements.ReturnFalse.toStaticStatement()),
           ImmutableList.of(Statements.ExitReject.toStaticStatement()));
 
-  private void convertRouteMap(Configuration c, RouteMap routeMap) {
+  private void convertRouteMap(
+      Configuration c, RouteMap routeMap, @Nullable MatchAsSession session) {
     /*
      * High-level overview:
      * - Group route-map entries into disjoint intervals, where each entry that is the target of a
@@ -2025,6 +2037,7 @@ public final class AristaConfiguration extends VendorConfiguration {
      *   interval and does a context-appropriate return based on that result.
      */
     String routeMapName = routeMap.getName();
+    String policyName = toRoutingPolicyName(routeMapName, session);
 
     // sequence -> next sequence if no match, or null if last sequence
     ImmutableMap.Builder<Integer, Integer> noMatchNextBySeqBuilder = ImmutableMap.builder();
@@ -2072,9 +2085,9 @@ public final class AristaConfiguration extends VendorConfiguration {
     // Build the top-level RoutingPolicy that corresponds to the route-map. All it does is call
     // the first interval and return its result in a context-appropriate way.
     int firstSequence = routeMap.getClauses().firstEntry().getKey();
-    String firstSequenceRoutingPolicyName = computeRoutingPolicyName(routeMapName, firstSequence);
+    String firstSequenceRoutingPolicyName = computeRoutingPolicyName(policyName, firstSequence);
     RoutingPolicy.builder()
-        .setName(routeMapName)
+        .setName(policyName)
         .setOwner(c)
         .setStatements(ImmutableList.of(callInContext(firstSequenceRoutingPolicyName)))
         .build();
@@ -2109,10 +2122,17 @@ public final class AristaConfiguration extends VendorConfiguration {
         // reset statement queue
         currentRoutingPolicyStatements = ImmutableList.builder();
         // generate name for policy that will contain subsequent statements
-        currentRoutingPolicyName = computeRoutingPolicyName(routeMapName, currentSequence);
+        currentRoutingPolicyName = computeRoutingPolicyName(policyName, currentSequence);
       } // or else undefined reference
       currentRoutingPolicyStatements.add(
-          toStatement(c, routeMapName, currentEntry, noMatchNextBySeq, continues, continueTargets));
+          toStatement(
+              c,
+              routeMapName,
+              session,
+              currentEntry,
+              noMatchNextBySeq,
+              continues,
+              continueTargets));
     }
 
     // finalize last routing policy
@@ -2129,11 +2149,12 @@ public final class AristaConfiguration extends VendorConfiguration {
   Statement toStatement(
       Configuration c,
       String routeMapName,
+      @Nullable MatchAsSession session,
       RouteMapClause entry,
       Map<Integer, Integer> noMatchNextBySeq,
       Map<Integer, Integer> continues,
       Set<Integer> continueTargets) {
-    BooleanExpr guard = toMatchBooleanExpr(c, entry);
+    BooleanExpr guard = toMatchBooleanExpr(c, entry, session);
 
     // sets
     List<Statement> trueStatements = new LinkedList<>();
@@ -2160,14 +2181,18 @@ public final class AristaConfiguration extends VendorConfiguration {
         assert action == LineAction.DENY;
         trueStatements.add(Statements.SetLocalDefaultActionReject.toStaticStatement());
       }
-      trueStatements.add(call(computeRoutingPolicyName(routeMapName, continueSeq)));
+      trueStatements.add(
+          call(computeRoutingPolicyName(toRoutingPolicyName(routeMapName, session), continueSeq)));
     }
 
     // final action if not matched
     Integer noMatchNext = noMatchNextBySeq.get(entry.getSeqNum());
     List<Statement> noMatchStatements =
         noMatchNext != null && continueTargets.contains(noMatchNext)
-            ? ImmutableList.of(call(computeRoutingPolicyName(routeMapName, noMatchNext)))
+            ? ImmutableList.of(
+                call(
+                    computeRoutingPolicyName(
+                        toRoutingPolicyName(routeMapName, session), noMatchNext)))
             : ImmutableList.of();
     return new If(
         guard,
@@ -2209,12 +2234,41 @@ public final class AristaConfiguration extends VendorConfiguration {
         ImmutableList.of(Statements.ReturnFalse.toStaticStatement()));
   }
 
-  private @Nonnull BooleanExpr toMatchBooleanExpr(Configuration c, RouteMapClause rmClause) {
+  private static @Nonnull String toRoutingPolicyName(
+      String routeMapName, @Nullable MatchAsSession session) {
+    return session == null ? routeMapName : session.routingPolicyName(routeMapName);
+  }
+
+  /**
+   * Returns the name of the routing policy that applies the route-map {@code routeMapName} to a BGP
+   * neighbor, converting it first if the route-map's behavior depends on the neighbor.
+   */
+  @Nonnull
+  String toNeighborRoutingPolicy(Configuration c, String routeMapName, MatchAsSession session) {
+    RouteMap routeMap = _routeMaps.get(routeMapName);
+    if (routeMap == null
+        || routeMap.getClauses().values().stream()
+            .flatMap(clause -> clause.getMatchList().stream())
+            .noneMatch(RouteMapMatchAsLine.class::isInstance)) {
+      return routeMapName;
+    }
+    String policyName = session.routingPolicyName(routeMapName);
+    if (!c.getRoutingPolicies().containsKey(policyName)) {
+      convertRouteMap(c, routeMap, session);
+    }
+    return policyName;
+  }
+
+  private @Nonnull BooleanExpr toMatchBooleanExpr(
+      Configuration c, RouteMapClause rmClause, @Nullable MatchAsSession session) {
     Conjunction conj = new Conjunction();
     // match ipv4s must be disjoined with match ipv6
     Disjunction matchIpOrPrefix = new Disjunction();
     for (RouteMapMatchLine rmMatch : rmClause.getMatchList()) {
-      BooleanExpr matchExpr = rmMatch.toBooleanExpr(c, this, _w);
+      BooleanExpr matchExpr =
+          rmMatch instanceof RouteMapMatchAsLine matchAs && session != null
+              ? matchAs.toBooleanExpr(session)
+              : rmMatch.toBooleanExpr(c, this, _w);
       if (rmMatch instanceof RouteMapMatchIpAccessListLine
           || rmMatch instanceof RouteMapMatchIpPrefixListLine
           || rmMatch instanceof RouteMapMatchIpv6AccessListLine
@@ -2396,7 +2450,7 @@ public final class AristaConfiguration extends VendorConfiguration {
     // TODO: convert route maps that are used for PBR to PacketPolicies
 
     // convert route maps to RoutingPolicy objects, and install them in the Configuration.
-    _routeMaps.values().forEach(map -> convertRouteMap(c, map));
+    _routeMaps.values().forEach(map -> convertRouteMap(c, map, null));
 
     // convert interfaces
     _interfaces.forEach((ifaceName, iface) -> {

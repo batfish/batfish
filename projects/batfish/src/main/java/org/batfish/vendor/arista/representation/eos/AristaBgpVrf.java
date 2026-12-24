@@ -23,6 +23,7 @@ public final class AristaBgpVrf implements Serializable {
   private @Nullable Integer _allowAsIn;
   private @Nullable Boolean _alwaysCompareMed;
   private @Nullable Boolean _bestpathAsPathMultipathRelax;
+  private @Nullable Boolean _bestpathMedConfed;
   private @Nullable AristaBgpBestpathTieBreaker _bestpathTieBreaker;
 
   private @Nullable Boolean _clientToClientReflection;
@@ -128,6 +129,14 @@ public final class AristaBgpVrf implements Serializable {
 
   public void setBestpathAsPathMultipathRelax(@Nullable Boolean bestpathAsPathMultipathRelax) {
     _bestpathAsPathMultipathRelax = bestpathAsPathMultipathRelax;
+  }
+
+  public @Nullable Boolean getBestpathMedConfed() {
+    return _bestpathMedConfed;
+  }
+
+  public void setBestpathMedConfed(@Nullable Boolean bestpathMedConfed) {
+    _bestpathMedConfed = bestpathMedConfed;
   }
 
   public @Nullable AristaBgpBestpathTieBreaker getBestpathTieBreaker() {

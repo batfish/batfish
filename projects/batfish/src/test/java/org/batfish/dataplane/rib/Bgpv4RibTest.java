@@ -34,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.batfish.datamodel.AbstractRoute;
 import org.batfish.datamodel.AnnotatedRoute;
 import org.batfish.datamodel.AsPath;
@@ -51,6 +52,7 @@ import org.batfish.datamodel.ResolutionRestriction;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.StaticRoute;
 import org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.NextHopIpTieBreaker;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
@@ -91,6 +93,7 @@ class Bgpv4RibTest {
             null,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -102,6 +105,7 @@ class Bgpv4RibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -122,6 +126,7 @@ class Bgpv4RibTest {
             999,
             MultipathEquivalentAsPathMatchMode.PATH_LENGTH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -188,6 +193,7 @@ class Bgpv4RibTest {
                   0,
                   null,
                   false,
+                  MedComparisonScope.NEIGHBOR_AS,
                   LocalOriginationTypeTieBreaker.NO_PREFERENCE,
                   NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
                   NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -208,6 +214,7 @@ class Bgpv4RibTest {
                   2,
                   null,
                   false,
+                  MedComparisonScope.NEIGHBOR_AS,
                   LocalOriginationTypeTieBreaker.NO_PREFERENCE,
                   NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
                   NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -229,6 +236,7 @@ class Bgpv4RibTest {
                   null,
                   null,
                   false,
+                  MedComparisonScope.NEIGHBOR_AS,
                   LocalOriginationTypeTieBreaker.NO_PREFERENCE,
                   NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
                   NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -247,6 +255,7 @@ class Bgpv4RibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -259,6 +268,7 @@ class Bgpv4RibTest {
             2,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -271,6 +281,7 @@ class Bgpv4RibTest {
             null,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -366,6 +377,101 @@ class Bgpv4RibTest {
     assertThat(_multiPathRib.getBestPathRoutes(), contains(best));
   }
 
+  /** Asserts that {@code best} is the best path when the two routes are merged in either order. */
+  private static void assertBestPath(
+      Supplier<Bgpv4Rib> ribSupplier, Bgpv4Route best, Bgpv4Route other) {
+    // Distinct senders, so neither route replaces the other as a newer advertisement.
+    assertThat(best.getReceivedFrom(), not(equalTo(other.getReceivedFrom())));
+    Bgpv4Rib rib = ribSupplier.get();
+    rib.mergeRoute(best);
+    rib.mergeRoute(other);
+    assertThat(rib.getBestPathRoutes(), contains(best));
+
+    rib = ribSupplier.get();
+    rib.mergeRoute(other);
+    rib.mergeRoute(best);
+    assertThat(rib.getBestPathRoutes(), contains(best));
+  }
+
+  private static Bgpv4Rib bestPathRib(MedComparisonScope medComparisonScope) {
+    return new Bgpv4Rib(
+        null,
+        BgpTieBreaker.ROUTER_ID,
+        1,
+        null,
+        false,
+        medComparisonScope,
+        LocalOriginationTypeTieBreaker.NO_PREFERENCE,
+        NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+        NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+        ResolutionRestriction.alwaysTrue());
+  }
+
+  @Test
+  void testMedPreferenceBeforeEIbgpProtocol() {
+    // Same neighboring AS: the MED is compared before eBGP is preferred over iBGP.
+    Bgpv4Route ibgpLowerMed = _rb.setProtocol(RoutingProtocol.IBGP).setMetric(10).build();
+    Bgpv4Route ebgpHigherMed =
+        _rb.setProtocol(RoutingProtocol.BGP)
+            .setMetric(100)
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("2.2.2.2")))
+            .build();
+    assertBestPath(() -> bestPathRib(MedComparisonScope.NEIGHBOR_AS), ibgpLowerMed, ebgpHigherMed);
+  }
+
+  @Test
+  void testMedNotComparedAcrossNeighborAs() {
+    // Different neighboring ASes: the MED is skipped, so the lower originator IP wins.
+    Bgpv4Route higherMedLowerId =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(1L, 2L))
+            .setMetric(100)
+            .setOriginatorIp(Ip.parse("1.1.0.1"))
+            .build();
+    Bgpv4Route lowerMedHigherId =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(3L, 2L))
+            .setMetric(10)
+            .setOriginatorIp(Ip.parse("1.1.1.1"))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("2.2.2.2")))
+            .build();
+    assertBestPath(
+        () -> bestPathRib(MedComparisonScope.NEIGHBOR_AS), higherMedLowerId, lowerMedHigherId);
+  }
+
+  @Test
+  void testMedNotComparedAcrossNeighborAsEbgpPreferred() {
+    // Different neighboring ASes: the MED is skipped, so eBGP is preferred over iBGP.
+    Bgpv4Route ebgpHigherMed =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(1L))
+            .setProtocol(RoutingProtocol.BGP)
+            .setMetric(100)
+            .build();
+    Bgpv4Route ibgpLowerMed =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(3L))
+            .setProtocol(RoutingProtocol.IBGP)
+            .setMetric(10)
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("2.2.2.2")))
+            .build();
+    assertBestPath(() -> bestPathRib(MedComparisonScope.NEIGHBOR_AS), ebgpHigherMed, ibgpLowerMed);
+  }
+
+  @Test
+  void testAlwaysCompareMed() {
+    // always-compare-med: the MED is compared across neighboring ASes.
+    Bgpv4Route lowerMedHigherId =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(3L, 2L))
+            .setMetric(10)
+            .setOriginatorIp(Ip.parse("1.1.1.1"))
+            .build();
+    Bgpv4Route higherMedLowerId =
+        _rb.setAsPath(AsPath.ofSingletonAsSets(1L, 2L))
+            .setMetric(100)
+            .setOriginatorIp(Ip.parse("1.1.0.1"))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("2.2.2.2")))
+            .build();
+    assertBestPath(
+        () -> bestPathRib(MedComparisonScope.ALWAYS), lowerMedHigherId, higherMedLowerId);
+  }
+
   @Test
   void testIgpCostPreferenceSingleResolutionStep() {
     Rib mainRib = new Rib();
@@ -383,6 +489,7 @@ class Bgpv4RibTest {
             null,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -422,6 +529,7 @@ class Bgpv4RibTest {
             null,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -467,6 +575,7 @@ class Bgpv4RibTest {
             null,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -493,6 +602,7 @@ class Bgpv4RibTest {
             null,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -526,6 +636,7 @@ class Bgpv4RibTest {
             null,
             MultipathEquivalentAsPathMatchMode.FIRST_AS,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -577,6 +688,7 @@ class Bgpv4RibTest {
             null,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -680,6 +792,7 @@ class Bgpv4RibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -750,6 +863,7 @@ class Bgpv4RibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -775,6 +889,7 @@ class Bgpv4RibTest {
             null,
             MultipathEquivalentAsPathMatchMode.EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -810,6 +925,7 @@ class Bgpv4RibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -834,6 +950,7 @@ class Bgpv4RibTest {
             1,
             null,
             true,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -863,6 +980,7 @@ class Bgpv4RibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -894,6 +1012,7 @@ class Bgpv4RibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -926,6 +1045,7 @@ class Bgpv4RibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1032,6 +1152,7 @@ class Bgpv4RibTest {
             null,
             multipathEquivalentAsPathMatchMode,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1100,6 +1221,7 @@ class Bgpv4RibTest {
             1,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1111,6 +1233,7 @@ class Bgpv4RibTest {
             null,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1171,6 +1294,7 @@ class Bgpv4RibTest {
             1,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1182,6 +1306,7 @@ class Bgpv4RibTest {
             null,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1258,6 +1383,7 @@ class Bgpv4RibTest {
             null,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1270,6 +1396,7 @@ class Bgpv4RibTest {
             1,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1303,6 +1430,7 @@ class Bgpv4RibTest {
             1,
             EXACT_PATH,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1370,6 +1498,7 @@ class Bgpv4RibTest {
               1,
               null,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               LocalOriginationTypeTieBreaker.NO_PREFERENCE,
               NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
               NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1398,6 +1527,7 @@ class Bgpv4RibTest {
               1,
               null,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               LocalOriginationTypeTieBreaker.NO_PREFERENCE,
               NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
               NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1438,6 +1568,7 @@ class Bgpv4RibTest {
               1,
               null,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               LocalOriginationTypeTieBreaker.NO_PREFERENCE,
               NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
               NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1492,6 +1623,7 @@ class Bgpv4RibTest {
             1,
             null,
             false,
+            MedComparisonScope.NEIGHBOR_AS,
             LocalOriginationTypeTieBreaker.NO_PREFERENCE,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
             NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1549,6 +1681,7 @@ class Bgpv4RibTest {
               1,
               null,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               LocalOriginationTypeTieBreaker.NO_PREFERENCE,
               NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
               NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1574,6 +1707,7 @@ class Bgpv4RibTest {
               1,
               null,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               LocalOriginationTypeTieBreaker.NO_PREFERENCE,
               NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
               NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
@@ -1619,6 +1753,7 @@ class Bgpv4RibTest {
               1,
               null,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               NO_PREFERENCE,
               HIGHEST_NEXT_HOP_IP,
               LOWEST_NEXT_HOP_IP,
@@ -1677,6 +1812,7 @@ class Bgpv4RibTest {
               1,
               null,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               NO_PREFERENCE,
               LOWEST_NEXT_HOP_IP, // different on purpose
               HIGHEST_NEXT_HOP_IP,
@@ -1735,6 +1871,7 @@ class Bgpv4RibTest {
               1,
               null,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               NO_PREFERENCE,
               LOWEST_NEXT_HOP_IP,
               HIGHEST_NEXT_HOP_IP, /* different on purpose */
@@ -1793,6 +1930,7 @@ class Bgpv4RibTest {
               1,
               null,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               NO_PREFERENCE,
               HIGHEST_NEXT_HOP_IP,
               LOWEST_NEXT_HOP_IP, /* different on purpose */
@@ -1851,6 +1989,7 @@ class Bgpv4RibTest {
               2 /* multipath */,
               EXACT_PATH,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               NO_PREFERENCE,
               HIGHEST_NEXT_HOP_IP /* same on purpose */,
               HIGHEST_NEXT_HOP_IP, /* same on purpose */
@@ -1886,6 +2025,7 @@ class Bgpv4RibTest {
               2 /* multipath */,
               EXACT_PATH,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               PREFER_NETWORK,
               HIGHEST_NEXT_HOP_IP /* same on purpose */,
               HIGHEST_NEXT_HOP_IP, /* same on purpose */
@@ -1923,6 +2063,7 @@ class Bgpv4RibTest {
               2 /* multipath */,
               EXACT_PATH,
               false,
+              MedComparisonScope.NEIGHBOR_AS,
               PREFER_REDISTRIBUTE,
               HIGHEST_NEXT_HOP_IP /* same on purpose */,
               HIGHEST_NEXT_HOP_IP, /* same on purpose */

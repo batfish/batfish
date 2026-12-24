@@ -102,8 +102,9 @@ public final class BgpAdvertisementGroup implements Serializable {
     public @Nonnull Builder setLocalPreference(long localPreference) {
       checkArgument(
           localPreference >= 0 && localPreference <= MAX_LOCAL_PREFERENCE,
-          "%s must be betwee 0 and %s",
-          PROP_LOCAL_PREFERENCE);
+          "%s must be between 0 and %s",
+          PROP_LOCAL_PREFERENCE,
+          MAX_LOCAL_PREFERENCE);
       _localPreference = localPreference;
       return this;
     }

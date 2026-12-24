@@ -1201,21 +1201,10 @@ public final class JFactory extends BDDFactory implements Serializable {
     if (literals.length == 1) {
       return literals[0].id();
     }
-
-    int[] ids = new int[literals.length];
-    for (int i = 0; i < literals.length; i++) {
-      int id = ((BDDImpl) literals[i])._index;
-      if (ISCONST(id)) {
-        throw new IllegalArgumentException("Illegal constant " + id);
-      }
-      ids[i] = id;
-    }
-
-    BDDImpl bdd = makeBDD(bdd_andLiterals(ids));
-    return bdd;
+    return makeBDD(bdd_andLiterals(literals));
   }
 
-  private int bdd_andLiterals(int[] literals) {
+  private int bdd_andLiterals(BDD[] literals) {
     assert literals.length > 0; // empty array handled in caller
     INITREF();
 
@@ -1226,7 +1215,10 @@ public final class JFactory extends BDDFactory implements Serializable {
     int last = -1;
     int lastLevel = -1;
     for (int i = literals.length - 1; i >= 0; i--) {
-      int n = literals[i];
+      int n = ((BDDImpl) literals[i])._index;
+      if (ISCONST(n)) {
+        throw new IllegalArgumentException("Illegal constant " + n);
+      }
       int level = LEVEL(n);
       int var = bddlevel2var[level];
       boolean positive = n == bddvarset[var * 2];
@@ -1251,6 +1243,162 @@ public final class JFactory extends BDDFactory implements Serializable {
       lastLevel = level;
     }
     return last;
+  }
+
+  @Override
+  public BDD cube(BDD[] vars, long mask, long value) {
+    checkArgument(vars.length <= Long.SIZE, "At most %s variables supported", Long.SIZE);
+    INITREF();
+
+    // Build bottom-up, skipping the operator cache (as in bdd_andLiterals).
+    int last = BDDONE;
+    int lastLevel = Integer.MAX_VALUE;
+    for (int i = vars.length - 1; i >= 0; i--, mask >>>= 1, value >>>= 1) {
+      if ((mask & 1) == 0) {
+        continue;
+      }
+      int level = varLevel(vars, i, lastLevel);
+      PUSHREF(last);
+      if ((value & 1) != 0) {
+        last = bdd_makenode(level, BDDZERO, last);
+      } else {
+        last = bdd_makenode(level, last, BDDZERO);
+      }
+      POPREF(1);
+      lastLevel = level;
+    }
+    return makeBDD(last);
+  }
+
+  /**
+   * Returns the level of {@code vars[i]}, which must be a variable at a level before {@code
+   * nextLevel}.
+   */
+  private int varLevel(BDD[] vars, int i, int nextLevel) {
+    int n = ((BDDImpl) vars[i])._index;
+    if (ISCONST(n)) {
+      throw new IllegalArgumentException("Illegal constant " + n);
+    }
+    int level = LEVEL(n);
+    if (n != bddvarset[bddlevel2var[level] * 2]) {
+      throw new IllegalArgumentException(String.format("argument %s is not a variable", i));
+    }
+    if (level >= nextLevel) {
+      throw new IllegalArgumentException("Levels are not strictly increasing");
+    }
+    return level;
+  }
+
+  /*
+   * Union of prefixes, built bottom-up from the prefixes rather than from a BDD per prefix.
+   *
+   * The prefixes are sorted and those inside another are dropped, which leaves disjoint prefixes in
+   * the order of a binary trie over the integer's bits. The BDD is that trie: a node where two
+   * prefixes first differ, with the BDDs of the two halves as children, and below the last such
+   * node of a prefix the chain of its remaining bits. The trie is never materialized; it is the
+   * recursion of orPrefixes_rec over ranges of the sorted array.
+   *
+   * Every node is made by bdd_makenode from children that are already made, so the only nodes
+   * created are those of the result, and the operator cache is skipped (as in cube).
+   *
+   * To sort them, the prefixes are packed into longs (see PackedPrefixes).
+   */
+
+  @Override
+  public BDD orPrefixes(BDD[] vars, long[] values, int[] lengths) {
+    int numBits = vars.length;
+    checkArgument(
+        numBits <= PackedPrefixes.MAX_BITS,
+        "At most %s variables supported",
+        PackedPrefixes.MAX_BITS);
+    checkArgument(
+        values.length == lengths.length,
+        "Got %s values and %s lengths",
+        values.length,
+        lengths.length);
+    long[] prefixes = new long[values.length];
+    int maxLength = 0;
+    for (int i = 0; i < prefixes.length; i++) {
+      int length = lengths[i];
+      checkArgument(
+          length >= 0 && length <= numBits, "Length %s is not between 0 and %s", length, numBits);
+      // The first length of the integer's numBits bits.
+      long mask = length == 0 ? 0 : (-1L >>> (Long.SIZE - length)) << (numBits - length);
+      prefixes[i] = PackedPrefixes.pack(values[i] & mask, length);
+      maxLength = Math.max(maxLength, length);
+    }
+    int[] levels = new int[maxLength];
+    int nextLevel = Integer.MAX_VALUE;
+    for (int i = maxLength - 1; i >= 0; i--) {
+      nextLevel = varLevel(vars, i, nextLevel);
+      levels[i] = nextLevel;
+    }
+    if (prefixes.length == 0) {
+      return makeBDD(BDDZERO);
+    }
+    int numDisjoint = PackedPrefixes.sortDisjoint(prefixes, numBits);
+    if (PackedPrefixes.length(prefixes[0]) == 0) {
+      // the prefix of length 0 contains everything
+      return makeBDD(BDDONE);
+    }
+    INITREF();
+    int res = orPrefixes_rec(prefixes, 0, numDisjoint, 0, levels, numBits);
+    checkresize();
+    return makeBDD(res);
+  }
+
+  /**
+   * The union of the packed {@code prefixes[lo..hi)}, which are sorted, disjoint and agree on their
+   * first {@code depth} bits, as a function of the bits from {@code depth} on. {@code levels} are
+   * the levels of the first bits of the integer, which has {@code numBits} bits.
+   */
+  private int orPrefixes_rec(
+      long[] prefixes, int lo, int hi, int depth, int[] levels, int numBits) {
+    long firstValue = PackedPrefixes.value(prefixes[lo]);
+    int res;
+    int branch;
+    if (hi - lo == 1) {
+      // One prefix: all that is left is the chain of its bits from depth to its length.
+      res = BDDONE;
+      branch = PackedPrefixes.length(prefixes[lo]);
+    } else {
+      /* The first bit in which the first and the last prefix differ. All prefixes of the range
+       * agree before it, since they are sorted, and it is within the length of each, since they
+       * are disjoint. Those with a 0 there come first. */
+      int branchShift =
+          Long.SIZE
+              - 1
+              - Long.numberOfLeadingZeros(firstValue ^ PackedPrefixes.value(prefixes[hi - 1]));
+      branch = numBits - 1 - branchShift;
+      long firstWithOne = PackedPrefixes.pack(((firstValue >>> branchShift) | 1) << branchShift, 0);
+      int from = lo + 1;
+      int to = hi - 1;
+      while (from < to) {
+        int mid = (from + to) >>> 1;
+        if (prefixes[mid] < firstWithOne) {
+          from = mid + 1;
+        } else {
+          to = mid;
+        }
+      }
+
+      int low = PUSHREF(orPrefixes_rec(prefixes, lo, from, branch + 1, levels, numBits));
+      int high = PUSHREF(orPrefixes_rec(prefixes, from, hi, branch + 1, levels, numBits));
+      res = bdd_makenode(levels[branch], low, high);
+      POPREF(2);
+    }
+
+    // The bits from depth up to the branch (or the prefix's length), which the whole range shares.
+    for (int bit = branch - 1; bit >= depth; bit--) {
+      PUSHREF(res);
+      if (((firstValue >>> (numBits - 1 - bit)) & 1) != 0) {
+        res = bdd_makenode(levels[bit], BDDZERO, res);
+      } else {
+        res = bdd_makenode(levels[bit], res, BDDZERO);
+      }
+      POPREF(1);
+    }
+    return res;
   }
 
   @Override
@@ -2109,22 +2257,40 @@ public final class JFactory extends BDDFactory implements Serializable {
        * short-circuit to 0. Allocate and build the array of operands, then make the call and push
        * the result onto the stack.
        */
-      int[] lowOperands = new int[nodesWithMinLevelLowNonOne + nodesWithoutMinLevel];
-      int i = 0;
-      for (int operand : operands) {
-        if (LEVEL(operand) == minLevel) {
-          int l = LOW(operand);
+      int size = nodesWithMinLevelLowNonOne + nodesWithoutMinLevel;
+      if (size <= 2) {
+        // Avoid allocating an operand array for small cases.
+        int first = BDDONE;
+        int second = BDDONE;
+        for (int operand : operands) {
+          int l = LEVEL(operand) == minLevel ? LOW(operand) : operand;
           if (!ISONE(l)) {
-            assert !ISCONST(l);
-            lowOperands[i++] = l;
+            if (first == BDDONE) {
+              first = l;
+            } else {
+              second = l;
+            }
           }
-        } else {
-          assert !ISCONST(operand);
-          lowOperands[i++] = operand;
         }
+        low = second == BDDONE ? first : and_rec(first, second);
+      } else {
+        int[] lowOperands = new int[size];
+        int i = 0;
+        for (int operand : operands) {
+          if (LEVEL(operand) == minLevel) {
+            int l = LOW(operand);
+            if (!ISONE(l)) {
+              assert !ISCONST(l);
+              lowOperands[i++] = l;
+            }
+          } else {
+            assert !ISCONST(operand);
+            lowOperands[i++] = operand;
+          }
+        }
+        assert i == lowOperands.length;
+        low = andAll_rec(lowOperands);
       }
-      assert i == lowOperands.length;
-      low = andAll_rec(lowOperands);
       PUSHREF(low); // make sure low isn't garbage collected.
     } else {
       low = BDDZERO;
@@ -2136,22 +2302,40 @@ public final class JFactory extends BDDFactory implements Serializable {
        * short-circuit to 0. Allocate and build the array of operands, then make the call and push
        * the result onto the stack.
        */
-      int[] highOperands = new int[nodesWithMinLevelHighNonOne + nodesWithoutMinLevel];
-      int i = 0;
-      for (int operand : operands) {
-        if (LEVEL(operand) == minLevel) {
-          int h = HIGH(operand);
+      int size = nodesWithMinLevelHighNonOne + nodesWithoutMinLevel;
+      if (size <= 2) {
+        // Avoid allocating an operand array for small cases.
+        int first = BDDONE;
+        int second = BDDONE;
+        for (int operand : operands) {
+          int h = LEVEL(operand) == minLevel ? HIGH(operand) : operand;
           if (!ISONE(h)) {
-            assert !ISCONST(h);
-            highOperands[i++] = h;
+            if (first == BDDONE) {
+              first = h;
+            } else {
+              second = h;
+            }
           }
-        } else {
-          assert !ISCONST(operand);
-          highOperands[i++] = operand;
         }
+        high = second == BDDONE ? first : and_rec(first, second);
+      } else {
+        int[] highOperands = new int[size];
+        int i = 0;
+        for (int operand : operands) {
+          if (LEVEL(operand) == minLevel) {
+            int h = HIGH(operand);
+            if (!ISONE(h)) {
+              assert !ISCONST(h);
+              highOperands[i++] = h;
+            }
+          } else {
+            assert !ISCONST(operand);
+            highOperands[i++] = operand;
+          }
+        }
+        assert i == highOperands.length;
+        high = andAll_rec(highOperands);
       }
-      assert i == highOperands.length;
-      high = andAll_rec(highOperands);
       PUSHREF(high); // make sure high isn't garbage collected.
     } else {
       high = BDDZERO;
@@ -2256,22 +2440,40 @@ public final class JFactory extends BDDFactory implements Serializable {
        * short-circuit to 1. Allocate and build the array of operands, then make the call and push
        * the result onto the stack.
        */
-      int[] lowOperands = new int[nodesWithMinLevelLowNonZero + nodesWithoutMinLevel];
-      int i = 0;
-      for (int operand : operands) {
-        if (LEVEL(operand) == minLevel) {
-          int l = LOW(operand);
+      int size = nodesWithMinLevelLowNonZero + nodesWithoutMinLevel;
+      if (size <= 2) {
+        // Avoid allocating an operand array for small cases.
+        int first = BDDZERO;
+        int second = BDDZERO;
+        for (int operand : operands) {
+          int l = LEVEL(operand) == minLevel ? LOW(operand) : operand;
           if (!ISZERO(l)) {
-            assert !ISCONST(l);
-            lowOperands[i++] = l;
+            if (first == BDDZERO) {
+              first = l;
+            } else {
+              second = l;
+            }
           }
-        } else {
-          assert !ISCONST(operand);
-          lowOperands[i++] = operand;
         }
+        low = second == BDDZERO ? first : or_rec(first, second);
+      } else {
+        int[] lowOperands = new int[size];
+        int i = 0;
+        for (int operand : operands) {
+          if (LEVEL(operand) == minLevel) {
+            int l = LOW(operand);
+            if (!ISZERO(l)) {
+              assert !ISCONST(l);
+              lowOperands[i++] = l;
+            }
+          } else {
+            assert !ISCONST(operand);
+            lowOperands[i++] = operand;
+          }
+        }
+        assert i == lowOperands.length;
+        low = orAll_rec(lowOperands);
       }
-      assert i == lowOperands.length;
-      low = orAll_rec(lowOperands);
       PUSHREF(low); // make sure low isn't garbage collected.
     } else {
       low = BDDONE;
@@ -2283,22 +2485,40 @@ public final class JFactory extends BDDFactory implements Serializable {
        * short-circuit to 1. Allocate and build the array of operands, then make the call and push
        * the result onto the stack.
        */
-      int[] highOperands = new int[nodesWithMinLevelHighNonZero + nodesWithoutMinLevel];
-      int i = 0;
-      for (int operand : operands) {
-        if (LEVEL(operand) == minLevel) {
-          int h = HIGH(operand);
+      int size = nodesWithMinLevelHighNonZero + nodesWithoutMinLevel;
+      if (size <= 2) {
+        // Avoid allocating an operand array for small cases.
+        int first = BDDZERO;
+        int second = BDDZERO;
+        for (int operand : operands) {
+          int h = LEVEL(operand) == minLevel ? HIGH(operand) : operand;
           if (!ISZERO(h)) {
-            assert !ISCONST(h);
-            highOperands[i++] = h;
+            if (first == BDDZERO) {
+              first = h;
+            } else {
+              second = h;
+            }
           }
-        } else {
-          assert !ISCONST(operand);
-          highOperands[i++] = operand;
         }
+        high = second == BDDZERO ? first : or_rec(first, second);
+      } else {
+        int[] highOperands = new int[size];
+        int i = 0;
+        for (int operand : operands) {
+          if (LEVEL(operand) == minLevel) {
+            int h = HIGH(operand);
+            if (!ISZERO(h)) {
+              assert !ISCONST(h);
+              highOperands[i++] = h;
+            }
+          } else {
+            assert !ISCONST(operand);
+            highOperands[i++] = operand;
+          }
+        }
+        assert i == highOperands.length;
+        high = orAll_rec(highOperands);
       }
-      assert i == highOperands.length;
-      high = orAll_rec(highOperands);
       PUSHREF(high); // make sure high isn't garbage collected.
     } else {
       high = BDDONE;

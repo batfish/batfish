@@ -42,12 +42,15 @@ crbcn_edit: EDIT bgp_neighbor_id newline crbcne* NEXT newline;
 crbcne
 :
     SET (
-        crbcne_set_remote_as
+        crbcne_set_next_hop_self
+        | crbcne_set_remote_as
         | crbcne_set_route_map_in
         | crbcne_set_route_map_out
         | crbcne_set_update_source
     )
 ;
+
+crbcne_set_next_hop_self: NEXT_HOP_SELF enable_or_disable newline;
 
 crbcne_set_remote_as: REMOTE_AS bgp_remote_as newline;
 
@@ -74,8 +77,13 @@ crbc_redistribute: REDISTRIBUTE bgp_redist_protocol newline crbcr*;
 
 crbcr
 :
-    SET crbcr_set_status
+    SET (
+        crbcr_set_route_map
+        | crbcr_set_status
+    )
 ;
+
+crbcr_set_route_map: ROUTE_MAP route_map_name newline;
 
 crbcr_set_status: STATUS enable_or_disable newline;
 

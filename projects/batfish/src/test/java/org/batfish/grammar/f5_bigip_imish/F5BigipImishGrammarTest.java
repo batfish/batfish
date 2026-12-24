@@ -96,6 +96,7 @@ import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.answers.InitInfoAnswerElement;
 import org.batfish.datamodel.answers.ParseStatus;
 import org.batfish.datamodel.bgp.BgpConfederation;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.ospf.OspfArea;
 import org.batfish.datamodel.ospf.OspfInterfaceSettings;
@@ -432,6 +433,14 @@ final class F5BigipImishGrammarTest {
     assertTrue(
         vc.getBgpProcesses().get("123").getAlwaysCompareMed(),
         "Ensure always-compare-med is extracted");
+  }
+
+  @Test
+  void testBgpAlwaysCompareMedConversion() throws IOException {
+    Configuration c = parseConfig("f5_bigip_imish_bgp_always_compare_med");
+    assertThat(
+        c.getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
   }
 
   @Test

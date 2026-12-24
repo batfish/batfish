@@ -1,0 +1,9 @@
+!RANCID-CONTENT-TYPE: cisco-xr
+hostname xr-bgp-med-scope
+!
+router bgp 65112
+ bgp router-id 10.0.0.1
+ bgp always-compare-med
+ bgp bestpath med confed
+ bgp bestpath med missing-as-worst
+!

@@ -12,10 +12,9 @@ import org.batfish.datamodel.visitors.GenericIp6SpaceVisitor;
 
 /** An {@link Ip6Space} that contains a single IPv6 address. */
 public class Ip6Ip6Space extends Ip6Space {
-  // Soft values: let it be garbage collected in times of pressure.
   // Maximum size 2^20: Just some upper bound on cache size, well less than GiB.
   private static final LoadingCache<Ip6, Ip6Ip6Space> CACHE =
-      Caffeine.newBuilder().softValues().maximumSize(1 << 20).build(Ip6Ip6Space::new);
+      Caffeine.newBuilder().maximumSize(1 << 20).build(Ip6Ip6Space::new);
   private static final String PROP_IP6 = "ip6";
 
   private final Ip6 _ip6;

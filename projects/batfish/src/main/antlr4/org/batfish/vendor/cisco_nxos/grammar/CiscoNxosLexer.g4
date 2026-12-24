@@ -407,6 +407,8 @@ COMM_LIST
 
 COMMUNITY_LIST: 'community-list';
 
+COMPARE_NEIGHBORID: 'compare-neighborid';
+
 COMPARE_ROUTERID: 'compare-routerid';
 
 CONFIG: 'config';
@@ -985,6 +987,8 @@ IGMP: 'igmp';
 IGNORE: 'ignore';
 
 IGP: 'igp';
+
+IGP_METRIC: 'igp-metric';
 
 IMMEDIATE: 'immediate';
 

@@ -122,6 +122,7 @@ import org.batfish.datamodel.SwitchportMode;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
 import org.batfish.datamodel.bgp.Layer3VniConfig;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.VniConfig;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
@@ -311,6 +312,13 @@ final class CumulusNcluGrammarTest {
                 hasMultipathEquivalentAsPathMatchMode(
                     MultipathEquivalentAsPathMatchMode.PATH_LENGTH))));
     assertThat(c, hasDefaultVrf(hasBgpProcess(hasInterfaceNeighbors(hasKey(peerInterface)))));
+    assertThat(
+        c.getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    // vrf1 has no always-compare-med.
+    assertThat(
+        c.getVrfs().get("vrf1").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS));
 
     BgpUnnumberedPeerConfig pc =
         c.getDefaultVrf().getBgpProcess().getInterfaceNeighbors().get(peerInterface);
@@ -429,6 +437,8 @@ final class CumulusNcluGrammarTest {
         "Ensure autonomous-sytem is set",
         proc.getDefaultVrf().getAutonomousSystem(),
         equalTo(65500L));
+
+    assertTrue(proc.getDefaultVrf().getAlwaysCompareMed(), "Ensure always-compare-med is set");
 
     // Multipath relax
     assertTrue(

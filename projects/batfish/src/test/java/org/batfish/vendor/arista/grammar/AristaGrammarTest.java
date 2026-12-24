@@ -4,15 +4,16 @@ import static com.google.common.collect.Iterables.getOnlyElement;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.batfish.common.matchers.ParseWarningMatchers.hasComment;
 import static org.batfish.common.matchers.ParseWarningMatchers.hasText;
+import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.common.util.Resources.readResource;
 import static org.batfish.datamodel.BgpRoute.DEFAULT_LOCAL_PREFERENCE;
-import static org.batfish.datamodel.BgpRoute.DEFAULT_LOCAL_WEIGHT;
 import static org.batfish.datamodel.ConfigurationFormat.ARISTA;
 import static org.batfish.datamodel.Names.bgpNeighborStructureName;
 import static org.batfish.datamodel.Names.generatedBgpPeerEvpnExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
 import static org.batfish.datamodel.Names.generatedEvpnToBgpv4VrfLeakPolicyName;
+import static org.batfish.datamodel.Names.generatedOspfExportPolicyName;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.and;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchDst;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrc;
@@ -114,6 +115,7 @@ import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.isA;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
@@ -167,6 +169,7 @@ import org.batfish.datamodel.Bgpv4ToEvpnVrfLeakConfig;
 import org.batfish.datamodel.BumTransportMethod;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
+import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.ConnectedRouteMetadata;
 import org.batfish.datamodel.DataPlane;
 import org.batfish.datamodel.FinalMainRib;
@@ -186,6 +189,7 @@ import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.MultipathEquivalentAsPathMatchMode;
 import org.batfish.datamodel.OriginMechanism;
 import org.batfish.datamodel.OriginType;
+import org.batfish.datamodel.OspfExternalRoute;
 import org.batfish.datamodel.OspfExternalType1Route;
 import org.batfish.datamodel.OspfExternalType2Route;
 import org.batfish.datamodel.OspfInterAreaRoute;
@@ -213,6 +217,7 @@ import org.batfish.datamodel.bgp.EvpnAddressFamily;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
 import org.batfish.datamodel.bgp.Layer3VniConfig;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
@@ -254,6 +259,7 @@ import org.batfish.vendor.arista.representation.PrefixList;
 import org.batfish.vendor.arista.representation.PrefixListLine;
 import org.batfish.vendor.arista.representation.RouteMap;
 import org.batfish.vendor.arista.representation.RouteMapClause;
+import org.batfish.vendor.arista.representation.RouteMapMatchAsLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchCommunity;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunity;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityDelete;
@@ -480,12 +486,35 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testBgpAlwaysCompareMedConversion() {
+    Configuration c = parseConfig("arista_bgp_always_compare_med");
+    assertThat(
+        c.getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        c.getVrfs().get("VRF2").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
+    assertThat(
+        c.getVrfs().get("VRF3").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS));
+    // always-compare-med wins over bestpath med confed.
+    assertThat(
+        c.getVrfs().get("VRF4").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    // always-compare-med is modeled; bestpath med missing-as-worst is not.
+    assertThat(
+        parseVendorConfig("arista_bgp_always_compare_med").getWarnings().getParseWarnings(),
+        contains(allOf(isTodo(), hasText(containsString("missing-as-worst")))));
+  }
+
+  @Test
   void testTopLevelBgpExtraction() {
     AristaConfiguration config = parseVendorConfig("arista_bgp");
     // Basic VRF config
     {
       AristaBgpVrf defaultVrf = config.getAristaBgp().getDefaultVrf();
       assertThat(defaultVrf.getAdvertiseInactive(), equalTo(Boolean.TRUE));
+      assertThat(defaultVrf.getAlwaysCompareMed(), equalTo(Boolean.TRUE));
       assertTrue(defaultVrf.getShutdown());
       assertThat(defaultVrf.getRouterId(), equalTo(Ip.parse("1.2.3.4")));
       assertThat(defaultVrf.getKeepAliveTimer(), equalTo(3));
@@ -1767,10 +1796,6 @@ class AristaGrammarTest {
     Bgpv4Route localRoute3 = localRoute1.toBuilder().setNetwork(staticPrefix3).build();
     Bgpv4Route localRoute4 = localRoute1.toBuilder().setNetwork(staticPrefix4).build();
     Bgpv4Route localRoute5 = localRoute1.toBuilder().setNetwork(staticPrefix5).build();
-    // TODO: aggregate routes still use the shared BgpRoute.DEFAULT_LOCAL_WEIGHT
-    // (32768) via BgpProtocolHelper.toBgpv4Route. Arista actually uses 0, but
-    // fixing that requires a vendor-specific code path in BgpProtocolHelper;
-    // out of scope for the Arista-local-weight fix. See lab-validation#152.
     Bgpv4Route aggRoute1 =
         Bgpv4Route.builder()
             .setNetwork(aggPrefix1)
@@ -1783,7 +1808,7 @@ class AristaGrammarTest {
             .setProtocol(RoutingProtocol.AGGREGATE)
             .setReceivedFrom(ReceivedFromSelf.instance()) // indicates local origination
             .setSrcProtocol(RoutingProtocol.AGGREGATE)
-            .setWeight(DEFAULT_LOCAL_WEIGHT)
+            .setWeight(0)
             .build();
     Bgpv4Route aggRoute2 = aggRoute1.toBuilder().setNetwork(aggPrefix2).build();
     Bgpv4Route aggRoute4General = aggRoute1.toBuilder().setNetwork(aggPrefix4General).build();
@@ -1888,7 +1913,7 @@ class AristaGrammarTest {
               .setProtocol(RoutingProtocol.AGGREGATE)
               .setReceivedFrom(ReceivedFromSelf.instance()) // indicates local origination
               .setSrcProtocol(RoutingProtocol.AGGREGATE)
-              .setWeight(DEFAULT_LOCAL_WEIGHT) // TODO(lab-validation#152): Arista should be 0
+              .setWeight(0)
               .build();
       Bgpv4Route aggRoute2 = aggRoute1.toBuilder().setNetwork(aggPrefix2).build();
       assertThat(
@@ -2928,6 +2953,38 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testOspfRedistributeDefaultMetric() {
+    Configuration c = parseConfig("arista_ospf_redistribute_metric");
+    Prefix prefix = Prefix.parse("10.1.0.0/16");
+    RoutingPolicy policy =
+        c.getRoutingPolicies().get(generatedOspfExportPolicyName(DEFAULT_VRF_NAME, "1"));
+    GeneratedRoute aggregate = GeneratedRoute.builder().setNetwork(prefix).build();
+    Bgpv4Route bgp = Bgpv4Route.testBuilder().setNetwork(prefix).build();
+    ConnectedRoute connected = new ConnectedRoute(prefix, "Loopback0");
+    org.batfish.datamodel.StaticRoute staticRoute =
+        org.batfish.datamodel.StaticRoute.testBuilder().setNetwork(prefix).build();
+
+    // BGP routes, including aggregates, have metric 1. Other protocols have metric 10.
+    assertThat(redistributedMetric(policy, aggregate), equalTo(1L));
+    assertThat(redistributedMetric(policy, bgp), equalTo(1L));
+    assertThat(redistributedMetric(policy, connected), equalTo(10L));
+    assertThat(redistributedMetric(policy, staticRoute), equalTo(10L));
+
+    // default-metric applies to BGP routes too.
+    RoutingPolicy vrfPolicy =
+        c.getRoutingPolicies().get(generatedOspfExportPolicyName("vrf1", "2"));
+    assertThat(redistributedMetric(vrfPolicy, aggregate), equalTo(50L));
+    assertThat(redistributedMetric(vrfPolicy, bgp), equalTo(50L));
+  }
+
+  private static long redistributedMetric(RoutingPolicy policy, AbstractRoute route) {
+    OspfExternalRoute.Builder builder = OspfExternalRoute.builder();
+    builder.setNetwork(route.getNetwork());
+    assertTrue(policy.process(route, builder, Direction.OUT));
+    return builder.getMetric();
+  }
+
+  @Test
   void testRedistributeOspfConversion() {
     Configuration config = parseConfig("arista_bgp_redistribute_ospf");
     Prefix prefix = Prefix.parse("10.1.1.0/24");
@@ -2988,6 +3045,151 @@ class AristaGrammarTest {
       assertTrue(policy.process(ext2, builder, Direction.OUT));
     }
     // TODO: support for nssa-external variants
+  }
+
+  /**
+   * A {@code redistribute static} route-map does not change a connected route exported by a {@code
+   * network} statement.
+   */
+  @Test
+  void testBgpRedistributeRouteMapOtherProtocol() {
+    Configuration c = parseConfig("arista_bgp_redistribute_route_map_other_protocol");
+    RoutingPolicy policy =
+        c.getRoutingPolicies().get(generatedBgpRedistributionPolicyName(DEFAULT_VRF_NAME));
+    ConnectedRoute connected = new ConnectedRoute(Prefix.parse("10.255.0.1/32"), "Loopback0");
+    Bgpv4Route.Builder builder = Bgpv4Route.testBuilder().setNetwork(connected.getNetwork());
+    assertTrue(policy.process(connected, builder, Direction.OUT));
+    assertThat(builder.getMetric(), equalTo(0L));
+  }
+
+  @Test
+  void testRouteMapMatchAsExtraction() {
+    AristaConfiguration vc = parseVendorConfig("arista_route_map_match_as");
+    RouteMapClause clause = vc.getRouteMaps().get("IN").getClauses().get(10);
+    assertThat(clause.getMatchList(), contains(isA(RouteMapMatchAsLine.class)));
+    assertThat(((RouteMapMatchAsLine) clause.getMatchList().get(0)).getAsn(), equalTo(65001L));
+  }
+
+  /** On import, {@code match as} matches the remote AS of the session. */
+  @Test
+  void testRouteMapMatchAsImport() {
+    Configuration c = parseConfig("arista_route_map_match_as");
+    // The path does not matter: here it starts with an AS other than the remote AS.
+    Bgpv4Route route = matchAsRoute(RoutingProtocol.BGP, 65019L);
+    assertThat(importLocalPreference(c, "10.0.1.1", 65000, 65001, route), equalTo(101L));
+    assertThat(importLocalPreference(c, "10.0.2.1", 65100, 65002, route), equalTo(199L));
+    assertThat(importLocalPreference(c, "10.0.3.1", 65000, 65000, route), equalTo(120L));
+  }
+
+  /** A dynamic neighbor accepts many remote ASes, so the AS path tells them apart. */
+  @Test
+  void testRouteMapMatchAsImportDynamicNeighbor() {
+    Configuration c = parseConfig("arista_route_map_match_as");
+    String policy =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getPassiveNeighbors()
+            .get(Prefix.parse("10.0.4.0/24"))
+            .getIpv4UnicastAddressFamily()
+            .getImportPolicy();
+    BgpSessionProperties session = matchAsSession("10.0.4.1", 65000, 65001);
+    for (Map.Entry<Long, Long> asnToLocalPref :
+        ImmutableMap.of(65001L, 101L, 65002L, 199L).entrySet()) {
+      Bgpv4Route route = matchAsRoute(RoutingProtocol.BGP, asnToLocalPref.getKey());
+      Bgpv4Route.Builder builder = route.toBuilder();
+      assertTrue(
+          c.getRoutingPolicies()
+              .get(policy)
+              .processBgpRoute(route, builder, session, Direction.IN, null));
+      assertThat(builder.getLocalPreference(), equalTo(asnToLocalPref.getValue()));
+    }
+  }
+
+  /**
+   * On export, {@code match as} matches the AS of the neighbor an eBGP route was learned from, the
+   * {@code router bgp} AS for an iBGP-learned route, and the session's local AS for a local route.
+   */
+  @Test
+  void testRouteMapMatchAsExport() {
+    Configuration c = parseConfig("arista_route_map_match_as");
+    Bgpv4Route ebgp = matchAsRoute(RoutingProtocol.BGP, 65001L);
+    Bgpv4Route ibgp = matchAsRoute(RoutingProtocol.IBGP);
+    Bgpv4Route local = matchAsRoute(RoutingProtocol.CONNECTED);
+
+    // 201 also shows that "continue" reaches the later clauses, which do not match.
+    assertThat(exportMetric(c, "10.0.1.1", 65000, 65001, ebgp), equalTo(201L));
+    assertThat(exportMetric(c, "10.0.2.1", 65100, 65002, ebgp), equalTo(201L));
+    assertThat(exportMetric(c, "10.0.1.1", 65000, 65001, ibgp), equalTo(200L));
+    assertThat(exportMetric(c, "10.0.2.1", 65100, 65002, ibgp), equalTo(200L));
+    assertThat(exportMetric(c, "10.0.1.1", 65000, 65001, local), equalTo(200L));
+    assertThat(exportMetric(c, "10.0.2.1", 65100, 65002, local), equalTo(210L));
+  }
+
+  /** {@code match as} never matches in a {@code network} statement's route-map. */
+  @Test
+  void testRouteMapMatchAsNetwork() {
+    Configuration c = parseConfig("arista_route_map_match_as");
+    RoutingPolicy policy =
+        c.getRoutingPolicies().get(generatedBgpRedistributionPolicyName(DEFAULT_VRF_NAME));
+    ConnectedRoute connected = new ConnectedRoute(Prefix.parse("10.255.1.1/32"), "Loopback1");
+    Bgpv4Route.Builder builder = Bgpv4Route.testBuilder().setNetwork(connected.getNetwork());
+    assertTrue(policy.process(connected, builder, Direction.OUT));
+    assertThat(builder.getMetric(), equalTo(20L));
+  }
+
+  private static @Nonnull Bgpv4Route matchAsRoute(RoutingProtocol srcProtocol, Long... asPath) {
+    return Bgpv4Route.testBuilder()
+        .setNetwork(Prefix.parse("10.1.0.0/24"))
+        .setSrcProtocol(srcProtocol)
+        .setAsPath(AsPath.ofSingletonAsSets(asPath))
+        .build();
+  }
+
+  private static @Nonnull BgpSessionProperties matchAsSession(
+      String peer, long localAs, long remoteAs) {
+    return BgpSessionProperties.builder()
+        .setLocalAs(localAs)
+        .setRemoteAs(remoteAs)
+        .setLocalIp(Ip.create(Ip.parse(peer).asLong() - 1))
+        .setRemoteIp(Ip.parse(peer))
+        .setSessionType(localAs == remoteAs ? SessionType.IBGP : SessionType.EBGP_SINGLEHOP)
+        .build();
+  }
+
+  private static long importLocalPreference(
+      Configuration c, String peer, long localAs, long remoteAs, Bgpv4Route route) {
+    String policy =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse(peer))
+            .getIpv4UnicastAddressFamily()
+            .getImportPolicy();
+    Bgpv4Route.Builder builder = route.toBuilder();
+    assertTrue(
+        c.getRoutingPolicies()
+            .get(policy)
+            .processBgpRoute(
+                route, builder, matchAsSession(peer, localAs, remoteAs), Direction.IN, null));
+    return builder.getLocalPreference();
+  }
+
+  private static long exportMetric(
+      Configuration c, String peer, long localAs, long remoteAs, Bgpv4Route route) {
+    String policy =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse(peer))
+            .getIpv4UnicastAddressFamily()
+            .getExportPolicy();
+    Bgpv4Route.Builder builder = route.toBuilder();
+    assertTrue(
+        c.getRoutingPolicies()
+            .get(policy)
+            .processBgpRoute(
+                route, builder, matchAsSession(peer, localAs, remoteAs), Direction.OUT, null));
+    return builder.getMetric();
   }
 
   @Test
@@ -3536,6 +3738,8 @@ class AristaGrammarTest {
     // Test relies on route-maps configured as the last line of specific address families.
     assertThat(c.getAristaBgp().getPeerGroups().keySet(), containsInAnyOrder("SOME_GROUP"));
     AristaBgpVrf defaultVrf = c.getAristaBgp().getDefaultVrf();
+    assertThat(defaultVrf.getAlwaysCompareMed(), equalTo(false));
+    assertThat(defaultVrf.getBestpathMedConfed(), equalTo(false));
     Ip neighborIp = Ip.parse("192.0.2.7");
     assertThat(defaultVrf.getV4neighbors().keySet(), contains(neighborIp));
     {
@@ -4150,7 +4354,16 @@ class AristaGrammarTest {
     {
       BgpConfederation confederation = c.getDefaultVrf().getBgpProcess().getConfederation();
       assertThat(confederation.getId(), equalTo(1111L));
-      assertThat(confederation.getMembers().enumerate(), equalTo(ImmutableSet.of(3L, 4L, 5L, 6L)));
+      // The members include this router's own member AS.
+      assertThat(
+          confederation.getMembers().enumerate(), equalTo(ImmutableSet.of(1L, 3L, 4L, 5L, 6L)));
+      assertThat(
+          c.getDefaultVrf()
+              .getBgpProcess()
+              .getActiveNeighbors()
+              .get(Ip.parse("10.0.0.2"))
+              .getConfederationAsn(),
+          equalTo(1111L));
     }
     {
       BgpConfederation confederation = c.getVrfs().get("vrf2").getBgpProcess().getConfederation();
@@ -4158,7 +4371,15 @@ class AristaGrammarTest {
       assertThat(confederation.getId(), equalTo((22L << 16) + 22));
       assertThat(
           confederation.getMembers().enumerate(),
-          containsInAnyOrder((1L << 16) + 1, (1L << 16) + 2, (3L << 16) + 3, 44L));
+          containsInAnyOrder(1L, (1L << 16) + 1, (1L << 16) + 2, (3L << 16) + 3, 44L));
+      assertThat(
+          c.getVrfs()
+              .get("vrf2")
+              .getBgpProcess()
+              .getActiveNeighbors()
+              .get(Ip.parse("10.0.0.6"))
+              .getConfederationAsn(),
+          equalTo((22L << 16) + 22));
     }
   }
 

@@ -17,6 +17,7 @@ import org.batfish.common.Warnings;
 import org.batfish.datamodel.BgpTieBreaker;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
+import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.main.Batfish;
 import org.batfish.representation.juniper.JuniperConfiguration;
 import org.batfish.representation.juniper.RoutingInstance;
@@ -58,6 +59,12 @@ final class JunosBgpPathSelectionTest {
     assertThat(
         config.getVrfs().get("KNOB").getBgpProcess().getTieBreaker(),
         equalTo(BgpTieBreaker.CLUSTER_LIST_LENGTH));
+    assertThat(
+        config.getDefaultVrf().getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.ALWAYS));
+    assertThat(
+        config.getVrfs().get("KNOB").getBgpProcess().getMedComparisonScope(),
+        equalTo(MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION));
 
     ConvertConfigurationAnswerElement ccae =
         batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
