@@ -5,6 +5,8 @@ options {
 }
 
 tokens {
+  COMMUNITY_LIST_NUMBER_EXPANDED,
+  COMMUNITY_LIST_NUMBER_STANDARD,
   QUOTED_TEXT,
   REMARK_TEXT,
   WORD,
@@ -123,7 +125,7 @@ COMMUNITY
   }
 ;
 
-COMMUNITY_LIST: 'community-list';
+COMMUNITY_LIST: 'community-list' -> pushMode(M_CommunityList);
 
 CONFED: 'confed';
 
@@ -905,6 +907,50 @@ F_Whitespace
 ;
 
 // modes
+mode M_CommunityList;
+
+M_CommunityList_STANDARD
+:
+  'standard' -> type ( STANDARD ) , mode ( M_Word )
+;
+
+M_CommunityList_EXPANDED
+:
+  'expanded' -> type ( EXPANDED ) , mode ( M_Expanded )
+;
+
+// A list number takes the place of the keyword and name. FRR reads 1-99 as standard and 100-500 as
+// expanded.
+M_CommunityList_NUMBER_STANDARD
+:
+  (
+    [1-9] F_Digit?
+  ) -> type ( COMMUNITY_LIST_NUMBER_STANDARD ) , popMode
+;
+
+M_CommunityList_NUMBER_EXPANDED
+:
+  (
+    [1-4] F_Digit F_Digit
+    | '500'
+  ) -> type ( COMMUNITY_LIST_NUMBER_EXPANDED ) , mode ( M_Expanded2 )
+;
+
+M_CommunityList_NEWLINE
+:
+  F_Newline -> type ( NEWLINE ) , popMode
+;
+
+M_CommunityList_WORD
+:
+  F_Word -> type ( WORD ) , popMode
+;
+
+M_CommunityList_WS
+:
+  F_Whitespace+ -> channel ( HIDDEN )
+;
+
 mode M_Default_Or_Word;
 
 M_Default_Or_Word_DEFAULT

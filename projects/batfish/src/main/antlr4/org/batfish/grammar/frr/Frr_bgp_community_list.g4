@@ -17,7 +17,10 @@ b_community_list
 
 bcl_expanded
 :
-  EXPANDED name = ip_community_list_name
+  (
+    EXPANDED name = ip_community_list_name
+    | number = COMMUNITY_LIST_NUMBER_EXPANDED
+  )
   (SEQ seq = uint32)?
   action = line_action
   (
@@ -28,7 +31,10 @@ bcl_expanded
 
 bcl_standard
 :
-  STANDARD name = ip_community_list_name
+  (
+    STANDARD name = ip_community_list_name
+    | number = COMMUNITY_LIST_NUMBER_STANDARD
+  )
   (SEQ seq = uint32)?
   action = line_action communities += standard_community+ NEWLINE
 ;
