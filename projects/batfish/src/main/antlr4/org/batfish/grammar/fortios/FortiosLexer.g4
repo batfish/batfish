@@ -143,6 +143,7 @@ DISTANCE: 'distance';
 DOWN: 'down';
 DST: 'dst';
 DSTADDR: 'dstaddr' -> pushMode(M_Str);
+DSTADDR_NEGATE: 'dstaddr-negate';
 DSTINTF: 'dstintf' -> pushMode(M_Str);
 DYNAMIC: 'dynamic';
 EBGP_MULTIPATH: 'ebgp-multipath';
@@ -344,6 +345,7 @@ SERVICE:
     }
   }
 ;
+SERVICE_NEGATE: 'service-negate';
 SESSION_HELPER: 'session-helper' {
   // ignore config system session-helper
   if (lastTokenType() == SYSTEM && secondToLastTokenType() == CONFIG) {
@@ -360,6 +362,7 @@ SPAM: 'spam' {
 };
 SPEED: 'speed';
 SRCADDR: 'srcaddr' -> pushMode(M_Str);
+SRCADDR_NEGATE: 'srcaddr-negate';
 SRCINTF: 'srcintf' -> pushMode(M_Str);
 SSLVPN: 'sslvpn' {
   if (lastTokenType() == REPLACEMSG) {
