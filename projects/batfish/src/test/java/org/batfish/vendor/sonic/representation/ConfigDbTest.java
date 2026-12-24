@@ -125,6 +125,35 @@ class ConfigDbTest {
   }
 
   @Test
+  void testDeserializationVlanAdminStatus() throws JsonProcessingException {
+    String input =
+        "{ \"VLAN\": {\"Vlan10\": {" + "\"admin_status\": \"down\", \"vlanid\": \"10\"}}}";
+    assertThat(
+        deserialize(input, new Warnings()).getVlans(),
+        equalTo(
+            ImmutableMap.of(
+                "Vlan10", Vlan.builder().setAdminStatusUp(false).setVlanId(10).build())));
+  }
+
+  /** The IPv6 link-local property does not discard the table's addresses. */
+  @Test
+  void testDeserializationInterfaceIpv6LinkLocalOnly() throws JsonProcessingException {
+    String input =
+        "{ \"INTERFACE\": {"
+            + "\"Ethernet0\": {\"ipv6_use_link_local_only\": \"enable\"},"
+            + "\"Ethernet0|10.1.12.2/30\": {}}}";
+    assertThat(
+        deserialize(input, new Warnings()).getInterfaces(),
+        equalTo(
+            ImmutableMap.of(
+                "Ethernet0",
+                new L3Interface(
+                    ImmutableMap.of(
+                        ConcreteInterfaceAddress.parse("10.1.12.2/30"),
+                        InterfaceKeyProperties.builder().build())))));
+  }
+
+  @Test
   void testDeserializationLoopbackInterface() throws JsonProcessingException {
     String input = "{ \"LOOPBACK_INTERFACE\": {\"Loopback0\": {}}}";
     assertThat(

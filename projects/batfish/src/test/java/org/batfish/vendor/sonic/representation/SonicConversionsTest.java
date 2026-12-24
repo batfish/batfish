@@ -168,6 +168,20 @@ class SonicConversionsTest {
               hasDhcpRelayAddresses(contains(Ip.parse("10.1.1.1")))));
     }
     {
+      // admin down
+      Configuration c =
+          Configuration.builder().setHostname("host").setConfigurationFormat(SONIC).build();
+      Vrf vrf = Vrf.builder().setOwner(c).setName(DEFAULT_VRF_NAME).build();
+      convertVlans(
+          c,
+          ImmutableMap.of("Vlan1", Vlan.builder().setVlanId(1).setAdminStatusUp(false).build()),
+          ImmutableMap.of(),
+          ImmutableMap.of("Vlan1", new L3Interface(ImmutableMap.of())),
+          vrf,
+          new Warnings());
+      assertFalse(c.getAllInterfaces().get("Vlan1").getAdminUp());
+    }
+    {
       // no vlan interface
       Configuration c =
           Configuration.builder().setHostname("host").setConfigurationFormat(SONIC).build();

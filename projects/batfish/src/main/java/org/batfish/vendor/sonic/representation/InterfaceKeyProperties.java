@@ -1,6 +1,7 @@
 package org.batfish.vendor.sonic.representation;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.google.common.base.MoreObjects;
 import java.io.Serializable;
@@ -14,6 +15,7 @@ import javax.annotation.Nullable;
  * Represents the value of the key in SONiC's multi-level interface|address (e.g.,
  * Ethernet1|1.1.1.1) encoding.
  */
+@JsonIgnoreProperties("ipv6_use_link_local_only") // IPv6 is not modeled
 public class InterfaceKeyProperties implements Serializable {
 
   /** Returns null if the property was not set */

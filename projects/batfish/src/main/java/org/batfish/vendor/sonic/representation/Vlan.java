@@ -17,13 +17,19 @@ import org.batfish.common.util.jackson.SingletonOrSingletonList;
 
 /** Represents the settings of a VLAN: https://github.com/Azure/SONiC/wiki/Configuration#vlan */
 public class Vlan implements Serializable {
+  private static final String PROP_ADMIN_STATUS = "admin_status";
   private static final String PROP_DHCP_SERVERS = "dhcp_servers";
   private static final String PROP_MEMBERS = "members";
   private static final String PROP_VLANID = "vlanid";
 
+  private final @Nullable Boolean _adminStatusUp;
   private final @Nonnull List<String> _dhcpServers;
   private final @Nonnull List<String> _members;
   private final @Nullable Integer _vlanId;
+
+  public @Nonnull Optional<Boolean> getAdminStatusUp() {
+    return Optional.ofNullable(_adminStatusUp);
+  }
 
   public @Nonnull List<String> getDhcpServers() {
     return _dhcpServers;
@@ -39,14 +45,25 @@ public class Vlan implements Serializable {
 
   @JsonCreator
   private static @Nonnull Vlan create(
+      @JsonProperty(PROP_ADMIN_STATUS) @Nullable String adminStatus,
       @JsonProperty(PROP_DHCP_SERVERS) @Nullable List<String> dhcpServers,
       @JsonProperty(PROP_MEMBERS) @Nullable ImmutableList<String> members,
       @JsonProperty(PROP_VLANID) @Nullable JsonNode vlanIdInput) {
     Integer vlanId = SingletonOrSingletonList.deserialize(vlanIdInput, Integer.class);
-    return Vlan.builder().setDhcpServers(dhcpServers).setMembers(members).setVlanId(vlanId).build();
+    return Vlan.builder()
+        .setAdminStatusUp(Optional.ofNullable(adminStatus).map("up"::equals).orElse(null))
+        .setDhcpServers(dhcpServers)
+        .setMembers(members)
+        .setVlanId(vlanId)
+        .build();
   }
 
-  private Vlan(List<String> dhcpServers, List<String> members, @Nullable Integer vlanId) {
+  private Vlan(
+      @Nullable Boolean adminStatusUp,
+      List<String> dhcpServers,
+      List<String> members,
+      @Nullable Integer vlanId) {
+    _adminStatusUp = adminStatusUp;
     _dhcpServers = dhcpServers;
     _members = members;
     _vlanId = vlanId;
@@ -61,20 +78,22 @@ public class Vlan implements Serializable {
       return false;
     }
     Vlan that = (Vlan) o;
-    return _dhcpServers.equals(that._dhcpServers)
+    return Objects.equals(_adminStatusUp, that._adminStatusUp)
+        && _dhcpServers.equals(that._dhcpServers)
         && _members.equals(that._members)
         && Objects.equals(_vlanId, that._vlanId);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(_dhcpServers, _members, _vlanId);
+    return Objects.hash(_adminStatusUp, _dhcpServers, _members, _vlanId);
   }
 
   @Override
   public @Nonnull String toString() {
     return MoreObjects.toStringHelper(this)
         .omitNullValues()
+        .add("adminStatusUp", _adminStatusUp)
         .add("dhcp_servers", _dhcpServers)
         .add("members", _members)
         .add("vlanid", _vlanId)
@@ -86,9 +105,15 @@ public class Vlan implements Serializable {
   }
 
   public static final class Builder {
+    private Boolean _adminStatusUp;
     private List<String> _dhcpServers;
     private List<String> _members;
     private Integer _vlanId;
+
+    public @Nonnull Builder setAdminStatusUp(@Nullable Boolean adminStatusUp) {
+      this._adminStatusUp = adminStatusUp;
+      return this;
+    }
 
     public @Nonnull Builder setDhcpServers(@Nullable List<String> dhcpServers) {
       this._dhcpServers = dhcpServers;
@@ -107,6 +132,7 @@ public class Vlan implements Serializable {
 
     public @Nonnull Vlan build() {
       return new Vlan(
+          _adminStatusUp,
           ImmutableList.copyOf(firstNonNull(_dhcpServers, ImmutableList.of())),
           ImmutableList.copyOf(firstNonNull(_members, ImmutableList.of())),
           _vlanId);
