@@ -1,0 +1,6 @@
+#
+set system host-name implicit-loopback
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.0.1/31
+set routing-options autonomous-system 65000
+set protocols bgp group EBGP type external
+set protocols bgp group EBGP neighbor 10.0.0.0 peer-as 65001

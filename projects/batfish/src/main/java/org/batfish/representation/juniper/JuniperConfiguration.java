@@ -3653,8 +3653,31 @@ public final class JuniperConfiguration extends VendorConfiguration {
     _logicalSystems.keySet().stream()
         .map(this::toVendorIndependentConfiguration)
         .forEach(outputConfigurations::add);
-    outputConfigurations.add(toVendorIndependentConfiguration());
+    Configuration master = toVendorIndependentConfiguration();
+    createImplicitLoopback();
+    outputConfigurations.add(master);
     return outputConfigurations.build();
+  }
+
+  /**
+   * Junos has the physical interface {@code lo0} whether or not the configuration mentions it.
+   *
+   * <p>cRPD runs on Linux netdevs and is skipped, recognized by its {@code ethN} interface names.
+   *
+   * <p>Must run after conversion of the master logical system. The interface is added to the VI
+   * model only: an unnumbered loopback in the routing instance would change router-id selection.
+   */
+  private void createImplicitLoopback() {
+    if (_c.getAllInterfaces().containsKey(FIRST_LOOPBACK_INTERFACE_NAME)
+        || _c.getAllInterfaces().keySet().stream().anyMatch(name -> name.startsWith("eth"))) {
+      return;
+    }
+    Interface lo0 = new Interface(FIRST_LOOPBACK_INTERFACE_NAME);
+    lo0.setRoutingInstance(_masterLogicalSystem.getDefaultRoutingInstance());
+    lo0.setDefined(true);
+    org.batfish.datamodel.Interface viIface = toInterfaceNonUnit(lo0);
+    viIface.setOwner(_c);
+    _c.getAllInterfaces().put(FIRST_LOOPBACK_INTERFACE_NAME, viIface);
   }
 
   /** Creates and returns a vendor-independent configuration for the named logical-system. */

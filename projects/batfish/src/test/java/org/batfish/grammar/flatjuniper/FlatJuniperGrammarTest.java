@@ -5134,7 +5134,7 @@ final class FlatJuniperGrammarTest {
 
     // all interfaces should show up; no need to test their specific settings here
     Configuration c = parseConfig("interface-range");
-    assertThat(c.getAllInterfaces(), hasKeys("xe-0/0/0", "xe-0/0/1", "xe-8/1/2", "reth0"));
+    assertThat(c.getAllInterfaces(), hasKeys("xe-0/0/0", "xe-0/0/1", "xe-8/1/2", "reth0", "lo0"));
   }
 
   @Test
@@ -7109,6 +7109,21 @@ final class FlatJuniperGrammarTest {
   }
 
   @Test
+  void testImplicitLoopback() {
+    Configuration c = parseConfig("implicit-loopback");
+
+    // Junos has lo0 whether or not it is configured, but no unit
+    assertThat(c.getAllInterfaces().keySet(), containsInAnyOrder("ge-0/0/0", "ge-0/0/0.0", "lo0"));
+    org.batfish.datamodel.Interface lo0 = c.getAllInterfaces().get("lo0");
+    assertThat(lo0.getInterfaceType(), equalTo(InterfaceType.LOOPBACK));
+    assertThat(lo0.getVrfName(), equalTo(DEFAULT_VRF_NAME));
+    assertTrue(lo0.getActive());
+    assertThat(lo0.getAllAddresses(), empty());
+    // the implicit lo0 has no effect on router-id selection
+    assertThat(c.getDefaultVrf().getBgpProcess().getRouterId(), equalTo(Ip.parse("10.0.0.1")));
+  }
+
+  @Test
   void testLogicalSystems() throws IOException {
     String snapshotName = "logical-systems";
     String configName = "master1";
@@ -7154,7 +7169,7 @@ final class FlatJuniperGrammarTest {
     // ensure interfaces have been divided appropriately
     assertThat(
         masterConfig.getAllInterfaces().keySet(),
-        containsInAnyOrder("xe-0/0/0", "xe-0/0/0.0", "xe-0/0/1", "xe-0/0/1.1"));
+        containsInAnyOrder("lo0", "xe-0/0/0", "xe-0/0/0.0", "xe-0/0/1", "xe-0/0/1.1"));
     assertThat(
         lsConfig.getAllInterfaces().keySet(),
         containsInAnyOrder("xe-0/0/1", "xe-0/0/1.0", "xe-0/0/2", "xe-0/0/2.0"));
@@ -7430,7 +7445,7 @@ final class FlatJuniperGrammarTest {
     Configuration config = parseConfig("nat-dest");
 
     Map<String, Interface> interfaces = config.getAllInterfaces();
-    assertThat(interfaces.keySet(), containsInAnyOrder("ge-0/0/0", "ge-0/0/0.0"));
+    assertThat(interfaces.keySet(), containsInAnyOrder("ge-0/0/0", "ge-0/0/0.0", "lo0"));
 
     assertThat(interfaces.get("ge-0/0/0").getIncomingTransformation(), nullValue());
 
@@ -7606,7 +7621,7 @@ final class FlatJuniperGrammarTest {
 
     assertThat(
         interfaceMap.keySet(),
-        containsInAnyOrder("ge-0/0/0.0", "ge-0/0/1.0", "ge-0/0/0", "ge-0/0/1"));
+        containsInAnyOrder("ge-0/0/0.0", "ge-0/0/1.0", "ge-0/0/0", "ge-0/0/1", "lo0"));
 
     Interface iface0 = interfaceMap.get("ge-0/0/0.0");
     Interface iface1 = interfaceMap.get("ge-0/0/1.0");
@@ -9906,7 +9921,7 @@ final class FlatJuniperGrammarTest {
 
     assertThat(
         config.getAllInterfaces(),
-        hasKeys("reth1", "reth1.1", "reth2", "reth2.1", "ge-1/0/0", "ge-1/0/1"));
+        hasKeys("reth1", "reth1.1", "reth2", "reth2.1", "ge-1/0/0", "ge-1/0/1", "lo0"));
     {
       Interface iface = config.getAllInterfaces().get("reth1");
       assertThat(

@@ -36221,6 +36221,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "ROUTER",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routingPolicies" : {
           "~BGP_PEER_EXPORT_POLICY:default:10.1.1.0/24~" : {
@@ -36497,6 +36525,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "vendorFamily" : {
           "juniper" : {
@@ -36547,6 +36603,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "ROUTER",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routingPolicies" : {
           "~BGP_PEER_EXPORT_POLICY:default:1.1.1.1/32~" : {
@@ -56191,6 +56275,32 @@
             "type" : "PHYSICAL",
             "vrf" : "default"
           },
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          },
           "reth0" : {
             "name" : "reth0",
             "active" : true,
@@ -56533,6 +56643,32 @@
         "deviceType" : "ROUTER",
         "disconnectAdminDownInterfaces" : true,
         "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          },
           "node1::xe-0/0/0:0" : {
             "name" : "node1::xe-0/0/0:0",
             "active" : true,
@@ -101370,6 +101506,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "ROUTER",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routeFilterLists" : {
           "~OSPF_SUMMARY_FILTER:default:66051~" : {
@@ -101546,6 +101710,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "ipAccessLists" : {
           "foo" : {
             "lines" : [
@@ -101671,6 +101863,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "vendorFamily" : {
           "juniper" : {
@@ -101721,6 +101941,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "vendorFamily" : {
           "juniper" : {
@@ -101771,6 +102019,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "vendorFamily" : {
           "juniper" : {
@@ -101821,6 +102097,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "ROUTER",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routingPolicies" : {
           "~BGP_PEER_EXPORT_POLICY:default:1.2.3.5/32~" : {
@@ -102316,6 +102620,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "ROUTER",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routingPolicies" : {
           "~BGP_PEER_EXPORT_POLICY:default:172.16.2.1/32~" : {
@@ -102718,6 +103050,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "ROUTER",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routingPolicies" : {
           "~DEFAULT_BGP_EXPORT_POLICY~" : {
@@ -102922,6 +103282,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "vendorFamily" : {
           "juniper" : {
@@ -104365,6 +104753,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "vendorFamily" : {
           "juniper" : {
@@ -104821,6 +105237,32 @@
             "type" : "VLAN",
             "vrf" : "default"
           },
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          },
           "vme" : {
             "name" : "vme",
             "active" : false,
@@ -105121,6 +105563,32 @@
             "switchportTrunkEncapsulation" : "DOT1Q",
             "type" : "LOGICAL",
             "vrf" : "default"
+          },
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
           }
         },
         "mainRibEnforceResolvability" : false,
@@ -105173,6 +105641,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "vendorFamily" : {
           "juniper" : {
@@ -105224,6 +105720,34 @@
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
         "domainName" : "my.domain.name",
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "vendorFamily" : {
           "juniper" : {
@@ -105476,6 +106000,32 @@
             "type" : "LOGICAL",
             "vrf" : "default",
             "zone" : "trust"
+          },
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
           }
         },
         "ipAccessLists" : {
@@ -105589,6 +106139,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "ntpServers" : [
           "1.2.3.4",
@@ -105650,6 +106228,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "ROUTER",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routeFilterLists" : {
           "~OSPF_SUMMARY_FILTER:default:46~" : {
@@ -105833,6 +106439,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "tacacsServers" : [
           "1.2.3.4",
@@ -105900,6 +106534,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routingPolicies" : {
           "POLICY-NAME" : {
@@ -106092,6 +106754,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "vendorFamily" : {
           "juniper" : {
@@ -106142,6 +106832,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "ROUTER",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routingPolicies" : {
           "~BGP_PEER_EXPORT_POLICY:ROUTING_INSTANCE_NAME:1.1.1.1/32~" : {
@@ -107017,6 +107735,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routeFilterLists" : {
           "route-filter-test-v4:t1" : {
@@ -107193,6 +107939,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routeFilterLists" : {
           "~CONTRIBUTOR_TO_10.0.0.0/8~" : {
@@ -107776,6 +108550,32 @@
             "switchportTrunkEncapsulation" : "DOT1Q",
             "type" : "LOGICAL",
             "vrf" : "default"
+          },
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
           }
         },
         "mainRibEnforceResolvability" : false,
@@ -108083,6 +108883,32 @@
           }
         },
         "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          },
           "xe-0/0/0" : {
             "name" : "xe-0/0/0",
             "active" : true,
@@ -109525,6 +110351,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "snmpTrapServers" : [
           "1.2.3.4",
@@ -109599,6 +110453,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "loggingServers" : [
           "1.2.3.4"
         ],
@@ -109652,6 +110534,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "vendorFamily" : {
           "juniper" : {
@@ -109702,6 +110612,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "tacacsServers" : [
           "1.2.3.4",
@@ -109768,6 +110706,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "vendorFamily" : {
           "juniper" : {
@@ -109819,6 +110785,32 @@
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
         "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          },
           "xe-0/0/0" : {
             "name" : "xe-0/0/0",
             "active" : true,
@@ -109924,6 +110916,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "SWITCH",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routeFilterLists" : {
           "PL_TACACS" : {
@@ -115449,6 +116469,32 @@
             "switchportMode" : "NONE",
             "switchportTrunkEncapsulation" : "DOT1Q",
             "type" : "LOGICAL",
+            "vrf" : "default"
+          },
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
             "vrf" : "default"
           }
         },
@@ -123187,6 +124233,34 @@
         "deviceModel" : "JUNIPER_UNSPECIFIED",
         "deviceType" : "ROUTER",
         "disconnectAdminDownInterfaces" : true,
+        "interfaces" : {
+          "lo0" : {
+            "name" : "lo0",
+            "active" : true,
+            "additionalArpIps" : {
+              "class" : "org.batfish.datamodel.EmptyIpSpace"
+            },
+            "adminUp" : true,
+            "autostate" : true,
+            "bandwidth" : 1.0E12,
+            "blacklisted" : false,
+            "declaredNames" : [
+              "lo0"
+            ],
+            "hmm" : false,
+            "lineUp" : true,
+            "mtu" : 1500,
+            "proxyArp" : false,
+            "ripEnabled" : false,
+            "ripPassive" : false,
+            "spanningTreePortfast" : false,
+            "switchport" : false,
+            "switchportMode" : "NONE",
+            "switchportTrunkEncapsulation" : "DOT1Q",
+            "type" : "LOOPBACK",
+            "vrf" : "default"
+          }
+        },
         "mainRibEnforceResolvability" : false,
         "routingPolicies" : {
           "policy1" : {
