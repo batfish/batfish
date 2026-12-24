@@ -2708,8 +2708,14 @@ public class PaloAltoConfiguration extends VendorConfiguration {
             .setSendExtendedCommunity(true)
             .build());
 
+    // remove-private-as is an eBGP option that is enabled by default
+    boolean removePrivateAs =
+        pg.getTypeAndOptions() instanceof EbgpPeerGroupType
+            && firstNonNull(
+                ((EbgpPeerGroupType) pg.getTypeAndOptions()).getRemovePrivateAs(), Boolean.TRUE);
     ipv4af.setExportPolicy(
-        computeAndSetPerPeerExportPolicy(peer, _c, vr, bgp, pg.getName(), _w).getName());
+        computeAndSetPerPeerExportPolicy(peer, _c, vr, bgp, pg.getName(), removePrivateAs, _w)
+            .getName());
 
     @Nullable
     RoutingPolicy importPolicyForThisPeer =

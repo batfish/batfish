@@ -1,0 +1,25 @@
+#RANCID-CONTENT-TYPE: paloalto
+set deviceconfig system hostname bgp-remove-private-as
+set network interface ethernet ethernet1/1 layer3 ip 192.0.2.1/24
+set network virtual-router vr1 interface ethernet1/1
+set network virtual-router vr1 protocol bgp enable yes
+set network virtual-router vr1 protocol bgp router-id 192.0.2.1
+set network virtual-router vr1 protocol bgp local-as 65002
+
+# remove-private-as is enabled by default
+set network virtual-router vr1 protocol bgp peer-group default type ebgp
+set network virtual-router vr1 protocol bgp peer-group default peer peer1 local-address interface ethernet1/1
+set network virtual-router vr1 protocol bgp peer-group default peer peer1 peer-address ip 192.0.2.2
+set network virtual-router vr1 protocol bgp peer-group default peer peer1 peer-as 65001
+set network virtual-router vr1 protocol bgp peer-group default peer peer1 enable yes
+
+set network virtual-router vr1 protocol bgp peer-group disabled type ebgp remove-private-as no
+set network virtual-router vr1 protocol bgp peer-group disabled peer peer2 local-address interface ethernet1/1
+set network virtual-router vr1 protocol bgp peer-group disabled peer peer2 peer-address ip 192.0.2.3
+set network virtual-router vr1 protocol bgp peer-group disabled peer peer2 peer-as 65003
+set network virtual-router vr1 protocol bgp peer-group disabled peer peer2 enable yes
+
+set network virtual-router vr1 protocol bgp peer-group internal type ibgp
+set network virtual-router vr1 protocol bgp peer-group internal peer peer3 local-address interface ethernet1/1
+set network virtual-router vr1 protocol bgp peer-group internal peer peer3 peer-address ip 192.0.2.4
+set network virtual-router vr1 protocol bgp peer-group internal peer peer3 enable yes

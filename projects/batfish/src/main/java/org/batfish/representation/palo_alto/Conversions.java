@@ -6,6 +6,7 @@ import static org.batfish.datamodel.Names.generatedBgpPeerImportPolicyName;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.Range;
 import com.google.common.primitives.Ints;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +28,10 @@ import org.batfish.datamodel.PrefixSpace;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchAny;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchExpr;
 import org.batfish.datamodel.routing_policy.as_path.AsPathMatchRegex;
+import org.batfish.datamodel.routing_policy.as_path.AsSetsMatchingRanges;
 import org.batfish.datamodel.routing_policy.as_path.InputAsPath;
 import org.batfish.datamodel.routing_policy.as_path.MatchAsPath;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
@@ -348,6 +352,7 @@ final class Conversions {
       VirtualRouter vr,
       BgpVr bgpVr,
       String peerGroupName,
+      boolean removePrivateAs,
       Warnings w) {
     List<PolicyRule> exportPolicyRulesUsedByThisPeer =
         bgpVr.getExportPolicyRules().values().stream()
@@ -382,17 +387,42 @@ final class Conversions {
                 new CallExpr(generatedBgpCommonExportPolicyName(vr.getName())),
                 new CallExpr(policyRulesRpNameForPeer)));
 
+    ImmutableList.Builder<Statement> statements = ImmutableList.builder();
+    if (removePrivateAs) {
+      // Before the policy rules, so that ASes they prepend are kept.
+      statements.add(REMOVE_PRIVATE_AS_IF_ALL_PRIVATE);
+    }
+    statements.add(
+        new If(
+            canMatchRedistributeAndAllExportRules,
+            ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
+            ImmutableList.of(Statements.ExitReject.toStaticStatement())));
+
     return RoutingPolicy.builder()
         .setOwner(c)
         .setName(generatedBgpPeerExportPolicyName(vr.getName(), peer.getName()))
-        .setStatements(
-            ImmutableList.of(
-                new If(
-                    canMatchRedistributeAndAllExportRules,
-                    ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
-                    ImmutableList.of(Statements.ExitReject.toStaticStatement()))))
+        .setStatements(statements.build())
         .build();
   }
+
+  /** Matches an AS path that contains a public AS number. */
+  private static final AsPathMatchExpr CONTAINS_PUBLIC_AS =
+      AsPathMatchAny.of(
+          Stream.of(
+                  Range.closed(0L, 64511L),
+                  Range.closed(65535L, 4199999999L),
+                  Range.singleton(4294967295L))
+              .map(range -> AsSetsMatchingRanges.of(false, false, ImmutableList.of(range)))
+              .collect(ImmutableList.toImmutableList()));
+
+  /**
+   * PAN-OS {@code remove-private-as}: empties an AS path made up only of private AS numbers. A path
+   * that also has a public AS number is left intact.
+   */
+  private static final Statement REMOVE_PRIVATE_AS_IF_ALL_PRIVATE =
+      new If(
+          new Not(MatchAsPath.of(InputAsPath.instance(), CONTAINS_PUBLIC_AS)),
+          ImmutableList.of(Statements.RemovePrivateAs.toStaticStatement()));
 
   static @Nullable RoutingPolicy computeAndSetPerPeerImportPolicy(
       BgpPeer peer,
