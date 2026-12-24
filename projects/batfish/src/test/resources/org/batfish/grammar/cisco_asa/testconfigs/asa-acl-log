@@ -1,0 +1,50 @@
+! This is an ASA device.
+ASA Version 9.12
+!
+hostname asa-acl-log
+!
+! Previously accepted log option forms.
+access-list ACL_BARE extended deny tcp any host 10.0.1.50 eq ssh log
+access-list ACL_BARE extended permit ip any any
+access-list ACL_LEVEL_NUM extended deny tcp any host 10.0.1.50 eq ssh log 4
+access-list ACL_LEVEL_NUM extended permit ip any any
+access-list ACL_LEVEL_INTERVAL extended deny tcp any host 10.0.1.50 eq ssh log 4 interval 300
+access-list ACL_LEVEL_INTERVAL extended permit ip any any
+access-list ACL_DEFAULT extended deny tcp any host 10.0.1.50 eq ssh log default
+access-list ACL_DEFAULT extended permit ip any any
+access-list ACL_DISABLE extended deny tcp any host 10.0.1.50 eq ssh log disable
+access-list ACL_DISABLE extended permit ip any any
+!
+! Severity keywords, with and without interval.
+access-list ACL_EMERGENCIES extended deny tcp any host 10.0.1.50 eq ssh log emergencies
+access-list ACL_EMERGENCIES extended permit ip any any
+access-list ACL_ALERTS extended deny tcp any host 10.0.1.50 eq ssh log alerts
+access-list ACL_ALERTS extended permit ip any any
+access-list ACL_CRITICAL extended deny tcp any host 10.0.1.50 eq ssh log critical
+access-list ACL_CRITICAL extended permit ip any any
+access-list ACL_ERRORS extended deny tcp any host 10.0.1.50 eq ssh log errors
+access-list ACL_ERRORS extended permit ip any any
+access-list ACL_WARNINGS extended deny tcp any host 10.0.1.50 eq ssh log warnings
+access-list ACL_WARNINGS extended permit ip any any
+access-list ACL_NOTIFICATIONS extended deny tcp any host 10.0.1.50 eq ssh log notifications
+access-list ACL_NOTIFICATIONS extended permit ip any any
+access-list ACL_INFORMATIONAL extended deny tcp any host 10.0.1.50 eq ssh log informational
+access-list ACL_INFORMATIONAL extended permit ip any any
+access-list ACL_DEBUGGING extended deny tcp any host 10.0.1.50 eq ssh log debugging
+access-list ACL_DEBUGGING extended permit ip any any
+access-list ACL_WARNINGS_INTERVAL extended deny tcp any host 10.0.1.50 eq ssh log warnings interval 300
+access-list ACL_WARNINGS_INTERVAL extended permit ip any any
+access-list ACL_INFORMATIONAL_INTERVAL extended deny tcp any host 10.0.1.50 eq ssh log informational interval 300
+access-list ACL_INFORMATIONAL_INTERVAL extended permit ip any any
+!
+! Interval without a level.
+access-list ACL_INTERVAL_ONLY extended deny tcp any host 10.0.1.50 eq ssh log interval 300
+access-list ACL_INTERVAL_ONLY extended permit ip any any
+!
+! Named ACL form used by show running-config.
+access-list OUTSIDE-IN extended deny ip any any log warnings
+access-list OUTSIDE-IN extended permit ip any any
+!
+ipv6 access-list ACL6_WARNINGS deny tcp any host 2001:db8::50 eq ssh log informational interval 300
+ipv6 access-list ACL6_WARNINGS permit ipv6 any any
+!
