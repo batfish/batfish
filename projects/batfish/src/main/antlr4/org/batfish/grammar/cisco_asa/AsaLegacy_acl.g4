@@ -176,7 +176,8 @@ extended_access_list_additional_feature
       (
          DEFAULT
          | DISABLE
-         | (level = dec (INTERVAL secs = dec)?)
+         | logging_severity (INTERVAL secs = dec)?
+         | INTERVAL secs = dec
       )?
    )
    | LOG_INPUT
