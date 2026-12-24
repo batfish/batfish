@@ -240,6 +240,8 @@ import org.batfish.datamodel.TraceElement;
 import org.batfish.datamodel.Vrf;
 import org.batfish.datamodel.acl.AclTracer;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
+import org.batfish.datamodel.answers.ParseStatus;
+import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.collections.InsertOrderedMap;
 import org.batfish.datamodel.collections.NodeInterfacePair;
@@ -2949,6 +2951,93 @@ final class PaloAltoGrammarTest {
   void testShowConfig() {
     PaloAltoConfiguration vc = parseNestedConfig("show-config");
     assertThat(vc.getHostname(), equalTo("show-config-custom-hostname"));
+  }
+
+  @Test
+  void testRulebaseUuidExtraction() {
+    PaloAltoConfiguration c = parseNestedConfig("rulebase-uuid");
+    Vsys vsys = c.getVirtualSystems().get(DEFAULT_VSYS_NAME);
+    Rulebase rulebase = vsys.getRulebase();
+
+    // A name that is itself a uuid is kept
+    String addrName = "00000000-0000-4000-8000-0000000000aa";
+    assertThat(vsys.getAddressObjects(), hasKey(addrName));
+    assertThat(
+        vsys.getAddressObjects().get(addrName).getIpSpace(),
+        equalTo(Prefix.parse("192.0.2.0/24").toIpSpace()));
+
+    // The uuid after a rule name is not part of the name, and does not hide the rule's contents
+    String uuidNamedRule = "00000000-0000-4000-8000-0000000000bb";
+    Map<String, SecurityRule> securityRules = rulebase.getSecurityRules();
+    assertThat(
+        securityRules.keySet(), contains("ALLOW-OUT", "ALLOW WEB IN", uuidNamedRule, "DENY-ALL"));
+    {
+      SecurityRule rule = securityRules.get("ALLOW-OUT");
+      assertThat(rule.getFrom(), contains("INSIDE"));
+      assertThat(rule.getTo(), contains("OUTSIDE"));
+      assertThat(
+          rule.getSource(),
+          containsInAnyOrder(
+              new RuleEndpoint(IP_ADDRESS, "192.0.2.10"),
+              new RuleEndpoint(IP_ADDRESS, "192.0.2.11")));
+      assertThat(rule.getAction(), equalTo(LineAction.PERMIT));
+      // A uuid that is a value, rather than one printed after a name, is kept
+      assertThat(rule.getDescription(), equalTo("00000000-0000-4000-8000-0000000000ff"));
+    }
+    {
+      SecurityRule rule = securityRules.get("ALLOW WEB IN");
+      assertThat(rule.getFrom(), contains("OUTSIDE"));
+      assertThat(rule.getTo(), contains("INSIDE"));
+      assertThat(rule.getAction(), equalTo(LineAction.PERMIT));
+    }
+    {
+      SecurityRule rule = securityRules.get(uuidNamedRule);
+      assertThat(rule.getFrom(), contains("OUTSIDE"));
+      assertThat(rule.getAction(), equalTo(LineAction.PERMIT));
+    }
+    assertThat(securityRules.get("DENY-ALL").getAction(), equalTo(LineAction.DENY));
+
+    Map<String, NatRule> natRules = rulebase.getNatRules();
+    assertThat(natRules.keySet(), contains("SNAT-OUT"));
+    NatRule natRule = natRules.get("SNAT-OUT");
+    assertThat(natRule.getFrom(), contains("INSIDE"));
+    assertThat(natRule.getTo(), equalTo("OUTSIDE"));
+    assertThat(natRule.getSourceTranslation(), notNullValue());
+  }
+
+  @Test
+  void testRulebaseUuidConversion() throws IOException {
+    String hostname = "rulebase-uuid";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+    String filename = "configs/" + hostname;
+    assertThat(pvcae.getParseStatus().get(filename), equalTo(ParseStatus.PASSED));
+    assertThat(
+        pvcae.getWarnings().getOrDefault(filename, new Warnings()).getParseWarnings(), empty());
+
+    String insideIface = "ethernet1/1";
+    String outsideIface = "ethernet1/2";
+    // Permitted by ALLOW-OUT
+    Flow outbound = createFlow("192.0.2.10", "203.0.113.10");
+    assertThat(
+        c,
+        hasInterface(
+            outsideIface, hasOutgoingOriginalFlowFilter(accepts(outbound, insideIface, c))));
+    // Permitted by ALLOW WEB IN
+    Flow inboundToServer = createFlow("203.0.113.10", "192.0.2.10");
+    assertThat(
+        c,
+        hasInterface(
+            insideIface, hasOutgoingOriginalFlowFilter(accepts(inboundToServer, outsideIface, c))));
+    // Denied by DENY-ALL
+    Flow inboundToOther = createFlow("203.0.113.10", "192.0.2.11");
+    assertThat(
+        c,
+        hasInterface(
+            insideIface, hasOutgoingOriginalFlowFilter(rejects(inboundToOther, outsideIface, c))));
   }
 
   @Test
