@@ -10,6 +10,14 @@ import org.batfish.datamodel.Ip;
 
 public abstract class BgpPeerGroup implements Serializable {
 
+  /** Which AS paths {@code remove-private-as} removes private AS numbers from. */
+  public enum RemovePrivateAsMode {
+    /** Only paths made up entirely of private AS numbers. */
+    BASIC,
+    /** Every path ({@code remove-private-as all}). */
+    ALL
+  }
+
   protected Boolean _active;
   protected Boolean _additionalPathsReceive;
   protected Boolean _additionalPathsSelectAll;
@@ -46,7 +54,7 @@ public abstract class BgpPeerGroup implements Serializable {
   protected String _outboundRouteMap;
   private String _peerSession;
   protected Long _remoteAs;
-  protected Boolean _removePrivateAs;
+  protected RemovePrivateAsMode _removePrivateAsMode;
   protected Boolean _routeReflectorClient;
   protected Boolean _sendCommunity;
   private @Nullable Boolean _sendExtendedCommunity;
@@ -205,8 +213,8 @@ public abstract class BgpPeerGroup implements Serializable {
     return _remoteAs;
   }
 
-  public Boolean getRemovePrivateAs() {
-    return _removePrivateAs;
+  public @Nullable RemovePrivateAsMode getRemovePrivateAsMode() {
+    return _removePrivateAsMode;
   }
 
   public Boolean getRouteReflectorClient() {
@@ -312,8 +320,8 @@ public abstract class BgpPeerGroup implements Serializable {
     if (_remoteAs == null) {
       _remoteAs = pg.getRemoteAs();
     }
-    if (_removePrivateAs == null) {
-      _removePrivateAs = pg.getRemovePrivateAs();
+    if (_removePrivateAsMode == null) {
+      _removePrivateAsMode = pg.getRemovePrivateAsMode();
     }
     if (_routeReflectorClient == null) {
       _routeReflectorClient = pg.getRouteReflectorClient();
@@ -470,8 +478,8 @@ public abstract class BgpPeerGroup implements Serializable {
     _remoteAs = remoteAS;
   }
 
-  public void setRemovePrivateAs(boolean removePrivateAs) {
-    _removePrivateAs = removePrivateAs;
+  public void setRemovePrivateAsMode(RemovePrivateAsMode removePrivateAsMode) {
+    _removePrivateAsMode = removePrivateAsMode;
   }
 
   public void setRouteReflectorClient(boolean b) {

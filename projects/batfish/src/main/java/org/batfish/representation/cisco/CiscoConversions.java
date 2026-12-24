@@ -38,6 +38,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedMap;
 import com.google.common.collect.Multimap;
+import com.google.common.collect.Range;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -102,6 +103,11 @@ import org.batfish.datamodel.ospf.OspfInterfaceSettings;
 import org.batfish.datamodel.route.nh.NextHop;
 import org.batfish.datamodel.routing_policy.Common;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchAny;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchExpr;
+import org.batfish.datamodel.routing_policy.as_path.AsSetsMatchingRanges;
+import org.batfish.datamodel.routing_policy.as_path.InputAsPath;
+import org.batfish.datamodel.routing_policy.as_path.MatchAsPath;
 import org.batfish.datamodel.routing_policy.communities.ColonSeparatedRendering;
 import org.batfish.datamodel.routing_policy.communities.CommunityIs;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchRegex;
@@ -129,6 +135,7 @@ import org.batfish.datamodel.routing_policy.expr.MatchProcessAsn;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.MatchSourceProtocol;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetAdministrativeCost;
@@ -141,6 +148,7 @@ import org.batfish.datamodel.tracking.DecrementPriority;
 import org.batfish.datamodel.tracking.TrackAction;
 import org.batfish.datamodel.tracking.TrackMethod;
 import org.batfish.datamodel.visitors.HeaderSpaceConverter;
+import org.batfish.representation.cisco.BgpPeerGroup.RemovePrivateAsMode;
 import org.batfish.representation.cisco.DistributeList.DistributeListFilterType;
 import org.batfish.vendor.VendorStructureId;
 
@@ -389,6 +397,22 @@ public class CiscoConversions {
     return null;
   }
 
+  /** Matches an AS path that contains a public AS number. */
+  private static final AsPathMatchExpr CONTAINS_PUBLIC_AS =
+      AsPathMatchAny.of(
+          Stream.of(
+                  Range.closed(0L, 64511L),
+                  Range.closed(65535L, 4199999999L),
+                  Range.singleton(4294967295L))
+              .map(range -> AsSetsMatchingRanges.of(false, false, ImmutableList.of(range)))
+              .collect(ImmutableList.toImmutableList()));
+
+  /** IOS {@code remove-private-as} without {@code all}: a path with a public AS is left intact. */
+  private static final Statement REMOVE_PRIVATE_AS_IF_ALL_PRIVATE =
+      new If(
+          new Not(MatchAsPath.of(InputAsPath.instance(), CONTAINS_PUBLIC_AS)),
+          ImmutableList.of(Statements.RemovePrivateAs.toStaticStatement()));
+
   /**
    * Creates a {@link RoutingPolicy} to be used as the BGP export policy for the given {@link
    * LeafBgpPeerGroup}. The generated policy is added to the given configuration's routing policies.
@@ -399,7 +423,9 @@ public class CiscoConversions {
     if (lpg.getNextHopSelf() != null && lpg.getNextHopSelf()) {
       exportPolicyStatements.add(new SetNextHop(SelfNextHop.getInstance()));
     }
-    if (lpg.getRemovePrivateAs() != null && lpg.getRemovePrivateAs()) {
+    if (lpg.getRemovePrivateAsMode() == RemovePrivateAsMode.BASIC) {
+      exportPolicyStatements.add(REMOVE_PRIVATE_AS_IF_ALL_PRIVATE);
+    } else if (lpg.getRemovePrivateAsMode() == RemovePrivateAsMode.ALL) {
       exportPolicyStatements.add(Statements.RemovePrivateAs.toStaticStatement());
     }
 

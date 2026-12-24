@@ -3737,6 +3737,39 @@ final class CiscoGrammarTest {
         equalTo(false));
   }
 
+  private static AsPath exportedAsPath(Configuration c, String peerAddress, Long... asPath) {
+    RoutingPolicy exportPolicy =
+        c.getRoutingPolicies().get(generatedBgpPeerExportPolicyName(DEFAULT_VRF_NAME, peerAddress));
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("192.0.2.0/24"))
+            .setOriginatorIp(Ip.parse("10.0.1.1"))
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP)
+            .setAsPath(AsPath.ofSingletonAsSets(asPath))
+            .build();
+    Bgpv4Route.Builder outputRoute = route.toBuilder();
+    exportPolicy.process(route, outputRoute, Direction.OUT);
+    return outputRoute.getAsPath();
+  }
+
+  @Test
+  void testIosBgpRemovePrivateAs() throws IOException {
+    Configuration c = parseConfig("ios-bgp-remove-private-as");
+
+    // Without "all", only a path made up of private AS numbers is changed.
+    assertThat(exportedAsPath(c, "10.0.0.2", 64512L, 4200000000L), equalTo(AsPath.empty()));
+    assertThat(
+        exportedAsPath(c, "10.0.0.2", 64512L, 200L, 64513L),
+        equalTo(AsPath.ofSingletonAsSets(64512L, 200L, 64513L)));
+
+    // With "all", configured directly or on the peer group.
+    for (String peer : ImmutableList.of("10.0.0.3", "10.0.0.4")) {
+      assertThat(
+          exportedAsPath(c, peer, 64512L, 200L, 64513L), equalTo(AsPath.ofSingletonAsSets(200L)));
+    }
+  }
+
   @Test
   void testIosRouteMap() throws IOException {
     String hostname = "ios-route-map";

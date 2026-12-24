@@ -1,0 +1,16 @@
+!
+hostname ios-bgp-remove-private-as
+!
+interface GigabitEthernet0/0
+ ip address 10.0.0.1 255.255.255.0
+!
+router bgp 100
+ neighbor PG peer-group
+ neighbor PG remote-as 300
+ neighbor PG remove-private-as all
+ neighbor 10.0.0.2 remote-as 300
+ neighbor 10.0.0.2 remove-private-as
+ neighbor 10.0.0.3 remote-as 300
+ neighbor 10.0.0.3 remove-private-as all
+ neighbor 10.0.0.4 peer-group PG
+!
