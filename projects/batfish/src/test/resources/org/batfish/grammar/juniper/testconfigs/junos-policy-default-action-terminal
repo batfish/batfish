@@ -1,0 +1,7 @@
+#
+set system host-name junos-policy-default-action-terminal
+#
+set policy-options policy-statement REJECT-THEN-ACCEPT term T then default-action reject
+set policy-options policy-statement REJECT-THEN-ACCEPT term T then accept
+set policy-options policy-statement ACCEPT-THEN-REJECT term T then default-action accept
+set policy-options policy-statement ACCEPT-THEN-REJECT term T then reject
