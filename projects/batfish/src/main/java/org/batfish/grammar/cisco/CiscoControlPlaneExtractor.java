@@ -6313,11 +6313,11 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitIp_community_list_expanded_tail(Ip_community_list_expanded_tailContext ctx) {
     LineAction action = toLineAction(ctx.ala);
-    StringBuilder regex = new StringBuilder();
-    for (Token remainder : ctx.remainder) {
-      regex.append(remainder.getText());
-    }
-    ExpandedCommunityListLine line = new ExpandedCommunityListLine(action, regex.toString());
+    // Take the input text, since whitespace within the regex is significant but not tokenized.
+    Token first = ctx.remainder.get(0);
+    Token last = ctx.remainder.get(ctx.remainder.size() - 1);
+    String regex = _text.substring(first.getStartIndex(), last.getStopIndex() + 1);
+    ExpandedCommunityListLine line = new ExpandedCommunityListLine(action, regex);
     _currentExpandedCommunityList.addLine(line);
   }
 

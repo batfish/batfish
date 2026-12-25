@@ -4593,6 +4593,27 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testIpCommunityListExpandedRegexWithSpace() throws IOException {
+    String hostname = "ios-ip-community-list-expanded-space";
+    CiscoConfiguration vc = parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS);
+    assertThat(
+        vc.getExpandedCommunityLists().get("100").getLines().get(0).getRegex(),
+        equalTo("^[0-1]:[1]+ [0-1]:[1-2]+$"));
+    assertThat(
+        vc.getExpandedCommunityLists().get("cl_quoted").getLines().get(0).getRegex(),
+        equalTo("_1:1 2:2_"));
+
+    Configuration c = parseConfig(hostname);
+    CommunitySetMatchExprEvaluator eval =
+        CommunityContext.builder().build().getCommunitySetMatchExprEvaluator();
+    CommunitySetMatchExpr expr = c.getCommunitySetMatchExprs().get("100");
+    assertTrue(
+        expr.accept(
+            eval, CommunitySet.of(StandardCommunity.of(0, 1), StandardCommunity.of(0, 12))));
+    assertFalse(expr.accept(eval, CommunitySet.of(StandardCommunity.of(0, 1))));
+  }
+
+  @Test
   void testIpCommunityListStandardConversion() throws IOException {
     String hostname = "ios-ip-community-list-standard";
     Configuration c = parseConfig(hostname);
