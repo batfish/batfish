@@ -19,9 +19,13 @@ import java.io.IOException;
 import java.util.Map;
 import org.batfish.datamodel.AclLine;
 import org.batfish.datamodel.Configuration;
+import org.batfish.datamodel.Flow;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpAccessList;
+import org.batfish.datamodel.IpProtocol;
+import org.batfish.datamodel.matchers.IpAccessListMatchers;
 import org.batfish.main.BatfishTestUtils;
+import org.hamcrest.Matcher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -61,5 +65,34 @@ class CiscoAsaAclTest {
                 isExprAclLineThat(
                     hasMatchCondition(
                         isMatchHeaderSpaceThat(hasHeaderSpace(hasDstIps(containsIp(ip))))))));
+  }
+
+  @Test
+  void testProtocolObjectGroupWithPort() throws IOException {
+    Configuration c = parseConfig("asa-acl-protocol-group-port");
+    Ip host = Ip.parse("10.0.0.1");
+    Ip other = Ip.parse("10.0.0.2");
+    Flow.Builder flow = Flow.builder().setIngressNode(c.getHostname()).setIngressInterface("i");
+
+    IpAccessList dst = c.getIpAccessLists().get("DST");
+    flow.setSrcIp(other).setDstIp(host).setSrcPort(1234);
+    assertThat(dst, accepts(c, flow.setIpProtocol(IpProtocol.TCP).setDstPort(53).build()));
+    assertThat(dst, accepts(c, flow.setIpProtocol(IpProtocol.UDP).setDstPort(53).build()));
+    assertThat(dst, rejects(c, flow.setIpProtocol(IpProtocol.TCP).setDstPort(179).build()));
+    assertThat(dst, rejects(c, flow.setIpProtocol(IpProtocol.UDP).setDstPort(54).build()));
+
+    IpAccessList src = c.getIpAccessLists().get("SRC");
+    flow.setSrcIp(other).setDstIp(host).setDstPort(1234);
+    assertThat(src, accepts(c, flow.setIpProtocol(IpProtocol.TCP).setSrcPort(53).build()));
+    assertThat(src, accepts(c, flow.setIpProtocol(IpProtocol.UDP).setSrcPort(53).build()));
+    assertThat(src, rejects(c, flow.setIpProtocol(IpProtocol.TCP).setSrcPort(54).build()));
+  }
+
+  private static Matcher<IpAccessList> accepts(Configuration c, Flow flow) {
+    return IpAccessListMatchers.accepts(flow, "i", c.getIpAccessLists(), c.getIpSpaces());
+  }
+
+  private static Matcher<IpAccessList> rejects(Configuration c, Flow flow) {
+    return IpAccessListMatchers.rejects(flow, "i", c.getIpAccessLists(), c.getIpSpaces());
   }
 }
