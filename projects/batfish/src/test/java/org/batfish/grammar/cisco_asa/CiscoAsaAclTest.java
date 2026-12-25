@@ -5,6 +5,7 @@ import static org.batfish.datamodel.matchers.AclLineMatchers.isExprAclLineThat;
 import static org.batfish.datamodel.matchers.ExprAclLineMatchers.hasMatchCondition;
 import static org.batfish.datamodel.matchers.HeaderSpaceMatchers.hasDstIps;
 import static org.batfish.datamodel.matchers.HeaderSpaceMatchers.hasSrcIps;
+import static org.batfish.datamodel.matchers.IpAccessListMatchers.accepts;
 import static org.batfish.datamodel.matchers.IpAccessListMatchers.rejects;
 import static org.batfish.datamodel.matchers.IpSpaceMatchers.containsIp;
 import static org.batfish.datamodel.matchers.MatchHeaderSpaceMatchers.hasHeaderSpace;
@@ -85,5 +86,26 @@ class CiscoAsaAclTest {
               .build();
       assertThat(acl, rejects(flow, null, c));
     }
+  }
+
+  @Test
+  void testProtocolObjectGroupWithPort() throws IOException {
+    Configuration c = parseConfig("asa-acl-protocol-group-port");
+    Ip host = Ip.parse("10.0.0.1");
+    Ip other = Ip.parse("10.0.0.2");
+    Flow.Builder flow = Flow.builder().setIngressNode(c.getHostname());
+
+    IpAccessList dst = c.getIpAccessLists().get("DST");
+    flow.setSrcIp(other).setDstIp(host).setSrcPort(1234);
+    assertThat(dst, accepts(flow.setIpProtocol(IpProtocol.TCP).setDstPort(53).build(), null, c));
+    assertThat(dst, accepts(flow.setIpProtocol(IpProtocol.UDP).setDstPort(53).build(), null, c));
+    assertThat(dst, rejects(flow.setIpProtocol(IpProtocol.TCP).setDstPort(179).build(), null, c));
+    assertThat(dst, rejects(flow.setIpProtocol(IpProtocol.UDP).setDstPort(54).build(), null, c));
+
+    IpAccessList src = c.getIpAccessLists().get("SRC");
+    flow.setSrcIp(other).setDstIp(host).setDstPort(1234);
+    assertThat(src, accepts(flow.setIpProtocol(IpProtocol.TCP).setSrcPort(53).build(), null, c));
+    assertThat(src, accepts(flow.setIpProtocol(IpProtocol.UDP).setSrcPort(53).build(), null, c));
+    assertThat(src, rejects(flow.setIpProtocol(IpProtocol.TCP).setSrcPort(54).build(), null, c));
   }
 }
