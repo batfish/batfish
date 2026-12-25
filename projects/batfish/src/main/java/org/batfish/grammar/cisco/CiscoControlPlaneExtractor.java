@@ -6322,11 +6322,7 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitIp_community_list_expanded_tail(Ip_community_list_expanded_tailContext ctx) {
     LineAction action = toLineAction(ctx.ala);
-    StringBuilder regex = new StringBuilder();
-    for (Token remainder : ctx.remainder) {
-      regex.append(remainder.getText());
-    }
-    ExpandedCommunityListLine line = new ExpandedCommunityListLine(action, regex.toString());
+    ExpandedCommunityListLine line = new ExpandedCommunityListLine(action, ctx.regex.getText());
     _currentExpandedCommunityList.addLine(line);
   }
 

@@ -398,10 +398,7 @@ ip_community_list_expanded_tail
 :
    (
       SEQ dec
-   )? ala = access_list_action DOUBLE_QUOTE?
-   (
-      remainder += ~( NEWLINE | DOUBLE_QUOTE )
-   )+ DOUBLE_QUOTE? NEWLINE
+   )? ala = access_list_action DOUBLE_QUOTE? regex = COMMUNITY_LIST_REGEX DOUBLE_QUOTE? NEWLINE
 ;
 
 ip_community_list_standard_stanza
