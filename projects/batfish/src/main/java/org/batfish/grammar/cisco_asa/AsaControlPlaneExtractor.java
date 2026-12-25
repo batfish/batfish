@@ -4597,12 +4597,12 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
 
   private AccessListServiceSpecifier computeExtendedAccessListServiceSpecifier(
       Extended_access_list_tailContext ctx) {
+    List<SubRange> srcPortRanges =
+        ctx.alps_src != null ? toPortRanges(ctx.alps_src) : Collections.emptyList();
+    List<SubRange> dstPortRanges =
+        ctx.alps_dst != null ? toPortRanges(ctx.alps_dst) : Collections.emptyList();
     if (ctx.prot != null) {
       @Nullable IpProtocol protocol = toIpProtocol(ctx.prot);
-      List<SubRange> srcPortRanges =
-          ctx.alps_src != null ? toPortRanges(ctx.alps_src) : Collections.emptyList();
-      List<SubRange> dstPortRanges =
-          ctx.alps_dst != null ? toPortRanges(ctx.alps_dst) : Collections.emptyList();
       Integer icmpType = null;
       Integer icmpCode = null;
       List<TcpFlagsMatchConditions> tcpFlags = new ArrayList<>();
@@ -4813,7 +4813,7 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
           name,
           EXTENDED_ACCESS_LIST_PROTOCOL_OR_SERVICE_OBJECT_GROUP,
           line);
-      return new ProtocolOrServiceObjectGroupServiceSpecifier(name);
+      return new ProtocolOrServiceObjectGroupServiceSpecifier(name, srcPortRanges, dstPortRanges);
     } else if (ctx.obj != null) {
       String name = ctx.obj.getText();
       int line = ctx.obj.getStart().getLine();

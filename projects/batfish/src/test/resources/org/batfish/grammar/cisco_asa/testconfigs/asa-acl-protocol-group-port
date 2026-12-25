@@ -1,0 +1,11 @@
+! This is an ASA device.
+!
+ASA Version 9.5(2)204
+hostname asa-acl-protocol-group-port
+!
+object-group protocol TCPUDP
+ protocol-object udp
+ protocol-object tcp
+!
+access-list DST extended permit object-group TCPUDP any host 10.0.0.1 eq domain
+access-list SRC extended permit object-group TCPUDP any eq domain host 10.0.0.1
