@@ -1,0 +1,16 @@
+ASA Version 9.12(4)
+!
+hostname asaAclLogOption
+!
+access-list acl extended deny tcp any host 10.0.0.1 log emergencies
+access-list acl extended deny tcp any host 10.0.0.2 log alerts
+access-list acl extended deny tcp any host 10.0.0.3 log critical
+access-list acl extended deny tcp any host 10.0.0.4 log errors
+access-list acl extended deny tcp any host 10.0.0.5 log warnings
+access-list acl extended deny tcp any host 10.0.0.6 log notifications
+access-list acl extended deny tcp any host 10.0.0.7 log informational
+access-list acl extended deny tcp any host 10.0.0.8 log debugging
+access-list acl extended deny tcp any host 10.0.0.9 log warnings interval 60
+access-list acl extended deny tcp any host 10.0.0.10 log interval 60
+access-list acl extended deny tcp any host 10.0.0.11 log 4 interval 60
+access-list acl extended permit ip any any
