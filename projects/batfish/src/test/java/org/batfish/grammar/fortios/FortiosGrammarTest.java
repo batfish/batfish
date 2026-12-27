@@ -30,6 +30,7 @@ import static org.batfish.datamodel.matchers.InterfaceMatchers.hasSpeed;
 import static org.batfish.datamodel.matchers.IpAccessListMatchers.accepts;
 import static org.batfish.datamodel.matchers.IpAccessListMatchers.rejects;
 import static org.batfish.datamodel.matchers.MapMatchers.hasKeys;
+import static org.batfish.datamodel.matchers.TraceMatchers.hasDisposition;
 import static org.batfish.main.BatfishTestUtils.DUMMY_SNAPSHOT_1;
 import static org.batfish.main.BatfishTestUtils.configureBatfishTestSettings;
 import static org.batfish.representation.fortios.FortiosConfiguration.computeVrfName;
@@ -61,6 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.graph.EndpointPair;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -74,6 +76,7 @@ import net.sf.javabdd.BDD;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.BatfishLogger;
+import org.batfish.common.Warning;
 import org.batfish.common.Warnings;
 import org.batfish.common.bdd.BDDPacket;
 import org.batfish.common.bdd.BDDSourceManager;
@@ -83,6 +86,7 @@ import org.batfish.common.bdd.IpSpaceToBDD;
 import org.batfish.common.bdd.PermitAndDenyBdds;
 import org.batfish.common.matchers.WarningMatchers;
 import org.batfish.common.plugin.IBatfish;
+import org.batfish.common.topology.TopologyUtil;
 import org.batfish.config.Settings;
 import org.batfish.datamodel.AbstractRouteDecorator;
 import org.batfish.datamodel.AclIpSpace;
@@ -93,8 +97,14 @@ import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRoute;
+import org.batfish.datamodel.DiffieHellmanGroup;
+import org.batfish.datamodel.EncryptionAlgorithm;
 import org.batfish.datamodel.Flow;
+import org.batfish.datamodel.FlowDisposition;
 import org.batfish.datamodel.HeaderSpace;
+import org.batfish.datamodel.IkeHashingAlgorithm;
+import org.batfish.datamodel.IkeKeyType;
+import org.batfish.datamodel.IkePhase1Proposal;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Interface.Dependency;
 import org.batfish.datamodel.Interface.DependencyType;
@@ -106,6 +116,11 @@ import org.batfish.datamodel.IpRange;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
+import org.batfish.datamodel.IpsecEncapsulationMode;
+import org.batfish.datamodel.IpsecPeerConfigId;
+import org.batfish.datamodel.IpsecPhase2Proposal;
+import org.batfish.datamodel.IpsecStaticPeerConfig;
+import org.batfish.datamodel.LinkLocalAddress;
 import org.batfish.datamodel.Names;
 import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.OspfExternalRoute;
@@ -2834,6 +2849,160 @@ final class FortiosGrammarTest {
             .getWarnings()
             .values(),
         everyItem(hasProperty("parseWarnings", empty())));
+  }
+
+  @Test
+  void testIpsecStaticRouteConversion() throws IOException {
+    // Phase1-interface settings that are not modeled are unrecognized.
+    Batfish batfish = getBatfishForConfigurationNames("ipsec_static_routes");
+    batfish.getSettings().setDisableUnrecognized(false);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get("ipsec_static_routes");
+
+    org.batfish.datamodel.StaticRoute.Builder builder =
+        org.batfish.datamodel.StaticRoute.builder().setAdmin(StaticRoute.DEFAULT_DISTANCE);
+    // A route through a tunnel without a gateway has the tunnel's remote-gw as next-hop IP.
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", 0)).getStaticRoutes(),
+        containsInAnyOrder(
+            builder
+                .setNetwork(Prefix.parse("10.1.0.0/27"))
+                .setNextHop(NextHopInterface.of("vpn-static", Ip.parse("192.0.2.1")))
+                .build(),
+            builder
+                .setNetwork(Prefix.parse("10.2.0.0/27"))
+                .setNextHop(NextHopInterface.of("vpn-static", Ip.parse("192.0.2.1")))
+                .build(),
+            builder
+                .setNetwork(Prefix.parse("10.3.0.0/27"))
+                .setNextHop(NextHopInterface.of("vpn-static", Ip.parse("192.0.2.99")))
+                .build(),
+            builder
+                .setNetwork(Prefix.parse("10.4.0.0/27"))
+                .setNextHop(NextHopInterface.of("vpn-dynamic"))
+                .build(),
+            builder
+                .setNetwork(Prefix.parse("10.5.0.0/27"))
+                .setNextHop(NextHopInterface.of("port2"))
+                .build()));
+  }
+
+  @Test
+  void testIpsecConversion() throws IOException {
+    Configuration c = parseIpsecConfigs().get("ipsec_peer1");
+
+    assertThat(c.getIpsecPeerConfigs(), hasKeys("vpn", "vpn-nopfs"));
+    IpsecStaticPeerConfig peer = (IpsecStaticPeerConfig) c.getIpsecPeerConfigs().get("vpn");
+    assertThat(peer.getTunnelInterface(), equalTo("vpn"));
+    assertThat(peer.getSourceInterface(), equalTo("port2"));
+    assertThat(peer.getLocalAddress(), equalTo(Ip.parse("10.0.12.1")));
+    assertThat(peer.getDestinationAddress(), equalTo(Ip.parse("10.0.12.2")));
+    assertThat(peer.getIkePhase1Policy(), equalTo("vpn"));
+    assertThat(peer.getIpsecPolicy(), equalTo("vpn"));
+    // Each phase1 proposal is combined with each Diffie-Hellman group.
+    assertThat(
+        c.getIkePhase1Policies().get("vpn").getIkePhase1Proposals(),
+        contains(
+            "vpn~aes256-sha256~14",
+            "vpn~aes256-sha256~5",
+            "vpn~aes128-sha1~14",
+            "vpn~aes128-sha1~5"));
+    IkePhase1Proposal proposal = c.getIkePhase1Proposals().get("vpn~aes256-sha256~14");
+    assertThat(proposal.getEncryptionAlgorithm(), equalTo(EncryptionAlgorithm.AES_256_CBC));
+    assertThat(proposal.getHashingAlgorithm(), equalTo(IkeHashingAlgorithm.SHA_256));
+    assertThat(proposal.getDiffieHellmanGroup(), equalTo(DiffieHellmanGroup.GROUP14));
+    assertThat(
+        c.getIkePhase1Policies().get("vpn").getIkePhase1Key().getKeyType(),
+        equalTo(IkeKeyType.PRE_SHARED_KEY_ENCRYPTED));
+    assertThat(
+        c.getIkePhase1Policies().get("vpn-nopfs").getIkePhase1Key().getKeyType(),
+        equalTo(IkeKeyType.PRE_SHARED_KEY_UNENCRYPTED));
+
+    assertThat(
+        c.getIpsecPhase2Policies().get("vpn").getPfsKeyGroups(),
+        contains(DiffieHellmanGroup.GROUP14));
+    assertThat(c.getIpsecPhase2Policies().get("vpn-nopfs").getPfsKeyGroups(), empty());
+    IpsecPhase2Proposal gcm = c.getIpsecPhase2Proposals().get("vpn-nopfs_p2~aes256gcm");
+    assertThat(gcm.getEncryptionAlgorithm(), equalTo(EncryptionAlgorithm.AES_256_GCM));
+    assertNull(gcm.getAuthenticationAlgorithm());
+    assertThat(gcm.getIpsecEncapsulationMode(), equalTo(IpsecEncapsulationMode.TRANSPORT));
+
+    org.batfish.datamodel.Interface tunnel = c.getAllInterfaces().get("vpn");
+    assertTrue(tunnel.getProxyArp());
+    assertThat(
+        tunnel.getAllLinkLocalAddresses(), contains(LinkLocalAddress.of(Ip.parse("169.254.0.1"))));
+  }
+
+  @Test
+  void testIpsecSessions() throws IOException {
+    // The vpn-nopfs tunnels do not establish: Batfish negotiates phase 2 only with a common PFS
+    // group (batfish/batfish#10702).
+    assertThat(
+        TopologyUtil.computeIpsecTopology(parseIpsecConfigs()).getGraph().edges(),
+        containsInAnyOrder(
+            EndpointPair.ordered(
+                new IpsecPeerConfigId("vpn", "ipsec_peer1"),
+                new IpsecPeerConfigId("vpn", "ipsec_peer2")),
+            EndpointPair.ordered(
+                new IpsecPeerConfigId("vpn", "ipsec_peer2"),
+                new IpsecPeerConfigId("vpn", "ipsec_peer1"))));
+  }
+
+  @Test
+  void testIpsecForwarding() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("ipsec_peer1", "ipsec_peer2");
+    batfish.getSettings().setDisableUnrecognized(false);
+    batfish.computeDataPlane(batfish.getSnapshot());
+    Flow flow =
+        Flow.builder()
+            .setIngressNode("ipsec_peer1")
+            .setIngressInterface("lo1")
+            .setSrcIp(Ip.parse("10.2.0.1"))
+            .setDstIp(Ip.parse("10.1.0.1"))
+            .setIpProtocol(IpProtocol.ICMP)
+            .setIcmpType(8)
+            .setIcmpCode(0)
+            .build();
+
+    assertThat(
+        batfish
+            .getTracerouteEngine(batfish.getSnapshot())
+            .computeTraces(ImmutableSet.of(flow), false)
+            .get(flow),
+        contains(hasDisposition(FlowDisposition.ACCEPTED)));
+  }
+
+  @Test
+  void testIpsecWarnings() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("ipsec_warnings");
+    batfish.getSettings().setDisableUnrecognized(false);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get("ipsec_warnings");
+
+    assertThat(c.getIpsecPeerConfigs(), anEmptyMap());
+    assertThat(
+        batfish
+            .loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot())
+            .getWarnings()
+            .get("ipsec_warnings")
+            .getRedFlagWarnings()
+            .stream()
+            .map(Warning::getText)
+            .filter(text -> text.startsWith("IPsec"))
+            .collect(ImmutableList.toImmutableList()),
+        containsInAnyOrder(
+            "IPsec tunnel dynamic is not modeled: only type static is supported",
+            "IPsec tunnel no-gateway is not modeled: it needs a tunnel interface, a bound"
+                + " interface, and a remote-gw",
+            "IPsec tunnel no-address is not modeled: interface port1 has no IP address",
+            "IPsec tunnel no-dhgrp is not modeled: phase1-interface must set proposal and dhgrp",
+            "IPsec phase2 no-phase2_p2: unsupported proposal chacha20poly1305",
+            "IPsec phase2 no-phase2_p3 is not modeled: it must set proposal and dhgrp",
+            "IPsec tunnel no-phase2 is not modeled: it has no usable phase2-interface"));
+  }
+
+  private Map<String, Configuration> parseIpsecConfigs() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("ipsec_peer1", "ipsec_peer2");
+    batfish.getSettings().setDisableUnrecognized(false);
+    return batfish.loadConfigurations(batfish.getSnapshot());
   }
 
   @Test

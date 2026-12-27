@@ -1,0 +1,77 @@
+config system global
+    set hostname "ipsec_static_routes"
+end
+config system interface
+    edit "port2"
+        set vdom "root"
+        set ip 10.0.12.1 255.255.255.252
+        set type physical
+    next
+    edit "vpn-static"
+        set vdom "root"
+        set type tunnel
+        set interface "port2"
+    next
+    edit "vpn-dynamic"
+        set vdom "root"
+        set type tunnel
+        set interface "port2"
+    next
+end
+config vpn ipsec phase1-interface
+    edit "vpn-static"
+        set type static
+        set interface "port2"
+        set ike-version 2
+        set local-gw 0.0.0.0
+        set peertype any
+        set net-device disable
+        set proposal aes256-sha1 aes256-sha256
+        set localid ''
+        set localid-type auto
+        set comments "VPN to peer"
+        set dhgrp 14
+        set remote-gw 192.0.2.1
+        set psksecret ENC c2VjcmV0/c2VjcmV0+c2VjcmV0==
+    next
+    edit "vpn-dynamic"
+        set type dynamic
+        set interface "port2"
+        set remote-gw 0.0.0.0
+        set psksecret *
+    next
+end
+config vpn ipsec phase2-interface
+    edit "vpn-static_map_2"
+        set phase1name "vpn-static"
+        set proposal aes128-sha256
+        set encapsulation tunnel-mode
+        set src-subnet 198.51.100.1 255.255.255.255
+        set dst-subnet 10.1.0.0 255.255.255.224
+    next
+end
+config router static
+    edit 1
+        set dst 10.1.0.0 255.255.255.224
+        set device "vpn-static"
+    next
+    edit 2
+        set dst 10.2.0.0 255.255.255.224
+        set gateway 0.0.0.0
+        set device "vpn-static"
+    next
+    edit 3
+        set dst 10.3.0.0 255.255.255.224
+        set gateway 192.0.2.99
+        set device "vpn-static"
+    next
+    edit 4
+        set dst 10.4.0.0 255.255.255.224
+        set device "vpn-dynamic"
+    next
+    edit 5
+        set dst 10.5.0.0 255.255.255.224
+        set gateway 0.0.0.0
+        set device "port2"
+    next
+end

@@ -3,6 +3,7 @@ package org.batfish.representation.fortios;
 import static com.google.common.base.MoreObjects.firstNonNull;
 import static org.batfish.representation.fortios.FortiosBgpConversions.convertBgp;
 import static org.batfish.representation.fortios.FortiosBgpConversions.convertRouteMap;
+import static org.batfish.representation.fortios.FortiosIpsecConversions.convertIpsec;
 import static org.batfish.representation.fortios.FortiosOspfConversions.convertOspf;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.computeOutgoingFilterName;
 import static org.batfish.representation.fortios.FortiosPolicyConversions.convertPolicies;
@@ -64,6 +65,8 @@ public class FortiosConfiguration extends VendorConfiguration {
     _addrgrps = new HashMap<>();
     _interfaces = new HashMap<>();
     _internetServiceNames = new HashMap<>();
+    _ipsecPhase1Interfaces = new HashMap<>();
+    _ipsecPhase2Interfaces = new HashMap<>();
     _policies = new InsertOrderedMap<>();
     _prefixLists = new HashMap<>();
     _renameableObjects = new HashMap<>();
@@ -117,6 +120,16 @@ public class FortiosConfiguration extends VendorConfiguration {
   /** name -> internet-service-name */
   public @Nonnull Map<String, InternetServiceName> getInternetServiceNames() {
     return _internetServiceNames;
+  }
+
+  /** name -> vpn ipsec phase1-interface */
+  public @Nonnull Map<String, IpsecPhase1Interface> getIpsecPhase1Interfaces() {
+    return _ipsecPhase1Interfaces;
+  }
+
+  /** name -> vpn ipsec phase2-interface */
+  public @Nonnull Map<String, IpsecPhase2Interface> getIpsecPhase2Interfaces() {
+    return _ipsecPhase2Interfaces;
   }
 
   /** name -> policy */
@@ -189,6 +202,8 @@ public class FortiosConfiguration extends VendorConfiguration {
   private final @Nonnull Map<String, Addrgrp> _addrgrps;
   private final @Nonnull Map<String, Interface> _interfaces;
   private final @Nonnull Map<String, InternetServiceName> _internetServiceNames;
+  private final @Nonnull Map<String, IpsecPhase1Interface> _ipsecPhase1Interfaces;
+  private final @Nonnull Map<String, IpsecPhase2Interface> _ipsecPhase2Interfaces;
   // Note: using InsertOrderedMap to preserve insertion order and permit reordering policies
   private final @Nonnull InsertOrderedMap<String, Policy> _policies;
   private final @Nonnull Map<String, PrefixList> _prefixLists;
@@ -229,6 +244,9 @@ public class FortiosConfiguration extends VendorConfiguration {
 
     // Convert interfaces. Must happen after converting policies
     _interfaces.values().forEach(iface -> convertInterface(iface, c));
+
+    // Convert IPsec tunnels. Must happen after interface conversion
+    convertIpsec(this, c, _w);
 
     // Convert zones
     c.setZones(
@@ -306,7 +324,7 @@ public class FortiosConfiguration extends VendorConfiguration {
         vrfs = ImmutableSet.of(vrf);
       }
       Set<org.batfish.datamodel.StaticRoute> viRoutes =
-          convertStaticRoutes(ImmutableList.of(route));
+          convertStaticRoutes(ImmutableList.of(route), _ipsecPhase1Interfaces);
       vrfs.forEach(vrf ->
           vrf.setStaticRoutes(
               ImmutableSortedSet.<org.batfish.datamodel.StaticRoute>naturalOrder()

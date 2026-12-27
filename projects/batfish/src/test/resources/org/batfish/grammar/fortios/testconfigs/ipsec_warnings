@@ -1,0 +1,73 @@
+config system global
+    set hostname "ipsec_warnings"
+end
+config system interface
+    edit "port1"
+        set vdom "root"
+        set type physical
+    next
+    edit "port2"
+        set vdom "root"
+        set ip 10.0.12.1 255.255.255.252
+        set type physical
+    next
+    edit "dynamic"
+        set vdom "root"
+        set type tunnel
+        set interface "port2"
+    next
+    edit "no-gateway"
+        set vdom "root"
+        set type tunnel
+        set interface "port2"
+    next
+    edit "no-address"
+        set vdom "root"
+        set type tunnel
+        set interface "port1"
+    next
+    edit "no-dhgrp"
+        set vdom "root"
+        set type tunnel
+        set interface "port2"
+    next
+    edit "no-phase2"
+        set vdom "root"
+        set type tunnel
+        set interface "port2"
+    next
+end
+config vpn ipsec phase1-interface
+    edit "dynamic"
+        set type dynamic
+        set interface "port2"
+    next
+    edit "no-gateway"
+        set interface "port2"
+    next
+    edit "no-address"
+        set interface "port1"
+        set remote-gw 192.0.2.1
+    next
+    edit "no-dhgrp"
+        set interface "port2"
+        set proposal aes256-sha256
+        set remote-gw 192.0.2.1
+    next
+    edit "no-phase2"
+        set interface "port2"
+        set proposal aes256-sha256
+        set dhgrp 14
+        set remote-gw 192.0.2.2
+    next
+end
+config vpn ipsec phase2-interface
+    edit "no-phase2_p2"
+        set phase1name "no-phase2"
+        set proposal chacha20poly1305
+        set dhgrp 14
+    next
+    edit "no-phase2_p3"
+        set phase1name "no-phase2"
+    next
+end
