@@ -32,6 +32,8 @@ public abstract class RouteMapMatchLine implements Serializable {
 
     T visitRouteMapMatchIpv6PrefixListLine(RouteMapMatchIpv6PrefixListLine line);
 
+    T visitRouteMapMatchPolicyListLine(RouteMapMatchPolicyListLine line);
+
     T visitRouteMapMatchSourceProtocolLine(RouteMapMatchSourceProtocolLine line);
 
     T visitRouteMapMatchTagLine(RouteMapMatchTagLine line);

@@ -41,6 +41,7 @@ public enum CiscoStructureType implements StructureType {
   IP_ACCESS_LIST("ipv4/6 acl"),
   IP_PORT_OBJECT_GROUP("object-group ip port"),
   IP_SLA("ip sla"),
+  IP_POLICY_LIST("ip policy-list"),
   IPSEC_PROFILE("crypto ipsec profile"),
   IPSEC_TRANSFORM_SET("crypto ipsec transform-set"),
   IPV4_ACCESS_LIST("ipv4 acl"),

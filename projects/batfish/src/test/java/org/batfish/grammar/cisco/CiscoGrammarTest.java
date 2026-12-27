@@ -213,6 +213,7 @@ import static org.batfish.representation.cisco.CiscoStructureType.IPV6_ACCESS_LI
 import static org.batfish.representation.cisco.CiscoStructureType.IPV6_ACCESS_LIST_EXTENDED;
 import static org.batfish.representation.cisco.CiscoStructureType.IPV6_ACCESS_LIST_STANDARD;
 import static org.batfish.representation.cisco.CiscoStructureType.IP_ACCESS_LIST;
+import static org.batfish.representation.cisco.CiscoStructureType.IP_POLICY_LIST;
 import static org.batfish.representation.cisco.CiscoStructureType.IP_PORT_OBJECT_GROUP;
 import static org.batfish.representation.cisco.CiscoStructureType.KEYRING;
 import static org.batfish.representation.cisco.CiscoStructureType.MAC_ACCESS_LIST;
@@ -1604,6 +1605,37 @@ final class CiscoGrammarTest {
     // Check if routingPolicy accepts EIGRP route and sets correct metric from original route
     assertTrue(routingPolicy.process(originalRoute, outputRouteBuilder, Direction.OUT));
     assertThat(outputRouteBuilder.build(), hasEigrpMetric(originalRoute.getEigrpMetric()));
+  }
+
+  @Test
+  void testIosPolicyList() throws IOException {
+    String hostname = "ios-policy-list";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    String filename = "configs/" + hostname;
+
+    assertThat(ccae, hasNumReferrers(filename, IP_POLICY_LIST, "ONE", 2));
+    assertThat(ccae, hasNumReferrers(filename, IP_POLICY_LIST, "UNUSED", 0));
+    assertThat(ccae, hasNumReferrers(filename, PREFIX_LIST, "TWO", 1));
+    assertThat(ccae, hasUndefinedReference(filename, IP_POLICY_LIST, "NOPE"));
+
+    Bgpv4Route one =
+        Bgpv4Route.testBuilder().setNetwork(Prefix.parse("192.168.2.0/24")).setTag(0L).build();
+    Bgpv4Route two = one.toBuilder().setNetwork(Prefix.parse("192.168.3.0/24")).build();
+    Bgpv4Route twoTagged = two.toBuilder().setTag(5L).build();
+    RoutingPolicy single = c.getRoutingPolicies().get("SINGLE");
+    assertTrue(single.processReadOnly(one));
+    assertFalse(single.processReadOnly(twoTagged));
+    // Any of the listed policy lists may match; all match statements in a list must match
+    RoutingPolicy any = c.getRoutingPolicies().get("ANY");
+    assertTrue(any.processReadOnly(one));
+    assertFalse(any.processReadOnly(two));
+    assertTrue(any.processReadOnly(twoTagged));
+    // Unsupported deny and undefined policy lists match nothing
+    assertFalse(c.getRoutingPolicies().get("DENIED").processReadOnly(one));
+    assertFalse(c.getRoutingPolicies().get("UNDEFINED").processReadOnly(one));
   }
 
   /**

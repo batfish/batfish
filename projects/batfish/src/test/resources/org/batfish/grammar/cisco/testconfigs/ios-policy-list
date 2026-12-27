@@ -1,0 +1,35 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-policy-list
+!
+ip policy-list ONE permit
+ match ip address prefix-list ONE
+!
+ip policy-list TWO permit
+ match ip address prefix-list TWO
+ match tag 5
+!
+ip policy-list THREE deny
+ match ip address prefix-list ONE
+!
+ip policy-list UNUSED permit
+ match tag 5
+!
+ip policy-list REMOVED permit
+no ip policy-list REMOVED
+!
+ip prefix-list ONE seq 5 permit 192.168.2.0/24
+ip prefix-list TWO seq 5 permit 192.168.3.0/24
+!
+route-map SINGLE permit 10
+ match policy-list ONE
+!
+route-map ANY permit 10
+ match policy-list ONE TWO
+!
+route-map DENIED permit 10
+ match policy-list THREE
+!
+route-map UNDEFINED permit 10
+ match policy-list NOPE
+!
