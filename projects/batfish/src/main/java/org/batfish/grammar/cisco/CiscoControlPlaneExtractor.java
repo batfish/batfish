@@ -327,6 +327,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
@@ -731,6 +732,7 @@ import org.batfish.grammar.cisco.CiscoParser.Ipsec_encryptionContext;
 import org.batfish.grammar.cisco.CiscoParser.Ipv6_prefix_list_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Ipv6_prefix_list_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Ipv6l_policyContext;
+import org.batfish.grammar.cisco.CiscoParser.Is_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Is_type_is_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.L_access_classContext;
 import org.batfish.grammar.cisco.CiscoParser.L_exec_timeoutContext;
@@ -3318,6 +3320,13 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
 
   @Override
   public void enterRouter_isis_stanza(Router_isis_stanzaContext ctx) {
+    // "vrf <name>" moves the whole process into that VRF, so it has to be known before the process
+    // is created: otherwise the new process would replace the one in the default VRF.
+    ctx.is_stanza().stream()
+        .map(Is_stanzaContext::vrf_is_stanza)
+        .filter(Objects::nonNull)
+        .findFirst()
+        .ifPresent(vrf -> _currentVrf = vrf.name.getText());
     IsisProcess isisProcess = new IsisProcess();
     isisProcess.setLevel(IsisLevel.LEVEL_1_2);
     currentVrf().setIsisProcess(isisProcess);
@@ -7898,7 +7907,9 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   public void exitPassive_interface_default_is_stanza(
       Passive_interface_default_is_stanzaContext ctx) {
     for (Interface iface : _configuration.getInterfaces().values()) {
-      iface.setIsisInterfaceMode(IsisInterfaceMode.PASSIVE);
+      if (iface.getVrf().equals(_currentVrf)) {
+        iface.setIsisInterfaceMode(IsisInterfaceMode.PASSIVE);
+      }
     }
   }
 
@@ -9016,6 +9027,7 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitRouter_isis_stanza(Router_isis_stanzaContext ctx) {
     _currentIsisProcess = null;
+    _currentVrf = Configuration.DEFAULT_VRF_NAME;
   }
 
   @Override
