@@ -210,6 +210,7 @@ import org.batfish.grammar.palo_alto.PaloAltoParser.Lr_bgp_peer_nameContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lr_definitionContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lr_protocol_adContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrb_aggregate_routesContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Lrb_always_advertise_network_routeContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrb_default_local_preferenceContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrb_enableContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrb_install_routeContext;
@@ -221,9 +222,11 @@ import org.batfish.grammar.palo_alto.PaloAltoParser.Lrban4p_unicastContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbgppg_definitionContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbgppg_enableContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbgppg_peerContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbgppgaf_ipv4Context;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbgppgaf_profileContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbgppgaf_unicastContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbgppgco_timersContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbgppgfp_ipv4Context;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbgppgfp_profileContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbgppgfp_unicastContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbgppgp_enableContext;
@@ -248,6 +251,7 @@ import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbm_always_compare_medConte
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbm_deterministic_med_comparisonContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbpa_ipContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbrp_af_profileContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbrp_ipv4Context;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbrp_profileContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrbrp_unicastContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Lrv_aggregate_routesContext;
@@ -3683,7 +3687,9 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
     _currentVirtualRouter =
         _currentConfiguration
             .getLogicalRouters()
-            .computeIfAbsent(batfishVrfName, VirtualRouter::new);
+            .computeIfAbsent(
+                batfishVrfName,
+                n -> VirtualRouter.logicalRouter(n, _currentLogicalRouterName, vrfName));
     defineFlattenedStructure(VIRTUAL_ROUTER, batfishVrfName, ctx);
     referenceStructure(
         VIRTUAL_ROUTER,
@@ -3878,7 +3884,7 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   @Override
   public void exitLrvrtisn_next_lr(Lrvrtisn_next_lrContext ctx) {
     String name = getText(ctx.name);
-    _currentStaticRoute.setNextVr(name);
+    _currentStaticRoute.setNextLr(name);
     referenceStructure(LOGICAL_ROUTER, name, STATIC_ROUTE_NEXT_LR, getLine(ctx.name.start));
   }
 
@@ -3934,6 +3940,12 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   @Override
   public void exitLrb_aggregate_routes(Lrb_aggregate_routesContext ctx) {
     warn(ctx, "BGP aggregate-routes under logical-router is currently ignored");
+  }
+
+  @Override
+  public void exitLrb_always_advertise_network_route(
+      Lrb_always_advertise_network_routeContext ctx) {
+    _currentBgpVr.setAlwaysAdvertiseNetworkRoute(toBoolean(ctx.yn));
   }
 
   @Override
@@ -3996,6 +4008,19 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   }
 
   @Override
+  public void exitLrbgppgaf_ipv4(Lrbgppgaf_ipv4Context ctx) {
+    String name =
+        ctx.lrbgppgaf_unicast() != null
+            ? getText(ctx.lrbgppgaf_unicast().name)
+            : getText(ctx.lrbgppgaf_profile().name);
+    if (_currentBgpPeer != null) {
+      _currentBgpPeer.setIpv4AddressFamilyProfile(name);
+    } else {
+      _currentBgpPeerGroup.setIpv4AddressFamilyProfile(name);
+    }
+  }
+
+  @Override
   public void exitLrbgppgaf_unicast(Lrbgppgaf_unicastContext ctx) {
     warn(ctx, String.format("BGP address-family profile '%s' is not applied", getText(ctx.name)));
   }
@@ -4013,6 +4038,19 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   @Override
   public void exitLrbgppg_enable(Lrbgppg_enableContext ctx) {
     _currentBgpPeerGroup.setEnable(toBoolean(ctx.yn));
+  }
+
+  @Override
+  public void exitLrbgppgfp_ipv4(Lrbgppgfp_ipv4Context ctx) {
+    String name =
+        ctx.lrbgppgfp_unicast() != null
+            ? getText(ctx.lrbgppgfp_unicast().name)
+            : getText(ctx.lrbgppgfp_profile().name);
+    if (_currentBgpPeer != null) {
+      _currentBgpPeer.setIpv4FilteringProfile(name);
+    } else {
+      _currentBgpPeerGroup.setIpv4FilteringProfile(name);
+    }
   }
 
   @Override
@@ -4153,6 +4191,15 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   }
 
   @Override
+  public void exitLrbrp_ipv4(Lrbrp_ipv4Context ctx) {
+    String name =
+        ctx.lrbrp_unicast() != null
+            ? getText(ctx.lrbrp_unicast().name)
+            : getText(ctx.lrbrp_af_profile().name);
+    _currentBgpVr.setIpv4RedistributionProfile(name);
+  }
+
+  @Override
   public void exitLrbrp_unicast(Lrbrp_unicastContext ctx) {
     warn(ctx, String.format("BGP redistribution-profile '%s' is not applied", getText(ctx.name)));
   }
@@ -4164,7 +4211,9 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
 
   @Override
   public void exitLrbrp_profile(Lrbrp_profileContext ctx) {
-    warn(ctx, String.format("BGP redistribution-profile '%s' is not applied", getText(ctx.name)));
+    String name = getText(ctx.name);
+    _currentBgpVr.setIpv4RedistributionProfile(name);
+    warn(ctx, String.format("BGP redistribution-profile '%s' is not applied", name));
   }
 
   @Override
@@ -4341,6 +4390,9 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   private static final IntegerSpace PROTOCOL_ADMIN_DISTANCE_SPACE =
       IntegerSpace.of(Range.closed(10, 240));
 
+  private static final IntegerSpace LR_PROTOCOL_ADMIN_DISTANCE_SPACE =
+      IntegerSpace.of(Range.closed(1, 255));
+
   private Optional<Integer> toInteger(ParserRuleContext ctx, Ospf_area_metricContext metric) {
     return toIntegerInSpace(
         ctx,
@@ -4358,7 +4410,7 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   }
 
   private Optional<Integer> toInteger(ParserRuleContext ctx, Lr_protocol_adContext ad) {
-    return toIntegerInSpace(ctx, ad, PROTOCOL_ADMIN_DISTANCE_SPACE, "admin-dist");
+    return toIntegerInSpace(ctx, ad, LR_PROTOCOL_ADMIN_DISTANCE_SPACE, "admin-dist");
   }
 
   private static final IntegerSpace VLAN_TAG_SPACE = IntegerSpace.of(Range.closed(1, 4094));

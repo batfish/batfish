@@ -1,6 +1,7 @@
 package org.batfish.representation.palo_alto;
 
 import static org.batfish.datamodel.Names.generatedBgpCommonExportPolicyName;
+import static org.batfish.datamodel.Names.generatedBgpMainRibIndependentNetworkPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerImportPolicyName;
 
@@ -8,6 +9,7 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Range;
 import com.google.common.primitives.Ints;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -39,6 +41,7 @@ import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
+import org.batfish.datamodel.routing_policy.expr.DiscardNextHop;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.ExplicitAs;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
@@ -53,12 +56,14 @@ import org.batfish.datamodel.routing_policy.statement.Comment;
 import org.batfish.datamodel.routing_policy.statement.ExcludeAsPath;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
+import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
 import org.batfish.datamodel.routing_policy.statement.SetWeight;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 import org.batfish.datamodel.routing_policy.statement.Statements;
 import org.batfish.representation.palo_alto.PolicyRule.Action;
 import org.batfish.representation.palo_alto.RedistRule.AddressFamilyIdentifier;
+import org.batfish.representation.palo_alto.RedistRule.RouteTableType;
 import org.batfish.representation.palo_alto.application_definitions.ApplicationDefinition;
 import org.batfish.representation.palo_alto.application_definitions.Default;
 import org.batfish.representation.palo_alto.application_definitions.Port;
@@ -275,6 +280,57 @@ final class Conversions {
     RoutingPolicy commonExportPolicy = new RoutingPolicy(policyName, c);
     commonExportPolicy.getStatements().addAll(statementsForCommonExportPolicy.build());
     return commonExportPolicy;
+  }
+
+  /**
+   * Returns a main-RIB-independent BGP network policy for a logical router with {@code
+   * always-advertise-network-route} enabled, originating each enabled IPv4 unicast {@code
+   * advertise-network} prefix regardless of whether it is in the main RIB.
+   */
+  static @Nonnull RoutingPolicy generateBgpMainRibIndependentNetworkPolicy(
+      BgpVr bgpVr, VirtualRouter vr, Configuration c) {
+    ImmutableList.Builder<Statement> statements = ImmutableList.builder();
+    statements.add(new SetNextHop(DiscardNextHop.INSTANCE));
+    bgpVr.getRedistRules().entrySet().stream()
+        .filter(
+            e ->
+                e.getKey().getPrefix() != null
+                    && !Boolean.FALSE.equals(e.getValue().getEnable())
+                    && e.getValue().getAddressFamilyIdentifier() == AddressFamilyIdentifier.IPV4
+                    && (e.getValue().getRouteTableType() == RouteTableType.UNICAST
+                        || e.getValue().getRouteTableType() == RouteTableType.BOTH))
+        .sorted(Comparator.comparing(e -> e.getKey().getPrefix()))
+        .forEach(
+            e -> {
+              Prefix prefix = e.getKey().getPrefix();
+              RedistRule rule = e.getValue();
+              ImmutableList.Builder<Statement> trueStatements = ImmutableList.builder();
+              if (rule.getOrigin() != null) {
+                trueStatements.add(new SetOrigin(new LiteralOrigin(rule.getOrigin(), null)));
+              }
+              trueStatements.add(Statements.ExitAccept.toStaticStatement());
+              statements.add(
+                  new If(
+                      new Conjunction(
+                          ImmutableList.of(
+                              new Not(
+                                  new MatchProtocol(
+                                      RoutingProtocol.BGP,
+                                      RoutingProtocol.IBGP,
+                                      RoutingProtocol.AGGREGATE)),
+                              new MatchPrefixSet(
+                                  DestinationNetwork.instance(),
+                                  new ExplicitPrefixSet(
+                                      new PrefixSpace(PrefixRange.fromPrefix(prefix)))))),
+                      trueStatements.build(),
+                      ImmutableList.of()));
+            });
+    statements.add(Statements.ExitReject.toStaticStatement());
+    return RoutingPolicy.builder()
+        .setOwner(c)
+        .setName(generatedBgpMainRibIndependentNetworkPolicyName(vr.getName()))
+        .setStatements(statements.build())
+        .build();
   }
 
   /**

@@ -20,6 +20,18 @@ network {
                     next-lr LR2;
                   }
                 }
+                to-missing {
+                  destination 10.3.0.0/24;
+                  nexthop {
+                    next-lr NO_SUCH_LR;
+                  }
+                }
+                to-self {
+                  destination 10.4.0.0/24;
+                  nexthop {
+                    next-lr LR1;
+                  }
+                }
               }
             }
           }

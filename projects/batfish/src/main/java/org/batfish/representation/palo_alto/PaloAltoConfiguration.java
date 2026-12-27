@@ -22,6 +22,7 @@ import static org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker.NO_PREFER
 import static org.batfish.datamodel.bgp.NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP;
 import static org.batfish.representation.palo_alto.Conversions.computeAndSetPerPeerExportPolicy;
 import static org.batfish.representation.palo_alto.Conversions.computeAndSetPerPeerImportPolicy;
+import static org.batfish.representation.palo_alto.Conversions.generateBgpMainRibIndependentNetworkPolicy;
 import static org.batfish.representation.palo_alto.Conversions.getBgpCommonExportPolicy;
 import static org.batfish.representation.palo_alto.OspfVr.DEFAULT_LOOPBACK_OSPF_COST;
 import static org.batfish.representation.palo_alto.PaloAltoStructureType.ADDRESS_GROUP;
@@ -137,8 +138,6 @@ import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.NamedPort;
 import org.batfish.datamodel.Prefix;
-import org.batfish.datamodel.PrefixRange;
-import org.batfish.datamodel.PrefixSpace;
 import org.batfish.datamodel.SwitchportMode;
 import org.batfish.datamodel.TraceElement;
 import org.batfish.datamodel.UniverseIpSpace;
@@ -175,13 +174,6 @@ import org.batfish.datamodel.route.nh.NextHop;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopVrf;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
-import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
-import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
-import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
-import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
-import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
-import org.batfish.datamodel.routing_policy.statement.SetOrigin;
-import org.batfish.datamodel.routing_policy.statement.Statements;
 import org.batfish.datamodel.transformation.AssignIpAddressFromPool;
 import org.batfish.datamodel.transformation.AssignPortFromPool;
 import org.batfish.datamodel.transformation.IpField;
@@ -2767,6 +2759,33 @@ public class PaloAltoConfiguration extends VendorConfiguration {
 
     peerB.setIpv4UnicastAddressFamily(ipv4af.build());
 
+    if (vr.isLogicalRouter()) {
+      String filteringProfile =
+          peer.getIpv4FilteringProfile() != null
+              ? peer.getIpv4FilteringProfile()
+              : pg.getIpv4FilteringProfile();
+      if (filteringProfile != null) {
+        _w.redFlagf(
+            "Logical-router '%s' vrf '%s' BGP peer '%s': filtering-profile '%s' is not applied",
+            vr.getLogicalRouterName(),
+            vr.getLogicalRouterVrfName(),
+            peer.getName(),
+            filteringProfile);
+      }
+      String addressFamilyProfile =
+          peer.getIpv4AddressFamilyProfile() != null
+              ? peer.getIpv4AddressFamilyProfile()
+              : pg.getIpv4AddressFamilyProfile();
+      if (addressFamilyProfile != null) {
+        _w.redFlagf(
+            "Logical-router '%s' vrf '%s' BGP peer '%s': address-family profile '%s' is not applied",
+            vr.getLogicalRouterName(),
+            vr.getLogicalRouterVrfName(),
+            peer.getName(),
+            addressFamilyProfile);
+      }
+    }
+
     peerB.build(); // automatically adds itself to the process
   }
 
@@ -2806,43 +2825,42 @@ public class PaloAltoConfiguration extends VendorConfiguration {
             : MedComparisonScope.NEIGHBOR_AS);
     // common BGP export policy (combination of all redist rules at the BgpVr level)
     RoutingPolicy commonExportPolicy = getBgpCommonExportPolicy(bgp, vr, _w, _c);
-    List<org.batfish.datamodel.routing_policy.statement.Statement> prefixStatements =
-        bgp.getRedistRules().entrySet().stream()
-            .filter(e ->
-                e.getKey().getPrefix() != null
-                    && Boolean.TRUE.equals(e.getValue().getEnable())
-                    && e.getValue().getAddressFamilyIdentifier() == AddressFamilyIdentifier.IPV4
-                    && (e.getValue().getRouteTableType() == RouteTableType.UNICAST
-                        || e.getValue().getRouteTableType() == RouteTableType.BOTH))
-            .sorted(Comparator.comparing(e -> e.getKey().getPrefix()))
-            .map(e -> {
-              Prefix prefix = e.getKey().getPrefix();
-              RedistRule rule = e.getValue();
-              ImmutableList.Builder<org.batfish.datamodel.routing_policy.statement.Statement>
-                  trueStatements = ImmutableList.builder();
-              if (rule.getOrigin() != null) {
-                trueStatements.add(new SetOrigin(new LiteralOrigin(rule.getOrigin(), null)));
-              }
-              trueStatements.add(
-                  new org.batfish.datamodel.routing_policy.statement.If(
-                      BooleanExprs.CALL_EXPR_CONTEXT,
-                      ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
-                      ImmutableList.of(Statements.ExitAccept.toStaticStatement())));
-              return (org.batfish.datamodel.routing_policy.statement.Statement)
-                  new org.batfish.datamodel.routing_policy.statement.If(
-                      new MatchPrefixSet(
-                          DestinationNetwork.instance(),
-                          new ExplicitPrefixSet(new PrefixSpace(PrefixRange.fromPrefix(prefix)))),
-                      trueStatements.build(),
-                      ImmutableList.of());
-            })
-            .collect(ImmutableList.toImmutableList());
-    if (!prefixStatements.isEmpty()) {
-      List<org.batfish.datamodel.routing_policy.statement.Statement> stmts =
-          commonExportPolicy.getStatements();
-      stmts.addAll(Math.max(0, stmts.size() - 1), prefixStatements);
-    }
     _c.getRoutingPolicies().put(commonExportPolicy.getName(), commonExportPolicy);
+
+    if (vr.isLogicalRouter()) {
+      boolean alwaysAdvertiseNetworkRoute =
+          firstNonNull(bgp.getAlwaysAdvertiseNetworkRoute(), Boolean.TRUE);
+      if (alwaysAdvertiseNetworkRoute) {
+        List<Prefix> advertisePrefixes =
+            bgp.getRedistRules().entrySet().stream()
+                .filter(
+                    e ->
+                        e.getKey().getPrefix() != null
+                            && !Boolean.FALSE.equals(e.getValue().getEnable())
+                            && e.getValue().getAddressFamilyIdentifier()
+                                == AddressFamilyIdentifier.IPV4
+                            && (e.getValue().getRouteTableType() == RouteTableType.UNICAST
+                                || e.getValue().getRouteTableType() == RouteTableType.BOTH))
+                .map(e -> e.getKey().getPrefix())
+                .sorted()
+                .collect(ImmutableList.toImmutableList());
+        if (!advertisePrefixes.isEmpty()) {
+          advertisePrefixes.forEach(proc::addToOriginationSpace);
+          advertisePrefixes.forEach(proc::addUnconditionalNetworkStatements);
+          RoutingPolicy networkPolicy = generateBgpMainRibIndependentNetworkPolicy(bgp, vr, _c);
+          proc.setMainRibIndependentNetworkPolicy(networkPolicy.getName());
+        }
+      } else {
+        proc.setRedistributionPolicy(commonExportPolicy.getName());
+      }
+      if (bgp.getIpv4RedistributionProfile() != null) {
+        _w.redFlagf(
+            "Logical-router '%s' vrf '%s' BGP: redistribution-profile '%s' is not applied",
+            vr.getLogicalRouterName(),
+            vr.getLogicalRouterVrfName(),
+            bgp.getIpv4RedistributionProfile());
+      }
+    }
 
     bgp.getPeerGroups().forEach((name, pg) -> convertPeerGroup(pg, bgp, proc, vr));
 
@@ -3007,19 +3025,21 @@ public class PaloAltoConfiguration extends VendorConfiguration {
       return Optional.of(NextHopDiscard.instance());
     }
 
-    // Check for next-vr (VRF next hop)
+    // Check for next-vr / next-lr (VRF next hop)
     String nextVrf = sr.getNextVr();
     if (nextVrf != null) {
+      String hopKeyword = sr.getNextHopIsLogicalRouter() ? "next-lr" : "next-vr";
+      String routerType = sr.getNextHopIsLogicalRouter() ? "logical-router" : "virtual-router";
       if (nextVrf.equals(currentVrfName)) {
         _w.redFlagf(
-            "Cannot convert static route %s, as its next-vr '%s' is its own virtual-router.",
-            routeName, nextVrf);
+            "Cannot convert static route %s, as its %s '%s' is its own %s.",
+            routeName, hopKeyword, nextVrf, routerType);
         return Optional.empty();
       }
       if (!getActiveRouters().containsKey(nextVrf)) {
         _w.redFlagf(
-            "Cannot convert static route %s, as its next-vr '%s' is not a virtual-router.",
-            routeName, nextVrf);
+            "Cannot convert static route %s, as its %s '%s' is not a %s.",
+            routeName, hopKeyword, nextVrf, routerType);
         return Optional.empty();
       }
       return Optional.of(NextHopVrf.of(nextVrf));
@@ -3888,6 +3908,9 @@ public class PaloAltoConfiguration extends VendorConfiguration {
 
     // Vrf conversion uses interfaces, so must be done after interface exist in VI model
     boolean useLogicalRouters = useLogicalRouters();
+    if (useLogicalRouters) {
+      _c.setExportBgpFromBgpRib(true);
+    }
     SortedMap<String, VirtualRouter> activeRouters = getActiveRouters();
     SortedMap<String, VirtualRouter> ignoredRouters =
         useLogicalRouters ? _virtualRouters : _logicalRouters;

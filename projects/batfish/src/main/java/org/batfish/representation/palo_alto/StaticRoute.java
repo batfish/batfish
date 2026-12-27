@@ -19,6 +19,7 @@ public class StaticRoute implements Serializable {
   private boolean _nextHopDiscard;
   private @Nullable String _nextHopInterface;
   private @Nullable InterfaceAddress _nextHopIp;
+  private boolean _nextHopIsLogicalRouter;
   private @Nullable String _nextVr;
 
   public StaticRoute(String name) {
@@ -51,6 +52,10 @@ public class StaticRoute implements Serializable {
     return _nextHopIp;
   }
 
+  public boolean getNextHopIsLogicalRouter() {
+    return _nextHopIsLogicalRouter;
+  }
+
   public @Nullable String getNextVr() {
     return _nextVr;
   }
@@ -76,6 +81,7 @@ public class StaticRoute implements Serializable {
     // TODO: will this clear or warn?
     _nextHopInterface = null;
     _nextHopIp = null;
+    _nextHopIsLogicalRouter = false;
     _nextVr = null;
   }
 
@@ -84,6 +90,7 @@ public class StaticRoute implements Serializable {
     // keep nexthop ip-address
     // TODO: will this clear or warn?
     _nextHopDiscard = false;
+    _nextHopIsLogicalRouter = false;
     _nextVr = null;
   }
 
@@ -92,11 +99,22 @@ public class StaticRoute implements Serializable {
     // keep nexthop interface
     // TODO: will this clear or warn?
     _nextHopDiscard = false;
+    _nextHopIsLogicalRouter = false;
     _nextVr = null;
+  }
+
+  public void setNextLr(@Nullable String nextLr) {
+    _nextVr = nextLr;
+    _nextHopIsLogicalRouter = true;
+    // TODO: will this clear or warn?
+    _nextHopDiscard = false;
+    _nextHopIp = null;
+    _nextHopInterface = null;
   }
 
   public void setNextVr(@Nullable String nextVr) {
     _nextVr = nextVr;
+    _nextHopIsLogicalRouter = false;
     // TODO: will this clear or warn?
     _nextHopDiscard = false;
     _nextHopIp = null;

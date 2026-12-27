@@ -12,13 +12,41 @@ import javax.annotation.Nullable;
 public class VirtualRouter implements Serializable {
 
   public VirtualRouter(String name) {
-    _adminDists = new AdminDistances();
+    this(name, new AdminDistances(), null, null);
+  }
+
+  public static @Nonnull VirtualRouter logicalRouter(
+      String name, String logicalRouterName, String logicalRouterVrfName) {
+    return new VirtualRouter(
+        name, AdminDistances.forLogicalRouter(), logicalRouterName, logicalRouterVrfName);
+  }
+
+  private VirtualRouter(
+      String name,
+      AdminDistances adminDists,
+      @Nullable String logicalRouterName,
+      @Nullable String logicalRouterVrfName) {
+    _adminDists = adminDists;
     _bgp = null;
     _interfaceNames = new TreeSet<>();
+    _logicalRouterName = logicalRouterName;
+    _logicalRouterVrfName = logicalRouterVrfName;
     _name = name;
     _ospf = null;
     _redistProfiles = new TreeMap<>();
     _staticRoutes = new TreeMap<>();
+  }
+
+  public boolean isLogicalRouter() {
+    return _logicalRouterName != null;
+  }
+
+  public @Nullable String getLogicalRouterName() {
+    return _logicalRouterName;
+  }
+
+  public @Nullable String getLogicalRouterVrfName() {
+    return _logicalRouterVrfName;
   }
 
   public @Nonnull AdminDistances getAdminDists() {
@@ -72,6 +100,8 @@ public class VirtualRouter implements Serializable {
   private final @Nonnull AdminDistances _adminDists;
   private @Nullable BgpVr _bgp;
   private final NavigableSet<String> _interfaceNames;
+  private final @Nullable String _logicalRouterName;
+  private final @Nullable String _logicalRouterVrfName;
   private final String _name;
   private @Nullable OspfVr _ospf;
   private final @Nonnull Map<String, RedistProfile> _redistProfiles;

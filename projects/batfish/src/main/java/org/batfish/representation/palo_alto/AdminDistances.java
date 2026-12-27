@@ -13,7 +13,18 @@ public class AdminDistances implements Serializable {
   private static final int DEFAULT_OSPFv3_EXT = 110;
   private static final int DEFAULT_IBGP = 200;
   private static final int DEFAULT_EBGP = 21;
+  private static final int DEFAULT_LOGICAL_ROUTER_EBGP = 20;
+  private static final int DEFAULT_LOGICAL_ROUTER_BGP_LOCAL = 20;
   private static final int DEFAULT_RIP = 120;
+
+  public AdminDistances() {}
+
+  public static AdminDistances forLogicalRouter() {
+    AdminDistances ad = new AdminDistances();
+    ad._ebgp = DEFAULT_LOGICAL_ROUTER_EBGP;
+    ad._bgpLocal = DEFAULT_LOGICAL_ROUTER_BGP_LOCAL;
+    return ad;
+  }
 
   public int getStatic() {
     return _staticv4;

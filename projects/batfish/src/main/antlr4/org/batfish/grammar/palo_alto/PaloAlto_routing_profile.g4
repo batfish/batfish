@@ -579,7 +579,74 @@ rpfpltepe_network_null
 
 rpf_route_maps
 :
-    ROUTE_MAPS rpfrm_definition?
+    ROUTE_MAPS
+    (
+        rpfrm_bgp
+        | rpfrm_redistribution
+        | rpfrm_definition
+    )?
+;
+
+rpfrm_bgp
+:
+    BGP rpfrm_bgp_entry
+;
+
+rpfrm_bgp_entry
+:
+    BGP_ENTRY rpfrm_definition?
+;
+
+rpfrm_redistribution
+:
+    REDISTRIBUTION rpfrm_redist_entry
+;
+
+rpfrm_redist_entry
+:
+    REDIST_ENTRY rpfrm_redist_definition?
+;
+
+rpfrm_redist_definition
+:
+    name = variable
+    (
+        rpfrm_description_null
+        | rpfrm_redist_protocol
+    )?
+;
+
+rpfrm_redist_protocol
+:
+    rpfrm_redist_source
+    (
+        rpfrm_redist_dest
+        (
+            rpfrm_description_null
+            | rpfrm_entry
+            | rpfrm_route_map
+        )?
+    )?
+;
+
+rpfrm_redist_source
+:
+    BGP
+    | CONNECTED
+    | CONNECTED_STATIC
+    | OSPF
+    | OSPFV3
+    | RIP
+    | STATIC
+;
+
+rpfrm_redist_dest
+:
+    BGP
+    | OSPF
+    | OSPFV3
+    | RIB
+    | RIP
 ;
 
 rpfrm_definition

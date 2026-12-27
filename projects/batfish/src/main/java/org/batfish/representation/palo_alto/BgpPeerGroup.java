@@ -33,6 +33,22 @@ public class BgpPeerGroup implements Serializable {
     _enable = enable;
   }
 
+  public @Nullable String getIpv4AddressFamilyProfile() {
+    return _ipv4AddressFamilyProfile;
+  }
+
+  public void setIpv4AddressFamilyProfile(@Nullable String ipv4AddressFamilyProfile) {
+    _ipv4AddressFamilyProfile = ipv4AddressFamilyProfile;
+  }
+
+  public @Nullable String getIpv4FilteringProfile() {
+    return _ipv4FilteringProfile;
+  }
+
+  public void setIpv4FilteringProfile(@Nullable String ipv4FilteringProfile) {
+    _ipv4FilteringProfile = ipv4FilteringProfile;
+  }
+
   public @Nonnull String getName() {
     return _name;
   }
@@ -70,6 +86,8 @@ public class BgpPeerGroup implements Serializable {
   // private implementation details
 
   private boolean _enable;
+  private @Nullable String _ipv4AddressFamilyProfile;
+  private @Nullable String _ipv4FilteringProfile;
   private final @Nonnull String _name;
   private final @Nonnull Map<String, BgpPeer> _peers;
   private @Nullable BgpPeerGroupTypeAndOptions _typeAndOptions;

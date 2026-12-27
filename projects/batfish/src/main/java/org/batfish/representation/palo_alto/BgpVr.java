@@ -34,6 +34,22 @@ public class BgpVr implements Serializable {
     _routingOptions = new BgpVrRoutingOptions();
   }
 
+  public @Nullable Boolean getAlwaysAdvertiseNetworkRoute() {
+    return _alwaysAdvertiseNetworkRoute;
+  }
+
+  public void setAlwaysAdvertiseNetworkRoute(@Nullable Boolean alwaysAdvertiseNetworkRoute) {
+    _alwaysAdvertiseNetworkRoute = alwaysAdvertiseNetworkRoute;
+  }
+
+  public @Nullable String getIpv4RedistributionProfile() {
+    return _ipv4RedistributionProfile;
+  }
+
+  public void setIpv4RedistributionProfile(@Nullable String ipv4RedistributionProfile) {
+    _ipv4RedistributionProfile = ipv4RedistributionProfile;
+  }
+
   public boolean getEnable() {
     return _enable;
   }
@@ -121,10 +137,12 @@ public class BgpVr implements Serializable {
   // private implementation details
   private final BgpVrRoutingOptions _routingOptions;
 
+  private @Nullable Boolean _alwaysAdvertiseNetworkRoute;
   private boolean _enable;
   private Map<String, PolicyRule> _exportPolicyRules;
   private boolean _installRoute;
   private Map<String, PolicyRule> _importPolicyRules;
+  private @Nullable String _ipv4RedistributionProfile;
   private @Nullable Long _localAs;
   private final @Nonnull Map<String, BgpPeerGroup> _peerGroups;
 

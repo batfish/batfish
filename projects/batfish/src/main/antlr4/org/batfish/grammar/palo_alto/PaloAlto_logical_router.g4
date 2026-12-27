@@ -36,7 +36,7 @@ lr_non_unicast_variable
 
 lr_protocol_ad
 :
-    // 10-240
+    // 1-255
     uint8
 ;
 
@@ -392,7 +392,7 @@ lrv_bgp
         lrb_advertise_network
         | lrb_aggregate_routes
         | lrb_allow_redist_default_route_null
-        | lrb_always_advertise_network_route_null
+        | lrb_always_advertise_network_route
         | lrb_confederation_member_as_null
         | lrb_dampening_profile_null
         | lrb_default_local_preference
@@ -476,9 +476,9 @@ lrb_allow_redist_default_route_null
     ALLOW_REDIST_DEFAULT_ROUTE yes_or_no
 ;
 
-lrb_always_advertise_network_route_null
+lrb_always_advertise_network_route
 :
-    ALWAYS_ADVERTISE_NETWORK_ROUTE yes_or_no
+    ALWAYS_ADVERTISE_NETWORK_ROUTE yn = yes_or_no
 ;
 
 lrb_confederation_member_as_null

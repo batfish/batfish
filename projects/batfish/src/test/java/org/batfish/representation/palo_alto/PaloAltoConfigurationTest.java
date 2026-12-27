@@ -35,6 +35,7 @@ import static org.batfish.representation.palo_alto.PaloAltoTraceElementCreators.
 import static org.batfish.representation.palo_alto.PaloAltoTraceElementCreators.zoneToZoneRejectTraceElement;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
@@ -49,6 +50,7 @@ import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.ParametersAreNonnullByDefault;
+import org.batfish.common.Warning;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
@@ -959,6 +961,55 @@ final class PaloAltoConfigurationTest {
     org.batfish.datamodel.StaticRoute viSr =
         vi.getVrfs().get(vr.getName()).getStaticRoutes().iterator().next();
     assertEquals(((NextHopIp) viSr.getNextHop()).getIp(), Ip.parse("2.2.2.2"));
+  }
+
+  @Test
+  void testLogicalRouterBgpProfileConversionWarnings() {
+    PaloAltoConfiguration c = makeBaseMultiVsysConfig();
+    VirtualRouter lr = VirtualRouter.logicalRouter("LR1:tenantA", "LR1", "tenantA");
+    c.getLogicalRouters().put(lr.getName(), lr);
+    BgpVr bgp = lr.getOrCreateBgp();
+    bgp.setEnable(true);
+    bgp.setRouterId(Ip.parse("10.0.0.1"));
+    bgp.setLocalAs(65001L);
+    bgp.setIpv4RedistributionProfile("RP-1");
+
+    BgpPeerGroup pg = bgp.getOrCreatePeerGroup("PG1", true);
+    pg.updateAndGetEbgpType();
+    pg.setIpv4FilteringProfile("FP-PG");
+    pg.setIpv4AddressFamilyProfile("AF-PG");
+
+    // Inherits both profiles from PG1
+    BgpPeer peer1 = pg.getOrCreatePeerGroup("PEER1", true);
+    peer1.setPeerAs(65002L);
+    peer1.setPeerAddress(new InterfaceAddress(InterfaceAddress.Type.IP_ADDRESS, "10.0.0.2"));
+
+    // Overrides filtering profile on the peer, inherits address-family profile from PG1
+    BgpPeer peer2 = pg.getOrCreatePeerGroup("PEER2", true);
+    peer2.setPeerAs(65003L);
+    peer2.setPeerAddress(new InterfaceAddress(InterfaceAddress.Type.IP_ADDRESS, "10.0.0.3"));
+    peer2.setIpv4FilteringProfile("FP-PEER2");
+
+    // Disabled peer should not emit warnings
+    BgpPeer peer3 = pg.getOrCreatePeerGroup("PEER3", false);
+    peer3.setPeerAs(65004L);
+    peer3.setPeerAddress(new InterfaceAddress(InterfaceAddress.Type.IP_ADDRESS, "10.0.0.4"));
+
+    c.toVendorIndependentConfigurations();
+    assertThat(
+        c.getWarnings().getRedFlagWarnings().stream()
+            .map(Warning::getText)
+            .collect(ImmutableList.toImmutableList()),
+        containsInAnyOrder(
+            "Logical-router 'LR1' vrf 'tenantA' BGP: redistribution-profile 'RP-1' is not applied",
+            "Logical-router 'LR1' vrf 'tenantA' BGP peer 'PEER1': filtering-profile 'FP-PG' is not"
+                + " applied",
+            "Logical-router 'LR1' vrf 'tenantA' BGP peer 'PEER1': address-family profile 'AF-PG'"
+                + " is not applied",
+            "Logical-router 'LR1' vrf 'tenantA' BGP peer 'PEER2': filtering-profile 'FP-PEER2' is"
+                + " not applied",
+            "Logical-router 'LR1' vrf 'tenantA' BGP peer 'PEER2': address-family profile 'AF-PG'"
+                + " is not applied"));
   }
 
   private static PaloAltoConfiguration makeBaseMultiVsysConfig() {

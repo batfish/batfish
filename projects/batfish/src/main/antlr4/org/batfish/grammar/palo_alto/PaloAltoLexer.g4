@@ -193,6 +193,8 @@ BFD: 'bfd';
 
 BGP: 'bgp';
 
+BGP_ENTRY: 'bgp-entry';
+
 BGP_EXTERNAL: 'bgp-external';
 
 BGP_INTERNAL: 'bgp-internal';
@@ -235,6 +237,8 @@ CONFEDERATION_MEMBER_AS: 'confederation-member-as';
 CONNECT: 'connect';
 
 CONNECTED: 'connected';
+
+CONNECTED_STATIC: 'connected-static';
 
 CONFIG: 'config';
 
@@ -779,9 +783,13 @@ RECURRING: 'recurring';
 
 REDIST: 'redist';
 
+REDIST_ENTRY: 'redist-entry';
+
 REDIST_PROFILE: 'redist-profile';
 
 REDIST_RULES: 'redist-rules';
+
+REDISTRIBUTION: 'redistribution';
 
 REDISTRIBUTION_PROFILE: 'redistribution-profile';
 
@@ -816,6 +824,8 @@ RESPONSE: 'response';
 RESULT: 'result';
 
 RETRANSMIT_INTERVAL: 'retransmit-interval';
+
+RIB: 'rib';
 
 RIB_FILTER: 'rib-filter';
 
