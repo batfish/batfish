@@ -2837,6 +2837,41 @@ final class FortiosGrammarTest {
   }
 
   @Test
+  void testIpsecStaticRouteConversion() throws IOException {
+    // The other phase1-interface and phase2-interface settings are not recognized.
+    Batfish batfish = getBatfishForConfigurationNames("ipsec_static_routes");
+    batfish.getSettings().setDisableUnrecognized(false);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get("ipsec_static_routes");
+
+    org.batfish.datamodel.StaticRoute.Builder builder =
+        org.batfish.datamodel.StaticRoute.builder().setAdmin(StaticRoute.DEFAULT_DISTANCE);
+    // A route through a tunnel without a gateway has the tunnel's remote-gw as next-hop IP.
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", 0)).getStaticRoutes(),
+        containsInAnyOrder(
+            builder
+                .setNetwork(Prefix.parse("10.1.0.0/27"))
+                .setNextHop(NextHopInterface.of("vpn-static", Ip.parse("192.0.2.1")))
+                .build(),
+            builder
+                .setNetwork(Prefix.parse("10.2.0.0/27"))
+                .setNextHop(NextHopInterface.of("vpn-static", Ip.parse("192.0.2.1")))
+                .build(),
+            builder
+                .setNetwork(Prefix.parse("10.3.0.0/27"))
+                .setNextHop(NextHopInterface.of("vpn-static", Ip.parse("192.0.2.99")))
+                .build(),
+            builder
+                .setNetwork(Prefix.parse("10.4.0.0/27"))
+                .setNextHop(NextHopInterface.of("vpn-dynamic"))
+                .build(),
+            builder
+                .setNetwork(Prefix.parse("10.5.0.0/27"))
+                .setNextHop(NextHopInterface.of("port2"))
+                .build()));
+  }
+
+  @Test
   void testStaticRouteBlackholeExtraction() {
     String hostname = "static_route_blackhole";
     FortiosConfiguration vc = parseVendorConfig(hostname);

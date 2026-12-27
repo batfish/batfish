@@ -293,6 +293,7 @@ OSPF: 'ospf';
 OSPF_INTERFACE: 'ospf-interface';
 PASSIVE_INTERFACE: 'passive-interface' -> pushMode(M_Str);
 PERMIT: 'permit';
+PHASE1_INTERFACE: 'phase1-interface';
 PHYSICAL: 'physical';
 POINT_TO_MULTIPOINT: 'point-to-multipoint';
 POINT_TO_MULTIPOINT_NON_BROADCAST: 'point-to-multipoint-non-broadcast';
@@ -305,6 +306,7 @@ PROTOCOL_NUMBER: 'protocol-number';
 REDISTRIBUTE: 'redistribute' -> pushMode(M_Str);
 REDUNDANT: 'redundant';
 REMOTE_AS: 'remote-as' -> pushMode(M_Str);
+REMOTE_GW: 'remote-gw';
 RENAME: 'rename' -> pushMode(M_SingleStr);
 REPLACEMSG: 'replacemsg';
 REPLACEMSG_IMAGE: 'replacemsg-image'{
@@ -429,6 +431,7 @@ VDOM:
 VISIBILITY: 'visibility';
 VLAN: 'vlan';
 VLANID: 'vlanid';
+VPN: 'vpn';
 VRF: 'vrf';
 WANOPT: 'wanopt' {
   // ignore config wanopt

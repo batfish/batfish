@@ -175,6 +175,8 @@ import org.batfish.grammar.fortios.FortiosParser.Csz_renameContext;
 import org.batfish.grammar.fortios.FortiosParser.Csz_set_descriptionContext;
 import org.batfish.grammar.fortios.FortiosParser.Csz_set_interfaceContext;
 import org.batfish.grammar.fortios.FortiosParser.Csz_set_intrazoneContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip1_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip1_set_remote_gwContext;
 import org.batfish.grammar.fortios.FortiosParser.Device_hostnameContext;
 import org.batfish.grammar.fortios.FortiosParser.Double_quoted_stringContext;
 import org.batfish.grammar.fortios.FortiosParser.Enable_or_disableContext;
@@ -244,6 +246,7 @@ import org.batfish.representation.fortios.Interface;
 import org.batfish.representation.fortios.Interface.Speed;
 import org.batfish.representation.fortios.Interface.Type;
 import org.batfish.representation.fortios.InternetServiceName;
+import org.batfish.representation.fortios.IpsecPhase1Interface;
 import org.batfish.representation.fortios.OspfInterface;
 import org.batfish.representation.fortios.OspfNetwork;
 import org.batfish.representation.fortios.OspfRedistribution;
@@ -1436,6 +1439,25 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   /** Static routes of the VDOM being configured, by sequence number. */
   private @Nonnull Map<String, StaticRoute> currentVdomStaticRoutes() {
     return _c.getStaticRoutes().computeIfAbsent(_currentVdom, vdom -> new HashMap<>());
+  }
+
+  @Override
+  public void enterCvip1_edit(Cvip1_editContext ctx) {
+    Optional<String> name = toString(ctx, ctx.interface_name());
+    _currentIpsecPhase1Interface =
+        name.map(n -> _c.getIpsecPhase1Interfaces().computeIfAbsent(n, IpsecPhase1Interface::new))
+            // Parsed but discarded
+            .orElseGet(() -> new IpsecPhase1Interface(toString(ctx.interface_name().str())));
+  }
+
+  @Override
+  public void exitCvip1_edit(Cvip1_editContext ctx) {
+    _currentIpsecPhase1Interface = null;
+  }
+
+  @Override
+  public void exitCvip1_set_remote_gw(Cvip1_set_remote_gwContext ctx) {
+    _currentIpsecPhase1Interface.setRemoteGw(toIp(ctx.gateway));
   }
 
   @Override
@@ -3720,6 +3742,7 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private ServiceGroup _currentServiceGroup;
   private boolean _currentServiceGroupNameValid;
 
+  private IpsecPhase1Interface _currentIpsecPhase1Interface;
   private StaticRoute _currentStaticRoute;
   // VDOM whose configuration is being parsed. Without VDOMs, everything is in the default VDOM.
   private @Nonnull String _currentVdom = DEFAULT_VDOM;
