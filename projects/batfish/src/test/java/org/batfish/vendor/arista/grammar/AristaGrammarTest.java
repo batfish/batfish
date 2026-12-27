@@ -2734,6 +2734,9 @@ class AristaGrammarTest {
       // all export RTs, and the import leak policy accepts a route carrying any import RT.
       org.batfish.datamodel.Vrf multi = c.getVrfs().get("MULTI");
       assertThat(multi.getBgpProcess(), notNullValue());
+      // Used to keep the VRF from re-importing the EVPN routes it exported.
+      assertThat(multi.getRouteDistinguisher(), equalTo(RouteDistinguisher.parse("123:456")));
+      assertThat(c.getVrfs().get("BAR").getRouteDistinguisher(), nullValue());
       List<Bgpv4ToEvpnVrfLeakConfig> multiExportLeaks =
           c.getDefaultVrf().getVrfLeakConfig().getBgpv4ToEvpnVrfLeakConfigs().stream()
               .filter(leak -> leak.getImportFromVrf().equals("MULTI"))

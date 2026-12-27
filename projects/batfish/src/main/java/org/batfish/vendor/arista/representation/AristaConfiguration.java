@@ -1033,6 +1033,9 @@ public final class AristaConfiguration extends VendorConfiguration {
     redistributionPolicy.addStatement(Statements.ExitReject.toStaticStatement()).build();
     newBgpProcess.setRedistributionPolicy(redistPolicyName);
 
+    // The data plane uses the VRF's RD to skip EVPN routes that this VRF itself exported when it
+    // imports from EVPN.
+    v.setRouteDistinguisher(bgpVrf.getRouteDistinguisher());
     if (!bgpVrf.getExportRouteTargets().isEmpty() && bgpVrf.getRouteDistinguisher() != null) {
       // This VRF exports BGPv4 into default VRF's EVPN. Create VRF leak config for default VRF.
       // All export route targets are attached to the exported EVPN routes.
