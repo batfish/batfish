@@ -1,0 +1,46 @@
+!
+version 17.3
+!
+hostname ios-isis-vrf
+!
+vrf definition v1
+ address-family ipv4
+ exit-address-family
+!
+vrf definition v2
+ address-family ipv4
+ exit-address-family
+!
+interface GigabitEthernet1
+ ip address 10.0.0.1 255.255.255.0
+ ip router isis core
+!
+interface GigabitEthernet2
+ vrf forwarding v1
+ ip address 10.0.1.1 255.255.255.0
+ ip router isis v1a
+!
+interface GigabitEthernet3
+ vrf forwarding v2
+ ip address 10.0.2.1 255.255.255.0
+ ip router isis v2a
+!
+router isis core
+ net 49.0001.0000.0000.0001.00
+ is-type level-2-only
+!
+router isis v1a
+ vrf v1
+ net 49.000b.0000.0001.0001.00
+ is-type level-1
+ log-adjacency-changes
+ !
+ address-family ipv6
+  redistribute connected
+ exit-address-family
+!
+router isis v2a
+ vrf v2
+ net 49.000c.0000.0001.0001.00
+ passive-interface default
+!

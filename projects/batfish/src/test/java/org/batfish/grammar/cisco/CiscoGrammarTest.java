@@ -346,6 +346,7 @@ import org.batfish.datamodel.IpsecEncapsulationMode;
 import org.batfish.datamodel.IpsecPeerConfigId;
 import org.batfish.datamodel.IpsecProtocol;
 import org.batfish.datamodel.IpsecSession;
+import org.batfish.datamodel.IsoAddress;
 import org.batfish.datamodel.Line;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.LineType;
@@ -389,6 +390,7 @@ import org.batfish.datamodel.eigrp.EigrpMetricVersion;
 import org.batfish.datamodel.eigrp.EigrpNeighborConfig;
 import org.batfish.datamodel.eigrp.EigrpProcessMode;
 import org.batfish.datamodel.eigrp.WideMetric;
+import org.batfish.datamodel.isis.IsisInterfaceMode;
 import org.batfish.datamodel.matchers.ConfigurationMatchers;
 import org.batfish.datamodel.matchers.EigrpInterfaceSettingsMatchers;
 import org.batfish.datamodel.matchers.EigrpMetricMatchers;
@@ -2163,6 +2165,35 @@ final class CiscoGrammarTest {
     assertThat(c, hasInterface("Loopback101", hasIsis(hasLevel2(notNullValue()))));
     // interface-level "isis passive" still models IS-IS on the interface (passive)
     assertThat(c, hasInterface("Loopback102", hasIsis(hasLevel2(notNullValue()))));
+  }
+
+  @Test
+  void testIosIsisVrf() throws IOException {
+    Configuration c = parseConfig("ios-isis-vrf");
+
+    org.batfish.datamodel.isis.IsisProcess core = c.getDefaultVrf().getIsisProcess();
+    assertThat(core.getNetAddress(), equalTo(new IsoAddress("49.0001.0000.0000.0001.00")));
+    assertThat(core.getLevel1(), nullValue());
+    assertThat(core.getLevel2(), notNullValue());
+
+    org.batfish.datamodel.isis.IsisProcess v1 = c.getVrfs().get("v1").getIsisProcess();
+    assertThat(v1.getNetAddress(), equalTo(new IsoAddress("49.000b.0000.0001.0001.00")));
+    assertThat(v1.getLevel1(), notNullValue());
+    assertThat(v1.getLevel2(), nullValue());
+
+    org.batfish.datamodel.isis.IsisProcess v2 = c.getVrfs().get("v2").getIsisProcess();
+    assertThat(v2.getNetAddress(), equalTo(new IsoAddress("49.000c.0000.0001.0001.00")));
+
+    // passive-interface default applies only to interfaces in the process's VRF
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet1").getIsis().getLevel2().getMode(),
+        equalTo(IsisInterfaceMode.ACTIVE));
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet2").getIsis().getLevel1().getMode(),
+        equalTo(IsisInterfaceMode.ACTIVE));
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet3").getIsis().getLevel2().getMode(),
+        equalTo(IsisInterfaceMode.PASSIVE));
   }
 
   @Test
