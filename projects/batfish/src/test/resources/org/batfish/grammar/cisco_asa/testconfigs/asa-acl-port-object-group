@@ -1,0 +1,32 @@
+! This is an ASA device.
+ASA Version 9.9
+!
+hostname asa-acl-port-object-group
+!
+object-group network NET
+ network-object host 10.0.0.2
+object-group protocol TCPUDP
+ protocol-object tcp
+ protocol-object udp
+object-group service WEB tcp
+ port-object eq www
+ port-object eq https
+object-group service DNS tcp-udp
+ port-object eq domain
+object-group service NESTED tcp
+ group-object WEB
+ port-object eq ssh
+object-group icmp-type ICMP_TYPES
+ icmp-object echo
+!
+access-list PERMIT_WEB extended permit tcp any host 10.0.0.2 object-group WEB
+access-list DENY_WEB extended deny tcp any object-group NET object-group WEB log
+access-list DENY_WEB extended permit ip any any
+access-list SRC_AND_DST extended permit tcp any eq 1000 any object-group WEB
+access-list PROTOCOL_GROUP extended permit object-group TCPUDP any any object-group DNS
+access-list NESTED_GROUP extended permit tcp any any object-group NESTED
+access-list UNDEFINED_GROUP extended permit tcp any any object-group UNDEFINED
+! not supported: the line is not converted
+access-list SOURCE_GROUP extended permit tcp any object-group WEB object-group NET
+access-list ICMP_GROUP extended permit icmp any any object-group ICMP_TYPES
+!

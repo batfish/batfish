@@ -317,6 +317,10 @@ extended_access_list_tail
    )? dstipr = access_list_ip_range
    (
       alps_dst = port_specifier
+      |
+      (
+         OBJECT_GROUP alps_dst_group = variable
+      )
    )? features += extended_access_list_additional_feature*
    (
       NEXTHOP1 IPV4 nexthop1 = IP_ADDRESS
