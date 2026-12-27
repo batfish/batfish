@@ -1037,6 +1037,63 @@ final class CiscoAsaGrammarTest {
   }
 
   @Test
+  void testAsaAclPortObjectGroup() throws IOException {
+    String hostname = "asa-acl-port-object-group";
+    String filename = "configs/" + hostname;
+    Configuration c = parseConfig(hostname);
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    Flow http = createFlow(IpProtocol.TCP, 1, 80);
+    Flow https = createFlow(IpProtocol.TCP, 1, 443);
+    Flow ssh = createFlow(IpProtocol.TCP, 1, 22);
+    Flow telnet = createFlow(IpProtocol.TCP, 1, 23);
+    Flow udpHttps = createFlow(IpProtocol.UDP, 1, 443);
+    Flow dnsUdp = createFlow(IpProtocol.UDP, 1, 53);
+    Flow dnsTcp = createFlow(IpProtocol.TCP, 1, 53);
+    Ip host = Ip.parse("10.0.0.2");
+
+    assertThat(c, hasIpAccessList("PERMIT_WEB", rejects(https, null, c)));
+    Flow httpsToHost = https.toBuilder().setDstIp(host).build();
+    assertThat(c, hasIpAccessList("PERMIT_WEB", accepts(httpsToHost, null, c)));
+    assertThat(
+        c,
+        hasIpAccessList("PERMIT_WEB", accepts(http.toBuilder().setDstIp(host).build(), null, c)));
+    assertThat(
+        c, hasIpAccessList("PERMIT_WEB", rejects(ssh.toBuilder().setDstIp(host).build(), null, c)));
+    assertThat(
+        c,
+        hasIpAccessList(
+            "PERMIT_WEB", rejects(udpHttps.toBuilder().setDstIp(host).build(), null, c)));
+
+    // the source address here is a network object-group, the port group follows it
+    Flow fromNet = https.toBuilder().setDstIp(host).build();
+    assertThat(c, hasIpAccessList("DENY_WEB", accepts(https, null, c)));
+    assertThat(
+        c,
+        hasIpAccessList("DENY_WEB", rejects(fromNet.toBuilder().setSrcIp(host).build(), null, c)));
+
+    assertThat(c, hasIpAccessList("SRC_AND_DST", rejects(https, null, c)));
+    assertThat(
+        c, hasIpAccessList("SRC_AND_DST", accepts(createFlow(IpProtocol.TCP, 1000, 443), null, c)));
+    assertThat(c, hasIpAccessList("PROTOCOL_GROUP", accepts(dnsUdp, null, c)));
+    assertThat(c, hasIpAccessList("PROTOCOL_GROUP", accepts(dnsTcp, null, c)));
+    assertThat(c, hasIpAccessList("PROTOCOL_GROUP", rejects(https, null, c)));
+    assertThat(c, hasIpAccessList("NESTED_GROUP", accepts(https, null, c)));
+    assertThat(c, hasIpAccessList("NESTED_GROUP", accepts(ssh, null, c)));
+    assertThat(c, hasIpAccessList("NESTED_GROUP", rejects(telnet, null, c)));
+    assertThat(c, hasIpAccessList("UNDEFINED_GROUP", rejects(https, null, c)));
+
+    assertThat(c.getIpAccessLists().get("SOURCE_GROUP").getLines(), empty());
+    assertThat(c.getIpAccessLists().get("ICMP_GROUP").getLines(), empty());
+
+    assertThat(ccae, hasNumReferrers(filename, SERVICE_OBJECT_GROUP, "WEB", 4));
+    assertThat(ccae, hasNumReferrers(filename, SERVICE_OBJECT_GROUP, "DNS", 1));
+    assertThat(ccae, hasUndefinedReference(filename, SERVICE_OBJECT_GROUP, "UNDEFINED"));
+  }
+
+  @Test
   void testAsaServiceObjectInline() throws IOException {
     String hostname = "asa-service-object-inline";
     Configuration c = parseConfig(hostname);

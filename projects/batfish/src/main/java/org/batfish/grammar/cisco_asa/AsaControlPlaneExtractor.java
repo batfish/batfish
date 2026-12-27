@@ -1084,6 +1084,7 @@ import org.batfish.representation.cisco_asa.OspfProcess;
 import org.batfish.representation.cisco_asa.OspfRedistributionPolicy;
 import org.batfish.representation.cisco_asa.OspfWildcardNetwork;
 import org.batfish.representation.cisco_asa.PolicyMapClassAction;
+import org.batfish.representation.cisco_asa.PortObjectGroupServiceSpecifier;
 import org.batfish.representation.cisco_asa.Prefix6List;
 import org.batfish.representation.cisco_asa.Prefix6ListLine;
 import org.batfish.representation.cisco_asa.PrefixList;
@@ -4583,6 +4584,12 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
     AccessListAddressSpecifier srcAddressSpecifier = toAccessListAddressSpecifier(ctx.srcipr);
     AccessListAddressSpecifier dstAddressSpecifier = toAccessListAddressSpecifier(ctx.dstipr);
     AccessListServiceSpecifier serviceSpecifier = computeExtendedAccessListServiceSpecifier(ctx);
+    if (ctx.alps_dst_group != null) {
+      serviceSpecifier = toDstPortGroupServiceSpecifier(ctx, serviceSpecifier);
+      if (serviceSpecifier == null) {
+        return;
+      }
+    }
     String name = getFullText(ctx).trim();
     ExtendedAccessListLine line =
         ExtendedAccessListLine.builder()
@@ -4593,6 +4600,33 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
             .setSrcAddressSpecifier(srcAddressSpecifier)
             .build();
     _currentExtendedAcl.addLine(line);
+  }
+
+  /**
+   * Restricts {@code serviceSpecifier} to the destination ports of the service object-group that
+   * follows the destination address. Returns {@code null}, with a warning, if the line cannot be
+   * converted.
+   */
+  private @Nullable AccessListServiceSpecifier toDstPortGroupServiceSpecifier(
+      Extended_access_list_tailContext ctx, AccessListServiceSpecifier serviceSpecifier) {
+    // "object-group A object-group B" after the source address: if A is a service object-group, it
+    // holds source ports and B is the destination address.
+    if (ctx.dstipr.og != null
+        && _configuration.getServiceObjectGroups().containsKey(ctx.dstipr.og.getText())) {
+      warn(ctx, "Service object-groups of source ports are not supported");
+      return null;
+    }
+    String name = ctx.alps_dst_group.getText();
+    if (_configuration.getIcmpTypeObjectGroups().containsKey(name)) {
+      warn(ctx, "ICMP-type object-groups are not supported in extended access lists");
+      return null;
+    }
+    _configuration.referenceStructure(
+        SERVICE_OBJECT_GROUP,
+        name,
+        EXTENDED_ACCESS_LIST_SERVICE_OBJECT_GROUP,
+        ctx.alps_dst_group.getStart().getLine());
+    return new PortObjectGroupServiceSpecifier(serviceSpecifier, name);
   }
 
   private AccessListServiceSpecifier computeExtendedAccessListServiceSpecifier(
