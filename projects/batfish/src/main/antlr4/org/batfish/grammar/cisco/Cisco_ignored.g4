@@ -95,7 +95,6 @@ null_block
             | ICMP_ERRORS
             | INSPECT
             | INTERNAL
-            | POLICY_LIST
             | RATE_LIMIT
             | RECEIVE
             | REFLEXIVE_LIST

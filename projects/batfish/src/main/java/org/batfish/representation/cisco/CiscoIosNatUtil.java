@@ -269,6 +269,15 @@ final class CiscoIosNatUtil {
     }
 
     @Override
+    public Optional<AclLineMatchExpr> visitRouteMapMatchPolicyListLine(
+        RouteMapMatchPolicyListLine line) {
+      _w.redFlagf(
+          "Ignoring NAT rule with route-map %s %d: match policy-list not supported in this context",
+          _rmName, _seqNum);
+      return Optional.empty();
+    }
+
+    @Override
     public Optional<AclLineMatchExpr> visitRouteMapMatchSourceProtocolLine(
         RouteMapMatchSourceProtocolLine line) {
       // TODO What happens here?

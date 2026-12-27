@@ -58,6 +58,7 @@ import static org.batfish.representation.cisco.CiscoStructureType.IPV6_ACCESS_LI
 import static org.batfish.representation.cisco.CiscoStructureType.IPV6_ACCESS_LIST_EXTENDED;
 import static org.batfish.representation.cisco.CiscoStructureType.IPV6_ACCESS_LIST_STANDARD;
 import static org.batfish.representation.cisco.CiscoStructureType.IP_ACCESS_LIST;
+import static org.batfish.representation.cisco.CiscoStructureType.IP_POLICY_LIST;
 import static org.batfish.representation.cisco.CiscoStructureType.IP_PORT_OBJECT_GROUP;
 import static org.batfish.representation.cisco.CiscoStructureType.IP_SLA;
 import static org.batfish.representation.cisco.CiscoStructureType.ISAKMP_POLICY;
@@ -280,6 +281,7 @@ import static org.batfish.representation.cisco.CiscoStructureUsage.ROUTE_MAP_MAT
 import static org.batfish.representation.cisco.CiscoStructureUsage.ROUTE_MAP_MATCH_IPV4_PREFIX_LIST;
 import static org.batfish.representation.cisco.CiscoStructureUsage.ROUTE_MAP_MATCH_IPV6_ACCESS_LIST;
 import static org.batfish.representation.cisco.CiscoStructureUsage.ROUTE_MAP_MATCH_IPV6_PREFIX_LIST;
+import static org.batfish.representation.cisco.CiscoStructureUsage.ROUTE_MAP_MATCH_POLICY_LIST;
 import static org.batfish.representation.cisco.CiscoStructureUsage.SERVICE_OBJECT_GROUP_SERVICE_OBJECT;
 import static org.batfish.representation.cisco.CiscoStructureUsage.SERVICE_POLICY_GLOBAL;
 import static org.batfish.representation.cisco.CiscoStructureUsage.SNMP_SERVER_COMMUNITY_ACL4;
@@ -698,6 +700,7 @@ import org.batfish.grammar.cisco.CiscoParser.Ip_extcommunity_list_expandedContex
 import org.batfish.grammar.cisco.CiscoParser.Ip_extcommunity_list_standardContext;
 import org.batfish.grammar.cisco.CiscoParser.Ip_extcommunity_list_standard_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Ip_hostnameContext;
+import org.batfish.grammar.cisco.CiscoParser.Ip_policy_list_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Ip_prefix_list_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Ip_prefix_list_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Ip_route_stanzaContext;
@@ -761,6 +764,7 @@ import org.batfish.grammar.cisco.CiscoParser.Match_ip_prefix_list_rm_stanzaConte
 import org.batfish.grammar.cisco.CiscoParser.Match_ip_route_source_rm_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Match_ipv6_access_list_rm_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Match_ipv6_prefix_list_rm_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Match_policy_list_rm_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Match_semanticsContext;
 import org.batfish.grammar.cisco.CiscoParser.Match_source_protocol_rm_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Match_tag_rm_stanzaContext;
@@ -784,6 +788,7 @@ import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_alwaysContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_confedContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_bpm_missing_as_worstContext;
 import org.batfish.grammar.cisco.CiscoParser.No_bgp_enforce_first_as_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.No_ip_policy_list_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.No_ip_prefix_list_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.No_ip_sla_entryContext;
 import org.batfish.grammar.cisco.CiscoParser.No_ip_sla_scheduleContext;
@@ -1225,6 +1230,7 @@ import org.batfish.representation.cisco.RouteMapMatchIpAccessListLine;
 import org.batfish.representation.cisco.RouteMapMatchIpPrefixListLine;
 import org.batfish.representation.cisco.RouteMapMatchIpv6AccessListLine;
 import org.batfish.representation.cisco.RouteMapMatchIpv6PrefixListLine;
+import org.batfish.representation.cisco.RouteMapMatchPolicyListLine;
 import org.batfish.representation.cisco.RouteMapMatchSourceProtocolLine;
 import org.batfish.representation.cisco.RouteMapMatchTagLine;
 import org.batfish.representation.cisco.RouteMapSetAdditiveCommunityLine;
@@ -1541,6 +1547,9 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   private RouteMap _currentRouteMap;
 
   private RouteMapClause _currentRouteMapClause;
+
+  /** Whether {@link #_currentRouteMapClause} is an {@code ip policy-list}. */
+  private boolean _inIpPolicyList;
 
   private ServiceClass _currentServiceClass;
 
@@ -7250,6 +7259,43 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
     }
     RouteMapMatchIpv6PrefixListLine line = new RouteMapMatchIpv6PrefixListLine(names);
     _currentRouteMapClause.addMatchLine(line);
+  }
+
+  @Override
+  public void exitMatch_policy_list_rm_stanza(Match_policy_list_rm_stanzaContext ctx) {
+    if (_inIpPolicyList) {
+      warn(ctx, "match policy-list is not allowed in an ip policy-list");
+      return;
+    }
+    Set<String> names = new TreeSet<>();
+    for (VariableContext v : ctx.name_list) {
+      names.add(v.getText());
+      _configuration.referenceStructure(
+          IP_POLICY_LIST, v.getText(), ROUTE_MAP_MATCH_POLICY_LIST, v.getStart().getLine());
+    }
+    _currentRouteMapClause.addMatchLine(new RouteMapMatchPolicyListLine(names));
+  }
+
+  @Override
+  public void enterIp_policy_list_stanza(Ip_policy_list_stanzaContext ctx) {
+    String name = ctx.name.getText();
+    LineAction action = toLineAction(ctx.action);
+    _currentRouteMapClause =
+        _configuration
+            .getIpPolicyLists()
+            .computeIfAbsent(name, n -> new RouteMapClause(action, n, 0));
+    _inIpPolicyList = true;
+    _configuration.defineStructure(IP_POLICY_LIST, name, ctx);
+  }
+
+  @Override
+  public void exitIp_policy_list_stanza(Ip_policy_list_stanzaContext ctx) {
+    _inIpPolicyList = false;
+  }
+
+  @Override
+  public void exitNo_ip_policy_list_stanza(No_ip_policy_list_stanzaContext ctx) {
+    _configuration.getIpPolicyLists().remove(ctx.name.getText());
   }
 
   @Override
