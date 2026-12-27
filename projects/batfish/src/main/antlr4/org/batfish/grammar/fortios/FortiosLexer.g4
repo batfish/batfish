@@ -132,12 +132,14 @@ CUSTOM_LANGUAGE: 'custom-language' {
 };
 
 DEAD_INTERVAL: 'dead-interval' -> pushMode(M_Str);
+DDNS: 'ddns';
 DEFAULT: 'default';
 DEFAULT_METRIC: 'default-metric' -> pushMode(M_Str);
 DELETE: 'delete' -> pushMode(M_Str);
 DENY: 'deny';
 DESCRIPTION: 'description' -> pushMode(M_Str);
 DEVICE: 'device' -> pushMode(M_Str);
+DHGRP: 'dhgrp';
 DISABLE: 'disable';
 DISTANCE: 'distance';
 DOWN: 'down';
@@ -164,6 +166,7 @@ EMAIL_SERVER: 'email-server' {
     pushMode(M_IgnoredConfigBlock);
   }
 };
+ENCAPSULATION: 'encapsulation';
 ENABLE: 'enable';
 END:
   'end'
@@ -242,6 +245,7 @@ IP_UPPER: 'IP';
 IPSEC: 'ipsec';
 LE: 'le';
 LOCATION: 'location';
+LOCAL_GW: 'local-gw';
 LOOPBACK: 'loopback';
 MAC: 'mac';
 MAIL: 'mail' {
@@ -293,6 +297,10 @@ OSPF: 'ospf';
 OSPF_INTERFACE: 'ospf-interface';
 PASSIVE_INTERFACE: 'passive-interface' -> pushMode(M_Str);
 PERMIT: 'permit';
+PFS: 'pfs';
+PHASE1_INTERFACE: 'phase1-interface';
+PHASE1NAME: 'phase1name' -> pushMode(M_Str);
+PHASE2_INTERFACE: 'phase2-interface';
 PHYSICAL: 'physical';
 POINT_TO_MULTIPOINT: 'point-to-multipoint';
 POINT_TO_MULTIPOINT_NON_BROADCAST: 'point-to-multipoint-non-broadcast';
@@ -300,11 +308,14 @@ POINT_TO_POINT: 'point-to-point';
 POLICY: 'policy';
 PREFIX: 'prefix';
 PREFIX_LIST: 'prefix-list';
+PROPOSAL: 'proposal' -> pushMode(M_Str);
 PROTOCOL: 'protocol';
 PROTOCOL_NUMBER: 'protocol-number';
+PSKSECRET: 'psksecret' -> pushMode(M_Str);
 REDISTRIBUTE: 'redistribute' -> pushMode(M_Str);
 REDUNDANT: 'redundant';
 REMOTE_AS: 'remote-as' -> pushMode(M_Str);
+REMOTE_GW: 'remote-gw';
 RENAME: 'rename' -> pushMode(M_SingleStr);
 REPLACEMSG: 'replacemsg';
 REPLACEMSG_IMAGE: 'replacemsg-image'{
@@ -397,12 +408,14 @@ TAGGING: 'tagging';
 TCP_PORTRANGE: 'tcp-portrange';
 TCP_UDP_SCTP: 'TCP/UDP/SCTP';
 TO: 'to' -> pushMode(M_SingleStr);
+TRANSPORT_MODE: 'transport-mode';
 TRAFFIC_QUOTA: 'traffic-quota' {
   if (lastTokenType() == REPLACEMSG) {
     pushMode(M_Str);
   }
 };
 TUNNEL: 'tunnel';
+TUNNEL_MODE: 'tunnel-mode';
 TYPE: 'type';
 UDP_PORTRANGE: 'udp-portrange';
 UNSELECT: 'unselect';
@@ -429,6 +442,7 @@ VDOM:
 VISIBILITY: 'visibility';
 VLAN: 'vlan';
 VLANID: 'vlanid';
+VPN: 'vpn';
 VRF: 'vrf';
 WANOPT: 'wanopt' {
   // ignore config wanopt

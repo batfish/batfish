@@ -5,6 +5,7 @@ import static org.batfish.representation.fortios.FortiosConfiguration.DEFAULT_VD
 import static org.batfish.representation.fortios.FortiosStructureUsage.BGP_UPDATE_SOURCE_INTERFACE;
 
 import com.google.common.annotations.VisibleForTesting;
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Range;
@@ -12,6 +13,7 @@ import com.google.common.primitives.Ints;
 import com.google.common.primitives.Longs;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -33,6 +35,7 @@ import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpWildcard;
+import org.batfish.datamodel.IpsecEncapsulationMode;
 import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.Prefix;
 import org.batfish.grammar.BatfishCombinedParser;
@@ -175,6 +178,20 @@ import org.batfish.grammar.fortios.FortiosParser.Csz_renameContext;
 import org.batfish.grammar.fortios.FortiosParser.Csz_set_descriptionContext;
 import org.batfish.grammar.fortios.FortiosParser.Csz_set_interfaceContext;
 import org.batfish.grammar.fortios.FortiosParser.Csz_set_intrazoneContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip1_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip1_set_dhgrpContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip1_set_interfaceContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip1_set_local_gwContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip1_set_proposalContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip1_set_psksecretContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip1_set_remote_gwContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip1_set_typeContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip2_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_dhgrpContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_encapsulationContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_pfsContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_phase1nameContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_proposalContext;
 import org.batfish.grammar.fortios.FortiosParser.Device_hostnameContext;
 import org.batfish.grammar.fortios.FortiosParser.Double_quoted_stringContext;
 import org.batfish.grammar.fortios.FortiosParser.Enable_or_disableContext;
@@ -244,6 +261,8 @@ import org.batfish.representation.fortios.Interface;
 import org.batfish.representation.fortios.Interface.Speed;
 import org.batfish.representation.fortios.Interface.Type;
 import org.batfish.representation.fortios.InternetServiceName;
+import org.batfish.representation.fortios.IpsecPhase1Interface;
+import org.batfish.representation.fortios.IpsecPhase2Interface;
 import org.batfish.representation.fortios.OspfInterface;
 import org.batfish.representation.fortios.OspfNetwork;
 import org.batfish.representation.fortios.OspfRedistribution;
@@ -1436,6 +1455,108 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   /** Static routes of the VDOM being configured, by sequence number. */
   private @Nonnull Map<String, StaticRoute> currentVdomStaticRoutes() {
     return _c.getStaticRoutes().computeIfAbsent(_currentVdom, vdom -> new HashMap<>());
+  }
+
+  @Override
+  public void enterCvip1_edit(Cvip1_editContext ctx) {
+    Optional<String> name = toString(ctx, ctx.interface_name());
+    _currentIpsecPhase1Interface =
+        name.map(n -> _c.getIpsecPhase1Interfaces().computeIfAbsent(n, IpsecPhase1Interface::new))
+            // Parsed but discarded
+            .orElseGet(() -> new IpsecPhase1Interface(toString(ctx.interface_name().str())));
+  }
+
+  @Override
+  public void exitCvip1_edit(Cvip1_editContext ctx) {
+    _currentIpsecPhase1Interface = null;
+  }
+
+  @Override
+  public void exitCvip1_set_dhgrp(Cvip1_set_dhgrpContext ctx) {
+    _currentIpsecPhase1Interface.setDhGroups(toIntegers(ctx.groups));
+  }
+
+  @Override
+  public void exitCvip1_set_interface(Cvip1_set_interfaceContext ctx) {
+    toString(ctx, ctx.iface).ifPresent(_currentIpsecPhase1Interface::setInterface);
+  }
+
+  @Override
+  public void exitCvip1_set_local_gw(Cvip1_set_local_gwContext ctx) {
+    _currentIpsecPhase1Interface.setLocalGw(toIp(ctx.gateway));
+  }
+
+  @Override
+  public void exitCvip1_set_proposal(Cvip1_set_proposalContext ctx) {
+    _currentIpsecPhase1Interface.setProposals(toStrings(ctx.proposals));
+  }
+
+  @Override
+  public void exitCvip1_set_psksecret(Cvip1_set_psksecretContext ctx) {
+    _currentIpsecPhase1Interface.setPskSecret(String.join(" ", toStrings(ctx.values)));
+  }
+
+  @Override
+  public void exitCvip1_set_type(Cvip1_set_typeContext ctx) {
+    _currentIpsecPhase1Interface.setType(
+        IpsecPhase1Interface.Type.valueOf(ctx.type.getText().toUpperCase()));
+  }
+
+  @Override
+  public void enterCvip2_edit(Cvip2_editContext ctx) {
+    String name = toString(ctx.ipsec_phase2_name().str());
+    _currentIpsecPhase2Interface =
+        _c.getIpsecPhase2Interfaces().computeIfAbsent(name, IpsecPhase2Interface::new);
+  }
+
+  @Override
+  public void exitCvip2_edit(Cvip2_editContext ctx) {
+    _currentIpsecPhase2Interface = null;
+  }
+
+  @Override
+  public void exitCvip2_set_dhgrp(Cvip2_set_dhgrpContext ctx) {
+    _currentIpsecPhase2Interface.setDhGroups(toIntegers(ctx.groups));
+  }
+
+  @Override
+  public void exitCvip2_set_encapsulation(Cvip2_set_encapsulationContext ctx) {
+    _currentIpsecPhase2Interface.setEncapsulation(
+        ctx.encap.TUNNEL_MODE() != null
+            ? IpsecEncapsulationMode.TUNNEL
+            : IpsecEncapsulationMode.TRANSPORT);
+  }
+
+  @Override
+  public void exitCvip2_set_pfs(Cvip2_set_pfsContext ctx) {
+    _currentIpsecPhase2Interface.setPfs(toBoolean(ctx.value));
+  }
+
+  @Override
+  public void exitCvip2_set_phase1name(Cvip2_set_phase1nameContext ctx) {
+    toString(ctx, ctx.name).ifPresent(_currentIpsecPhase2Interface::setPhase1Name);
+  }
+
+  @Override
+  public void exitCvip2_set_proposal(Cvip2_set_proposalContext ctx) {
+    _currentIpsecPhase2Interface.setProposals(toStrings(ctx.proposals));
+  }
+
+  private static @Nonnull List<Integer> toIntegers(List<Uint8Context> ctxs) {
+    return ctxs.stream()
+        .map(ctx -> Integer.parseInt(ctx.getText()))
+        .collect(ImmutableList.toImmutableList());
+  }
+
+  private static @Nonnull List<String> toStrings(List<StrContext> ctxs) {
+    return ctxs.stream()
+        .map(FortiosConfigurationBuilder::toString)
+        .collect(ImmutableList.toImmutableList());
+  }
+
+  @Override
+  public void exitCvip1_set_remote_gw(Cvip1_set_remote_gwContext ctx) {
+    _currentIpsecPhase1Interface.setRemoteGw(toIp(ctx.gateway));
   }
 
   @Override
@@ -3720,6 +3841,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private ServiceGroup _currentServiceGroup;
   private boolean _currentServiceGroupNameValid;
 
+  private IpsecPhase1Interface _currentIpsecPhase1Interface;
+  private IpsecPhase2Interface _currentIpsecPhase2Interface;
   private StaticRoute _currentStaticRoute;
   // VDOM whose configuration is being parsed. Without VDOMs, everything is in the default VDOM.
   private @Nonnull String _currentVdom = DEFAULT_VDOM;

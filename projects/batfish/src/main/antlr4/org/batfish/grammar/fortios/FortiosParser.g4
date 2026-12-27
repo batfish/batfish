@@ -17,6 +17,7 @@ import
   Fortios_service,
   Fortios_static,
   Fortios_system,
+  Fortios_vpn,
   Fortios_zone;
 
 options {
@@ -49,6 +50,7 @@ s_config
         c_system
         | c_firewall
         | c_router
+        | c_vpn
         | IGNORED_CONFIG_BLOCK
     ) END NEWLINE
 ;
