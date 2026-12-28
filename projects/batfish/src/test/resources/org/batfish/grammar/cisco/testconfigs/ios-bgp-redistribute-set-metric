@@ -1,0 +1,31 @@
+!
+hostname ios-bgp-redistribute-set-metric
+!
+interface GigabitEthernet1
+ ip address 10.0.0.1 255.255.255.0
+!
+router bgp 65001
+ neighbor 10.0.0.2 remote-as 65002
+ !
+ address-family ipv4
+  redistribute connected route-map CONTINUE
+  redistribute static route-map SIGNED
+  neighbor 10.0.0.2 activate
+  neighbor 10.0.0.2 route-map SIGNED out
+ exit-address-family
+!
+route-map SIGNED permit 10
+ match tag 1
+ set metric -100
+route-map SIGNED permit 20
+ match tag 2
+ set metric +100
+route-map SIGNED permit 30
+ set metric 200
+!
+route-map CONTINUE permit 10
+ set metric -5
+ continue 20
+route-map CONTINUE permit 20
+ set tag 7
+!
