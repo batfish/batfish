@@ -171,6 +171,15 @@ public class Interface implements Serializable {
     return _ethernetSwitching;
   }
 
+  /** Whether a spanning-tree protocol configures this port as an edge port. */
+  public boolean getSpanningTreeEdge() {
+    return _spanningTreeEdge;
+  }
+
+  public void setSpanningTreeEdge(boolean spanningTreeEdge) {
+    _spanningTreeEdge = spanningTreeEdge;
+  }
+
   public void initEthernetSwitching() {
     if (_ethernetSwitching == null) {
       _ethernetSwitching = new EthernetSwitching();
@@ -241,6 +250,7 @@ public class Interface implements Serializable {
   private boolean _primary;
   private @Nullable String _redundantParentInterface;
   private RoutingInstance _routingInstance;
+  private boolean _spanningTreeEdge;
   private @Nullable SpeedMode _speedMode;
   private final @Nonnull InterfaceType _type;
   private final SortedMap<String, Interface> _units;

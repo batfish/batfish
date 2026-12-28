@@ -9043,6 +9043,11 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
     _currentTunnelAttribute.setType(TunnelAttribute.Type.IPIP);
   }
 
+  private void setSpanningTreeEdge(Interface_idContext id) {
+    // edge is a property of the port, even if the statement names a unit
+    initRoutingInterface(id).getParent().setSpanningTreeEdge(true);
+  }
+
   private void recordXstpInterface(Interface_idContext id, JuniperStructureUsage usage) {
     Interface iface = initRoutingInterface(id);
     _configuration.referenceStructure(INTERFACE, iface.getName(), usage, getLine(id.getStop()));
@@ -9072,13 +9077,20 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
     if (ctx.id != null) {
       recordXstpInterface(ctx.id, RSTP_INTERFACE);
     }
-    todo(ctx);
+    if (ctx.id != null && ctx.prstpi_edge() != null) {
+      setSpanningTreeEdge(ctx.id);
+    } else {
+      todo(ctx);
+    }
   }
 
   @Override
   public void exitPstp_interface(Pstp_interfaceContext ctx) {
     if (ctx.id != null) {
       recordXstpInterface(ctx.id, STP_INTERFACE);
+      if (ctx.pstpi_edge() != null) {
+        setSpanningTreeEdge(ctx.id);
+      }
     }
   }
 
@@ -9096,6 +9108,9 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   public void exitPvstp_interface(Pvstp_interfaceContext ctx) {
     if (ctx.id != null) {
       recordXstpInterface(ctx.id, VSTP_INTERFACE);
+      if (ctx.pvstpi_edge() != null) {
+        setSpanningTreeEdge(ctx.id);
+      }
     }
   }
 
