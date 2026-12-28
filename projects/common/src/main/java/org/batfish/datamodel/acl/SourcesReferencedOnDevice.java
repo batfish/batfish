@@ -1,5 +1,6 @@
 package org.batfish.datamodel.acl;
 
+import static org.batfish.datamodel.acl.SourcesReferencedByIpAccessLists.SOURCE_ORIGINATING_FROM_DEVICE;
 import static org.batfish.datamodel.acl.SourcesReferencedByIpAccessLists.activeAclSources;
 
 import com.google.common.annotations.VisibleForTesting;
@@ -56,6 +57,7 @@ public final class SourcesReferencedOnDevice {
    *   <li>ACLs (including arbitrary nesting)
    *   <li>Guards in {@link Transformation}
    *   <li>Guards in {@link PacketPolicy} {@link BoolExpr}
+   *   <li>VRF control plane filters, which distinguish packets originated by the device
    * </ul>
    */
   public static Set<String> allReferencedSources(Configuration c) {
@@ -67,6 +69,9 @@ public final class SourcesReferencedOnDevice {
         SourcesReferencedByIpAccessLists.referencedSources(ipAccessLists, ipAccessLists.keySet()));
     collectAllTransformationReferences(c, visited, referenced);
     collectAllPacketPolicyReferences(packetPolicies, ipAccessLists, visited, referenced);
+    if (c.getVrfs().values().stream().anyMatch(v -> v.getControlPlaneFilter() != null)) {
+      referenced.add(SOURCE_ORIGINATING_FROM_DEVICE);
+    }
     return ImmutableSet.copyOf(referenced);
   }
 

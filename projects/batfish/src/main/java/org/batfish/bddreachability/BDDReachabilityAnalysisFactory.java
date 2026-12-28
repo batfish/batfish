@@ -636,6 +636,7 @@ public final class BDDReachabilityAnalysisFactory {
         generateRules_PreInInterface_PacketPolicy(),
         generateRules_PostInInterface_NodeDropAclIn(),
         generateRules_PostInInterface_PostInVrf(),
+        generateRules_PostInVrf_NodeDropAclIn(),
         generateRules_PreOutEdge_NodeDropAclOut(),
         generateRules_PreOutEdge_PreOutEdgePostNat(),
         generateRules_PreOutEdgePostNat_NodeDropAclOut(),
@@ -648,15 +649,80 @@ public final class BDDReachabilityAnalysisFactory {
   }
 
   private @Nonnull Stream<Edge> generateFibRules() {
-    return _bddFibGenerator.generateForwardingEdges(
-        alwaysTrue(),
-        PostInVrf::new,
-        PreOutEdge::new,
-        PreOutVrf::new,
-        PreOutInterfaceDeliveredToSubnet::new,
-        PreOutInterfaceExitsNetwork::new,
-        PreOutInterfaceInsufficientInfo::new,
-        PreOutInterfaceNeighborUnreachable::new);
+    return _bddFibGenerator
+        .generateForwardingEdges(
+            alwaysTrue(),
+            PostInVrf::new,
+            PreOutEdge::new,
+            PreOutVrf::new,
+            PreOutInterfaceDeliveredToSubnet::new,
+            PreOutInterfaceExitsNetwork::new,
+            PreOutInterfaceInsufficientInfo::new,
+            PreOutInterfaceNeighborUnreachable::new)
+        .map(this::applyControlPlaneFilter);
+  }
+
+  private @Nullable IpAccessList controlPlaneFilter(String node, String vrf) {
+    Configuration c = _configs.get(node);
+    String name = c.getVrfs().get(vrf).getControlPlaneFilter();
+    return name == null ? null : c.getIpAccessLists().get(name);
+  }
+
+  /**
+   * Constrains edges by which a VRF accepts a packet to packets that the device originated or that
+   * the VRF's control plane filter permits.
+   */
+  private Edge applyControlPlaneFilter(Edge edge) {
+    if (!(edge.getPreState() instanceof PostInVrf)
+        || !(edge.getPostState() instanceof InterfaceAccept)) {
+      return edge;
+    }
+    PostInVrf state = (PostInVrf) edge.getPreState();
+    String node = state.getHostname();
+    IpAccessList filter = controlPlaneFilter(node, state.getVrf());
+    if (filter == null) {
+      return edge;
+    }
+    BDD permitted =
+        _bddSourceManagers
+            .get(node)
+            .getOriginatingFromDeviceBDD()
+            .or(ignorableAclPermitBDD(node, filter));
+    return new Edge(
+        edge.getPreState(),
+        edge.getPostState(),
+        compose(edge.getTransition(), constraint(permitted)));
+  }
+
+  private Stream<Edge> generateRules_PostInVrf_NodeDropAclIn() {
+    return _vrfAcceptBDDs.entrySet().stream()
+        .flatMap(nodeEntry ->
+            nodeEntry.getValue().entrySet().stream()
+                .flatMap(vrfEntry -> {
+                  String node = nodeEntry.getKey();
+                  String vrf = vrfEntry.getKey();
+                  IpAccessList filter = controlPlaneFilter(node, vrf);
+                  if (filter == null) {
+                    return Stream.of();
+                  }
+                  BDDSourceManager srcMgr = _bddSourceManagers.get(node);
+                  BDD denied =
+                      vrfEntry
+                          .getValue()
+                          .and(ignorableAclDenyBDD(node, filter))
+                          .diff(srcMgr.getOriginatingFromDeviceBDD());
+                  return Stream.of(
+                      new Edge(
+                          new PostInVrf(node, vrf),
+                          new NodeDropAclIn(node),
+                          compose(
+                              constraint(denied),
+                              removeNodeSpecificConstraints(
+                                  node,
+                                  _lastHopMgr,
+                                  _bddOutgoingOriginalFlowFilterManagers.get(node),
+                                  srcMgr))));
+                }));
   }
 
   private Stream<Edge> generateRules_NodeAccept_Accept(Set<String> finalNodes) {
@@ -1856,21 +1922,39 @@ public final class BDDReachabilityAnalysisFactory {
       // PreOutVrf
       StateExpr actionState =
           new PacketPolicyAction(_nodeName, _ingressVrfName, _policyName, fibLookup);
+      // Packets reaching a packet policy were received, so the control plane filter applies.
+      IpAccessList filter = controlPlaneFilter(_nodeName, _ingressVrfName);
+      BDD permitted = ignorableAclPermitBDD(_nodeName, filter);
       Stream<Edge> interfaceAcceptEdges =
           _ifaceAcceptBDDs.get(_nodeName).get(_ingressVrfName).entrySet().stream()
               .map(ifaceAcceptBddEntry ->
                   new Edge(
                       actionState,
                       new InterfaceAccept(_nodeName, ifaceAcceptBddEntry.getKey()),
-                      ifaceAcceptBddEntry.getValue()));
+                      ifaceAcceptBddEntry.getValue().and(permitted)));
       BDD acceptedBdd = _vrfAcceptBDDs.get(_nodeName).get(_ingressVrfName);
+      Stream<Edge> deniedEdges =
+          filter == null
+              ? Stream.of()
+              : Stream.of(
+                  new Edge(
+                      actionState,
+                      new NodeDropAclIn(_nodeName),
+                      compose(
+                          constraint(acceptedBdd.and(ignorableAclDenyBDD(_nodeName, filter))),
+                          removeNodeSpecificConstraints(
+                              _nodeName,
+                              _lastHopMgr,
+                              _bddOutgoingOriginalFlowFilterManagers.get(_nodeName),
+                              _bddSourceManagers.get(_nodeName)))));
       String lookupVrf = _vrfExprNameExtractor.visit(fibLookup.getVrfExpr());
       BDD routableBDD = _routableBDDs.get(_nodeName).get(lookupVrf);
       Edge noRouteEdge =
           new Edge(actionState, new NodeDropNoRoute(_nodeName), acceptedBdd.nor(routableBDD));
       Edge preOutVrfEdge =
           new Edge(actionState, new PreOutVrf(_nodeName, lookupVrf), routableBDD.diff(acceptedBdd));
-      return Stream.concat(interfaceAcceptEdges, Stream.of(noRouteEdge, preOutVrfEdge));
+      return Streams.concat(
+          interfaceAcceptEdges, deniedEdges, Stream.of(noRouteEdge, preOutVrfEdge));
     }
 
     @Override

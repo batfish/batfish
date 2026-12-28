@@ -3927,6 +3927,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
     // convert interfaces. Before policies because some policies depend on interfaces
     convertInterfaces();
+    applyLoopbackInputFilters();
 
     // validate xSTP interface references have family ethernet-switching
     validateXstpInterfaces();
@@ -4897,6 +4898,23 @@ public final class JuniperConfiguration extends VendorConfiguration {
         continue;
       }
       _w.fatalRedFlag("XSTP : Interface %s is not enabled for Ethernet Switching", ifaceName);
+    }
+  }
+
+  /**
+   * Junos applies the input filter of a routing instance's {@code lo0} unit to every packet
+   * addressed to the device, whichever interface of the instance it arrives on.
+   */
+  private void applyLoopbackInputFilters() {
+    Interface loopback = _masterLogicalSystem.getInterfaces().get(FIRST_LOOPBACK_INTERFACE_NAME);
+    if (loopback == null) {
+      return;
+    }
+    for (Interface unit : loopback.getUnits().values()) {
+      String filterName = unit.getIncomingFilter();
+      if (filterName != null && _c.getIpAccessLists().containsKey(filterName)) {
+        _c.getVrfs().get(unit.getRoutingInstance().getName()).setControlPlaneFilter(filterName);
+      }
     }
   }
 
