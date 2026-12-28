@@ -284,6 +284,7 @@ import com.google.common.graph.ValueGraph;
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -292,6 +293,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.SortedSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.apache.commons.lang3.SerializationUtils;
@@ -8182,6 +8184,62 @@ final class CiscoGrammarTest {
     assertThat(
         // null because track does not exist
         Iterables.getOnlyElement(c.getDefaultVrf().getStaticRoutes()).getTrack(), nullValue());
+  }
+
+  @Test
+  void testIosStaticRoutePermanent() {
+    CiscoConfiguration vc =
+        parseCiscoConfig("ios-static-route-permanent", ConfigurationFormat.CISCO_IOS);
+    Map<Prefix, org.batfish.representation.cisco.StaticRoute> routes =
+        vc.getDefaultVrf().getStaticRoutes().stream()
+            .collect(
+                ImmutableMap.toImmutableMap(
+                    org.batfish.representation.cisco.StaticRoute::getPrefix, Function.identity()));
+    Ip nextHop = Ip.parse("10.0.0.2");
+
+    assertThat(
+        routes.keySet(),
+        containsInAnyOrder(
+            Prefix.parse("10.0.1.0/24"),
+            Prefix.parse("10.0.2.0/24"),
+            Prefix.parse("10.0.3.0/24"),
+            Prefix.parse("10.0.4.0/24")));
+    assertTrue(
+        routes.values().stream()
+            .allMatch(org.batfish.representation.cisco.StaticRoute::getPermanent));
+
+    org.batfish.representation.cisco.StaticRoute viaIp = routes.get(Prefix.parse("10.0.1.0/24"));
+    assertThat(viaIp.getNextHopIp(), equalTo(nextHop));
+    assertThat(viaIp.getNextHopInterface(), nullValue());
+
+    org.batfish.representation.cisco.StaticRoute viaInterface =
+        routes.get(Prefix.parse("10.0.2.0/24"));
+    assertThat(viaInterface.getNextHopIp(), nullValue());
+    assertThat(viaInterface.getNextHopInterface(), equalTo("GigabitEthernet1"));
+
+    org.batfish.representation.cisco.StaticRoute viaBoth = routes.get(Prefix.parse("10.0.3.0/24"));
+    assertThat(viaBoth.getNextHopIp(), equalTo(nextHop));
+    assertThat(viaBoth.getNextHopInterface(), equalTo("GigabitEthernet1"));
+    assertThat(viaBoth.getDistance(), equalTo(200));
+    assertThat(viaBoth.getTag(), equalTo(5L));
+
+    org.batfish.representation.cisco.StaticRoute named = routes.get(Prefix.parse("10.0.4.0/24"));
+    assertThat(named.getNextHopIp(), equalTo(nextHop));
+    assertThat(named.getNextHopInterface(), nullValue());
+  }
+
+  @Test
+  void testIosStaticRoutePermanentWarning() throws IOException {
+    String hostname = "ios-static-route-permanent";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(Collections.nCopies(4, hasComment(containsString("permanent is not supported")))));
   }
 
   @Test

@@ -1,0 +1,12 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-static-route-permanent
+!
+interface GigabitEthernet1
+ ip address 10.0.0.1 255.255.255.0
+!
+ip route 10.0.1.0 255.255.255.0 10.0.0.2 permanent
+ip route 10.0.2.0 255.255.255.0 GigabitEthernet1 permanent
+ip route 10.0.3.0 255.255.255.0 GigabitEthernet1 10.0.0.2 200 permanent tag 5
+ip route 10.0.4.0 255.255.255.0 10.0.0.2 permanent name foo
+!

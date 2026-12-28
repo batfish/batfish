@@ -6832,6 +6832,12 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
       _configuration.referenceStructure(
           TRACK, Integer.toString(track), STATIC_ROUTE_TRACK, ctx.track.getStart().getLine());
     }
+    if (permanent) {
+      warn(
+          ctx,
+          "permanent is not supported: the route is treated like any other static route, even when"
+              + " its next hop is down");
+    }
     StaticRoute route =
         new StaticRoute(prefix, nextHopIp, nextHopInterface, distance, tag, track, permanent);
     currentVrf().getStaticRoutes().add(route);
