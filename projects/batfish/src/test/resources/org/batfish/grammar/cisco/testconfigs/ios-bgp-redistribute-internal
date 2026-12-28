@@ -1,0 +1,40 @@
+!
+hostname ios-bgp-redistribute-internal
+!
+ip vrf vrfa
+ip vrf vrfb
+ip vrf vrfc
+!
+interface Ethernet0
+ ip address 10.0.0.1 255.255.255.0
+!
+router eigrp 1
+ network 10.0.0.0 0.0.0.255
+ redistribute bgp 65000 metric 100 10 255 1 1500
+!
+router ospf 1
+ redistribute bgp 65000
+!
+router ospf 2 vrf vrfa
+ redistribute bgp 65000
+!
+router ospf 3 vrf vrfb
+ redistribute bgp 65000
+!
+router ospf 4 vrf vrfc
+ redistribute bgp 65000
+!
+router bgp 65000
+ bgp redistribute-internal
+ !
+ address-family ipv4 vrf vrfa
+  bgp redistribute-internal
+ exit-address-family
+ !
+ address-family ipv4 vrf vrfb
+ exit-address-family
+ !
+ address-family ipv6 vrf vrfc
+  bgp redistribute-internal
+ exit-address-family
+!

@@ -495,6 +495,7 @@ import org.batfish.grammar.cisco.CiscoParser.Bgp_conf_identifier_rb_stanzaContex
 import org.batfish.grammar.cisco.CiscoParser.Bgp_conf_peers_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_enforce_first_as_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_listen_range_rb_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_redistribute_internal_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_redistribute_internal_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_suppress_inactive_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Cd_match_addressContext;
@@ -4394,7 +4395,21 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitBgp_redistribute_internal_rb_stanza(
       Bgp_redistribute_internal_rb_stanzaContext ctx) {
-    todo(ctx); // TODO(https://github.com/batfish/batfish/issues/3230)
+    setBgpRedistributeInternal();
+  }
+
+  @Override
+  public void exitBgp_redistribute_internal_bgp_tail(
+      Bgp_redistribute_internal_bgp_tailContext ctx) {
+    setBgpRedistributeInternal();
+  }
+
+  private void setBgpRedistributeInternal() {
+    // Only IPv4 unicast routes are modeled.
+    if (_currentPeerGroup == _dummyPeerGroup || _inIpv6BgpPeer) {
+      return;
+    }
+    currentVrf().getBgpProcess().setRedistributeInternal(true);
   }
 
   @Override

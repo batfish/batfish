@@ -353,6 +353,7 @@ import org.batfish.datamodel.LineType;
 import org.batfish.datamodel.MultipathEquivalentAsPathMatchMode;
 import org.batfish.datamodel.NamedPort;
 import org.batfish.datamodel.OriginType;
+import org.batfish.datamodel.OspfExternalType2Route;
 import org.batfish.datamodel.OspfIntraAreaRoute;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.PrefixRange;
@@ -1560,6 +1561,53 @@ final class CiscoGrammarTest {
         hasEigrp(
             EigrpInterfaceSettingsMatchers.hasEigrpMetric(
                 EigrpMetricMatchers.hasBandwidth(expectedBw / 1000)))); // scale to kbps
+  }
+
+  /** Redistribution from BGP into an IGP includes iBGP routes only with redistribute-internal. */
+  @Test
+  void testIosBgpRedistributeInternal() throws IOException {
+    Configuration c = parseConfig("ios-bgp-redistribute-internal");
+    Bgpv4Route.Builder bgpRoute =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("192.0.2.0/24"))
+            .setProtocol(RoutingProtocol.BGP);
+    Bgpv4Route ebgp = bgpRoute.build();
+    Bgpv4Route ibgp = bgpRoute.setProtocol(RoutingProtocol.IBGP).build();
+
+    org.batfish.datamodel.eigrp.EigrpProcess eigrp = c.getDefaultVrf().getEigrpProcesses().get(1L);
+    RoutingPolicy eigrpPolicy = c.getRoutingPolicies().get(eigrp.getRedistributionPolicy());
+    for (Bgpv4Route route : ImmutableList.of(ebgp, ibgp)) {
+      assertTrue(
+          eigrpPolicy.process(
+              route,
+              EigrpExternalRoute.testBuilder()
+                  .setEigrpMetricVersion(EigrpMetricVersion.V1)
+                  .setNetwork(route.getNetwork())
+                  .setDestinationAsn(1L)
+                  .setProcessAsn(1L),
+              eigrp,
+              Direction.OUT));
+    }
+
+    assertTrue(redistributes(c, ospfExportPolicy(c, DEFAULT_VRF_NAME, "1"), ebgp));
+    assertTrue(redistributes(c, ospfExportPolicy(c, DEFAULT_VRF_NAME, "1"), ibgp));
+    assertTrue(redistributes(c, ospfExportPolicy(c, "vrfa", "2"), ibgp));
+    // The command in the default address family does not apply to a VRF.
+    assertTrue(redistributes(c, ospfExportPolicy(c, "vrfb", "3"), ebgp));
+    assertFalse(redistributes(c, ospfExportPolicy(c, "vrfb", "3"), ibgp));
+    // The command in an IPv6 address family does not apply to IPv4.
+    assertFalse(redistributes(c, ospfExportPolicy(c, "vrfc", "4"), ibgp));
+  }
+
+  private static String ospfExportPolicy(Configuration c, String vrf, String process) {
+    return c.getVrfs().get(vrf).getOspfProcesses().get(process).getExportPolicy();
+  }
+
+  private static boolean redistributes(Configuration c, String policy, Bgpv4Route route) {
+    return c.getRoutingPolicies()
+        .get(policy)
+        .process(
+            route, OspfExternalType2Route.builder().setNetwork(route.getNetwork()), Direction.OUT);
   }
 
   /**

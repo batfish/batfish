@@ -1239,7 +1239,7 @@ public class CiscoConversions {
         .getStatements()
         .addAll(
             eigrpRedistributionPoliciesToStatements(
-                proc.getRedistributionPolicies().values(), proc, oldConfig));
+                proc.getRedistributionPolicies().values(), proc, vrfName, oldConfig));
 
     return newProcess.build();
   }
@@ -1258,15 +1258,17 @@ public class CiscoConversions {
    *
    * @param eigrpRedistributionPolicies {@link EigrpRedistributionPolicy}s of the EIGRP process
    * @param vsEigrpProc Vendor specific {@link EigrpProcess}
+   * @param vrfName Name of the VRF of the EIGRP process
    * @param vsConfig Vendor specific {@link CiscoConfiguration configuration}
    * @return {@link List} of {@link If} statements
    */
   static List<If> eigrpRedistributionPoliciesToStatements(
       Collection<EigrpRedistributionPolicy> eigrpRedistributionPolicies,
       EigrpProcess vsEigrpProc,
+      String vrfName,
       CiscoConfiguration vsConfig) {
     return eigrpRedistributionPolicies.stream()
-        .map(policy -> convertEigrpRedistributionPolicy(policy, vsEigrpProc, vsConfig))
+        .map(policy -> convertEigrpRedistributionPolicy(policy, vsEigrpProc, vrfName, vsConfig))
         .filter(Objects::nonNull)
         .collect(ImmutableList.toImmutableList());
   }
@@ -1297,7 +1299,10 @@ public class CiscoConversions {
   }
 
   private static @Nullable If convertEigrpRedistributionPolicy(
-      EigrpRedistributionPolicy policy, EigrpProcess proc, CiscoConfiguration oldConfig) {
+      EigrpRedistributionPolicy policy,
+      EigrpProcess proc,
+      String vrfName,
+      CiscoConfiguration oldConfig) {
     RoutingProtocol protocol = policy.getInstance().getProtocol();
     // All redistribution must match the specified protocol.
     Conjunction eigrpExportConditions = new Conjunction();
@@ -1334,6 +1339,8 @@ public class CiscoConversions {
               RoutingProtocol.ISIS_EL2,
               RoutingProtocol.ISIS_L1,
               RoutingProtocol.ISIS_L2);
+    } else if (protocol == RoutingProtocol.BGP) {
+      matchExpr = oldConfig.matchBgpForIgpRedistribution(vrfName);
     } else {
       matchExpr = new MatchProtocol(protocol);
     }
