@@ -320,11 +320,6 @@ ebgp_multihop_bgp_tail
    )? NEWLINE
 ;
 
-empty_neighbor_block_address_family
-:
-   address_family_header address_family_footer
-;
-
 inherit_peer_policy_bgp_tail
 :
    INHERIT PEER_POLICY name = variable_permissive num = uint_legacy? NEWLINE
@@ -363,7 +358,7 @@ neighbor_block_address_family
    (
       bgp_tail
       | use_af_group_bgp_tail
-   )+ address_family_footer
+   )* address_family_footer
 ;
 
 neighbor_block_rb_stanza
@@ -392,12 +387,7 @@ locals
       | use_neighbor_group_bgp_tail
       | use_session_group_bgp_tail
    )*
-   (
-      (
-         empty_neighbor_block_address_family
-         | neighbor_block_address_family
-      )* neighbor_block_address_family
-   )?
+   neighbor_block_address_family*
 ;
 
 neighbor_group_rb_stanza
@@ -443,32 +433,50 @@ next_hop_self_bgp_tail
    NO? NEXT_HOP_SELF NEWLINE
 ;
 
+// A neighbor block takes every address family and bgp_tail that follows it, so this rule accepts
+// neither directly after a neighbor block. If it did, SLL prediction would have to look past the
+// neighbor block, and an unrecognized line after the block would discard the neighbor's configuration.
 vrf_block_rb_stanza
 :
    VRF name = vrf_name NEWLINE
    (
-      // new grammar
-      bgp_vrf_rd
+      bgp_tail
       | bgp_vrf_address_family
-
-      // legacy grammar
-      | aggregate_address_rb_stanza
-      | always_compare_med_rb_stanza
-      | as_path_multipath_relax_rb_stanza
-      | bestpath_med_rb_stanza
-      | bgp_listen_range_rb_stanza
-      | bgp_tail
-      | neighbor_block_rb_stanza
-      | no_bestpath_med_rb_stanza
-      | no_neighbor_activate_rb_stanza
-      | no_neighbor_shutdown_rb_stanza
-      | no_redistribute_connected_rb_stanza
-      | null_no_neighbor_rb_stanza
-      | peer_group_assignment_rb_stanza
-      | peer_group_creation_rb_stanza
-      | router_id_rb_stanza
-      | template_peer_session_rb_stanza
+      | vrf_block_rb_inner
    )*
+   (
+      neighbor_block_rb_stanza
+      (
+         vrf_block_rb_inner
+         (
+            bgp_tail
+            | bgp_vrf_address_family
+            | vrf_block_rb_inner
+         )*
+      )?
+   )*
+;
+
+vrf_block_rb_inner
+:
+   // new grammar
+   bgp_vrf_rd
+
+   // legacy grammar
+   | aggregate_address_rb_stanza
+   | always_compare_med_rb_stanza
+   | as_path_multipath_relax_rb_stanza
+   | bestpath_med_rb_stanza
+   | bgp_listen_range_rb_stanza
+   | no_bestpath_med_rb_stanza
+   | no_neighbor_activate_rb_stanza
+   | no_neighbor_shutdown_rb_stanza
+   | no_redistribute_connected_rb_stanza
+   | null_no_neighbor_rb_stanza
+   | peer_group_assignment_rb_stanza
+   | peer_group_creation_rb_stanza
+   | router_id_rb_stanza
+   | template_peer_session_rb_stanza
 ;
 
 no_aggregate_address_rb_stanza

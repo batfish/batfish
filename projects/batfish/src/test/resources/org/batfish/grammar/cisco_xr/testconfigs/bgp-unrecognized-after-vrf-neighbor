@@ -1,0 +1,41 @@
+!RANCID-CONTENT-TYPE: cisco-xr
+hostname bgp-unrecognized-after-vrf-neighbor
+!
+route-policy PASS
+  pass
+end-policy
+!
+router bgp 65001
+ address-family ipv4 unicast
+ !
+ vrf V1
+  rd 65001:1
+  address-family ipv4 unicast
+   redistribute connected
+  !
+  neighbor 10.1.1.1
+   remote-as 65002
+   address-family ipv4 unicast
+    route-policy PASS in
+    route-policy PASS out
+   !
+  !
+ !
+ foo-unknown
+ vrf V2
+  rd 65001:2
+  address-family ipv4 unicast
+   redistribute connected
+  !
+  neighbor 10.1.2.1
+   remote-as 65002
+   address-family ipv4 unicast
+    route-policy PASS in
+    route-policy PASS out
+   !
+  !
+ !
+!
+foo-unknown
+!
+end

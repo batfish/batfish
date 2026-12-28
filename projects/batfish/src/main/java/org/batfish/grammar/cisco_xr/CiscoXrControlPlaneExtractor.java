@@ -505,7 +505,6 @@ import org.batfish.grammar.cisco_xr.CiscoXrParser.Eigrp_asnContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Eigrp_metricContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Else_rp_stanzaContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Elseif_rp_stanzaContext;
-import org.batfish.grammar.cisco_xr.CiscoXrParser.Empty_neighbor_block_address_familyContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Extcommunity_set_rtContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Extcommunity_set_rt_elemContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Extcommunity_set_rt_elem_16Context;
@@ -3542,12 +3541,6 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
         _currentEigrpProcess != null
             ? _currentEigrpProcess.getVrf()
             : Configuration.DEFAULT_VRF_NAME;
-  }
-
-  @Override
-  public void exitEmpty_neighbor_block_address_family(
-      Empty_neighbor_block_address_familyContext ctx) {
-    popPeer();
   }
 
   @Override
