@@ -28,6 +28,8 @@ public abstract class StaticRoute<T> implements Serializable {
 
   private final Set<Community> _communities;
 
+  private @Nullable List<Long> _asPath;
+
   private @Nullable Integer _bfdLivenessDetectionDetectionTimeThreshold;
 
   private @Nullable Integer _bfdLivenessDetectionHolddownInterval;
@@ -83,6 +85,18 @@ public abstract class StaticRoute<T> implements Serializable {
     _qualifiedNextHops = new HashMap<>();
     _nextHopInterface = new HashSet<>();
     _nextHopIp = new HashSet<>();
+  }
+
+  /**
+   * The AS numbers of the route's {@code as-path path}: its own if set, otherwise that inherited
+   * from the {@code defaults} block, or null if neither sets one.
+   */
+  public @Nullable List<Long> getAsPath() {
+    return _asPath != null ? _asPath : (_defaults != null ? _defaults.getAsPath() : null);
+  }
+
+  public void setAsPath(List<Long> asPath) {
+    _asPath = asPath;
   }
 
   /**
