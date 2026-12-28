@@ -1,0 +1,20 @@
+!
+version 17.3
+!
+hostname ios-ospf-default-originate-condition
+!
+vrf definition two
+ address-family ipv4
+ exit-address-family
+!
+router ospf 1
+ router-id 1.1.1.1
+ default-information originate
+!
+router ospf 2 vrf two
+ router-id 2.2.2.2
+ default-information originate
+!
+router ospf 3 vrf two
+ router-id 3.3.3.3
+!
