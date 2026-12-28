@@ -369,6 +369,42 @@ public final class CiscoConfiguration extends VendorConfiguration {
   private static Pattern INTERFACE_PREFIX_EXTRACTOR =
       Pattern.compile("[A-Za-z][-A-Za-z0-9]*[A-Za-z]");
 
+  /**
+   * Access lists that IOS and IOS-XE create on their own and do not show in the running
+   * configuration, with the type of each. Their contents are not modeled.
+   */
+  private static final Map<String, CiscoStructureType> PREDEFINED_ACLS =
+      ImmutableMap.<String, CiscoStructureType>builder()
+          .put("CISCO-CWA-URL-REDIRECT-ACL", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("IP-Adm-V4-Int-ACL-global", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("implicit_deny", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("implicit_permit", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("meraki-fqdn-dns", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("preauth_ipv4_acl", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("preauth_v4", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("sl_def_acl", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("system-cpp-all-routers-on-subnet", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("system-cpp-all-systems-on-subnet", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("system-cpp-dhcp-cs", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("system-cpp-dhcp-sc", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("system-cpp-dhcp-ss", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("system-cpp-igmp", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("system-cpp-ip-mcast-linklocal", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("system-cpp-ospf", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("system-cpp-pim", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("system-cpp-ripv2", CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED)
+          .put("implicit_deny_v6", CiscoStructureType.IPV6_ACCESS_LIST_EXTENDED)
+          .put("implicit_permit_v6", CiscoStructureType.IPV6_ACCESS_LIST_EXTENDED)
+          .put("preauth_ipv6_acl", CiscoStructureType.IPV6_ACCESS_LIST_EXTENDED)
+          .put("preauth_v6", CiscoStructureType.IPV6_ACCESS_LIST_EXTENDED)
+          .put("system-cpp-bpdu-range", CiscoStructureType.MAC_ACCESS_LIST)
+          .put("system-cpp-cdp", CiscoStructureType.MAC_ACCESS_LIST)
+          .put("system-cpp-cgmp", CiscoStructureType.MAC_ACCESS_LIST)
+          .put("system-cpp-dot1x", CiscoStructureType.MAC_ACCESS_LIST)
+          .put("system-cpp-garp-range", CiscoStructureType.MAC_ACCESS_LIST)
+          .put("system-cpp-sstp", CiscoStructureType.MAC_ACCESS_LIST)
+          .build();
+
   @Override
   public String canonicalizeInterfaceName(String ifaceName) {
     Matcher matcher = INTERFACE_PREFIX_EXTRACTOR.matcher(ifaceName);
@@ -988,6 +1024,47 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
   public SortedMap<String, VrrpInterface> getVrrpGroups() {
     return _vrrpGroups;
+  }
+
+  /**
+   * Defines the {@link #PREDEFINED_ACLS} that are referenced and not configured. No VI filter is
+   * generated for them: Batfish treats a missing filter as permitting all traffic.
+   */
+  private void definePredefinedAcls() {
+    PREDEFINED_ACLS.forEach((name, type) -> {
+      if (_structureManager.getDefinition(type, name).isPresent()) {
+        return;
+      }
+      predefinedAclReferenceTypes(type).stream()
+          .flatMap(referenceType ->
+              _structureManager
+                  .getStructureReferences(referenceType)
+                  .getOrDefault(name, ImmutableSortedMap.of())
+                  .values()
+                  .stream())
+          .flatMap(Collection::stream)
+          .min(Integer::compare)
+          .ifPresent(line -> defineSingleLineStructure(type, name, line));
+    });
+  }
+
+  /** The structure types under which a reference to an access list of {@code type} is recorded. */
+  private static List<CiscoStructureType> predefinedAclReferenceTypes(CiscoStructureType type) {
+    return switch (type) {
+      case IPV4_ACCESS_LIST_EXTENDED ->
+          ImmutableList.of(
+              CiscoStructureType.ACCESS_LIST,
+              CiscoStructureType.IPV4_ACCESS_LIST,
+              CiscoStructureType.IP_ACCESS_LIST);
+      case IPV6_ACCESS_LIST_EXTENDED ->
+          ImmutableList.of(
+              CiscoStructureType.ACCESS_LIST,
+              CiscoStructureType.IPV6_ACCESS_LIST,
+              CiscoStructureType.IP_ACCESS_LIST);
+      case MAC_ACCESS_LIST ->
+          ImmutableList.of(CiscoStructureType.ACCESS_LIST, CiscoStructureType.MAC_ACCESS_LIST);
+      default -> throw new IllegalArgumentException("Not an access list type: " + type);
+    };
   }
 
   private void markAcls(CiscoStructureUsage... usages) {
@@ -3246,6 +3323,10 @@ public final class CiscoConfiguration extends VendorConfiguration {
             .min(Integer::compare);
     if (firstRefToNull0.isPresent()) {
       defineSingleLineStructure(CiscoStructureType.INTERFACE, "Null0", firstRefToNull0.get());
+    }
+
+    if (_vendor == ConfigurationFormat.CISCO_IOS) {
+      definePredefinedAcls();
     }
 
     markAbstractStructureAllUsages(

@@ -1,0 +1,94 @@
+!
+hostname ios-predefined-acl
+!
+class-map match-all cm-CISCO-CWA-URL-REDIRECT-ACL
+ match access-group name CISCO-CWA-URL-REDIRECT-ACL
+!
+class-map match-all cm-IP-Adm-V4-Int-ACL-global
+ match access-group name IP-Adm-V4-Int-ACL-global
+!
+class-map match-all cm-implicit_deny
+ match access-group name implicit_deny
+!
+class-map match-all cm-implicit_permit
+ match access-group name implicit_permit
+!
+class-map match-all cm-meraki-fqdn-dns
+ match access-group name meraki-fqdn-dns
+!
+class-map match-all cm-preauth_ipv4_acl
+ match access-group name preauth_ipv4_acl
+!
+class-map match-all cm-preauth_v4
+ match access-group name preauth_v4
+!
+class-map match-all cm-sl_def_acl
+ match access-group name sl_def_acl
+!
+class-map match-all cm-system-cpp-all-routers-on-subnet
+ match access-group name system-cpp-all-routers-on-subnet
+!
+class-map match-all cm-system-cpp-all-systems-on-subnet
+ match access-group name system-cpp-all-systems-on-subnet
+!
+class-map match-all cm-system-cpp-dhcp-cs
+ match access-group name system-cpp-dhcp-cs
+!
+class-map match-all cm-system-cpp-dhcp-sc
+ match access-group name system-cpp-dhcp-sc
+!
+class-map match-all cm-system-cpp-dhcp-ss
+ match access-group name system-cpp-dhcp-ss
+!
+class-map match-all cm-system-cpp-igmp
+ match access-group name system-cpp-igmp
+!
+class-map match-all cm-system-cpp-ip-mcast-linklocal
+ match access-group name system-cpp-ip-mcast-linklocal
+!
+class-map match-all cm-system-cpp-ospf
+ match access-group name system-cpp-ospf
+!
+class-map match-all cm-system-cpp-pim
+ match access-group name system-cpp-pim
+!
+class-map match-all cm-system-cpp-ripv2
+ match access-group name system-cpp-ripv2
+!
+class-map match-all cm-implicit_deny_v6
+ match access-group name implicit_deny_v6
+!
+class-map match-all cm-implicit_permit_v6
+ match access-group name implicit_permit_v6
+!
+class-map match-all cm-preauth_ipv6_acl
+ match access-group name preauth_ipv6_acl
+!
+class-map match-all cm-preauth_v6
+ match access-group name preauth_v6
+!
+class-map match-all cm-system-cpp-bpdu-range
+ match access-group name system-cpp-bpdu-range
+!
+class-map match-all cm-system-cpp-cdp
+ match access-group name system-cpp-cdp
+!
+class-map match-all cm-system-cpp-cgmp
+ match access-group name system-cpp-cgmp
+!
+class-map match-all cm-system-cpp-dot1x
+ match access-group name system-cpp-dot1x
+!
+class-map match-all cm-system-cpp-garp-range
+ match access-group name system-cpp-garp-range
+!
+class-map match-all cm-system-cpp-sstp
+ match access-group name system-cpp-sstp
+!
+interface Loopback0
+ ip address 10.0.0.1 255.255.255.255
+ ip access-group meraki-fqdn-dns in
+!
+route-map RM permit 10
+ match ip address meraki-fqdn-dns NO_SUCH_ACL
+!
