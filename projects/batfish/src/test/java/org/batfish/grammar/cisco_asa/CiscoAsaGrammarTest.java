@@ -813,6 +813,16 @@ final class CiscoAsaGrammarTest {
   }
 
   @Test
+  void testAsaAccessGroupPerUserOverride() throws IOException {
+    Configuration c = parseConfig("asa-access-group-per-user-override");
+    assertThat(
+        c,
+        hasInterface(
+            "name1",
+            hasPostTransformationIncomingFilter(IpAccessListMatchers.hasName("FILTER_IN"))));
+  }
+
+  @Test
   void testAsaFiltersGlobal() throws IOException {
     String hostname = "asa-filters-global";
     Configuration c = parseConfig(hostname);

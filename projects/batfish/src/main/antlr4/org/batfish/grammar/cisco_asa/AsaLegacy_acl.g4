@@ -107,6 +107,9 @@ asa_ag_interface
       | OUT
    )
    INTERFACE iface = variable
+   // Lets a per-user ACL downloaded from AAA override this one. Batfish does not model per-user
+   // ACLs, and without one the device applies this ACL as written.
+   PER_USER_OVERRIDE?
 ;
 
 asa_ag_global
