@@ -379,6 +379,7 @@ bgp_tail
    | description_bgp_tail
    | distribute_list_bgp_tail
    | ebgp_multihop_bgp_tail
+   | filter_list_bgp_tail
    | local_as_bgp_tail
    | maximum_paths_bgp_tail
    | maximum_peers_bgp_tail
@@ -521,7 +522,6 @@ neighbor_flat_rb_stanza
       bgp_tail
       | inherit_peer_session_bgp_tail
       | inherit_peer_policy_bgp_tail
-      | filter_list_bgp_tail
       | remote_as_bgp_tail
    )
 ;

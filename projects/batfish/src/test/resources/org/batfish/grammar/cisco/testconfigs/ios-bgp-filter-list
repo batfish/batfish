@@ -1,0 +1,52 @@
+!
+! This is an IOS-XE config: BGP neighbor filter-list, alone and combined
+! with other neighbor filters.
+!
+hostname ios-bgp-filter-list
+!
+interface GigabitEthernet1
+ ip address 10.0.0.1 255.255.255.0
+!
+ip as-path access-list 5 permit ^$
+ip as-path access-list 10 permit ^65003$
+!
+ip prefix-list PL seq 5 permit 192.168.1.0/24
+!
+route-map RM deny 10
+ match ip address prefix-list PL_DENY
+route-map RM permit 20
+ set as-path prepend 65001 65001
+!
+ip prefix-list PL_DENY seq 5 permit 192.168.2.0/24
+!
+router bgp 65001
+ template peer-policy POLICY
+  filter-list 10 in
+  filter-list 5 out
+ exit-peer-policy
+ !
+ neighbor GROUP peer-group
+ neighbor GROUP filter-list 10 in
+ neighbor GROUP filter-list 5 out
+ neighbor 10.0.0.2 remote-as 65003
+ neighbor 10.0.0.2 filter-list 10 in
+ neighbor 10.0.0.2 filter-list 5 out
+ neighbor 10.0.0.3 remote-as 65003
+ neighbor 10.0.0.3 filter-list 10 in
+ neighbor 10.0.0.3 route-map RM in
+ neighbor 10.0.0.3 filter-list 5 out
+ neighbor 10.0.0.3 route-map RM out
+ neighbor 10.0.0.4 remote-as 65003
+ neighbor 10.0.0.4 filter-list 10 in
+ neighbor 10.0.0.4 prefix-list PL in
+ neighbor 10.0.0.4 filter-list 5 out
+ neighbor 10.0.0.4 prefix-list PL out
+ neighbor 10.0.0.5 remote-as 65003
+ neighbor 10.0.0.5 peer-group GROUP
+ neighbor 10.0.0.6 remote-as 65003
+ neighbor 10.0.0.6 inherit peer-policy POLICY
+ neighbor 10.0.0.7 remote-as 65003
+ neighbor 10.0.0.7 filter-list 99 in
+ neighbor 10.0.0.7 filter-list 99 out
+!
+end

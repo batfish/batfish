@@ -5875,6 +5875,72 @@ final class CiscoGrammarTest {
         equalTo(MedComparisonScope.NEIGHBOR_AS));
   }
 
+  /** Whether {@code policyName} accepts a BGP route with the given prefix and AS path. */
+  private static boolean acceptsBgpRoute(
+      Configuration c, String policyName, String prefix, Direction direction, Long... asPath) {
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse(prefix))
+            .setProtocol(RoutingProtocol.BGP)
+            .setAsPath(AsPath.ofSingletonAsSets(asPath))
+            .build();
+    return c.getRoutingPolicies()
+        .get(policyName)
+        .process(route, Bgpv4Route.testBuilder().setNetwork(route.getNetwork()), direction);
+  }
+
+  @Test
+  void testIosBgpFilterList() throws IOException {
+    Configuration c = parseConfig("ios-bgp-filter-list");
+    Map<Ip, BgpActivePeerConfig> peers = c.getDefaultVrf().getBgpProcess().getActiveNeighbors();
+    String p1 = "192.168.1.0/24";
+    String p2 = "192.168.2.0/24";
+
+    // filter-list alone, set directly, on a peer-group, and in a peer-policy template
+    for (String neighbor : new String[] {"10.0.0.2", "10.0.0.5", "10.0.0.6"}) {
+      BgpActivePeerConfig peer = peers.get(Ip.parse(neighbor));
+      String in = peer.getIpv4UnicastAddressFamily().getImportPolicy();
+      String out = peer.getIpv4UnicastAddressFamily().getExportPolicy();
+      assertTrue(acceptsBgpRoute(c, in, p1, Direction.IN, 65003L));
+      assertFalse(acceptsBgpRoute(c, in, p1, Direction.IN, 65003L, 65003L));
+      assertTrue(acceptsBgpRoute(c, out, p1, Direction.OUT));
+      assertFalse(acceptsBgpRoute(c, out, p1, Direction.OUT, 65003L));
+    }
+
+    // With a route-map: both must permit, and the filter-list sees the path before the prepend.
+    BgpActivePeerConfig withRouteMap = peers.get(Ip.parse("10.0.0.3"));
+    String in = withRouteMap.getIpv4UnicastAddressFamily().getImportPolicy();
+    String out = withRouteMap.getIpv4UnicastAddressFamily().getExportPolicy();
+    assertTrue(acceptsBgpRoute(c, in, p1, Direction.IN, 65003L));
+    assertFalse(acceptsBgpRoute(c, in, p2, Direction.IN, 65003L));
+    assertFalse(acceptsBgpRoute(c, in, p1, Direction.IN, 65004L));
+    assertTrue(acceptsBgpRoute(c, out, p1, Direction.OUT));
+    assertFalse(acceptsBgpRoute(c, out, p2, Direction.OUT));
+    assertFalse(acceptsBgpRoute(c, out, p1, Direction.OUT, 65003L));
+
+    // With a prefix-list: both must permit.
+    BgpActivePeerConfig withPrefixList = peers.get(Ip.parse("10.0.0.4"));
+    in = withPrefixList.getIpv4UnicastAddressFamily().getImportPolicy();
+    out = withPrefixList.getIpv4UnicastAddressFamily().getExportPolicy();
+    assertTrue(acceptsBgpRoute(c, in, p1, Direction.IN, 65003L));
+    assertFalse(acceptsBgpRoute(c, in, p2, Direction.IN, 65003L));
+    assertFalse(acceptsBgpRoute(c, in, p1, Direction.IN, 65004L));
+    assertTrue(acceptsBgpRoute(c, out, p1, Direction.OUT));
+    assertFalse(acceptsBgpRoute(c, out, p2, Direction.OUT));
+    assertFalse(acceptsBgpRoute(c, out, p1, Direction.OUT, 65003L));
+
+    // An undefined as-path access-list does not filter.
+    BgpActivePeerConfig undefined = peers.get(Ip.parse("10.0.0.7"));
+    assertThat(undefined.getIpv4UnicastAddressFamily().getImportPolicy(), nullValue());
+    assertTrue(
+        acceptsBgpRoute(
+            c,
+            undefined.getIpv4UnicastAddressFamily().getExportPolicy(),
+            p1,
+            Direction.OUT,
+            65003L));
+  }
+
   private Configuration parseConfig(String hostname) throws IOException {
     Map<String, Configuration> configs = parseTextConfigs(hostname);
     assertThat(configs, hasKey(hostname.toLowerCase()));
