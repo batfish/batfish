@@ -801,9 +801,8 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
       return;
     }
     _currentBgpNeighbor.setLocalAs(asn);
-    if (ctx.NO_PREPEND() == null || ctx.REPLACE_AS() == null) {
-      warn(ctx, "local-as is supported only in 'no-prepend replace-as' mode");
-    }
+    _currentBgpNeighbor.setLocalAsNoPrepend(ctx.NO_PREPEND() != null);
+    _currentBgpNeighbor.setLocalAsReplaceAs(ctx.REPLACE_AS() != null);
   }
 
   @Override

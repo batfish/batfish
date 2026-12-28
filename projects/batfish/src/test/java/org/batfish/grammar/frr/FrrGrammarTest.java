@@ -94,20 +94,26 @@ import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRouteMetadata;
 import org.batfish.datamodel.DataPlane;
 import org.batfish.datamodel.DefinedStructureInfo;
+import org.batfish.datamodel.EvpnType3Route;
+import org.batfish.datamodel.GeneratedRoute;
 import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.KernelRoute;
 import org.batfish.datamodel.LineAction;
+import org.batfish.datamodel.OriginMechanism;
 import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.OspfExternalType2Route;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.Prefix6;
 import org.batfish.datamodel.ReceivedFromIp;
+import org.batfish.datamodel.ReceivedFromSelf;
 import org.batfish.datamodel.RouteFilterList;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.StaticRoute.Builder;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
+import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
+import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.ospf.OspfAreaSummary;
 import org.batfish.datamodel.ospf.OspfAreaSummary.SummaryRouteBehavior;
@@ -1330,6 +1336,251 @@ class FrrGrammarTest {
     BgpNeighbor foo = neighbors.get("2001:100:1:31::2");
     assertThat(foo.getRemoteAs(), equalTo(RemoteAs.explicit(2)));
     assertThat(_warnings.getParseWarnings(), empty());
+  }
+
+  @Test
+  void testBgpNeighborLocalAsModifiers() {
+    parseLines(
+        "router bgp 65001",
+        "  neighbor 10.0.0.1 local-as 65101",
+        "  neighbor 10.0.0.3 local-as 65103 no-prepend replace-as");
+    Map<String, BgpNeighbor> neighbors = _frr.getBgpProcess().getDefaultVrf().getNeighbors();
+    BgpNeighbor bare = neighbors.get("10.0.0.1");
+    assertFalse(bare.getLocalAsNoPrepend());
+    assertFalse(bare.getLocalAsReplaceAs());
+    BgpNeighbor replaceAs = neighbors.get("10.0.0.3");
+    assertTrue(replaceAs.getLocalAsNoPrepend());
+    assertTrue(replaceAs.getLocalAsReplaceAs());
+    assertThat(_warnings.getParseWarnings(), empty());
+  }
+
+  /**
+   * Returns the AS path the generated export or import policy for neighbor 10.0.0.2 leaves on a
+   * route with AS path {@code 7}, or {@code null} if the policy rejects the route. The session's
+   * local AS is prepended on export by the data plane, not by the policy.
+   */
+  private AsPath localAsPolicyResult(Environment.Direction direction, String... lines) {
+    parseLines(lines);
+    Configuration c = _config.toVendorIndependentConfigurations().get(0);
+    Ipv4UnicastAddressFamily af =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("10.0.0.2"))
+            .getIpv4UnicastAddressFamily();
+    String policyName =
+        direction == Environment.Direction.OUT ? af.getExportPolicy() : af.getImportPolicy();
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.strict("192.0.2.0/24"))
+            .setAsPath(AsPath.ofSingletonAsSets(7L))
+            .build();
+    if (policyName == null) {
+      return route.getAsPath();
+    }
+    Bgpv4Route.Builder builder = route.toBuilder();
+    if (!c.getRoutingPolicies()
+        .get(policyName)
+        .processBgpRoute(route, builder, null, direction, null)) {
+      return null;
+    }
+    return builder.build().getAsPath();
+  }
+
+  @Test
+  void testBgpLocalAsExport() {
+    assertThat(
+        localAsPolicyResult(
+            Environment.Direction.OUT,
+            "router bgp 65001",
+            "neighbor 10.0.0.2 remote-as 65002",
+            "neighbor 10.0.0.2 local-as 65101"),
+        equalTo(AsPath.ofSingletonAsSets(65001L, 7L)));
+  }
+
+  @Test
+  void testBgpLocalAsExportNoPrependWithRouteMap() {
+    assertThat(
+        localAsPolicyResult(
+            Environment.Direction.OUT,
+            "router bgp 65001",
+            "neighbor 10.0.0.2 remote-as external",
+            "neighbor 10.0.0.2 local-as 65101 no-prepend",
+            "address-family ipv4 unicast",
+            "neighbor 10.0.0.2 route-map RM out",
+            "exit-address-family",
+            "route-map RM permit 10",
+            "set as-path prepend 9"),
+        equalTo(AsPath.ofSingletonAsSets(65001L, 9L, 7L)));
+  }
+
+  @Test
+  void testBgpLocalAsExportReplaceAs() {
+    assertThat(
+        localAsPolicyResult(
+            Environment.Direction.OUT,
+            "router bgp 65001",
+            "neighbor 10.0.0.2 remote-as 65002",
+            "neighbor 10.0.0.2 local-as 65101 no-prepend replace-as"),
+        equalTo(AsPath.ofSingletonAsSets(7L)));
+  }
+
+  @Test
+  void testBgpLocalAsExportIbgp() {
+    // FRR treats a session whose remote-as is the local-as as iBGP, and leaves the path alone.
+    assertThat(
+        localAsPolicyResult(
+            Environment.Direction.OUT,
+            "router bgp 65001",
+            "neighbor 10.0.0.2 remote-as 65101",
+            "neighbor 10.0.0.2 local-as 65101"),
+        equalTo(AsPath.ofSingletonAsSets(7L)));
+  }
+
+  @Test
+  void testBgpLocalAsExportRemovePrivateAs() {
+    // With remove-private-AS, FRR does not add a private process AS.
+    assertThat(
+        localAsPolicyResult(
+            Environment.Direction.OUT,
+            "router bgp 65001",
+            "neighbor 10.0.0.2 remote-as 2",
+            "neighbor 10.0.0.2 local-as 3",
+            "address-family ipv4 unicast",
+            "neighbor 10.0.0.2 remove-private-AS"),
+        equalTo(AsPath.ofSingletonAsSets(7L)));
+  }
+
+  @Test
+  void testBgpLocalAsExportDefaultOriginate() {
+    parseLines(
+        "router bgp 65001",
+        "neighbor 10.0.0.2 remote-as 65002",
+        "neighbor 10.0.0.2 local-as 65101",
+        "address-family ipv4 unicast",
+        "neighbor 10.0.0.2 default-originate");
+    Configuration c = _config.toVendorIndependentConfigurations().get(0);
+    String policyName =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("10.0.0.2"))
+            .getIpv4UnicastAddressFamily()
+            .getExportPolicy();
+    GeneratedRoute route = GeneratedRoute.builder().setNetwork(Prefix.ZERO).build();
+    Bgpv4Route.Builder builder = Bgpv4Route.testBuilder().setNetwork(Prefix.ZERO);
+    assertTrue(
+        c.getRoutingPolicies()
+            .get(policyName)
+            .processBgpRoute(route, builder, null, Environment.Direction.OUT, null));
+    assertThat(builder.build().getAsPath(), equalTo(AsPath.ofSingletonAsSets(65001L)));
+  }
+
+  @Test
+  void testBgpLocalAsImport() {
+    assertThat(
+        localAsPolicyResult(
+            Environment.Direction.IN,
+            "router bgp 65001",
+            "neighbor 10.0.0.2 remote-as 65002",
+            "neighbor 10.0.0.2 local-as 65101"),
+        equalTo(AsPath.ofSingletonAsSets(65101L, 7L)));
+  }
+
+  @Test
+  void testBgpLocalAsImportPeerGroup() {
+    assertThat(
+        localAsPolicyResult(
+            Environment.Direction.IN,
+            "router bgp 65001",
+            "neighbor PG peer-group",
+            "neighbor PG remote-as 65002",
+            "neighbor PG local-as 65101 no-prepend",
+            "neighbor 10.0.0.2 peer-group PG"),
+        equalTo(AsPath.ofSingletonAsSets(7L)));
+    assertThat(
+        _config.getFrrConfiguration().getBgpProcess().getDefaultVrf().getNeighbors().keySet(),
+        hasItem("10.0.0.2"));
+  }
+
+  @Test
+  void testBgpLocalAsImportNoPrepend() {
+    assertThat(
+        localAsPolicyResult(
+            Environment.Direction.IN,
+            "router bgp 65001",
+            "neighbor 10.0.0.2 remote-as 65002",
+            "neighbor 10.0.0.2 local-as 65101 no-prepend"),
+        equalTo(AsPath.ofSingletonAsSets(7L)));
+  }
+
+  @Test
+  void testBgpLocalAsImportRouteMapSeesLocalAs() {
+    assertThat(
+        localAsPolicyResult(
+            Environment.Direction.IN,
+            "router bgp 65001",
+            "neighbor 10.0.0.2 remote-as 65002",
+            "neighbor 10.0.0.2 local-as 65101",
+            "address-family ipv4 unicast",
+            "neighbor 10.0.0.2 route-map RM in",
+            "exit-address-family",
+            "bgp as-path access-list AL permit ^65101 ",
+            "route-map RM permit 10",
+            "match as-path AL",
+            "set as-path prepend 9"),
+        equalTo(AsPath.ofSingletonAsSets(9L, 65101L, 7L)));
+  }
+
+  @Test
+  void testBgpLocalAsImportAllowAsInCountsPrependedAs() {
+    // The path already has the local-as once; prepending it makes two, more than allowas-in 1.
+    assertThat(
+        localAsPolicyResult(
+            Environment.Direction.IN,
+            "router bgp 65001",
+            "neighbor 10.0.0.2 remote-as 65002",
+            "neighbor 10.0.0.2 local-as 7",
+            "address-family ipv4 unicast",
+            "neighbor 10.0.0.2 allowas-in 1"),
+        nullValue());
+  }
+
+  @Test
+  void testBgpLocalAsEvpnImport() {
+    parseLines(
+        "router bgp 65001",
+        "neighbor 10.0.0.2 remote-as 65002",
+        "neighbor 10.0.0.2 local-as 65101",
+        "address-family l2vpn evpn",
+        "neighbor 10.0.0.2 activate");
+    Configuration c = _config.toVendorIndependentConfigurations().get(0);
+    String policyName =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("10.0.0.2"))
+            .getEvpnAddressFamily()
+            .getImportPolicy();
+    EvpnType3Route route =
+        EvpnType3Route.builder()
+            .setRouteDistinguisher(RouteDistinguisher.from(Ip.parse("1.1.1.1"), 1))
+            .setVniIp(Ip.parse("1.1.1.1"))
+            .setNextHop(NextHopDiscard.instance())
+            .setOriginatorIp(Ip.parse("1.1.1.1"))
+            .setOriginMechanism(OriginMechanism.LEARNED)
+            .setOriginType(OriginType.IGP)
+            .setProtocol(RoutingProtocol.BGP)
+            .setAsPath(AsPath.ofSingletonAsSets(7L))
+            .setReceivedFrom(ReceivedFromSelf.instance())
+            .setVni(1)
+            .build();
+    EvpnType3Route.Builder builder = route.toBuilder();
+    assertTrue(
+        c.getRoutingPolicies()
+            .get(policyName)
+            .processBgpRoute(route, builder, null, Environment.Direction.IN, null));
+    assertThat(builder.build().getAsPath(), equalTo(AsPath.ofSingletonAsSets(65101L, 7L)));
   }
 
   @Test
