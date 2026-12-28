@@ -6135,6 +6135,45 @@ final class CiscoGrammarTest {
             65003L));
   }
 
+  /** In BGP redistribution, IOS ignores the sign of {@code set metric}. */
+  @Test
+  void testBgpRedistributionSetMetricSign() throws IOException {
+    Configuration c = parseConfig("ios-bgp-redistribute-set-metric");
+    RoutingPolicy redistribution =
+        c.getRoutingPolicies().get(c.getDefaultVrf().getBgpProcess().getRedistributionPolicy());
+
+    StaticRoute.Builder staticRoute =
+        StaticRoute.testBuilder().setNetwork(Prefix.parse("192.0.2.0/24")).setMetric(51);
+    for (long tag : new long[] {1, 2}) {
+      // tag 1 matches "set metric -100", tag 2 matches "set metric +100"
+      Bgpv4Route.Builder output = Bgpv4Route.testBuilder().setNetwork(Prefix.ZERO);
+      assertTrue(redistribution.process(staticRoute.setTag(tag).build(), output, Direction.OUT));
+      assertThat(output.getMetric(), equalTo(100L));
+    }
+
+    Bgpv4Route.Builder unsigned = Bgpv4Route.testBuilder().setNetwork(Prefix.ZERO);
+    assertTrue(redistribution.process(staticRoute.setTag(3).build(), unsigned, Direction.OUT));
+    assertThat(unsigned.getMetric(), equalTo(200L));
+
+    // Route-map with "continue"
+    Bgpv4Route.Builder output = Bgpv4Route.testBuilder().setNetwork(Prefix.ZERO);
+    ConnectedRoute connected = new ConnectedRoute(Prefix.parse("10.0.0.0/24"), "GigabitEthernet1");
+    assertTrue(redistribution.process(connected, output, Direction.OUT));
+    assertThat(output.getMetric(), equalTo(5L));
+    assertThat(output.getTag(), equalTo(7L));
+
+    // Outside redistribution, the sign is relative to the route's metric.
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("192.0.2.0/24"))
+            .setMetric(1000)
+            .setTag(1L)
+            .build();
+    Bgpv4Route.Builder exported = route.toBuilder();
+    assertTrue(c.getRoutingPolicies().get("SIGNED").process(route, exported, Direction.OUT));
+    assertThat(exported.getMetric(), equalTo(900L));
+  }
+
   private Configuration parseConfig(String hostname) throws IOException {
     Map<String, Configuration> configs = parseTextConfigs(hostname);
     assertThat(configs, hasKey(hostname.toLowerCase()));

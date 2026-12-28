@@ -1490,12 +1490,37 @@ public final class CiscoConfiguration extends VendorConfiguration {
         Stream.of(
                 matchProtocol,
                 bgpProcess.getDefaultInformationOriginate() ? null : NOT_DEFAULT_ROUTE,
-                mapName == null ? null : new CallExpr(mapName))
+                mapName == null
+                    ? null
+                    : new CallExpr(
+                        getRouteMapPolicyName(
+                            c, _routeMaps.get(mapName), RouteMapPolicyType.BGP_REDISTRIBUTION)))
             .filter(Objects::nonNull)
             .collect(ImmutableList.toImmutableList());
     Conjunction redistExpr = new Conjunction(matchConjuncts);
     redistExpr.setComment(String.format("Redistribute %s routes into BGP", srcProtocol));
     return new If(redistExpr, ImmutableList.of(Statements.ExitAccept.toStaticStatement()));
+  }
+
+  /**
+   * Returns the name of the {@link RoutingPolicy} that applies {@code map} for the given {@code
+   * type} of use, generating that policy if needed. The route-map's own policy is used when none of
+   * its {@code set} lines differ for that use.
+   */
+  private @Nonnull String getRouteMapPolicyName(
+      Configuration c, RouteMap map, RouteMapPolicyType type) {
+    boolean differs =
+        map.getClauses().values().stream()
+            .flatMap(clause -> clause.getSetList().stream())
+            .anyMatch(line -> type.adapt(line) != line);
+    if (!differs) {
+      return RouteMapPolicyType.DEFAULT.policyName(map.getName());
+    }
+    String policyName = type.policyName(map.getName());
+    if (!c.getRoutingPolicies().containsKey(policyName)) {
+      c.getRoutingPolicies().put(policyName, toRoutingPolicy(c, map, type));
+    }
+    return policyName;
   }
 
   private static final Pattern INTERFACE_WITH_SUBINTERFACE = Pattern.compile("^(.*)\\.(\\d+)$");
@@ -2588,12 +2613,16 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
   @VisibleForTesting
   RoutingPolicy toRoutingPolicy(Configuration c, RouteMap map) {
+    return toRoutingPolicy(c, map, RouteMapPolicyType.DEFAULT);
+  }
+
+  private RoutingPolicy toRoutingPolicy(Configuration c, RouteMap map, RouteMapPolicyType type) {
     boolean hasContinue =
         map.getClauses().values().stream().anyMatch(clause -> clause.getContinueLine() != null);
     if (hasContinue) {
-      return toRoutingPolicies(c, map);
+      return toRoutingPolicies(c, map, type);
     }
-    RoutingPolicy output = new RoutingPolicy(map.getName(), c);
+    RoutingPolicy output = new RoutingPolicy(type.policyName(map.getName()), c);
     List<Statement> statements = output.getStatements();
     Map<Integer, If> clauses = new HashMap<>();
     // descend map so continue targets are available
@@ -2613,6 +2642,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
               rmClause.getSetList().stream()
                   .filter(l -> !(l instanceof RouteMapSetAsPathPrependLine)),
               rmClause.getSetList().stream().filter(RouteMapSetAsPathPrependLine.class::isInstance))
+          .map(type::adapt)
           .forEach(rmSet -> rmSet.applyTo(matchStatements, this, c, _w));
       switch (rmClause.getAction()) {
         case PERMIT -> matchStatements.add(Statements.ReturnTrue.toStaticStatement());
@@ -2646,7 +2676,11 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
   @VisibleForTesting
   RoutingPolicy toRoutingPolicies(Configuration c, RouteMap map) {
-    RoutingPolicy output = new RoutingPolicy(map.getName(), c);
+    return toRoutingPolicies(c, map, RouteMapPolicyType.DEFAULT);
+  }
+
+  private RoutingPolicy toRoutingPolicies(Configuration c, RouteMap map, RouteMapPolicyType type) {
+    RoutingPolicy output = new RoutingPolicy(type.policyName(map.getName()), c);
     List<Statement> statements = output.getStatements();
     Map<Integer, RoutingPolicy> clauses = new HashMap<>();
     // descend map so continue targets are available
@@ -2655,7 +2689,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
     for (Entry<Integer, RouteMapClause> e : map.getClauses().descendingMap().entrySet()) {
       int clauseNumber = e.getKey();
       RouteMapClause rmClause = e.getValue();
-      String clausePolicyName = getRouteMapClausePolicyName(map, clauseNumber);
+      String clausePolicyName = type.clausePolicyName(map, clauseNumber);
       Conjunction conj = toMatchExpr(c, rmClause.getMatchList());
       RoutingPolicy clausePolicy = new RoutingPolicy(clausePolicyName, c);
       c.getRoutingPolicies().put(clausePolicyName, clausePolicy);
@@ -2673,7 +2707,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
       ifStatement.setGuard(conj);
       List<Statement> onMatchStatements = ifStatement.getTrueStatements();
       for (RouteMapSetLine rmSet : rmClause.getSetList()) {
-        rmSet.applyTo(onMatchStatements, this, c, _w);
+        type.adapt(rmSet).applyTo(onMatchStatements, this, c, _w);
       }
       RouteMapContinue continueStatement = rmClause.getContinueLine();
       Integer continueTarget = null;
