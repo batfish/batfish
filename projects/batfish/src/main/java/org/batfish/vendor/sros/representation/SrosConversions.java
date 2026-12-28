@@ -447,6 +447,8 @@ public final class SrosConversions {
    * <ul>
    *   <li>A port-less interface ({@code system}, loopbacks) is a single {@link
    *       InterfaceType#LOOPBACK} holding the address.
+   *   <li>An interface bound to a routed VPLS is a single {@link InterfaceType#LOGICAL} interface
+   *       with no dependency: the VPLS bridge domain and its SAPs are not modeled.
    *   <li>A port-bound interface becomes two VI interfaces: an addressless {@link
    *       InterfaceType#PHYSICAL} interface named by the <em>port path</em> (the Layer-1 endpoint),
    *       and a {@link InterfaceType#LOGICAL} interface named by the router-interface, holding the
@@ -468,10 +470,12 @@ public final class SrosConversions {
               .setName(viInterfaceName(router, ri.getName()))
               .setOwner(c)
               .setVrf(vrf)
-              // SR-OS router interfaces have no shutdown leaf in the modeled subset; they are up
-              // once configured (port admin-state is modeled on the PHYSICAL port below).
-              .setAdminUp(true);
-      if (portPath == null) {
+              // admin-state is read for IES interfaces only; others are up once configured (port
+              // admin-state is modeled on the PHYSICAL port below).
+              .setAdminUp(ri.getAdminStateEnable());
+      if (ri.getVpls() != null) {
+        ib.setType(InterfaceType.LOGICAL);
+      } else if (portPath == null) {
         // system / loopback: no port binding, a single loopback interface holds the address.
         ib.setType(InterfaceType.LOOPBACK);
       } else {

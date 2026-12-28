@@ -8,9 +8,9 @@ import org.batfish.datamodel.Ip;
 
 /**
  * An SR-OS router interface (e.g. {@code router "Base" interface "system"}), keyed by its
- * interface-name string. The "system" and loopback interfaces need no port binding; others bind to
- * a {@link Port}. The IPv4 primary address is modeled as an {@link Ip} plus prefix-length, since
- * SR-OS configures the two as separate leaves.
+ * interface-name string. The "system" and loopback interfaces need no binding; others bind to a
+ * {@link Port} or, for IES interfaces, a routed VPLS. The IPv4 primary address is modeled as an
+ * {@link Ip} plus prefix-length, since SR-OS configures the two as separate leaves.
  */
 public final class RouterInterface implements Serializable {
 
@@ -31,6 +31,24 @@ public final class RouterInterface implements Serializable {
 
   public void setPort(@Nullable String port) {
     _port = port;
+  }
+
+  /** The routed VPLS an IES interface is bound to, or {@code null}. */
+  public @Nullable String getVpls() {
+    return _vpls;
+  }
+
+  public void setVpls(@Nullable String vpls) {
+    _vpls = vpls;
+  }
+
+  /** Whether the interface, and the service containing it, are enabled. */
+  public boolean getAdminStateEnable() {
+    return _adminStateEnable;
+  }
+
+  public void setAdminStateEnable(boolean adminStateEnable) {
+    _adminStateEnable = adminStateEnable;
   }
 
   /** The {@code ipv4 primary address}, or {@code null} if unset. */
@@ -64,6 +82,8 @@ public final class RouterInterface implements Serializable {
 
   private final @Nonnull String _name;
   private @Nullable String _port;
+  private @Nullable String _vpls;
+  private boolean _adminStateEnable = true;
   private @Nullable Ip _primaryAddress;
   private @Nullable Integer _primaryPrefixLength;
 }

@@ -455,6 +455,31 @@ final class SrosConversionTest {
     assertThat(c.getAllInterfaces(), not(hasKey("to-cea")));
   }
 
+  /** {@code service ies} interfaces are Base router interfaces in the default VRF. */
+  @Test
+  void testIesConversion() throws IOException {
+    Configuration c = parseConfig("ies.txt");
+
+    Interface rvpls = c.getAllInterfaces().get("rvpls");
+    assertThat(rvpls.getVrfName(), equalTo(Configuration.DEFAULT_VRF_NAME));
+    assertThat(rvpls.getInterfaceType(), equalTo(InterfaceType.LOGICAL));
+    assertThat(rvpls.getConcreteAddress().toString(), equalTo("192.168.50.254/24"));
+    assertTrue(rvpls.getAdminUp());
+
+    Interface sap = c.getAllInterfaces().get("sap");
+    assertThat(sap.getInterfaceType(), equalTo(InterfaceType.LOGICAL));
+    assertThat(
+        sap.getDependencies(),
+        contains(new Interface.Dependency("1/1/c2/1", Interface.DependencyType.BIND)));
+    assertThat(
+        c.getAllInterfaces().get("1/1/c2/1").getInterfaceType(), equalTo(InterfaceType.PHYSICAL));
+
+    assertThat(c.getAllInterfaces().get("lo").getInterfaceType(), equalTo(InterfaceType.LOOPBACK));
+    assertFalse(c.getAllInterfaces().get("disabled").getAdminUp());
+    assertFalse(c.getAllInterfaces().get("in-disabled-service").getAdminUp());
+    assertThat(c.getAllInterfaces(), not(hasKey("unbound")));
+  }
+
   /** Route-reflector conversion: an RR-client neighbor gets cluster-id + route-reflector-client. */
   @Test
   void testRouteReflectorConversion() throws IOException {
