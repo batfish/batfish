@@ -789,6 +789,39 @@ final class XrGrammarTest {
     assertThat(ccae, hasNumReferrers(filename, BGP_NEIGHBOR, neighborPrefix6, 1));
   }
 
+  /** Parses a config that has an unrecognized line, which the other tests reject. */
+  private @Nonnull Configuration parseConfigWithUnrecognizedLines(String hostname)
+      throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    batfish.getSettings().setDisableUnrecognized(false);
+    batfish.getSettings().setThrowOnLexerError(false);
+    batfish.getSettings().setThrowOnParserError(false);
+    return batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+  }
+
+  private static void assertHasIpv4Neighbor(Configuration c, String vrf, String neighbor) {
+    BgpActivePeerConfig peer =
+        c.getVrfs().get(vrf).getBgpProcess().getActiveNeighbors().get(Ip.parse(neighbor));
+    assertThat(peer.getIpv4UnicastAddressFamily(), notNullValue());
+    assertThat(peer.getIpv4UnicastAddressFamily().getExportPolicy(), notNullValue());
+  }
+
+  /** https://github.com/batfish/batfish/issues/8644 */
+  @Test
+  void testBgpUnrecognizedLineAfterNeighbor() throws IOException {
+    Configuration c = parseConfigWithUnrecognizedLines("bgp-unrecognized-after-neighbor");
+    assertHasIpv4Neighbor(c, DEFAULT_VRF_NAME, "10.1.1.1");
+    assertHasIpv4Neighbor(c, DEFAULT_VRF_NAME, "10.1.1.3");
+  }
+
+  /** https://github.com/batfish/batfish/issues/8644 */
+  @Test
+  void testBgpUnrecognizedLineAfterVrfNeighbor() throws IOException {
+    Configuration c = parseConfigWithUnrecognizedLines("bgp-unrecognized-after-vrf-neighbor");
+    assertHasIpv4Neighbor(c, "V1", "10.1.1.1");
+    assertHasIpv4Neighbor(c, "V2", "10.1.2.1");
+  }
+
   /**
    * Regression test for a parser crash related to multiple routers with different ASNs
    * (fat-fingered).
