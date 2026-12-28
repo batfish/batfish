@@ -96,6 +96,7 @@ import org.batfish.datamodel.routing_policy.statement.Statements;
 import org.batfish.datamodel.vxlan.Layer2Vni;
 import org.batfish.datamodel.vxlan.Layer3Vni;
 import org.batfish.vendor.cisco_nxos.representation.BgpVrfL2VpnEvpnAddressFamilyConfiguration.RetainRouteType;
+import org.batfish.vendor.cisco_nxos.representation.Nve.HostReachabilityProtocol;
 
 /**
  * A utility class for converting between Cisco NX-OS configurations and the Batfish
@@ -555,6 +556,11 @@ public final class Conversions {
       Warnings warnings) {
     if (!vrfContainingBgpNeighbor.getName().equals(DEFAULT_VRF_NAME)) {
       // TODO: figure out what to do with BGP neighbors in non default tenant VRFs
+      return ImmutableSortedSet.of();
+    }
+    if (vsConfig.getNves().values().stream()
+        .noneMatch(nve -> nve.getHostReachabilityProtocol() == HostReachabilityProtocol.BGP)) {
+      // The NVE learns VTEPs without BGP EVPN, and NX-OS originates no EVPN route for its VNIs.
       return ImmutableSortedSet.of();
     }
     ImmutableSortedSet.Builder<Layer2VniConfig> layer2Vnis = ImmutableSortedSet.naturalOrder();

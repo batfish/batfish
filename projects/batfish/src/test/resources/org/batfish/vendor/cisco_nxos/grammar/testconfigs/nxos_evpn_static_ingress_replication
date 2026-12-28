@@ -1,0 +1,35 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_evpn_static_ingress_replication
+
+nv overlay evpn
+feature bgp
+feature nv overlay
+feature vn-segment-vlan-based
+
+vlan 10
+  vn-segment 5010
+
+interface loopback0
+  ip address 2.2.2.2/32
+
+interface nve1
+  no shutdown
+  source-interface loopback0
+  member vni 5010
+    ingress-replication protocol static
+      peer-ip 1.1.1.1
+
+router bgp 65000
+  router-id 2.2.2.2
+  neighbor 1.1.1.1
+    remote-as 65000
+    update-source loopback0
+    address-family l2vpn evpn
+      send-community extended
+
+evpn
+  vni 5010 l2
+    rd auto
+    route-target import auto
+    route-target export auto

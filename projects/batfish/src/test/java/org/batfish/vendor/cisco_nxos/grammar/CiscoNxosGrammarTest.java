@@ -1966,6 +1966,22 @@ final class CiscoNxosGrammarTest {
   }
 
   @Test
+  void testEvpnWithoutHostReachabilityProtocolBgp() throws IOException {
+    Configuration c = parseConfig("nxos_evpn_static_ingress_replication");
+
+    // The VNI is still up, and floods to its static peers.
+    assertThat(c.getDefaultVrf().getLayer2Vnis(), hasKey(5010));
+    EvpnAddressFamily evpnAf =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("1.1.1.1"))
+            .getEvpnAddressFamily();
+    // BGP EVPN originates no route for it.
+    assertThat(evpnAf.getL2VNIs(), empty());
+  }
+
+  @Test
   void testEvpnL2L3Vni() throws IOException {
     Configuration c = parseConfig("nxos_l2_l3_vnis");
 
