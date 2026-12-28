@@ -133,6 +133,7 @@ import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureTyp
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IP_ADDRESS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTER_ISIS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTE_MAP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTE_MAP_ENTRY;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.BGP_NEXTHOP_ROUTE_MAP;
 import static org.batfish.vendor.cisco_nxos.representation.Conversions.generatedAttributeMapName;
 import static org.batfish.vendor.cisco_nxos.representation.Interface.defaultDelayTensOfMicroseconds;
@@ -722,6 +723,34 @@ final class CiscoNxosGrammarTest {
     assertThat(
         c.getVrfs().get("routerid").getBgpProcess().getTieBreaker(),
         equalTo(BgpTieBreaker.ARRIVAL_ORDER));
+  }
+
+  @Test
+  void testNoRouteMapExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_no_route_map");
+
+    assertThat(vc.getRouteMaps(), hasKeys("REDEFINED"));
+    assertThat(vc.getRouteMaps().get("REDEFINED").getEntries(), hasKeys(30));
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        contains(hasComment("Cannot remove undefined route-map NEVER_DEFINED")));
+  }
+
+  @Test
+  void testNoRouteMapReferences() throws IOException {
+    String hostname = "nxos_no_route_map";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ccae, hasNumReferrers(filename, ROUTE_MAP, "REDEFINED", 1));
+    assertThat(ccae, not(hasDefinedStructure(filename, ROUTE_MAP, "REMOVED")));
+    assertThat(ccae, not(hasDefinedStructure(filename, ROUTE_MAP_ENTRY, "REDEFINED 10")));
+    assertThat(ccae, not(hasDefinedStructure(filename, ROUTE_MAP_ENTRY, "REDEFINED 20")));
+    assertThat(ccae, not(hasDefinedStructure(filename, ROUTE_MAP_ENTRY, "REMOVED 10")));
+    assertThat(ccae, not(hasDefinedStructure(filename, ROUTE_MAP_ENTRY, "REMOVED 20")));
+    assertThat(ccae, hasDefinedStructure(filename, ROUTE_MAP_ENTRY, "REDEFINED 30"));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) throws IOException {

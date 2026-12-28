@@ -1,0 +1,20 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_no_route_map
+!
+route-map REDEFINED deny 10
+route-map REDEFINED permit 20
+!
+route-map REMOVED permit 10
+  continue 20
+route-map REMOVED permit 20
+!
+router bgp 1
+  address-family ipv4 unicast
+    redistribute static route-map REDEFINED
+!
+no route-map REDEFINED
+no route-map REMOVED
+route-map REDEFINED permit 30
+!
+no route-map NEVER_DEFINED

@@ -215,7 +215,10 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Range;
 import com.google.common.collect.Table;
 import com.google.common.primitives.Ints;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -494,6 +497,7 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Monitor_session_sou
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Name_serverContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.No_ip_domain_lookupContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.No_ip_route_networkContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.No_route_mapContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.No_sysds_shutdownContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.No_sysds_switchportContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ntp_authenticateContext;
@@ -1434,6 +1438,9 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   private RouteMapEntry _currentRouteMapEntry;
   private Optional<String> _currentRouteMapName;
 
+  /** Sequences of the route-maps removed by {@code no route-map}, by name. */
+  private final @Nonnull Map<String, Set<Integer>> _removedRouteMaps = new HashMap<>();
+
   private SnmpCommunity _currentSnmpCommunity;
 
   @SuppressWarnings("unused")
@@ -1588,6 +1595,11 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   public void exitBanner_motd(Banner_motdContext ctx) {
     String body = ctx.body != null ? ctx.body.getText() : "";
     _c.setBannerMotd(body);
+  }
+
+  @Override
+  public void exitCisco_nxos_configuration(Cisco_nxos_configurationContext ctx) {
+    deleteRemovedRouteMapStructures();
   }
 
   @Override
@@ -5226,6 +5238,40 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   @Override
   public void exitS_route_map(S_route_mapContext ctx) {
     _currentRouteMapName = null;
+  }
+
+  @Override
+  public void exitNo_route_map(No_route_mapContext ctx) {
+    Optional<String> nameOrErr = toString(ctx, ctx.name);
+    if (!nameOrErr.isPresent()) {
+      return;
+    }
+    String name = nameOrErr.get();
+    RouteMap removed = _c.getRouteMaps().remove(name);
+    if (removed == null) {
+      warn(ctx, String.format("Cannot remove undefined route-map %s", name));
+      return;
+    }
+    _removedRouteMaps
+        .computeIfAbsent(name, n -> new HashSet<>())
+        .addAll(removed.getEntries().keySet());
+  }
+
+  /**
+   * Deletes the structures of removed route-maps and entries that were not defined again. Runs
+   * after the whole file, because deleting a structure also deletes all references to it, including
+   * those to a later definition of the same name.
+   */
+  private void deleteRemovedRouteMapStructures() {
+    _removedRouteMaps.forEach((name, sequences) -> {
+      RouteMap current = _c.getRouteMaps().get(name);
+      if (current == null) {
+        _c.deleteStructure(name, ROUTE_MAP);
+      }
+      sequences.stream()
+          .filter(seq -> current == null || !current.getEntries().containsKey(seq))
+          .forEach(seq -> _c.deleteStructure(computeRouteMapEntryName(name, seq), ROUTE_MAP_ENTRY));
+    });
   }
 
   @Override
