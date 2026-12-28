@@ -3,7 +3,6 @@ package org.batfish.representation.frr;
 import static com.google.common.base.MoreObjects.firstNonNull;
 import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.base.Preconditions.checkState;
-import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static org.batfish.datamodel.Configuration.DEFAULT_VRF_NAME;
@@ -60,6 +59,7 @@ import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.common.Warnings;
 import org.batfish.common.util.CommonUtil;
+import org.batfish.datamodel.AsPath;
 import org.batfish.datamodel.AsPathAccessList;
 import org.batfish.datamodel.AsPathAccessListLine;
 import org.batfish.datamodel.BgpActivePeerConfig;
@@ -125,7 +125,9 @@ import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.DiscardNextHop;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
+import org.batfish.datamodel.routing_policy.expr.ExplicitAs;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.LiteralAsList;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
@@ -135,6 +137,7 @@ import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
 import org.batfish.datamodel.routing_policy.statement.If;
+import org.batfish.datamodel.routing_policy.statement.PrependAsPath;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
 import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
@@ -702,6 +705,9 @@ public final class FrrConversions {
     // FRR/Cumulus/SONiC run BGP over a listening socket that is not bound to a particular VRF and
     // rely on the kernel sysctl tcp_l3mdev_accept=1 to accept connections arriving on any VRF.
     peerConfigBuilder.setSessionVrfScope(AnyVrf.instance());
+    @Nullable
+    EvpnAddressFamily evpnAddressFamily =
+        toEvpnAddressFamily(c, vc, frr, neighbor, localAs, bgpVrf, newProc, exportRoutingPolicy, w);
     peerConfigBuilder
         .setBgpProcess(newProc)
         .setClusterId(inferClusterId(bgpVrf, newProc.getRouterId(), neighbor, localAs))
@@ -719,9 +725,7 @@ public final class FrrConversions {
         .setIpv4UnicastAddressFamily(
             convertIpv4UnicastAddressFamily(
                 ipv4u, bgpVrf.getDefaultIpv4Unicast(), exportRoutingPolicy, importRoutingPolicy))
-        .setEvpnAddressFamily(
-            toEvpnAddressFamily(
-                c, vc, frr, neighbor, localAs, bgpVrf, newProc, exportRoutingPolicy, w))
+        .setEvpnAddressFamily(evpnAddressFamily)
         .build();
   }
 
@@ -831,7 +835,10 @@ public final class FrrConversions {
           new If(
               "Export default route from peer with default-originate configured",
               new CallExpr(generatedBgpDefaultRouteExportPolicyName()),
-              singletonList(Statements.ReturnTrue.toStaticStatement()),
+              ImmutableList.<Statement>builder()
+                  .addAll(prependProcessAsOnExport(neighbor, bgpVrf, localAs))
+                  .add(Statements.ReturnTrue.toStaticStatement())
+                  .build(),
               ImmutableList.of()));
 
       peerExportPolicy.addStatement(REJECT_DEFAULT_ROUTE);
@@ -897,7 +904,8 @@ public final class FrrConversions {
         bgpVrf.getIpv4UnicastConfiguration(neighbor.getName());
     BooleanExpr peerImportConditions = getBgpNeighborImportPolicyCallExpr(ipv4u, c);
     If rejectExcessLocalAs = rejectExcessLocalAs(ipv4u, localAs);
-    if (peerImportConditions == null && rejectExcessLocalAs == null) {
+    boolean prependLocalAs = prependsLocalAsOnImport(neighbor);
+    if (peerImportConditions == null && rejectExcessLocalAs == null && !prependLocalAs) {
       return null;
     }
 
@@ -908,6 +916,14 @@ public final class FrrConversions {
             .setOwner(c)
             .setName(generatedBgpPeerImportPolicyName(vrfName, neighbor.getName()));
 
+    if (prependLocalAs) {
+      // FRR prepends the local-as when it parses the update, so allowas-in and the inbound
+      // route-map see it. Both read the intermediate attributes.
+      peerImportPolicy
+          .addStatement(Statements.SetWriteIntermediateBgpAttributes.toStaticStatement())
+          .addStatement(prependAs(neighbor.getLocalAs()))
+          .addStatement(Statements.SetReadIntermediateBgpAttributes.toStaticStatement());
+    }
     if (rejectExcessLocalAs != null) {
       peerImportPolicy.addStatement(rejectExcessLocalAs);
     }
@@ -973,9 +989,48 @@ public final class FrrConversions {
     if (setMaxMedMetric != null) {
       acceptStatements.add(setMaxMedMetric);
     }
+    acceptStatements.addAll(prependProcessAsOnExport(neighbor, bgpVrf, localAs));
     acceptStatements.add(Statements.ExitAccept.toStaticStatement());
 
     return acceptStatements.build();
+  }
+
+  /**
+   * On an eBGP session with {@code local-as} and without {@code replace-as}, FRR prepends the
+   * process AS and then the local-as to advertised paths. The data plane prepends the session's
+   * local AS, so the export policy only has to prepend the process AS.
+   */
+  private static @Nonnull List<Statement> prependProcessAsOnExport(
+      BgpNeighbor neighbor, BgpVrf bgpVrf, @Nullable Long localAs) {
+    Long processAs = bgpVrf.getAutonomousSystem();
+    if (neighbor.getLocalAs() == null
+        || neighbor.getLocalAsReplaceAs()
+        || processAs == null
+        || processAs.equals(localAs)
+        || bgpVrf.getConfederationId() != null
+        || neighbor.getRemoteAs() == null
+        || !neighbor.getRemoteAs().isKnownEbgp(localAs)) {
+      return ImmutableList.of();
+    }
+    // FRR does not add a private process AS to a neighbor configured with remove-private-AS.
+    BgpNeighborIpv4UnicastAddressFamily ipv4u =
+        bgpVrf.getIpv4UnicastConfiguration(neighbor.getName());
+    RemovePrivateAsMode removePrivateAsMode = ipv4u == null ? null : ipv4u.getRemovePrivateAsMode();
+    if (AsPath.isPrivateAs(processAs)
+        && removePrivateAsMode != null
+        && removePrivateAsMode != RemovePrivateAsMode.NONE) {
+      return ImmutableList.of();
+    }
+    return ImmutableList.of(prependAs(processAs));
+  }
+
+  private static @Nonnull PrependAsPath prependAs(long as) {
+    return new PrependAsPath(new LiteralAsList(ImmutableList.of(new ExplicitAs(as))));
+  }
+
+  /** Whether FRR prepends the neighbor's {@code local-as} to the paths received from it. */
+  private static boolean prependsLocalAsOnImport(BgpNeighbor neighbor) {
+    return neighbor.getLocalAs() != null && !neighbor.getLocalAsNoPrepend();
   }
 
   private static @Nullable CallExpr getBgpNeighborExportPolicyCallExpr(
@@ -1261,6 +1316,23 @@ public final class FrrConversions {
     return ipv4u != null && Boolean.TRUE.equals(ipv4u.getDefaultOriginate());
   }
 
+  /** Returns the name of the neighbor's EVPN import policy, or {@code null} if it needs none. */
+  private static @Nullable String toEvpnImportPolicy(
+      Configuration c, BgpNeighbor neighbor, BgpVrf bgpVrf) {
+    if (!prependsLocalAsOnImport(neighbor)) {
+      return null;
+    }
+    String name =
+        generatedBgpPeerImportPolicyName(bgpVrf.getVrfName(), neighbor.getName()) + "~EVPN";
+    RoutingPolicy.builder()
+        .setOwner(c)
+        .setName(name)
+        .addStatement(prependAs(neighbor.getLocalAs()))
+        .addStatement(Statements.ExitAccept.toStaticStatement())
+        .build();
+    return name;
+  }
+
   private static @Nullable EvpnAddressFamily toEvpnAddressFamily(
       Configuration c,
       FrrVendorConfiguration vc,
@@ -1377,6 +1449,7 @@ public final class FrrConversions {
                 .setAllowRemoteAsOut(ALWAYS) // no outgoing remote-as check on Cumulus
                 .build())
         .setRouteReflectorClient(firstNonNull(l2evpn.getRouteReflectorClient(), Boolean.FALSE))
+        .setImportPolicy(toEvpnImportPolicy(c, neighbor, bgpVrf))
         .setExportPolicy(routingPolicy.getName())
         .build();
   }

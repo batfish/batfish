@@ -101,6 +101,9 @@ public abstract class BgpNeighbor implements Serializable {
   private @Nullable Boolean _ebgpMultihop;
   private @Nullable BgpNeighborSource _bgpNeighborSource;
   private @Nullable Long _localAs;
+  // Modifiers of local-as; meaningful only when _localAs is set.
+  private boolean _localAsNoPrepend;
+  private boolean _localAsReplaceAs;
 
   // Whether this configuration has inherited from its parent.
   private boolean _inherited = false;
@@ -133,6 +136,16 @@ public abstract class BgpNeighbor implements Serializable {
     return _localAs;
   }
 
+  /** Whether {@code local-as} was configured with {@code no-prepend}. */
+  public boolean getLocalAsNoPrepend() {
+    return _localAsNoPrepend;
+  }
+
+  /** Whether {@code local-as} was configured with {@code replace-as}. */
+  public boolean getLocalAsReplaceAs() {
+    return _localAsReplaceAs;
+  }
+
   public @Nullable RemoteAs getRemoteAs() {
     return _remoteAs;
   }
@@ -147,6 +160,14 @@ public abstract class BgpNeighbor implements Serializable {
 
   public void setLocalAs(@Nullable Long localAs) {
     _localAs = localAs;
+  }
+
+  public void setLocalAsNoPrepend(boolean localAsNoPrepend) {
+    _localAsNoPrepend = localAsNoPrepend;
+  }
+
+  public void setLocalAsReplaceAs(boolean localAsReplaceAs) {
+    _localAsReplaceAs = localAsReplaceAs;
   }
 
   public void setRemoteAs(@Nullable RemoteAs remoteAs) {
@@ -210,6 +231,8 @@ public abstract class BgpNeighbor implements Serializable {
 
     if (_localAs == null) {
       _localAs = other.getLocalAs();
+      _localAsNoPrepend = other.getLocalAsNoPrepend();
+      _localAsReplaceAs = other.getLocalAsReplaceAs();
     }
   }
 
