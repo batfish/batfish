@@ -194,6 +194,20 @@ final class SrosExtractionTest {
         ImmutableSet.of(ecmp1.getMetric(), ecmp2.getMetric()), equalTo(ImmutableSet.of(10, 20)));
   }
 
+  /** {@code indirect} next-hops, with or without {@code tunnel-next-hop}, are extracted. */
+  @Test
+  void testIndirectStaticRoutesExtraction() {
+    SrosConfiguration vc = parseVendorConfig("static_routes_indirect.txt");
+    assertThat(vc.getWarnings().getRedFlagWarnings(), empty());
+    List<StaticRoute> routes = vc.getRouters().get("Base").getStaticRoutes();
+    assertThat(routes, hasSize(2));
+    assertThat(routes.get(0).getNextHopIp(), equalTo(Ip.parse("10.10.10.3")));
+    assertThat(routes.get(0).getAdminStateEnable(), equalTo(true));
+    assertThat(routes.get(1).getNextHopIp(), equalTo(Ip.parse("10.10.10.4")));
+    assertThat(routes.get(1).getPreference(), equalTo(100));
+    assertThat(routes.get(1).getMetric(), equalTo(50));
+  }
+
   /** aggregates extraction: the aggregate prefix and its {@code summary-only} flag. */
   @Test
   void testAggregateExtraction() {

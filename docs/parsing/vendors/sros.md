@@ -605,6 +605,21 @@ from Base, with no leak. The validator validates VPRN VRFs:
 and compared (routes tagged with the service-name as the VRF) against Batfish's
 corresponding VRF, so VRF separation is checked substantively, not just on Base.
 
+### IES interfaces and indirect static routes
+
+`service ies "<name>" interface "<name>"` is an interface of the Base router, so
+it converts into the default VRF under its bare name. A `sap` binding converts
+like a router-interface `port` binding. An interface bound to a routed VPLS
+(`vpls "<name>"`) is a `LOGICAL` interface with no dependency: the VPLS bridge
+domain and its SAPs are not modeled, so a Layer-1 topology gives the interface no
+adjacency. A `spoke-sdp` binding is not converted. The interface is down unless
+the IES is `admin-state enable` and the interface is not `admin-state disable`.
+
+A static route's `indirect <ip>` converts to a `NextHopIp`, which Batfish
+resolves recursively. `tunnel-next-hop` selects an MPLS tunnel toward that
+address; tunnels are not modeled, so the route resolves over the IP route table
+whether or not the device has a tunnel.
+
 ### Multi-VRF L3VPN ([`sros_vprn_bgp`][sros_vprn_bgp], partial — batfish/batfish#9991)
 
 A real MPLS L3VPN between two SR-SIM PEs (OSPF+LDP underlay, MP-BGP `vpn-ipv4`

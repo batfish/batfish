@@ -181,6 +181,8 @@ public final class SrosFeatureExtractor {
     extractPolicyOptions(configure.getChild("policy-options"));
     extractServices(configure.getChild("service"));
     extractRouters(configure.getChild("router"));
+    // IES interfaces belong to the Base router, so they are added after it is extracted.
+    extractIes(configure.getChild("service"));
   }
 
   // --- system -----------------------------------------------------------------------------------
@@ -302,9 +304,8 @@ public final class SrosFeatureExtractor {
    * Extract {@code service vprn "<name>"} instances. A VPRN is a routing instance in its own VRF,
    * so it is modeled as a {@link Router} keyed by the VPRN service-name (which conversion maps to a
    * same-named VRF, just like a non-Base {@code router "<name>"}). It carries the same
-   * interface/static-route/OSPF/BGP feature set as the Base router. Only VPRNs are read from the
-   * service tree; other service types (epipe, vpls, ies, ...) are not control-plane routers and are
-   * left unread.
+   * interface/static-route/OSPF/BGP feature set as the Base router. IES interfaces are read by
+   * {@link #extractIes}; other service types (epipe, vpls, ...) are left unread.
    */
   private void extractServices(@Nullable SrosStatementTree service) {
     if (service == null) {
@@ -331,6 +332,51 @@ public final class SrosFeatureExtractor {
       extractBgp(router, vprnNode.getChild("bgp"));
       extractBgpIpvpn(router, vprnNode.getChild("bgp-ipvpn"));
       _c.getRouters().put(name, router);
+    }
+  }
+
+  /**
+   * Extract the interfaces of {@code service ies "<name>"} instances. An IES has no routing table
+   * of its own: its interfaces are in the Base router. An interface is bound to a {@code sap}, to a
+   * routed VPLS ({@code vpls "<name>"}), or is a {@code loopback}; other bindings (e.g. {@code
+   * spoke-sdp}) are not modeled.
+   */
+  private void extractIes(@Nullable SrosStatementTree service) {
+    if (service == null) {
+      return;
+    }
+    SrosStatementTree iesList = service.getChild("ies");
+    if (iesList == null) {
+      return;
+    }
+    for (SrosStatementTree iesNode : iesList.getChildren().values()) {
+      SrosStatementTree ifaceList = iesNode.getChild("interface");
+      if (ifaceList == null) {
+        continue;
+      }
+      // A service is disabled unless its admin-state is explicitly enable.
+      boolean serviceUp =
+          Boolean.TRUE.equals(toEnum(iesNode.getChild("admin-state"), ADMIN_STATE, "admin-state"));
+      Router base = _c.getRouters().computeIfAbsent("Base", Router::new);
+      for (Map.Entry<String, SrosStatementTree> e : ifaceList.getChildren().entrySet()) {
+        String name = unquote(e.getKey());
+        SrosStatementTree ifaceNode = e.getValue();
+        RouterInterface iface = toRouterInterface(name, ifaceNode);
+        String sap = singleKey(ifaceNode.getChild("sap"));
+        String vpls = singleKey(ifaceNode.getChild("vpls"));
+        if (sap != null) {
+          // A SAP is <port-or-lag>[:<encapsulation>].
+          iface.setPort(unquote(sap).split(":", 2)[0]);
+        } else if (vpls != null) {
+          iface.setVpls(unquote(vpls));
+        } else if (ifaceNode.getChild("loopback") == null) {
+          warnf(ifaceNode, "IES interface %s has no modeled binding; not converted", name);
+          continue;
+        }
+        Boolean ifaceUp = toEnum(ifaceNode.getChild("admin-state"), ADMIN_STATE, "admin-state");
+        iface.setAdminStateEnable(serviceUp && !Boolean.FALSE.equals(ifaceUp));
+        base.getInterfaces().put(name, iface);
+      }
     }
   }
 
@@ -379,31 +425,37 @@ public final class SrosFeatureExtractor {
     for (Map.Entry<String, SrosStatementTree> e : ifaceList.getChildren().entrySet()) {
       String name = unquote(e.getKey());
       SrosStatementTree ifaceNode = e.getValue();
-      RouterInterface iface = new RouterInterface(name);
+      RouterInterface iface = toRouterInterface(name, ifaceNode);
       iface.setPort(singleValue(ifaceNode, "port"));
-      SrosStatementTree primary = navigate(ifaceNode, "ipv4", "primary");
-      if (primary != null) {
-        iface.setPrimaryAddress(
-            toIp(
-                singleValue(primary, "address"), singleValueNode(primary, "address"), "interface"));
-        toIntegerInSpace(
-                singleValue(primary, "prefix-length"),
-                singleValueNode(primary, "prefix-length"),
-                IPV4_PREFIX_LENGTH_SPACE,
-                "prefix-length")
-            .ifPresent(iface::setPrimaryPrefixLength);
-      }
       router.getInterfaces().put(name, iface);
     }
+  }
+
+  /** Build a {@link RouterInterface} with its {@code ipv4 primary} address, but no binding. */
+  private @Nonnull RouterInterface toRouterInterface(String name, SrosStatementTree ifaceNode) {
+    RouterInterface iface = new RouterInterface(name);
+    SrosStatementTree primary = navigate(ifaceNode, "ipv4", "primary");
+    if (primary != null) {
+      iface.setPrimaryAddress(
+          toIp(singleValue(primary, "address"), singleValueNode(primary, "address"), "interface"));
+      toIntegerInSpace(
+              singleValue(primary, "prefix-length"),
+              singleValueNode(primary, "prefix-length"),
+              IPV4_PREFIX_LENGTH_SPACE,
+              "prefix-length")
+          .ifPresent(iface::setPrimaryPrefixLength);
+    }
+    return iface;
   }
 
   /**
    * Extract {@code static-routes route <prefix> route-type <unicast|multicast>} entries. Each route
    * is reached via one or more {@code next-hop <ip>} entries (multiple = ECMP, one VI {@link
-   * StaticRoute} per next-hop) or a {@code blackhole}; each sub-context carries an {@code
-   * admin-state} (a route is only RIB-installed when it is {@code enable} — see {@link
-   * StaticRoute}), and optional {@code metric}/{@code preference}. Only the unicast IPv4 case is
-   * modeled here; a non-IPv4 prefix is warned and skipped by {@link #toPrefix}.
+   * StaticRoute} per next-hop), one or more {@code indirect <ip>} entries, or a {@code blackhole};
+   * each sub-context carries an {@code admin-state} (a route is only RIB-installed when it is
+   * {@code enable} — see {@link StaticRoute}), and optional {@code metric}/{@code preference}. Only
+   * the unicast IPv4 case is modeled here; a non-IPv4 prefix is warned and skipped by {@link
+   * #toPrefix}.
    */
   private void extractStaticRoutes(Router router, @Nullable SrosStatementTree staticRoutes) {
     if (staticRoutes == null) {
@@ -427,6 +479,7 @@ public final class SrosFeatureExtractor {
         continue;
       }
       SrosStatementTree nextHop = typeBody.getChild("next-hop");
+      SrosStatementTree indirect = typeBody.getChild("indirect");
       SrosStatementTree blackhole = typeBody.getChild("blackhole");
       if (nextHop != null) {
         // next-hop is a YANG list keyed by the next-hop IP; more than one entry is an ECMP route.
@@ -441,11 +494,19 @@ public final class SrosFeatureExtractor {
               .getStaticRoutes()
               .add(toStaticRoute(prefix, nhe.getValue(), unquote(nhe.getKey())));
         }
+      } else if (indirect != null) {
+        // An indirect next-hop is resolved recursively, like a VI next-hop IP. tunnel-next-hop
+        // selects an MPLS tunnel to carry the traffic to it; tunnels are not modeled, so the route
+        // resolves over the IP route table.
+        for (Map.Entry<String, SrosStatementTree> ind : indirect.getChildren().entrySet()) {
+          router
+              .getStaticRoutes()
+              .add(toStaticRoute(prefix, ind.getValue(), unquote(ind.getKey())));
+        }
       } else if (blackhole != null) {
         router.getStaticRoutes().add(toStaticRoute(prefix, blackhole, null));
       } else {
-        // Neither next-hop nor blackhole: an unmodeled route shape (e.g. indirect, cpe-check).
-        // Warn rather than silently skip.
+        // An unmodeled route shape. Warn rather than silently skip.
         warnf(
             typeBody,
             "static route %s has no modeled next-hop or blackhole; not converted",
@@ -455,10 +516,10 @@ public final class SrosFeatureExtractor {
   }
 
   /**
-   * Build a {@link StaticRoute} for one leg: a {@code next-hop} entry (whose list key {@code
-   * nextHopKey} is the next-hop IP) or, when {@code nextHopKey} is {@code null}, a {@code
-   * blackhole}. Both shapes carry the same {@code admin-state}/{@code metric}/{@code preference}
-   * leaves on their context {@code leg}.
+   * Build a {@link StaticRoute} for one leg: a {@code next-hop} or {@code indirect} entry (whose
+   * list key {@code nextHopKey} is the next-hop IP) or, when {@code nextHopKey} is {@code null}, a
+   * {@code blackhole}. Both shapes carry the same {@code admin-state}/{@code metric}/{@code
+   * preference} leaves on their context {@code leg}.
    */
   private @Nonnull StaticRoute toStaticRoute(
       Prefix prefix, SrosStatementTree leg, @Nullable String nextHopKey) {

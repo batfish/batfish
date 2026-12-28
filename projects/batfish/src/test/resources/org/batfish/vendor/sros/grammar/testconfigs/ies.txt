@@ -1,0 +1,79 @@
+# TiMOS-B-26.3.R1 both/x86_64 Nokia 7750 SR-1
+# Configuration format version 26.3 revision 0
+configure {
+    router "Base" {
+        interface "system" {
+            ipv4 {
+                primary {
+                    address 1.1.1.1
+                    prefix-length 32
+                }
+            }
+        }
+    }
+    service {
+        ies "up" {
+            admin-state enable
+            interface "rvpls" {
+                vpls "RVPLS-50" {
+                }
+                ipv4 {
+                    primary {
+                        address 192.168.50.254
+                        prefix-length 24
+                    }
+                }
+            }
+            interface "sap" {
+                sap 1/1/c2/1:60 {
+                }
+                ipv4 {
+                    primary {
+                        address 192.168.60.254
+                        prefix-length 24
+                    }
+                }
+            }
+            interface "lo" {
+                loopback
+                ipv4 {
+                    primary {
+                        address 192.168.70.1
+                        prefix-length 32
+                    }
+                }
+            }
+            interface "disabled" {
+                admin-state disable
+                vpls "RVPLS-80" {
+                }
+                ipv4 {
+                    primary {
+                        address 192.168.80.254
+                        prefix-length 24
+                    }
+                }
+            }
+            interface "unbound" {
+                ipv4 {
+                    primary {
+                        address 192.168.90.254
+                        prefix-length 24
+                    }
+                }
+            }
+        }
+        ies "down" {
+            interface "in-disabled-service" {
+                vpls "RVPLS-100" {
+                }
+                ipv4 {
+                    primary {
+                        address 192.168.100.254
+                        prefix-length 24
+                    }
+                }
+            }
+        }
+    }
+}

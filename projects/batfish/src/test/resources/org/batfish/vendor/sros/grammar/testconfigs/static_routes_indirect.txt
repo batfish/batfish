@@ -1,0 +1,26 @@
+# TiMOS-B-26.3.R1 both/x86_64 Nokia 7750 SR-1
+# Configuration format version 26.3 revision 0
+configure {
+    router "Base" {
+        static-routes {
+            route 192.0.2.0/24 route-type unicast {
+                indirect 10.10.10.3 {
+                    admin-state enable
+                    tunnel-next-hop {
+                        resolution filter
+                        resolution-filter {
+                            sr-isis true
+                        }
+                    }
+                }
+            }
+            route 198.51.100.0/24 route-type unicast {
+                indirect 10.10.10.4 {
+                    admin-state enable
+                    preference 100
+                    metric 50
+                }
+            }
+        }
+    }
+}
