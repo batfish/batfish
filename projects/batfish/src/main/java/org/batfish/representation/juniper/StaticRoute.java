@@ -1,5 +1,6 @@
 package org.batfish.representation.juniper;
 
+import com.google.common.collect.ImmutableList;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -27,6 +28,8 @@ public abstract class StaticRoute<T> implements Serializable {
   private final @Nullable StaticRoute<T> _defaults;
 
   private final Set<Community> _communities;
+
+  private @Nonnull List<Long> _asPath;
 
   private @Nullable Integer _bfdLivenessDetectionDetectionTimeThreshold;
 
@@ -78,11 +81,27 @@ public abstract class StaticRoute<T> implements Serializable {
 
   public StaticRoute(@Nullable StaticRoute<T> defaults) {
     _defaults = defaults;
+    _asPath = ImmutableList.of();
     _communities = new TreeSet<>();
     _policies = new ArrayList<>();
     _qualifiedNextHops = new HashMap<>();
     _nextHopInterface = new HashSet<>();
     _nextHopIp = new HashSet<>();
+  }
+
+  /**
+   * The AS numbers of the route's {@code as-path path}: its own if set, otherwise that inherited
+   * from the {@code defaults} block. Empty if neither sets one.
+   */
+  public @Nonnull List<Long> getAsPath() {
+    if (_asPath.isEmpty() && _defaults != null) {
+      return _defaults.getAsPath();
+    }
+    return _asPath;
+  }
+
+  public void setAsPath(List<Long> asPath) {
+    _asPath = asPath;
   }
 
   /**
