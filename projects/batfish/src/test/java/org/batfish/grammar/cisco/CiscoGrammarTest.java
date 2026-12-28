@@ -8316,4 +8316,77 @@ final class CiscoGrammarTest {
     // Verify GLBP_POLICY is defined but not used
     assertThat(ccae, hasNumReferrers(filename, DEVICE_TRACKING_POLICY, "GLBP_POLICY", 0));
   }
+
+  @Test
+  void testIosPredefinedAcl() throws IOException {
+    String hostname = "ios-predefined-acl";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    for (String name :
+        ImmutableList.of(
+            "CISCO-CWA-URL-REDIRECT-ACL",
+            "IP-Adm-V4-Int-ACL-global",
+            "implicit_deny",
+            "implicit_permit",
+            "meraki-fqdn-dns",
+            "preauth_ipv4_acl",
+            "preauth_v4",
+            "sl_def_acl",
+            "system-cpp-all-routers-on-subnet",
+            "system-cpp-all-systems-on-subnet",
+            "system-cpp-dhcp-cs",
+            "system-cpp-dhcp-sc",
+            "system-cpp-dhcp-ss",
+            "system-cpp-igmp",
+            "system-cpp-ip-mcast-linklocal",
+            "system-cpp-ospf",
+            "system-cpp-pim",
+            "system-cpp-ripv2")) {
+      assertThat(ccae, hasDefinedStructure(filename, IPV4_ACCESS_LIST_EXTENDED, name));
+      assertThat(ccae, not(hasUndefinedReference(filename, ACCESS_LIST, name)));
+    }
+    for (String name :
+        ImmutableList.of(
+            "implicit_deny_v6", "implicit_permit_v6", "preauth_ipv6_acl", "preauth_v6")) {
+      assertThat(ccae, hasDefinedStructure(filename, IPV6_ACCESS_LIST_EXTENDED, name));
+      assertThat(ccae, not(hasUndefinedReference(filename, ACCESS_LIST, name)));
+    }
+    for (String name :
+        ImmutableList.of(
+            "system-cpp-bpdu-range",
+            "system-cpp-cdp",
+            "system-cpp-cgmp",
+            "system-cpp-dot1x",
+            "system-cpp-garp-range",
+            "system-cpp-sstp")) {
+      assertThat(ccae, hasDefinedStructure(filename, MAC_ACCESS_LIST, name));
+      assertThat(ccae, not(hasUndefinedReference(filename, ACCESS_LIST, name)));
+    }
+    // Interface, route-map, and class-map references.
+    assertThat(ccae, hasNumReferrers(filename, IPV4_ACCESS_LIST_EXTENDED, "meraki-fqdn-dns", 3));
+    assertThat(ccae, not(hasUndefinedReference(filename, IPV4_ACCESS_LIST, "meraki-fqdn-dns")));
+    assertThat(ccae, not(hasUndefinedReference(filename, IP_ACCESS_LIST, "meraki-fqdn-dns")));
+    assertThat(ccae, hasUndefinedReference(filename, IPV4_ACCESS_LIST, "NO_SUCH_ACL"));
+    // The list is empty on the device, so it must not become a filter that denies all traffic.
+    assertThat(
+        batfish.loadConfigurations(batfish.getSnapshot()).get(hostname).getIpAccessLists(),
+        not(hasKey("meraki-fqdn-dns")));
+  }
+
+  @Test
+  void testIosPredefinedAclConfigured() throws IOException {
+    String hostname = "ios-predefined-acl-configured";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(
+        ccae,
+        hasDefinedStructureWithDefinitionLines(
+            filename, IPV4_ACCESS_LIST_EXTENDED, "meraki-fqdn-dns", contains(4, 5)));
+  }
 }

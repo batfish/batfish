@@ -1,0 +1,10 @@
+!
+hostname ios-predefined-acl-configured
+!
+ip access-list extended meraki-fqdn-dns
+ permit udp any any eq domain
+!
+interface Loopback0
+ ip address 10.0.0.1 255.255.255.255
+ ip access-group meraki-fqdn-dns in
+!
