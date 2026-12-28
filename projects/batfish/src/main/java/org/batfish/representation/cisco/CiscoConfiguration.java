@@ -2276,13 +2276,28 @@ public final class CiscoConfiguration extends VendorConfiguration {
         // Use a generated route that will only be generated if a default route exists in RIB
         String defaultRouteGenerationPolicyName =
             generatedOspfDefaultRouteGenerationPolicyName(vrfName, proc.getName());
+        // The default a process learned itself does not satisfy its condition, but one from another
+        // process does. A route does not record its process, so OSPF defaults are excluded only
+        // when the VRF has a single process.
+        Conjunction condition = new Conjunction();
+        condition.getConjuncts().add(matchDefaultRoute());
+        if (oldConfig.getVrfs().get(vrfName).getOspfProcesses().size() == 1) {
+          condition
+              .getConjuncts()
+              .add(
+                  new Not(
+                      new MatchProtocol(
+                          RoutingProtocol.OSPF,
+                          RoutingProtocol.OSPF_IA,
+                          RoutingProtocol.OSPF_E1,
+                          RoutingProtocol.OSPF_E2,
+                          RoutingProtocol.OSPF_IS)));
+        }
         RoutingPolicy.builder()
             .setOwner(c)
             .setName(defaultRouteGenerationPolicyName)
             .addStatement(
-                new If(
-                    matchDefaultRoute(),
-                    ImmutableList.of(Statements.ReturnTrue.toStaticStatement())))
+                new If(condition, ImmutableList.of(Statements.ReturnTrue.toStaticStatement())))
             .build();
         route.setGenerationPolicy(defaultRouteGenerationPolicyName);
         newProcess.addGeneratedRoute(route.build());

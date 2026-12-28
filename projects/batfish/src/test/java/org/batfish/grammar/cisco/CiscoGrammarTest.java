@@ -2981,6 +2981,43 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testIosOspfDefaultOriginateCondition() throws IOException {
+    Configuration c = parseConfig("ios-ospf-default-originate-condition");
+    StaticRoute staticDefault =
+        StaticRoute.testBuilder().setNetwork(Prefix.ZERO).setAdministrativeCost(1).build();
+    OspfExternalType2Route ospfDefault =
+        (OspfExternalType2Route)
+            OspfExternalType2Route.builder()
+                .setNetwork(Prefix.ZERO)
+                .setNextHop(NextHopDiscard.instance())
+                .setAdmin(110)
+                .setMetric(1)
+                .setLsaMetric(1)
+                .setArea(0L)
+                .setCostToAdvertiser(1L)
+                .setAdvertiser("advertiser")
+                .build();
+
+    // The default that process 1 learned does not make process 1 originate one.
+    RoutingPolicy oneProcess = ospfDefaultGenerationPolicy(c, DEFAULT_VRF_NAME, "1");
+    assertTrue(oneProcess.processReadOnly(staticDefault));
+    assertFalse(oneProcess.processReadOnly(ospfDefault));
+
+    // With two processes, the OSPF default may be the other one's.
+    RoutingPolicy twoProcesses = ospfDefaultGenerationPolicy(c, "two", "2");
+    assertTrue(twoProcesses.processReadOnly(staticDefault));
+    assertTrue(twoProcesses.processReadOnly(ospfDefault));
+  }
+
+  private static RoutingPolicy ospfDefaultGenerationPolicy(
+      Configuration c, String vrf, String process) {
+    GeneratedRoute route =
+        Iterables.getOnlyElement(
+            c.getVrfs().get(vrf).getOspfProcesses().get(process).getGeneratedRoutes());
+    return c.getRoutingPolicies().get(route.getGenerationPolicy());
+  }
+
+  @Test
   void testIosOspfDefaultOriginateLoop() throws IOException {
     /*
     Setup: 2-node network in OSPF area 0.
