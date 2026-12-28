@@ -32,6 +32,9 @@ public abstract class BgpPeerGroup implements Serializable {
   protected Boolean _ebgpMultihop;
   private String _groupName;
 
+  /** Name of the as-path access-list in the inbound {@code filter-list} */
+  private @Nullable String _inboundAsPathAccessList;
+
   /** Name of IPv4 access list used to filter inbound BGP routes to this peer */
   protected String _inboundIpAccessList;
 
@@ -45,6 +48,9 @@ public abstract class BgpPeerGroup implements Serializable {
   private Integer _maximumPathsEibgp;
   private Integer _maximumPathsIbgp;
   private Boolean _nextHopSelf;
+
+  /** Name of the as-path access-list in the outbound {@code filter-list} */
+  private @Nullable String _outboundAsPathAccessList;
 
   /** Name of IPv4 access list used to filter outbound BGP routes from this peer */
   protected String _outboundIpAccessList;
@@ -116,6 +122,10 @@ public abstract class BgpPeerGroup implements Serializable {
     return _groupName;
   }
 
+  public @Nullable String getInboundAsPathAccessList() {
+    return _inboundAsPathAccessList;
+  }
+
   public @Nullable String getInboundIpAccessList() {
     return _inboundIpAccessList;
   }
@@ -160,6 +170,10 @@ public abstract class BgpPeerGroup implements Serializable {
 
   public Boolean getNextHopSelf() {
     return _nextHopSelf;
+  }
+
+  public @Nullable String getOutboundAsPathAccessList() {
+    return _outboundAsPathAccessList;
   }
 
   public @Nullable String getOutboundIpAccessList() {
@@ -275,6 +289,9 @@ public abstract class BgpPeerGroup implements Serializable {
     if (_ebgpMultihop == null) {
       _ebgpMultihop = pg.getEbgpMultihop();
     }
+    if (_inboundAsPathAccessList == null) {
+      _inboundAsPathAccessList = pg.getInboundAsPathAccessList();
+    }
     if (_inboundIpAccessList == null) {
       _inboundIpAccessList = pg.getInboundIpAccessList();
     }
@@ -304,6 +321,9 @@ public abstract class BgpPeerGroup implements Serializable {
     }
     if (_nextHopSelf == null) {
       _nextHopSelf = pg.getNextHopSelf();
+    }
+    if (_outboundAsPathAccessList == null) {
+      _outboundAsPathAccessList = pg.getOutboundAsPathAccessList();
     }
     if (_outboundIpAccessList == null) {
       _outboundIpAccessList = pg.getOutboundIpAccessList();
@@ -414,6 +434,10 @@ public abstract class BgpPeerGroup implements Serializable {
     _groupName = groupName;
   }
 
+  public void setInboundAsPathAccessList(String name) {
+    _inboundAsPathAccessList = name;
+  }
+
   public void setInboundIpAccessList(String inboundIpAccessList) {
     _inboundIpAccessList = inboundIpAccessList;
   }
@@ -452,6 +476,10 @@ public abstract class BgpPeerGroup implements Serializable {
 
   public void setNextHopSelf(boolean nextHopSelf) {
     _nextHopSelf = nextHopSelf;
+  }
+
+  public void setOutboundAsPathAccessList(String name) {
+    _outboundAsPathAccessList = name;
   }
 
   public void setOutboundIpAccessList(String outboundIpAccessList) {

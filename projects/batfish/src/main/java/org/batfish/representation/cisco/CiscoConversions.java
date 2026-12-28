@@ -126,6 +126,7 @@ import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
+import org.batfish.datamodel.routing_policy.expr.LegacyMatchAsPath;
 import org.batfish.datamodel.routing_policy.expr.LiteralAdministrativeCost;
 import org.batfish.datamodel.routing_policy.expr.LiteralEigrpMetric;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
@@ -134,6 +135,7 @@ import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProcessAsn;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.MatchSourceProtocol;
+import org.batfish.datamodel.routing_policy.expr.NamedAsPathSet;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
@@ -344,9 +346,6 @@ public class CiscoConversions {
    */
   static @Nullable String generateBgpImportPolicy(
       LeafBgpPeerGroup lpg, String vrfName, Configuration c, Warnings w) {
-    // TODO Support filter-list
-    // https://www.cisco.com/c/en/us/support/docs/ip/border-gateway-protocol-bgp/5816-bgpfaq-5816.html
-
     String inboundRouteMapName = lpg.getInboundRouteMap();
     String inboundPrefixListName = lpg.getInboundPrefixList();
     String inboundIpAccessListName = lpg.getInboundIpAccessList();
@@ -363,10 +362,20 @@ public class CiscoConversions {
               + " configured.");
     }
 
+    // A filter-list applies in addition to the other filters. IOS matches it against the AS path as
+    // it was before any route-map changes.
+    List<BooleanExpr> conjuncts = new ArrayList<>();
+    matchFilterList(lpg.getInboundAsPathAccessList(), c).ifPresent(conjuncts::add);
+
     // Warnings for references to undefined route-maps and prefix-lists will be surfaced elsewhere.
     if (inboundRouteMapName != null) {
       // Inbound route-map is defined. Use that as the BGP import policy.
-      return routeMapOrRejectAll(inboundRouteMapName, c);
+      String routeMapName = routeMapOrRejectAll(inboundRouteMapName, c);
+      if (conjuncts.isEmpty()) {
+        return routeMapName;
+      }
+      conjuncts.add(new CallExpr(routeMapName));
+      return generateBgpImportPolicy(conjuncts, lpg, vrfName, c);
     }
 
     String exportRouteFilter = null;
@@ -379,22 +388,42 @@ public class CiscoConversions {
     }
 
     if (exportRouteFilter != null) {
-      // Inbound prefix-list or distribute-list is defined. Build an import policy around it.
-      String generatedImportPolicyName = computeBgpPeerImportPolicyName(vrfName, lpg.getName());
-      RoutingPolicy.builder()
-          .setOwner(c)
-          .setName(generatedImportPolicyName)
-          .addStatement(
-              new If(
-                  new MatchPrefixSet(
-                      DestinationNetwork.instance(), new NamedPrefixSet(exportRouteFilter)),
-                  ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
-                  ImmutableList.of(Statements.ExitReject.toStaticStatement())))
-          .build();
-      return generatedImportPolicyName;
+      // Inbound prefix-list or distribute-list is defined.
+      conjuncts.add(
+          new MatchPrefixSet(DestinationNetwork.instance(), new NamedPrefixSet(exportRouteFilter)));
     }
-    // Return null to indicate no constraints were imposed on inbound BGP routes.
-    return null;
+    if (conjuncts.isEmpty()) {
+      // Return null to indicate no constraints were imposed on inbound BGP routes.
+      return null;
+    }
+    return generateBgpImportPolicy(conjuncts, lpg, vrfName, c);
+  }
+
+  /** Creates the BGP import policy that accepts the routes matching all of {@code conjuncts}. */
+  private static @Nonnull String generateBgpImportPolicy(
+      List<BooleanExpr> conjuncts, LeafBgpPeerGroup lpg, String vrfName, Configuration c) {
+    String name = computeBgpPeerImportPolicyName(vrfName, lpg.getName());
+    RoutingPolicy.builder()
+        .setOwner(c)
+        .setName(name)
+        .addStatement(
+            new If(
+                conjuncts.size() == 1 ? conjuncts.get(0) : new Conjunction(conjuncts),
+                ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
+                ImmutableList.of(Statements.ExitReject.toStaticStatement())))
+        .build();
+    return name;
+  }
+
+  /**
+   * Returns the condition imposed by a neighbor's {@code filter-list}, if any. An undefined as-path
+   * access-list imposes none.
+   */
+  private static Optional<BooleanExpr> matchFilterList(
+      @Nullable String asPathAccessListName, Configuration c) {
+    return Optional.ofNullable(asPathAccessListName)
+        .filter(c.getAsPathAccessLists()::containsKey)
+        .map(name -> new LegacyMatchAsPath(new NamedAsPathSet(name)));
   }
 
   /** Matches an AS path that contains a public AS number. */
@@ -445,6 +474,8 @@ public class CiscoConversions {
     // Conditions for exporting regular routes (not spawned by default-originate)
     List<BooleanExpr> peerExportConjuncts = new ArrayList<>();
     peerExportConjuncts.add(new CallExpr(generatedBgpCommonExportPolicyName(vrfName)));
+
+    matchFilterList(lpg.getOutboundAsPathAccessList(), c).ifPresent(peerExportConjuncts::add);
 
     // Add constraints on export routes from configured outbound filter.
     // TODO support configuring multiple outbound filters

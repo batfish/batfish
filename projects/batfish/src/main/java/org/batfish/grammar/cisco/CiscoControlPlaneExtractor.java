@@ -5519,8 +5519,14 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
         filterList,
         BGP_NEIGHBOR_FILTER_AS_PATH_ACCESS_LIST,
         ctx.getStart().getLine());
-    // TODO: Handle filter-list in batfish
-    todo(ctx);
+    if (_inIpv6BgpPeer || _currentIpv6PeerGroup != null) {
+      // TODO Support IPv6 filter-lists in BGP
+      todo(ctx);
+    } else if (ctx.IN() != null) {
+      _currentPeerGroup.setInboundAsPathAccessList(filterList);
+    } else {
+      _currentPeerGroup.setOutboundAsPathAccessList(filterList);
+    }
   }
 
   @Override
