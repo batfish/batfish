@@ -690,7 +690,7 @@ variable_hostname
 variable_interface_name
 :
    ~( DEC | IP_ADDRESS | IP_PREFIX | ADMIN_DIST | ADMIN_DISTANCE | METRIC |
-   NAME | NEWLINE | TAG | TRACK | UINT8 | UINT16 | UINT32 | VARIABLE )
+   NAME | NEWLINE | PERMANENT | TAG | TRACK | UINT8 | UINT16 | UINT32 | VARIABLE )
 ;
 
 variable_permissive
