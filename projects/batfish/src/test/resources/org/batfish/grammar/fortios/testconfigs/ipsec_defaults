@@ -1,0 +1,27 @@
+config system global
+    set hostname "ipsec_defaults"
+end
+config system interface
+    edit "port2"
+        set vdom "root"
+        set ip 10.0.12.1 255.255.255.252
+        set type physical
+    next
+    edit "to_peer"
+        set vdom "root"
+        set type tunnel
+        set interface "port2"
+    next
+end
+config vpn ipsec phase1-interface
+    edit "to_peer"
+        set interface "port2"
+        set remote-gw 10.0.12.2
+        set psksecret *
+    next
+end
+config vpn ipsec phase2-interface
+    edit "to_peer"
+        set phase1name "to_peer"
+    next
+end
