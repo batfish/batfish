@@ -54,9 +54,7 @@ public final class PrependAsPath extends Statement {
     if (!(environment.getOutputRoute() instanceof HasWritableAsPath<?, ?>)) {
       return new Result();
     }
-    List<Long> toPrepend = _expr.evaluate(environment);
-    List<AsSet> newAsPaths =
-        toPrepend.stream().map(AsSet::of).collect(ImmutableList.toImmutableList());
+    List<AsSet> newAsPaths = _expr.evaluateAsSets(environment);
 
     HasWritableAsPath<?, ?> outputRoute = (HasWritableAsPath<?, ?>) environment.getOutputRoute();
     AsPath inputAsPath =

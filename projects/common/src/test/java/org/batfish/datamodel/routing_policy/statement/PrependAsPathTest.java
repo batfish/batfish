@@ -11,6 +11,8 @@ import java.util.List;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.util.BatfishObjectMapper;
+import org.batfish.datamodel.AsPath;
+import org.batfish.datamodel.AsSet;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
@@ -18,6 +20,7 @@ import org.batfish.datamodel.routing_policy.Environment;
 import org.batfish.datamodel.routing_policy.expr.AsExpr;
 import org.batfish.datamodel.routing_policy.expr.ExplicitAs;
 import org.batfish.datamodel.routing_policy.expr.LiteralAsList;
+import org.batfish.datamodel.routing_policy.expr.LiteralAsPath;
 import org.junit.jupiter.api.Test;
 
 /** Test of {@link PrependAsPath}. */
@@ -62,6 +65,20 @@ final class PrependAsPathTest {
 
     operation.execute(env);
     assertThat(builder.getAsPath(), equalTo(ofSingletonAsSets(1L, 2L, 3L, 4L)));
+  }
+
+  @Test
+  void testEvaluateAsSets() {
+    PrependAsPath operation =
+        new PrependAsPath(new LiteralAsPath(AsPath.ofAsSets(AsSet.of(1L), AsSet.of(2L, 3L))));
+    Bgpv4Route.Builder builder = Bgpv4Route.testBuilder();
+    builder.setAsPath(ofSingletonAsSets(4L));
+    Environment env = newTestEnvironment(builder);
+
+    operation.execute(env);
+    assertThat(
+        builder.getAsPath(),
+        equalTo(AsPath.ofAsSets(AsSet.of(1L), AsSet.of(2L, 3L), AsSet.of(4L))));
   }
 
   @Test

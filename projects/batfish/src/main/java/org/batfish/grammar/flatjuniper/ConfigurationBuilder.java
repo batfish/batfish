@@ -9626,7 +9626,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitRosr_as_path(Rosr_as_pathContext ctx) {
-    todo(ctx);
+    _currentStaticRoute.setAsPath(toAsPath(ctx.path));
   }
 
   @Override
