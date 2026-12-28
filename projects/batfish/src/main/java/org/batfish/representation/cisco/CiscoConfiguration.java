@@ -63,6 +63,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -78,6 +79,7 @@ import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -2090,6 +2092,24 @@ public final class CiscoConfiguration extends VendorConfiguration {
     return networks.build();
   }
 
+  private static Map<RoutingProtocol, Long> toOspfAdminCosts(
+      OspfProcess proc, ConfigurationFormat format) {
+    Map<RoutingProtocol, Long> adminCosts =
+        new EnumMap<>(org.batfish.datamodel.ospf.OspfProcess.computeDefaultAdminCosts(format));
+    BiConsumer<RoutingProtocol, Integer> override =
+        (protocol, perType) -> {
+          Integer distance = perType != null ? perType : proc.getDistance();
+          if (distance != null) {
+            adminCosts.put(protocol, distance.longValue());
+          }
+        };
+    override.accept(RoutingProtocol.OSPF, proc.getDistanceIntraArea());
+    override.accept(RoutingProtocol.OSPF_IA, proc.getDistanceInterArea());
+    override.accept(RoutingProtocol.OSPF_E1, proc.getDistanceExternal());
+    override.accept(RoutingProtocol.OSPF_E2, proc.getDistanceExternal());
+    return adminCosts;
+  }
+
   private org.batfish.datamodel.ospf.OspfProcess toOspfProcess(
       OspfProcess proc, String vrfName, Configuration c, CiscoConfiguration oldConfig) {
     Ip routerId = proc.getRouterId();
@@ -2104,9 +2124,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
         org.batfish.datamodel.ospf.OspfProcess.builder()
             .setProcessId(proc.getName())
             .setReferenceBandwidth(proc.getReferenceBandwidth())
-            .setAdminCosts(
-                org.batfish.datamodel.ospf.OspfProcess.computeDefaultAdminCosts(
-                    c.getConfigurationFormat()))
+            .setAdminCosts(toOspfAdminCosts(proc, c.getConfigurationFormat()))
             .setSummaryAdminCost(
                 RoutingProtocol.OSPF_IA.getSummaryAdministrativeCost(c.getConfigurationFormat()))
             .setRouterId(routerId)

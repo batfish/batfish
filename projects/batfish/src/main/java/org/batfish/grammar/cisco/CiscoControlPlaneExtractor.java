@@ -8719,12 +8719,20 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
 
   @Override
   public void exitRo_distance_distance(Ro_distance_distanceContext ctx) {
-    todo(ctx);
+    _currentOspfProcess.setDistance(toInteger(ctx.value));
   }
 
   @Override
   public void exitRo_distance_ospf(Ro_distance_ospfContext ctx) {
-    todo(ctx);
+    if (ctx.intra != null) {
+      _currentOspfProcess.setDistanceIntraArea(toInteger(ctx.intra));
+    }
+    if (ctx.inter != null) {
+      _currentOspfProcess.setDistanceInterArea(toInteger(ctx.inter));
+    }
+    if (ctx.ext != null) {
+      _currentOspfProcess.setDistanceExternal(toInteger(ctx.ext));
+    }
   }
 
   @Override
