@@ -266,14 +266,14 @@ prstp_interface
 :
    INTERFACE (ALL | id = interface_id | wildcard)
    (
-      prstpi_edge_null
+      prstpi_edge
       | prstpi_mode_null
       | prstpi_no_root_port_null
       | prstpi_priority_null
    )?
 ;
 
-prstpi_edge_null
+prstpi_edge
 :
    EDGE
 ;
@@ -302,14 +302,14 @@ pstp_interface
 :
    INTERFACE (ALL | id = interface_id | wildcard)
    (
-      pstpi_edge_null
+      pstpi_edge
       | pstpi_mode_null
       | pstpi_no_root_port_null
       | pstpi_priority_null
    )
 ;
 
-pstpi_edge_null
+pstpi_edge
 :
    EDGE
 ;
@@ -382,14 +382,14 @@ pvstp_interface
 :
    INTERFACE (ALL | id = interface_id | wildcard)
    (
-      pvstpi_edge_null
+      pvstpi_edge
       | pvstpi_mode_null
       | pvstpi_no_root_port_null
       | pvstpi_priority_null
    )?
 ;
 
-pvstpi_edge_null
+pvstpi_edge
 :
    EDGE
 ;

@@ -2060,6 +2060,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
       newIface.setMtu(iface.getMtu());
     }
     newIface.setNativeVlan(iface.getNativeVlan());
+    newIface.setSpanningTreePortfast(iface.getSpanningTreeEdge());
     newIface.setVrf(_c.getVrfs().get(iface.getRoutingInstance().getName()));
     return newIface;
   }
@@ -4934,6 +4935,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
                     if (newUnitInterface == null) {
                       return;
                     }
+                    newUnitInterface.setSpanningTreePortfast(iface.getSpanningTreeEdge());
                     String name = newUnitInterface.getName();
                     // set IRB VLAN ID if assigned
                     newUnitInterface.setVlan(irbVlanIds.get(name));

@@ -10650,7 +10650,6 @@ final class FlatJuniperGrammarTest {
         jc.getWarnings().getParseWarnings(),
         contains(
             isTodo("interface all mode point-to-point"),
-            isTodo("interface ge-0/0/0 edge"),
             isTodo("interface ge-0/0/0 no-root-port")));
     Set<String> xstpInterfaces = jc.getMasterLogicalSystem().getXstpInterfaceNames();
     // Should contain the specific interfaces but not "all"
