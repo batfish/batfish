@@ -1,0 +1,29 @@
+!
+hostname ios-eigrp-redistribute-eigrp-connected-metric
+!
+interface Ethernet0
+ bandwidth 2000
+ delay 30
+ ip address 10.0.0.1 255.255.255.0
+ no shutdown
+!
+interface Ethernet1
+ channel-group 1 mode active
+ no shutdown
+!
+interface Port-channel1
+ ip address 10.2.0.1 255.255.255.0
+!
+router eigrp 1
+ network 10.0.0.0 0.0.0.255
+ network 10.2.0.0 0.0.0.255
+!
+router eigrp 2
+ redistribute eigrp 1
+!
+router eigrp 3
+ redistribute eigrp 1 route-map SET_METRIC
+!
+route-map SET_METRIC permit 10
+ set metric 100 200 255 1 1500
+!

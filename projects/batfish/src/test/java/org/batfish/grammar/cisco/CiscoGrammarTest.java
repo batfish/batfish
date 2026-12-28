@@ -1693,6 +1693,45 @@ final class CiscoGrammarTest {
   }
 
   /**
+   * Without a configured metric, connected routes redistributed from another EIGRP process get the
+   * metric of their interface. A metric set by the route-map takes precedence.
+   */
+  @Test
+  void testIosEigrpRedistributeEigrpConnectedMetric() throws IOException {
+    Configuration c = parseConfig("ios-eigrp-redistribute-eigrp-connected-metric");
+
+    assertThat(
+        redistributedConnectedMetric(c, 2L, "Ethernet0"),
+        equalTo(EigrpMetricValues.builder().setBandwidth(2000).setDelay(300_000_000).build()));
+    // Port-channel bandwidth is only known after post-processing
+    assertThat(
+        redistributedConnectedMetric(c, 2L, "Port-channel1"),
+        equalTo(c.getAllInterfaces().get("Port-channel1").getEigrp().getMetric().getValues()));
+    assertThat(redistributedConnectedMetric(c, 2L, "Port-channel1").getBandwidth(), notNullValue());
+    assertThat(
+        redistributedConnectedMetric(c, 3L, "Ethernet0"),
+        equalTo(EigrpMetricValues.builder().setBandwidth(100).setDelay(2_000_000_000L).build()));
+  }
+
+  private static EigrpMetricValues redistributedConnectedMetric(
+      Configuration c, long asn, String iface) {
+    org.batfish.datamodel.eigrp.EigrpProcess process =
+        c.getVrfs().get(DEFAULT_VRF_NAME).getEigrpProcesses().get(asn);
+    Prefix prefix = c.getAllInterfaces().get(iface).getConcreteAddress().getPrefix();
+    EigrpExternalRoute.Builder outputRoute =
+        EigrpExternalRoute.testBuilder()
+            .setEigrpMetricVersion(EigrpMetricVersion.V1)
+            .setDestinationAsn(asn)
+            .setNetwork(prefix)
+            .setProcessAsn(asn);
+    assertTrue(
+        c.getRoutingPolicies()
+            .get(process.getRedistributionPolicy())
+            .process(new ConnectedRoute(prefix, iface), outputRoute, process, Direction.OUT));
+    return outputRoute.build().getEigrpMetric().getValues();
+  }
+
+  /**
    * Test EIGRP route redistribution. Redistributes a connected route and checks if routing policy
    * accepts OSPF routes given "redistribute ospf 1"
    */
