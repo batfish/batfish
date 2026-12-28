@@ -74,6 +74,8 @@ public class BgpProcess implements Serializable {
 
   private final long _procnum;
 
+  private boolean _redistributeInternal;
+
   private final Map<RoutingProtocolInstance, BgpRedistributionPolicy> _redistributionPolicies;
 
   private Ip _routerId;
@@ -299,6 +301,15 @@ public class BgpProcess implements Serializable {
 
   public long getProcnum() {
     return _procnum;
+  }
+
+  /** Whether {@code bgp redistribute-internal} lets IGPs redistribute iBGP routes. */
+  public boolean getRedistributeInternal() {
+    return _redistributeInternal;
+  }
+
+  public void setRedistributeInternal(boolean redistributeInternal) {
+    _redistributeInternal = redistributeInternal;
   }
 
   public Map<RoutingProtocolInstance, BgpRedistributionPolicy> getRedistributionPolicies() {

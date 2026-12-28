@@ -1899,8 +1899,18 @@ public final class CiscoConfiguration extends VendorConfiguration {
     return String.format("~COMBINED_OUTGOING_ACL~%s~", interfaceName);
   }
 
+  /** Matches the BGP routes in {@code vrfName} that redistribution into an IGP applies to. */
+  MatchProtocol matchBgpForIgpRedistribution(String vrfName) {
+    Vrf vrf = _vrfs.get(vrfName);
+    BgpProcess bgp = vrf == null ? null : vrf.getBgpProcess();
+    return bgp != null && bgp.getRedistributeInternal()
+        ? new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP)
+        : new MatchProtocol(RoutingProtocol.BGP);
+  }
+
   // For testing.
-  If convertOspfRedistributionPolicy(OspfRedistributionPolicy policy, OspfProcess proc) {
+  If convertOspfRedistributionPolicy(
+      OspfRedistributionPolicy policy, OspfProcess proc, String vrfName) {
     RoutingProtocol protocol = policy.getInstance().getProtocol();
     // All redistribution must match the specified protocol.
     Conjunction ospfExportConditions = new Conjunction();
@@ -1917,6 +1927,8 @@ public final class CiscoConfiguration extends VendorConfiguration {
                   RoutingProtocol.ISIS_EL2,
                   RoutingProtocol.ISIS_L1,
                   RoutingProtocol.ISIS_L2));
+    } else if (protocol == RoutingProtocol.BGP) {
+      ospfExportConditions.getConjuncts().add(matchBgpForIgpRedistribution(vrfName));
     } else {
       ospfExportConditions.getConjuncts().add(new MatchProtocol(protocol));
     }
@@ -2177,7 +2189,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
     ospfExportStatements.addAll(
         proc.getRedistributionPolicies().entrySet().stream()
             .sorted(Entry.comparingByKey())
-            .map(e -> convertOspfRedistributionPolicy(e.getValue(), proc))
+            .map(e -> convertOspfRedistributionPolicy(e.getValue(), proc, vrfName))
             .collect(Collectors.toList()));
 
     return newProcess;

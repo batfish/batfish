@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 
 import java.util.List;
+import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.ospf.OspfMetricType;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
@@ -46,7 +47,7 @@ class CiscoOspfRedistributionTest {
     rp.setRouteMap("some-map");
     _config.getRouteMaps().put("some-map", new RouteMap("some-map"));
 
-    If policy = _config.convertOspfRedistributionPolicy(rp, _proc);
+    If policy = _config.convertOspfRedistributionPolicy(rp, _proc, Configuration.DEFAULT_VRF_NAME);
     List<BooleanExpr> guard = ((Conjunction) policy.getGuard()).getConjuncts();
     assertThat(
         guard,
@@ -69,17 +70,17 @@ class CiscoOspfRedistributionTest {
     rp.setOspfMetricType(OspfMetricType.E2);
 
     // Vendor default BGP metric is 1 for IOS.
-    If policy = _config.convertOspfRedistributionPolicy(rp, _proc);
+    If policy = _config.convertOspfRedistributionPolicy(rp, _proc, Configuration.DEFAULT_VRF_NAME);
     assertThat(policy.getTrueStatements(), hasItem(new SetMetric(new LiteralLong(1L))));
 
     // Vendor default overridden by process default.
     _proc.setDefaultMetric(3L);
-    policy = _config.convertOspfRedistributionPolicy(rp, _proc);
+    policy = _config.convertOspfRedistributionPolicy(rp, _proc, Configuration.DEFAULT_VRF_NAME);
     assertThat(policy.getTrueStatements(), hasItem(new SetMetric(new LiteralLong(3L))));
 
     // RedistributionPolicy metric configured wins.
     rp.setMetric(5L);
-    policy = _config.convertOspfRedistributionPolicy(rp, _proc);
+    policy = _config.convertOspfRedistributionPolicy(rp, _proc, Configuration.DEFAULT_VRF_NAME);
     assertThat(policy.getTrueStatements(), hasItem(new SetMetric(new LiteralLong(5L))));
   }
 }

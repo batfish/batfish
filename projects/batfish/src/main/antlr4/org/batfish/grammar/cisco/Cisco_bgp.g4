@@ -337,7 +337,7 @@ bgp_bgp_tail
    | bgp_default_bgp_tail
    | bgp_fast_external_fallover_bgp_tail_null
    | bgp_nexthop_bgp_tail_null
-   | bgp_redistribute_internal_bgp_tail_null
+   | bgp_redistribute_internal_bgp_tail
    | bgp_route_map_cache_bgp_tail_null
    | bgp_scan_time_bgp_tail_null
    )
@@ -360,7 +360,7 @@ bgp_default_ipv6_nexthop_bgp_tail_null: IPV6_NEXTHOP NEWLINE;
 bgp_default_route_target_bgp_tail_null: ROUTE_TARGET null_rest_of_line;
 bgp_fast_external_fallover_bgp_tail_null: FAST_EXTERNAL_FALLOVER NEWLINE;
 bgp_nexthop_bgp_tail_null: NEXTHOP null_rest_of_line;
-bgp_redistribute_internal_bgp_tail_null: REDISTRIBUTE_INTERNAL NEWLINE;
+bgp_redistribute_internal_bgp_tail: REDISTRIBUTE_INTERNAL NEWLINE;
 bgp_route_map_cache_bgp_tail_null: ROUTE_MAP_CACHE NEWLINE;
 bgp_scan_time_bgp_tail_null: SCAN_TIME secs = dec NEWLINE;
 

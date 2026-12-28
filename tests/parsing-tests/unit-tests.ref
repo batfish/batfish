@@ -4097,7 +4097,7 @@
             "            (bgp_tail*",
             "              (bgp_bgp_tail*",
             "                BGP:'bgp'",
-            "                (bgp_redistribute_internal_bgp_tail_null*",
+            "                (bgp_redistribute_internal_bgp_tail",
             "                  REDISTRIBUTE_INTERNAL:'redistribute-internal'",
             "                  NEWLINE:'\\n'))))",
             "          (address_family_inner*",
@@ -70814,12 +70814,6 @@
         },
         "configs/cisco_bgp" : {
           "Parse warnings" : [
-            {
-              "Comment" : "This feature is not currently supported",
-              "Line" : 27,
-              "Parser_Context" : "[bgp_redistribute_internal_rb_stanza bgp_rb_stanza router_bgp_stanza_tail router_bgp_stanza stanza cisco_configuration]",
-              "Text" : "redistribute-internal"
-            },
             {
               "Comment" : "BGP unsuppress-map is not currently supported",
               "Line" : 40,
