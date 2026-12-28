@@ -975,6 +975,32 @@ public final class CiscoConfiguration extends VendorConfiguration {
     return _vrrpGroups;
   }
 
+  /**
+   * Defines the referenced access lists that IOS-XE creates on its own and never shows in the
+   * running configuration. They are empty on the device, so no VI filter is generated for them:
+   * Batfish treats a missing filter as permitting all traffic.
+   */
+  private void definePredefinedIpv4Acls() {
+    String name = "meraki-fqdn-dns";
+    if (_extendedAccessLists.containsKey(name) || _standardAccessLists.containsKey(name)) {
+      return;
+    }
+    Stream.of(
+            CiscoStructureType.ACCESS_LIST,
+            CiscoStructureType.IPV4_ACCESS_LIST,
+            CiscoStructureType.IP_ACCESS_LIST)
+        .flatMap(type ->
+            _structureManager
+                .getStructureReferences(type)
+                .getOrDefault(name, ImmutableSortedMap.of())
+                .values()
+                .stream())
+        .flatMap(Collection::stream)
+        .min(Integer::compare)
+        .ifPresent(line ->
+            defineSingleLineStructure(CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED, name, line));
+  }
+
   private void markAcls(CiscoStructureUsage... usages) {
     for (CiscoStructureUsage usage : usages) {
       markAbstractStructure(
@@ -3193,6 +3219,10 @@ public final class CiscoConfiguration extends VendorConfiguration {
             .min(Integer::compare);
     if (firstRefToNull0.isPresent()) {
       defineSingleLineStructure(CiscoStructureType.INTERFACE, "Null0", firstRefToNull0.get());
+    }
+
+    if (_vendor == ConfigurationFormat.CISCO_IOS) {
+      definePredefinedIpv4Acls();
     }
 
     markAbstractStructureAllUsages(

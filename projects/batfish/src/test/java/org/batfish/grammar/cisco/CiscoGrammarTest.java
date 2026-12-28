@@ -8276,4 +8276,36 @@ final class CiscoGrammarTest {
     // Verify GLBP_POLICY is defined but not used
     assertThat(ccae, hasNumReferrers(filename, DEVICE_TRACKING_POLICY, "GLBP_POLICY", 0));
   }
+
+  @Test
+  void testIosPredefinedAcl() throws IOException {
+    String hostname = "ios-predefined-acl";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ccae, hasNumReferrers(filename, IPV4_ACCESS_LIST_EXTENDED, "meraki-fqdn-dns", 2));
+    assertThat(ccae, not(hasUndefinedReference(filename, IPV4_ACCESS_LIST, "meraki-fqdn-dns")));
+    assertThat(ccae, not(hasUndefinedReference(filename, IP_ACCESS_LIST, "meraki-fqdn-dns")));
+    assertThat(ccae, hasUndefinedReference(filename, IPV4_ACCESS_LIST, "NO_SUCH_ACL"));
+    // The list is empty on the device, so it must not become a filter that denies all traffic.
+    assertThat(
+        batfish.loadConfigurations(batfish.getSnapshot()).get(hostname).getIpAccessLists(),
+        not(hasKey("meraki-fqdn-dns")));
+  }
+
+  @Test
+  void testIosPredefinedAclConfigured() throws IOException {
+    String hostname = "ios-predefined-acl-configured";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(
+        ccae,
+        hasDefinedStructureWithDefinitionLines(
+            filename, IPV4_ACCESS_LIST_EXTENDED, "meraki-fqdn-dns", contains(4, 5)));
+  }
 }

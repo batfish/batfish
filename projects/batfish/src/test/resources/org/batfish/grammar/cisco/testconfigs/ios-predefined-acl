@@ -1,0 +1,10 @@
+!
+hostname ios-predefined-acl
+!
+interface Loopback0
+ ip address 10.0.0.1 255.255.255.255
+ ip access-group meraki-fqdn-dns in
+!
+route-map RM permit 10
+ match ip address meraki-fqdn-dns NO_SUCH_ACL
+!
