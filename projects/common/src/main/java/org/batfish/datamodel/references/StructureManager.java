@@ -27,6 +27,7 @@ import javax.annotation.Nonnull;
 import org.batfish.common.Warnings;
 import org.batfish.common.util.CollectionUtil;
 import org.batfish.datamodel.DefinedStructureInfo;
+import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.vendor.StructureType;
 import org.batfish.vendor.StructureUsage;
@@ -45,6 +46,36 @@ public final class StructureManager implements Serializable {
       deleteReferences(name, type);
     }
     return succeeded;
+  }
+
+  /**
+   * Delete the definition of the specified structure, along with all references made on its
+   * definition lines. References to it from other lines are kept. Returns {@code false} and warns
+   * if the structure is undefined, otherwise returns {@code true}.
+   */
+  public boolean removeDefinition(String name, StructureType type, Warnings warnings) {
+    DefinedStructureInfo info = _definitions.get(type.getDescription(), name);
+    if (!deleteDefinition(name, type, warnings)) {
+      return false;
+    }
+    deleteReferencesOnLines(info.getDefinitionLines());
+    return true;
+  }
+
+  /** Delete all references made on any of the given lines. */
+  private void deleteReferencesOnLines(IntegerSpace lines) {
+    _references
+        .values()
+        .forEach(refsByName -> {
+          refsByName
+              .values()
+              .forEach(refsByUsage -> {
+                refsByUsage.values().forEach(refLines -> refLines.removeIf(lines::contains));
+                refsByUsage.values().removeIf(Multiset::isEmpty);
+              });
+          refsByName.values().removeIf(Map::isEmpty);
+        });
+    _references.values().removeIf(Map::isEmpty);
   }
 
   /**

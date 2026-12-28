@@ -494,6 +494,7 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Monitor_session_sou
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Name_serverContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.No_ip_domain_lookupContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.No_ip_route_networkContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.No_route_mapContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.No_sysds_shutdownContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.No_sysds_switchportContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ntp_authenticateContext;
@@ -5226,6 +5227,25 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   @Override
   public void exitS_route_map(S_route_mapContext ctx) {
     _currentRouteMapName = null;
+  }
+
+  @Override
+  public void exitNo_route_map(No_route_mapContext ctx) {
+    Optional<String> nameOrErr = toString(ctx, ctx.name);
+    if (!nameOrErr.isPresent()) {
+      return;
+    }
+    String name = nameOrErr.get();
+    RouteMap removed = _c.getRouteMaps().remove(name);
+    if (removed == null) {
+      warn(ctx, String.format("Cannot remove undefined route-map %s", name));
+      return;
+    }
+    _c.removeDefinition(name, ROUTE_MAP);
+    removed
+        .getEntries()
+        .keySet()
+        .forEach(seq -> _c.removeDefinition(computeRouteMapEntryName(name, seq), ROUTE_MAP_ENTRY));
   }
 
   @Override

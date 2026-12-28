@@ -182,6 +182,15 @@ public abstract class VendorConfiguration implements Serializable {
     return _structureManager.deleteStructure(name, type, _w);
   }
 
+  /**
+   * Delete the definition of the specified structure, along with all references made on its
+   * definition lines. References to it from other lines are kept. Returns {@code false} and warns
+   * if the structure is undefined, otherwise returns {@code true}.
+   */
+  public boolean removeDefinition(String name, StructureType type) {
+    return _structureManager.removeDefinition(name, type, _w);
+  }
+
   public void setConversionContext(@Nullable ConversionContext conversionContext) {
     _conversionContext = conversionContext;
   }

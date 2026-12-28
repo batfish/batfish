@@ -130,9 +130,11 @@ import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosConfiguratio
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosConfiguration.getAclLineName;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosConfiguration.toJavaRegex;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.BGP_NEIGHBOR;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.IP_PREFIX_LIST;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IP_ADDRESS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTER_ISIS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTE_MAP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTE_MAP_ENTRY;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.BGP_NEXTHOP_ROUTE_MAP;
 import static org.batfish.vendor.cisco_nxos.representation.Conversions.generatedAttributeMapName;
 import static org.batfish.vendor.cisco_nxos.representation.Interface.defaultDelayTensOfMicroseconds;
@@ -722,6 +724,47 @@ final class CiscoNxosGrammarTest {
     assertThat(
         c.getVrfs().get("routerid").getBgpProcess().getTieBreaker(),
         equalTo(BgpTieBreaker.ARRIVAL_ORDER));
+  }
+
+  @Test
+  void testNoRouteMapExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_no_route_map");
+
+    assertThat(vc.getRouteMaps(), hasKeys("REDEFINED"));
+    assertThat(vc.getRouteMaps().get("REDEFINED").getEntries(), hasKeys(30));
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        contains(hasComment("Cannot remove undefined route-map NEVER_DEFINED")));
+  }
+
+  @Test
+  void testNoRouteMapReferences() throws IOException {
+    String hostname = "nxos_no_route_map";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    // Only the lines of the definition after the removal remain
+    assertThat(
+        ccae,
+        hasDefinedStructureWithDefinitionLines(filename, ROUTE_MAP, "REDEFINED", contains(22, 23)));
+    assertThat(
+        ccae,
+        hasDefinedStructureWithDefinitionLines(
+            filename, ROUTE_MAP_ENTRY, "REDEFINED 30", contains(22, 23)));
+    assertThat(ccae, not(hasDefinedStructure(filename, ROUTE_MAP_ENTRY, "REDEFINED 10")));
+    assertThat(ccae, not(hasDefinedStructure(filename, ROUTE_MAP, "REMOVED")));
+    assertThat(ccae, not(hasDefinedStructure(filename, ROUTE_MAP_ENTRY, "REMOVED 10")));
+
+    // References to the route-maps remain
+    assertThat(ccae, hasNumReferrers(filename, ROUTE_MAP, "REDEFINED", 1));
+    assertThat(ccae, hasUndefinedReference(filename, ROUTE_MAP, "REMOVED"));
+
+    // References made by the removed entries do not
+    assertThat(ccae, hasNumReferrers(filename, IP_PREFIX_LIST, "PL_REMOVED", 0));
+    assertThat(ccae, hasNumReferrers(filename, IP_PREFIX_LIST, "PL_KEPT", 1));
+    assertThat(ccae, not(hasUndefinedReference(filename, ROUTE_MAP_ENTRY, "REMOVED 20")));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) throws IOException {

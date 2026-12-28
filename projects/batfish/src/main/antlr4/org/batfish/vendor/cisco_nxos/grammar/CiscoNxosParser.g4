@@ -458,8 +458,14 @@ s_no
     no_feature_null
     | no_ip
     | no_ntp_null
+    | no_route_map
     | no_system
   )
+;
+
+no_route_map
+:
+  ROUTE_MAP name = route_map_name NEWLINE
 ;
 
 no_ip: IP (

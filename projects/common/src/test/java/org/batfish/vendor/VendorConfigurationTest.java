@@ -9,11 +9,14 @@ import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMa
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.emptyIterable;
+import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSortedMap;
+import com.google.common.collect.ImmutableSortedSet;
 import java.util.List;
 import org.batfish.common.VendorConversionException;
 import org.batfish.common.Warnings;
@@ -320,6 +323,47 @@ final class VendorConfigurationTest {
           hasDefinedStructureWithDefinitionLines(
               FILENAME, _testStructureType1, newName, contains(otherLine)));
     }
+  }
+
+  @Test
+  void testRemoveDefinition() {
+    VendorConfiguration c = buildVendorConfiguration();
+    c.defineSingleLineStructure(_testStructureType1, "removed", 1);
+    c.defineSingleLineStructure(_testStructureType1, "removed", 2);
+    // Reference to the removed structure from elsewhere
+    c.referenceStructure(_testStructureType1, "removed", _testStructureUsage, 11);
+    // References made by the removed structure, one of them to itself
+    c.referenceStructure(_testStructureType1, "removed", _testStructureUsage, 1);
+    c.referenceStructure(_testStructureType2, "other", _testStructureUsage, 2);
+    c.referenceStructure(_testStructureType2, "shared", _testStructureUsage, 2);
+    c.referenceStructure(_testStructureType2, "shared", _testStructureUsage, 12);
+
+    assertTrue(c.removeDefinition("removed", _testStructureType1));
+
+    ConvertConfigurationAnswerElement ccae = new ConvertConfigurationAnswerElement();
+    c.getStructureManager().saveInto(ccae, c.getFilename());
+    assertThat(c.getWarnings(), hasRedFlags(emptyIterable()));
+    assertThat(ccae, not(hasDefinedStructure(FILENAME, _testStructureType1, "removed")));
+    assertThat(
+        ccae.getReferencedStructures().get(FILENAME),
+        equalTo(
+            ImmutableSortedMap.of(
+                "type1",
+                ImmutableSortedMap.of(
+                    "removed", ImmutableSortedMap.of("usage1", ImmutableSortedSet.of(11))),
+                "type2",
+                ImmutableSortedMap.of(
+                    "shared", ImmutableSortedMap.of("usage1", ImmutableSortedSet.of(12))))));
+  }
+
+  @Test
+  void testRemoveDefinitionUndefined() {
+    VendorConfiguration c = buildVendorConfiguration();
+
+    assertFalse(c.removeDefinition("name", _testStructureType1));
+    assertThat(
+        c.getWarnings(),
+        hasRedFlag(hasText("Cannot delete structure name (type1): name is undefined.")));
   }
 
   @Test
