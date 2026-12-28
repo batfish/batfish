@@ -4077,6 +4077,8 @@ PERIODIC_INVENTORY: 'periodic-inventory';
 
 PERIODIC_REFRESH: 'periodic-refresh';
 
+PER_USER_OVERRIDE: 'per-user-override';
+
 PERMANENT: 'permanent';
 
 PERMISSION: 'permission';
