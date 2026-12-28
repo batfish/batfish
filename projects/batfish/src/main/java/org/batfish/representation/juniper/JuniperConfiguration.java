@@ -11,7 +11,9 @@ import static org.batfish.datamodel.Names.generatedBgpPeerImportPolicyName;
 import static org.batfish.datamodel.Names.generatedFibExportPolicyName;
 import static org.batfish.datamodel.Names.zoneToZoneFilter;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.and;
+import static org.batfish.datamodel.acl.AclLineMatchExprs.matchDst;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrcInterface;
+import static org.batfish.datamodel.acl.AclLineMatchExprs.not;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.or;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.EXCEPT_FIRST;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.EXCEPT_RECEIVED_FROM;
@@ -229,6 +231,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
   private static final long OSPF_MAX_METRIC = 0xFFFFL;
 
   public static final String ACL_NAME_GLOBAL_POLICY = "~GLOBAL_SECURITY_POLICY~";
+
+  public static final String ACL_NAME_LOOPBACK_INPUT = "~LOOPBACK_INPUT_FILTER~";
 
   public static final String ACL_NAME_SCREEN = "~SCREEN~";
 
@@ -3926,6 +3930,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
     // convert interfaces. Before policies because some policies depend on interfaces
     convertInterfaces();
+    applyLoopbackInputFilters();
 
     // validate xSTP interface references have family ethernet-switching
     validateXstpInterfaces();
@@ -4896,6 +4901,62 @@ public final class JuniperConfiguration extends VendorConfiguration {
         continue;
       }
       _w.fatalRedFlag("XSTP : Interface %s is not enabled for Ethernet Switching", ifaceName);
+    }
+  }
+
+  /**
+   * Junos applies the input filter of a routing instance's {@code lo0} unit to every packet
+   * addressed to the device, whichever interface of the instance it arrives on, after that
+   * interface's own input filter.
+   *
+   * <p>VRRP virtual addresses are not considered, since only the VRRP master accepts them. Traffic
+   * arriving on an interface with filter-based forwarding is not filtered, as its packet policy
+   * bypasses interface filters.
+   */
+  private void applyLoopbackInputFilters() {
+    Interface loopback = _masterLogicalSystem.getInterfaces().get(FIRST_LOOPBACK_INTERFACE_NAME);
+    if (loopback == null) {
+      return;
+    }
+    for (Interface unit : loopback.getUnits().values()) {
+      String filterName = unit.getIncomingFilter();
+      if (filterName == null || !_c.getIpAccessLists().containsKey(filterName)) {
+        continue;
+      }
+      String vrf = unit.getRoutingInstance().getName();
+      List<org.batfish.datamodel.Interface> vrfInterfaces =
+          ImmutableList.copyOf(_c.getAllInterfaces(vrf).values());
+      IpSpace deviceIps =
+          AclIpSpace.union(
+              vrfInterfaces.stream()
+                  .flatMap(i -> i.getAllConcreteAddresses().stream())
+                  .map(a -> a.getIp().toIpSpace())
+                  .collect(ImmutableList.toImmutableList()));
+      if (deviceIps == null) {
+        continue;
+      }
+      String aclName = ACL_NAME_LOOPBACK_INPUT + unit.getName();
+      IpAccessList acl =
+          IpAccessList.builder()
+              .setName(aclName)
+              .setLines(
+                  ExprAclLine.accepting()
+                      .setMatchCondition(not(matchDst(deviceIps)))
+                      .setTraceElement(TraceElement.of("Not addressed to the device"))
+                      .build(),
+                  ExprAclLine.accepting()
+                      .setMatchCondition(new PermittedByAcl(filterName))
+                      .setTraceElement(
+                          TraceElement.of(
+                              String.format("Permitted by %s input filter", unit.getName())))
+                      .build())
+              .build();
+      _c.getIpAccessLists().put(aclName, acl);
+      vrfInterfaces.stream()
+          // The loopback units already apply their own input filters.
+          .filter(i -> !loopback.getUnits().containsKey(i.getName()))
+          // Evaluated after destination NAT, which decides whether a packet is for the device.
+          .forEach(i -> i.setPostTransformationIncomingFilter(acl));
     }
   }
 
