@@ -331,7 +331,8 @@ rm_set
   SET
   (
     // EOS up here
-    rms_community
+    rms_as_path_replacement
+    | rms_community
     | rms_distance
     // Legacy below
     | set_as_path_prepend_rm_stanza
@@ -354,6 +355,15 @@ rm_set
     | set_traffic_index_rm_stanza_null
     | set_weight_rm_stanza
   )
+;
+
+rms_as_path_replacement
+:
+  AS_PATH MATCH ALL REPLACEMENT
+  (
+    NONE
+    | as_list += as_expr+
+  ) NEWLINE
 ;
 
 rms_community

@@ -1,0 +1,13 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_route_map_as_path_replacement
+!
+route-map LIST permit 10
+   set as-path match all replacement 65098 65097
+!
+route-map NONE permit 10
+   set as-path match all replacement none
+!
+route-map AUTO permit 10
+   set as-path match all replacement auto
+!

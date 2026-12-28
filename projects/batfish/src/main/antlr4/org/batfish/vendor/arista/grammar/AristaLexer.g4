@@ -3701,6 +3701,8 @@ REPCMD: 'repcmd';
 
 REPLACE_AS: 'replace-as';
 
+REPLACEMENT: 'replacement';
+
 REPLACE: 'replace';
 
 REPLY: 'reply';
@@ -5647,6 +5649,11 @@ M_AsPath_DEC
 M_AsPath_IGNORE
 :
    'ignore' -> type ( IGNORE ) , popMode
+;
+
+M_AsPath_MATCH
+:
+   'match' -> type ( MATCH ) , popMode
 ;
 
 M_AsPath_MULTIPATH_RELAX
