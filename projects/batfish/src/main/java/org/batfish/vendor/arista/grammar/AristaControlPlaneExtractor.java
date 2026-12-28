@@ -831,6 +831,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.S_vrf_definitionContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Sd_switchport_blankContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Sd_switchport_shutdownContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Set_as_path_prepend_rm_stanzaContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Set_as_path_replacement_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Set_local_preference_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Set_metric_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Set_metric_type_rm_stanzaContext;
@@ -940,6 +941,7 @@ import org.batfish.vendor.arista.representation.RouteMapMatchIpv6PrefixListLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchSourceProtocolLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchTagLine;
 import org.batfish.vendor.arista.representation.RouteMapSetAsPathPrependLine;
+import org.batfish.vendor.arista.representation.RouteMapSetAsPathReplacementLine;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunity;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityDelete;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityList;
@@ -7166,6 +7168,13 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
     }
     RouteMapSetAsPathPrependLine line = new RouteMapSetAsPathPrependLine(asList);
     _currentRouteMapClause.addSetLine(line);
+  }
+
+  @Override
+  public void exitSet_as_path_replacement_rm_stanza(Set_as_path_replacement_rm_stanzaContext ctx) {
+    List<AsExpr> asList =
+        ctx.as_list.stream().map(this::toAsExpr).collect(ImmutableList.toImmutableList());
+    _currentRouteMapClause.addSetLine(new RouteMapSetAsPathReplacementLine(asList));
   }
 
   @Override

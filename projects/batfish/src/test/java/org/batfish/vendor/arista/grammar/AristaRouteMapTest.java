@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Map;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.apache.commons.lang3.SerializationUtils;
@@ -30,6 +31,8 @@ import org.batfish.common.plugin.IBatfish;
 import org.batfish.config.Settings;
 import org.batfish.datamodel.AbstractRoute;
 import org.batfish.datamodel.AsPath;
+import org.batfish.datamodel.BgpSessionProperties;
+import org.batfish.datamodel.BgpSessionProperties.SessionType;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
@@ -38,6 +41,7 @@ import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
+import org.batfish.datamodel.routing_policy.Environment;
 import org.batfish.datamodel.routing_policy.Environment.Direction;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
@@ -136,6 +140,72 @@ class AristaRouteMapTest {
       Bgpv4Route processed = processRouteIn(rp, baseBgpRoute);
       assertThat(processed.getAdministrativeCost(), equalTo(180L));
     }
+  }
+
+  @Test
+  void testSetAsPathReplacement() {
+    Configuration c = parseConfig("arista_route_map_as_path_replacement");
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setAsPath(AsPath.ofSingletonAsSets(65001L, 65011L))
+            .setOriginatorIp(Ip.ZERO)
+            .setOriginType(OriginType.INCOMPLETE)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHop(NextHopDiscard.instance())
+            .setNetwork(Prefix.ZERO)
+            .build();
+    // session from the remote node (65001) to this node (local-as 65100)
+    BgpSessionProperties session =
+        BgpSessionProperties.builder()
+            .setLocalAs(65100L)
+            .setRemoteAs(65001L)
+            .setLocalIp(Ip.parse("10.0.0.0"))
+            .setRemoteIp(Ip.parse("10.0.0.1"))
+            .setSessionType(SessionType.EBGP_SINGLEHOP)
+            .build();
+    RoutingPolicy list = c.getRoutingPolicies().get("LIST");
+    RoutingPolicy none = c.getRoutingPolicies().get("NONE");
+    RoutingPolicy auto = c.getRoutingPolicies().get("AUTO");
+
+    for (Direction direction : Direction.values()) {
+      assertThat(
+          processRoute(c, list, route, session, direction),
+          equalTo(AsPath.ofSingletonAsSets(65098L, 65097L)));
+      assertThat(processRoute(c, none, route, session, direction), equalTo(AsPath.empty()));
+    }
+    // auto is the neighbor's AS inbound and the session's local AS outbound
+    assertThat(
+        processRoute(c, auto, route, session, Direction.IN),
+        equalTo(AsPath.ofSingletonAsSets(65001L)));
+    assertThat(
+        processRoute(c, auto, route, session, Direction.OUT),
+        equalTo(AsPath.ofSingletonAsSets(65100L)));
+
+    // Without a BGP session, as in redistribution, the route has no AS path to replace.
+    Bgpv4Route local = route.toBuilder().setAsPath(AsPath.empty()).build();
+    assertThat(
+        processRoute(c, list, local, null, Direction.OUT),
+        equalTo(AsPath.ofSingletonAsSets(65098L, 65097L)));
+    assertThat(processRoute(c, none, local, null, Direction.OUT), equalTo(AsPath.empty()));
+    assertThat(processRoute(c, auto, local, null, Direction.OUT), equalTo(AsPath.empty()));
+  }
+
+  private static @Nonnull AsPath processRoute(
+      Configuration c,
+      RoutingPolicy policy,
+      Bgpv4Route route,
+      @Nullable BgpSessionProperties session,
+      Direction direction) {
+    Bgpv4Route.Builder builder = route.toBuilder();
+    Environment environment =
+        Environment.builder(c)
+            .setOriginalRoute(route)
+            .setOutputRoute(builder)
+            .setBgpSessionProperties(session)
+            .setDirection(direction)
+            .build();
+    assertTrue(policy.call(environment).getBooleanValue());
+    return builder.build().getAsPath();
   }
 
   @Test

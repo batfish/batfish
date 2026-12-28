@@ -214,6 +214,15 @@ set_as_path_prepend_rm_stanza
    )+ NEWLINE
 ;
 
+set_as_path_replacement_rm_stanza
+:
+   AS_PATH MATCH ALL REPLACEMENT
+   (
+      NONE
+      | as_list += as_expr+
+   ) NEWLINE
+;
+
 set_as_path_tag_rm_stanza
 :
    AS_PATH TAG NEWLINE
@@ -335,6 +344,7 @@ rm_set
     | rms_distance
     // Legacy below
     | set_as_path_prepend_rm_stanza
+    | set_as_path_replacement_rm_stanza
     | set_as_path_tag_rm_stanza
     | set_extcommunity_rm_stanza
     | set_interface_rm_stanza
