@@ -1239,7 +1239,7 @@ public class CiscoConversions {
         .getStatements()
         .addAll(
             eigrpRedistributionPoliciesToStatements(
-                proc.getRedistributionPolicies().values(), proc, vrfName, oldConfig));
+                proc.getRedistributionPolicies().values(), proc, vrfName, c, oldConfig));
 
     return newProcess.build();
   }
@@ -1259,6 +1259,7 @@ public class CiscoConversions {
    * @param eigrpRedistributionPolicies {@link EigrpRedistributionPolicy}s of the EIGRP process
    * @param vsEigrpProc Vendor specific {@link EigrpProcess}
    * @param vrfName Name of the VRF of the EIGRP process
+   * @param c Vendor independent {@link Configuration}, with interfaces already converted
    * @param vsConfig Vendor specific {@link CiscoConfiguration configuration}
    * @return {@link List} of {@link If} statements
    */
@@ -1266,9 +1267,10 @@ public class CiscoConversions {
       Collection<EigrpRedistributionPolicy> eigrpRedistributionPolicies,
       EigrpProcess vsEigrpProc,
       String vrfName,
+      Configuration c,
       CiscoConfiguration vsConfig) {
     return eigrpRedistributionPolicies.stream()
-        .map(policy -> convertEigrpRedistributionPolicy(policy, vsEigrpProc, vrfName, vsConfig))
+        .map(policy -> convertEigrpRedistributionPolicy(policy, vsEigrpProc, vrfName, c, vsConfig))
         .filter(Objects::nonNull)
         .collect(ImmutableList.toImmutableList());
   }
@@ -1302,11 +1304,14 @@ public class CiscoConversions {
       EigrpRedistributionPolicy policy,
       EigrpProcess proc,
       String vrfName,
+      Configuration c,
       CiscoConfiguration oldConfig) {
     RoutingProtocol protocol = policy.getInstance().getProtocol();
     // All redistribution must match the specified protocol.
     Conjunction eigrpExportConditions = new Conjunction();
     BooleanExpr matchExpr;
+    // Interfaces whose connected routes come from the source EIGRP process.
+    Set<String> sourceInterfaces = ImmutableSet.of();
     if (protocol == RoutingProtocol.EIGRP) {
       matchExpr = new MatchProtocol(RoutingProtocol.EIGRP, RoutingProtocol.EIGRP_EX);
 
@@ -1322,7 +1327,7 @@ public class CiscoConversions {
       BooleanExpr sourceRoutes =
           new Conjunction(ImmutableList.of(new MatchProcessAsn(otherAsn), matchExpr));
       // The source process also exports connected routes of the interfaces it runs on.
-      Set<String> sourceInterfaces = eigrpProcessInterfaceNames(otherAsn, proc, oldConfig);
+      sourceInterfaces = eigrpProcessInterfaceNames(otherAsn, proc, oldConfig);
       matchExpr =
           sourceInterfaces.isEmpty()
               ? sourceRoutes
@@ -1359,7 +1364,12 @@ public class CiscoConversions {
             : Optional.ofNullable(proc.getDefaultMetric()).map(EigrpMetric::getValues).orElse(null);
     if (metric != null) {
       eigrpExportStatements.add(new SetEigrpMetric(new LiteralEigrpMetric(metric)));
-    } else if (protocol != RoutingProtocol.EIGRP) {
+    } else if (protocol == RoutingProtocol.EIGRP) {
+      // Learned routes keep their metric. Connected routes get the metric of their interface.
+      for (String ifaceName : sourceInterfaces) {
+        eigrpExportStatements.add(setEigrpInterfaceMetric(c.getAllInterfaces().get(ifaceName)));
+      }
+    } else {
       /*
        * TODO no default metric (and not EIGRP into EIGRP)
        * 1) connected can use the interface metric
@@ -1373,21 +1383,41 @@ public class CiscoConversions {
       return null;
     }
 
+    Statement accept = Statements.ExitAccept.toStaticStatement();
     String exportRouteMapName = policy.getRouteMap();
     if (exportRouteMapName != null) {
       RouteMap exportRouteMap = oldConfig.getRouteMaps().get(exportRouteMapName);
       if (exportRouteMap != null) {
-        eigrpExportConditions.getConjuncts().add(new CallExpr(exportRouteMapName));
+        CallExpr callRouteMap = new CallExpr(exportRouteMapName);
+        if (protocol == RoutingProtocol.EIGRP && metric == null) {
+          // Call the route-map after setting the interface metric, so "set metric" overrides it.
+          accept = new If(callRouteMap, ImmutableList.of(accept), ImmutableList.of());
+        } else {
+          eigrpExportConditions.getConjuncts().add(callRouteMap);
+        }
       }
     }
-
-    eigrpExportStatements.add(Statements.ExitAccept.toStaticStatement());
+    eigrpExportStatements.add(accept);
 
     // Construct a new policy and add it before returning.
     return new If(
         "EIGRP export routes for " + protocol.protocolName(),
         eigrpExportConditions,
         eigrpExportStatements.build(),
+        ImmutableList.of());
+  }
+
+  /** Sets the metric of a connected route of {@code iface} to the EIGRP metric of the interface. */
+  private static Statement setEigrpInterfaceMetric(org.batfish.datamodel.Interface iface) {
+    return new If(
+        new Conjunction(
+            ImmutableList.of(
+                new MatchProtocol(RoutingProtocol.CONNECTED),
+                new MatchInterface(ImmutableSet.of(iface.getName())))),
+        // The metric values are shared with the interface on purpose: the bandwidth of an
+        // aggregated interface is filled in during post-processing.
+        ImmutableList.of(
+            new SetEigrpMetric(new LiteralEigrpMetric(iface.getEigrp().getMetric().getValues()))),
         ImmutableList.of());
   }
 
