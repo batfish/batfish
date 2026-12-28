@@ -33,6 +33,7 @@ import org.batfish.common.BatfishException;
 import org.batfish.common.bdd.MutableBDDInteger;
 import org.batfish.datamodel.AsPathAccessList;
 import org.batfish.datamodel.AsPathAccessListLine;
+import org.batfish.datamodel.AsSet;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.LineAction;
@@ -81,6 +82,7 @@ import org.batfish.datamodel.routing_policy.expr.IpPrefix;
 import org.batfish.datamodel.routing_policy.expr.LegacyMatchAsPath;
 import org.batfish.datamodel.routing_policy.expr.LiteralAdministrativeCost;
 import org.batfish.datamodel.routing_policy.expr.LiteralAsList;
+import org.batfish.datamodel.routing_policy.expr.LiteralAsPath;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
@@ -1550,17 +1552,24 @@ public class TransferBDD {
 
   private void prependASPath(AsPathListExpr expr, BDDRoute route)
       throws UnsupportedOperationException {
-    // currently we only support prepending AS literals
-    if (!(expr instanceof LiteralAsList)) {
-      throw new UnsupportedOperationException(expr.toString());
-    }
+    // currently we only support prepending AS literals, without AS sets
     List<Long> prependedASes = new ArrayList<>();
-    LiteralAsList asList = (LiteralAsList) expr;
-    for (AsExpr ase : asList.getList()) {
-      if (!(ase instanceof ExplicitAs)) {
-        throw new UnsupportedOperationException(ase.toString());
+    if (expr instanceof LiteralAsList) {
+      for (AsExpr ase : ((LiteralAsList) expr).getList()) {
+        if (!(ase instanceof ExplicitAs)) {
+          throw new UnsupportedOperationException(ase.toString());
+        }
+        prependedASes.add(((ExplicitAs) ase).getAs());
       }
-      prependedASes.add(((ExplicitAs) ase).getAs());
+    } else if (expr instanceof LiteralAsPath) {
+      for (AsSet asSet : ((LiteralAsPath) expr).getAsPath().getAsSets()) {
+        if (asSet.size() != 1) {
+          throw new UnsupportedOperationException(expr.toString());
+        }
+        prependedASes.add(asSet.getAsns().first());
+      }
+    } else {
+      throw new UnsupportedOperationException(expr.toString());
     }
     prependedASes.addAll(route.getPrependedASes());
     route.setPrependedASes(prependedASes);

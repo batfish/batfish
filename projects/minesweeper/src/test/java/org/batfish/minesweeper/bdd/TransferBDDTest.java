@@ -40,8 +40,10 @@ import org.batfish.common.plugin.IBatfish;
 import org.batfish.common.plugin.IBatfishTestAdapter;
 import org.batfish.common.topology.TopologyProvider;
 import org.batfish.datamodel.AbstractRoute;
+import org.batfish.datamodel.AsPath;
 import org.batfish.datamodel.AsPathAccessList;
 import org.batfish.datamodel.AsPathAccessListLine;
+import org.batfish.datamodel.AsSet;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
@@ -114,6 +116,7 @@ import org.batfish.datamodel.routing_policy.expr.IpPrefix;
 import org.batfish.datamodel.routing_policy.expr.LegacyMatchAsPath;
 import org.batfish.datamodel.routing_policy.expr.LiteralAdministrativeCost;
 import org.batfish.datamodel.routing_policy.expr.LiteralAsList;
+import org.batfish.datamodel.routing_policy.expr.LiteralAsPath;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
@@ -3803,6 +3806,43 @@ class TransferBDDTest {
   void testUnsupportedStatement() {
     _policyBuilder
         .addStatement(new ExcludeAsPath(new LiteralAsList(ImmutableList.of())))
+        .addStatement(new StaticStatement(Statements.ExitAccept));
+    RoutingPolicy policy = _policyBuilder.build();
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute expected = anyRoute(tbdd.getFactory());
+    expected.setUnsupported(true);
+
+    assertEquals(
+        paths, ImmutableList.of(new TransferReturn(expected, tbdd.getFactory().one(), true)));
+  }
+
+  @Test
+  void testPrependLiteralAsPath() {
+    _policyBuilder
+        .addStatement(new PrependAsPath(new LiteralAsPath(AsPath.ofSingletonAsSets(42L, 43L))))
+        .addStatement(new StaticStatement(Statements.ExitAccept));
+    RoutingPolicy policy = _policyBuilder.build();
+    _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);
+
+    TransferBDD tbdd = new TransferBDD(_configAPs);
+    List<TransferReturn> paths = tbdd.computePaths(policy, true);
+
+    BDDRoute expected = anyRoute(tbdd.getFactory());
+    expected.setPrependedASes(ImmutableList.of(42L, 43L));
+
+    assertEquals(
+        paths, ImmutableList.of(new TransferReturn(expected, tbdd.getFactory().one(), true)));
+    assertTrue(validatePaths(policy, paths, tbdd.getFactory()));
+  }
+
+  @Test
+  void testPrependLiteralAsPathWithAsSet() {
+    _policyBuilder
+        .addStatement(new PrependAsPath(new LiteralAsPath(AsPath.of(AsSet.of(42L, 43L)))))
         .addStatement(new StaticStatement(Statements.ExitAccept));
     RoutingPolicy policy = _policyBuilder.build();
     _configAPs = forDevice(_batfish, _batfish.getSnapshot(), HOSTNAME);

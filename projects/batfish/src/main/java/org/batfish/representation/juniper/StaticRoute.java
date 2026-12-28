@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.batfish.datamodel.AsPath;
 import org.batfish.datamodel.bgp.community.Community;
 
 public abstract class StaticRoute<T> implements Serializable {
@@ -27,6 +28,8 @@ public abstract class StaticRoute<T> implements Serializable {
   private final @Nullable StaticRoute<T> _defaults;
 
   private final Set<Community> _communities;
+
+  private @Nullable AsPath _asPath;
 
   private @Nullable Integer _bfdLivenessDetectionDetectionTimeThreshold;
 
@@ -83,6 +86,18 @@ public abstract class StaticRoute<T> implements Serializable {
     _qualifiedNextHops = new HashMap<>();
     _nextHopInterface = new HashSet<>();
     _nextHopIp = new HashSet<>();
+  }
+
+  /**
+   * The route's {@code as-path path}: its own if set, otherwise that inherited from the {@code
+   * defaults} block, or null if neither sets one.
+   */
+  public @Nullable AsPath getAsPath() {
+    return _asPath != null ? _asPath : (_defaults != null ? _defaults.getAsPath() : null);
+  }
+
+  public void setAsPath(AsPath asPath) {
+    _asPath = asPath;
   }
 
   /**

@@ -188,17 +188,17 @@ import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.FirstMatchChain;
 import org.batfish.datamodel.routing_policy.expr.LiteralAdministrativeCost;
+import org.batfish.datamodel.routing_policy.expr.LiteralAsPath;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchLocalRouteSourcePrefixLength;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
-import org.batfish.datamodel.routing_policy.expr.PrefixExpr;
-import org.batfish.datamodel.routing_policy.expr.PrefixSetExpr;
 import org.batfish.datamodel.routing_policy.expr.TrackSucceeded;
 import org.batfish.datamodel.routing_policy.statement.Comment;
 import org.batfish.datamodel.routing_policy.statement.If;
+import org.batfish.datamodel.routing_policy.statement.PrependAsPath;
 import org.batfish.datamodel.routing_policy.statement.SetAdministrativeCost;
 import org.batfish.datamodel.routing_policy.statement.SetDefaultPolicy;
 import org.batfish.datamodel.routing_policy.statement.SetLocalPreference;
@@ -580,6 +580,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
      * routes, add statements to peer export policies that set the appropriate communities.
      */
     List<If> staticRouteCommunitySetters = getStaticRouteCommunitySetters(routingInstance);
+    // Likewise, VI static routes have no AS path: prepend it on export.
+    List<If> staticRouteAsPathSetters = getStaticRouteAsPathSetters(routingInstance);
 
     for (Entry<Prefix, IpBgpGroup> e : routingInstance.getIpBgpGroups().entrySet()) {
       Prefix prefix = e.getKey();
@@ -818,6 +820,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
       // Add route modifier statements
       peerExportPolicy.getStatements().add(setOriginForNonBgp);
       peerExportPolicy.getStatements().addAll(staticRouteCommunitySetters);
+      peerExportPolicy.getStatements().addAll(staticRouteAsPathSetters);
       if (ig.getLocalPreference() != null) {
         peerExportPolicy
             .getStatements()
@@ -1092,11 +1095,10 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
   /**
    * For each static route in the given {@link RoutingInstance} that has at least one community set,
-   * creates an {@link If} that matches that route (specifically, matches static routes with that
-   * route's destination network), and sets communities for matching exported routes.
+   * creates an {@link If} that matches that route and sets communities for matching exported
+   * routes.
    */
   private static @Nonnull List<If> getStaticRouteCommunitySetters(@Nonnull RoutingInstance ri) {
-    MatchProtocol matchStatic = new MatchProtocol(RoutingProtocol.STATIC);
     return ri
         .getRibs()
         .get(RoutingInformationBase.RIB_IPV4_UNICAST)
@@ -1104,21 +1106,44 @@ public final class JuniperConfiguration extends VendorConfiguration {
         .values()
         .stream()
         .filter(route -> !route.getCommunities().isEmpty())
-        .map(route -> {
-          // Create matcher that matches routes that share this route's destination network
-          PrefixExpr destNetworkMatcher = DestinationNetwork.instance();
-          PrefixSetExpr destNetwork =
-              new ExplicitPrefixSet(new PrefixSpace(PrefixRange.fromPrefix(route.getPrefix())));
-          MatchPrefixSet networkMatcher = new MatchPrefixSet(destNetworkMatcher, destNetwork);
-
-          // When a matching static route is exported, set its communities
-          return new If(
-              new Conjunction(ImmutableList.of(matchStatic, networkMatcher)),
-              ImmutableList.of(
-                  new SetCommunities(
-                      new LiteralCommunitySet(CommunitySet.of(route.getCommunities())))));
-        })
+        .map(route ->
+            new If(
+                matchStaticRoute(route),
+                ImmutableList.of(
+                    new SetCommunities(
+                        new LiteralCommunitySet(CommunitySet.of(route.getCommunities()))))))
         .collect(ImmutableList.toImmutableList());
+  }
+
+  /**
+   * For each static route in the given {@link RoutingInstance} that has an {@code as-path path},
+   * creates an {@link If} that matches that route and prepends that path to matching exported
+   * routes.
+   */
+  private static @Nonnull List<If> getStaticRouteAsPathSetters(@Nonnull RoutingInstance ri) {
+    return ri
+        .getRibs()
+        .get(RoutingInformationBase.RIB_IPV4_UNICAST)
+        .getStaticRoutes()
+        .values()
+        .stream()
+        .filter(route -> route.getAsPath() != null)
+        .map(route ->
+            new If(
+                matchStaticRoute(route),
+                ImmutableList.of(new PrependAsPath(new LiteralAsPath(route.getAsPath())))))
+        .collect(ImmutableList.toImmutableList());
+  }
+
+  /** Matches static routes with the given route's destination network. */
+  private static @Nonnull BooleanExpr matchStaticRoute(StaticRouteV4 route) {
+    return new Conjunction(
+        ImmutableList.of(
+            new MatchProtocol(RoutingProtocol.STATIC),
+            new MatchPrefixSet(
+                DestinationNetwork.instance(),
+                new ExplicitPrefixSet(
+                    new PrefixSpace(PrefixRange.fromPrefix(route.getPrefix()))))));
   }
 
   private void convertNamedCommunities() {
