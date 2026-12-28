@@ -9626,7 +9626,14 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitRosr_as_path(Rosr_as_pathContext ctx) {
-    todo(ctx);
+    if (ctx.path.items.stream().anyMatch(item -> item.as_set() != null)) {
+      warn(ctx, "AS sets in a static route as-path are not supported");
+      return;
+    }
+    _currentStaticRoute.setAsPath(
+        ctx.path.items.stream()
+            .map(item -> toAsNum(item.bgp_asn()))
+            .collect(ImmutableList.toImmutableList()));
   }
 
   @Override
