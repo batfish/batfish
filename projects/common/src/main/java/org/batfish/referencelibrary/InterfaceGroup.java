@@ -47,11 +47,11 @@ public class InterfaceGroup implements Comparable<InterfaceGroup>, Serializable 
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof InterfaceGroup)) {
+    if (!(o instanceof InterfaceGroup interfaceGroup)) {
       return false;
     }
-    return Objects.equals(_name, ((InterfaceGroup) o)._name)
-        && Objects.equals(_interfaces, ((InterfaceGroup) o)._interfaces);
+    return Objects.equals(_name, interfaceGroup._name)
+        && Objects.equals(_interfaces, interfaceGroup._interfaces);
   }
 
   @JsonProperty(PROP_INTERFACES)

@@ -589,10 +589,9 @@ public class PacketHeaderConstraints {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PacketHeaderConstraints)) {
+    if (!(o instanceof PacketHeaderConstraints that)) {
       return false;
     }
-    PacketHeaderConstraints that = (PacketHeaderConstraints) o;
     return Objects.equals(_dscps, that._dscps)
         && Objects.equals(_ecns, that._ecns)
         && Objects.equals(_packetLengths, that._packetLengths)

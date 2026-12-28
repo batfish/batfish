@@ -130,10 +130,9 @@ public class IsisInterfaceLevelSettings implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof IsisInterfaceLevelSettings)) {
+    if (!(obj instanceof IsisInterfaceLevelSettings rhs)) {
       return false;
     }
-    IsisInterfaceLevelSettings rhs = (IsisInterfaceLevelSettings) obj;
     return Objects.equals(_cost, rhs._cost)
         && Objects.equals(_helloAuthenticationKey, rhs._helloAuthenticationKey)
         && Objects.equals(_helloAuthenticationType, rhs._helloAuthenticationType)

@@ -239,10 +239,9 @@ final class InternetGateway implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InternetGateway)) {
+    if (!(o instanceof InternetGateway that)) {
       return false;
     }
-    InternetGateway that = (InternetGateway) o;
     return Objects.equals(_attachmentVpcIds, that._attachmentVpcIds)
         && Objects.equals(_tags, that._tags)
         && Objects.equals(_internetGatewayId, that._internetGatewayId);

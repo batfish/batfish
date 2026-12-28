@@ -108,10 +108,10 @@ public class VxlanVniPropertySpecifier extends PropertySpecifier {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof VxlanVniPropertySpecifier)) {
+    if (!(o instanceof VxlanVniPropertySpecifier vxlanVniPropertySpecifier)) {
       return false;
     }
-    return _properties.equals(((VxlanVniPropertySpecifier) o)._properties);
+    return _properties.equals(vxlanVniPropertySpecifier._properties);
   }
 
   @Override

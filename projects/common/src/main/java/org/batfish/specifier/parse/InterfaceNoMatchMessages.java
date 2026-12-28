@@ -164,10 +164,10 @@ final class InterfaceNoMatchMessages implements NoMatchMessages {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InterfaceNoMatchMessages)) {
+    if (!(o instanceof InterfaceNoMatchMessages interfaceNoMatchMessages)) {
       return false;
     }
-    return Objects.equals(_ast, ((InterfaceNoMatchMessages) o)._ast);
+    return Objects.equals(_ast, interfaceNoMatchMessages._ast);
   }
 
   @Override

@@ -171,11 +171,11 @@ public class DisplayHints {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof DisplayHints)) {
+    if (!(o instanceof DisplayHints displayHints)) {
       return false;
     }
     // ignore extactions and compositions -- we will remove those soon from this class
-    return Objects.equals(_textDesc, ((DisplayHints) o)._textDesc);
+    return Objects.equals(_textDesc, displayHints._textDesc);
   }
 
   @Override

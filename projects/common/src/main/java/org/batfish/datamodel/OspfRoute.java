@@ -38,7 +38,7 @@ public abstract class OspfRoute extends AbstractRoute {
         nonRouting || !(nextHop instanceof NextHopIp),
         "OSPF routes cannot only have next-hop IP unless they are non-routing.");
     checkArgument(
-        !(nextHop instanceof NextHopInterface) || ((NextHopInterface) nextHop).getIp() != null,
+        !(nextHop instanceof NextHopInterface nextHopInterface) || nextHopInterface.getIp() != null,
         "OSPF routes with next-hop interface must have next-hop IP.");
     _metric = (int) metric;
     _nextHop = nextHop;

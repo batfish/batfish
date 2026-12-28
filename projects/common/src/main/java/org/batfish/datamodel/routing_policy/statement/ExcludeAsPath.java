@@ -51,10 +51,9 @@ public final class ExcludeAsPath extends Statement {
 
   @Override
   public Result execute(Environment environment) {
-    if ((environment.getOutputRoute() instanceof HasWritableAsPath<?, ?>)) {
+    if ((environment.getOutputRoute() instanceof HasWritableAsPath<?, ?> outputRoute)) {
       List<Long> asnsToExclude = new ArrayList<>(_expr.evaluate(environment));
 
-      HasWritableAsPath<?, ?> outputRoute = (HasWritableAsPath<?, ?>) environment.getOutputRoute();
       outputRoute.setAsPath(outputRoute.getAsPath().removeASNs(asnsToExclude));
 
       if (environment.getWriteToIntermediateBgpAttributes()) {

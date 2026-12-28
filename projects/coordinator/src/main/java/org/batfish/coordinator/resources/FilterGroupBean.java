@@ -30,11 +30,11 @@ public class FilterGroupBean {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof FilterGroupBean)) {
+    if (!(o instanceof FilterGroupBean filterGroupBean)) {
       return false;
     }
-    return Objects.equals(filters, ((FilterGroupBean) o).filters)
-        && Objects.equals(name, ((FilterGroupBean) o).name);
+    return Objects.equals(filters, filterGroupBean.filters)
+        && Objects.equals(name, filterGroupBean.name);
   }
 
   @Override

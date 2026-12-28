@@ -111,10 +111,9 @@ public class VrfLeakConfig implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof VrfLeakConfig)) {
+    if (!(o instanceof VrfLeakConfig that)) {
       return false;
     }
-    VrfLeakConfig that = (VrfLeakConfig) o;
     return _leakAsBgp == that._leakAsBgp
         && _bgpVrfLeakConfigs.equals(that._bgpVrfLeakConfigs)
         && _bgpv4ToEvpnVrfLeakConfigs.equals(that._bgpv4ToEvpnVrfLeakConfigs)

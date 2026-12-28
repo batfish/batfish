@@ -14,10 +14,9 @@ public class BatfishUUID implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BatfishUUID)) {
+    if (!(o instanceof BatfishUUID that)) {
       return false;
     }
-    BatfishUUID that = (BatfishUUID) o;
     return _uuid == that._uuid;
   }
 

@@ -94,10 +94,9 @@ public final class PoolMember implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof PoolMember)) {
+    if (!(obj instanceof PoolMember rhs)) {
       return false;
     }
-    PoolMember rhs = (PoolMember) obj;
     return Objects.equals(_address, rhs._address)
         && Objects.equals(_address6, rhs._address6)
         && Objects.equals(_description, rhs._description)

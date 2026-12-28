@@ -24,10 +24,9 @@ public final class PolicyRuleMatchAddressPrefixSet implements PolicyRuleMatch {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PolicyRuleMatchAddressPrefixSet)) {
+    if (!(o instanceof PolicyRuleMatchAddressPrefixSet that)) {
       return false;
     }
-    PolicyRuleMatchAddressPrefixSet that = (PolicyRuleMatchAddressPrefixSet) o;
     return _addressPrefixes.equals(that._addressPrefixes);
   }
 

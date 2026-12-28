@@ -39,10 +39,9 @@ public final class MainRibVrfLeakConfig implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof MainRibVrfLeakConfig)) {
+    if (!(o instanceof MainRibVrfLeakConfig that)) {
       return false;
     }
-    MainRibVrfLeakConfig that = (MainRibVrfLeakConfig) o;
     return _importFromVrf.equals(that._importFromVrf)
         && Objects.equals(_importPolicy, that._importPolicy);
   }

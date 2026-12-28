@@ -51,10 +51,9 @@ public final class TunnelConfiguration implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TunnelConfiguration)) {
+    if (!(o instanceof TunnelConfiguration that)) {
       return false;
     }
-    TunnelConfiguration that = (TunnelConfiguration) o;
     return _sourceAddress.equals(that._sourceAddress)
         && _destinationAddress.equals(that._destinationAddress);
   }

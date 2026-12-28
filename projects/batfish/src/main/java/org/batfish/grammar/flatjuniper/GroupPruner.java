@@ -18,10 +18,9 @@ public final class GroupPruner {
   }
 
   private static boolean isGroupLine(ParseTree tree) {
-    if (!(tree instanceof Set_lineContext)) {
+    if (!(tree instanceof Set_lineContext set)) {
       return false;
     }
-    Set_lineContext set = (Set_lineContext) tree;
     Set_line_tailContext tail = set.set_line_tail();
     if (tail == null) {
       return false;

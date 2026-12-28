@@ -102,10 +102,9 @@ public final class Bridge implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Bridge)) {
+    if (!(obj instanceof Bridge rhs)) {
       return false;
     }
-    Bridge rhs = (Bridge) obj;
     return _ports.equals(rhs._ports) && _pvid == rhs._pvid && _vids.equals(rhs._vids);
   }
 

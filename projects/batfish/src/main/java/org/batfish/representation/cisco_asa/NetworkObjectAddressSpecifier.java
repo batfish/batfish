@@ -26,10 +26,9 @@ public class NetworkObjectAddressSpecifier implements AccessListAddressSpecifier
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NetworkObjectAddressSpecifier)) {
+    if (!(o instanceof NetworkObjectAddressSpecifier that)) {
       return false;
     }
-    NetworkObjectAddressSpecifier that = (NetworkObjectAddressSpecifier) o;
     return Objects.equals(_name, that._name);
   }
 

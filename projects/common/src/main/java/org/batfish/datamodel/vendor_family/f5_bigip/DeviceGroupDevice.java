@@ -54,10 +54,9 @@ public final class DeviceGroupDevice implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof DeviceGroupDevice)) {
+    if (!(obj instanceof DeviceGroupDevice rhs)) {
       return false;
     }
-    DeviceGroupDevice rhs = (DeviceGroupDevice) obj;
     return _name.equals(rhs._name) && _setSyncLeader == rhs._setSyncLeader;
   }
 

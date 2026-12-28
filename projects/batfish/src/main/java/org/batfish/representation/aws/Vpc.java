@@ -60,10 +60,9 @@ final class Vpc implements AwsVpcEntity, Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof CidrBlockAssociation)) {
+      if (!(o instanceof CidrBlockAssociation that)) {
         return false;
       }
-      CidrBlockAssociation that = (CidrBlockAssociation) o;
       return Objects.equals(_block, that._block);
     }
 
@@ -217,10 +216,9 @@ final class Vpc implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Vpc)) {
+    if (!(o instanceof Vpc vpc)) {
       return false;
     }
-    Vpc vpc = (Vpc) o;
     return Objects.equals(_cidrBlockAssociations, vpc._cidrBlockAssociations)
         && Objects.equals(_ownerId, vpc._ownerId)
         && Objects.equals(_tags, vpc._tags)

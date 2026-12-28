@@ -49,11 +49,11 @@ public class ServiceObjectGroup implements Comparable<ServiceObjectGroup>, Seria
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof ServiceObjectGroup)) {
+    if (!(o instanceof ServiceObjectGroup serviceObjectGroup)) {
       return false;
     }
-    return Objects.equals(_name, ((ServiceObjectGroup) o)._name)
-        && Objects.equals(_services, ((ServiceObjectGroup) o)._services);
+    return Objects.equals(_name, serviceObjectGroup._name)
+        && Objects.equals(_services, serviceObjectGroup._services);
   }
 
   @JsonProperty(PROP_NAME)

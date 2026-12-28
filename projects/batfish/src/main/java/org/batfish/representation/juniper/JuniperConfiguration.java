@@ -2368,8 +2368,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
   }
 
   private @Nonnull IntegerSpace toIntegerSpace(VlanMember vlanMember) {
-    if (vlanMember instanceof VlanReference) {
-      VlanReference vlanReference = (VlanReference) vlanMember;
+    if (vlanMember instanceof VlanReference vlanReference) {
       Vlan vlan = _masterLogicalSystem.getNamedVlans().get(vlanReference.getName());
       if (vlan == null || (vlan.getVlanId() == null && vlan.getVlanIdList() == null)) {
         return IntegerSpace.EMPTY;
@@ -2378,8 +2377,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
       return vlan.getVlanId() != null
           ? IntegerSpace.of(vlan.getVlanId())
           : IntegerSpace.unionOfSubRanges(vlan.getVlanIdList());
-    } else if (vlanMember instanceof VlanRange) {
-      return ((VlanRange) vlanMember).getRange();
+    } else if (vlanMember instanceof VlanRange vlanRange) {
+      return vlanRange.getRange();
     } else if (vlanMember instanceof AllVlans) {
       return ALL_VLANS;
     } else {
@@ -2994,8 +2993,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
   IpAccessList filterToIpAccessList(FirewallFilter f) throws VendorConversionException {
     String name = f.getName();
 
-    if (f instanceof ConcreteFirewallFilter) {
-      ConcreteFirewallFilter filter = (ConcreteFirewallFilter) f;
+    if (f instanceof ConcreteFirewallFilter filter) {
       assert !filter.getFromZone().isPresent(); // not a security policy
 
       /* Return an ACL that is the logical AND of srcInterface filter and headerSpace filter */
@@ -3281,8 +3279,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
    * filter-based forwarding, in Juniper parlance).
    */
   private PacketPolicy toPacketPolicy(FirewallFilter filter) {
-    if (filter instanceof ConcreteFirewallFilter) {
-      return toPacketPolicy((ConcreteFirewallFilter) filter);
+    if (filter instanceof ConcreteFirewallFilter concreteFirewallFilter) {
+      return toPacketPolicy(concreteFirewallFilter);
     } else {
       assert filter instanceof CompositeFirewallFilter;
       return toPacketPolicy((CompositeFirewallFilter) filter);
@@ -3399,13 +3397,13 @@ public final class JuniperConfiguration extends VendorConfiguration {
             continue;
           }
           for (RouteFilterLine line : rf.getLines()) {
-            if (!(line instanceof Route4FilterLine)) {
+            if (!(line instanceof Route4FilterLine route4FilterLine)) {
               continue;
             }
             if (!line.getThens().isEmpty()) {
               String lineListName = name + "_ACTION_LINE_" + actionLineCounter;
               RouteFilterList lineSpecificList =
-                  new RouteFilterList(lineListName, ((Route4FilterLine) line).toRouteFilterLines());
+                  new RouteFilterList(lineListName, route4FilterLine.toRouteFilterLines());
               actionLineCounter++;
               _c.getRouteFilterLists().put(lineListName, lineSpecificList);
               If lineSpecificIfStatement = new If();
@@ -5296,14 +5294,11 @@ public final class JuniperConfiguration extends VendorConfiguration {
       for (PsTerm term :
           Iterables.concat(ImmutableList.of(policy.getDefaultTerm()), policy.getTerms().values())) {
         for (PsThen then : term.getThens().getAllThens()) {
-          if (then instanceof PsThenAddPathSendCount) {
+          if (then instanceof PsThenAddPathSendCount psThenAddPathSendCount) {
             _w.riskyRedFlag(
                 "policy-statement %s term %s: 'then add-path send-count %d' has no effect because"
                     + " add-path send is not enabled at the BGP group level for neighbor %s",
-                policyName,
-                term.getName(),
-                ((PsThenAddPathSendCount) then).getSendCount(),
-                neighbor);
+                policyName, term.getName(), psThenAddPathSendCount.getSendCount(), neighbor);
           }
         }
         // Follow `from policy` subroutine calls transitively.
@@ -5448,8 +5443,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
           continue;
         }
         String addName =
-            earlier instanceof PsThenCommunityAdd
-                ? ((PsThenCommunityAdd) earlier).getName()
+            earlier instanceof PsThenCommunityAdd psThenCommunityAdd
+                ? psThenCommunityAdd.getName()
                 : ((PsThenCommunitySet) earlier).getName();
         NamedCommunity addCommunity = namedCommunities.get(addName);
         if (addCommunity == null) {
@@ -5458,10 +5453,10 @@ public final class JuniperConfiguration extends VendorConfiguration {
         String addVerb = earlier instanceof PsThenCommunityAdd ? "add" : "set";
         for (int j = i + 1; j < thens.size(); j++) {
           PsThen later = thens.get(j);
-          if (!(later instanceof PsThenCommunityDelete)) {
+          if (!(later instanceof PsThenCommunityDelete psThenCommunityDelete)) {
             continue;
           }
-          String delName = ((PsThenCommunityDelete) later).getName();
+          String delName = psThenCommunityDelete.getName();
           NamedCommunity delCommunity = namedCommunities.get(delName);
           if (delCommunity == null) {
             continue;

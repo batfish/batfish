@@ -33,10 +33,9 @@ public final class InterfaceSpecifierFilterSpecifier implements FilterSpecifier 
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InterfaceSpecifierFilterSpecifier)) {
+    if (!(o instanceof InterfaceSpecifierFilterSpecifier that)) {
       return false;
     }
-    InterfaceSpecifierFilterSpecifier that = (InterfaceSpecifierFilterSpecifier) o;
     return Objects.equals(_interfaceSpecifier, that._interfaceSpecifier)
         && Objects.equals(_type, that._type);
   }

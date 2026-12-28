@@ -18,10 +18,9 @@ public final class NameRegexNodeSpecifier implements NodeSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameRegexNodeSpecifier)) {
+    if (!(o instanceof NameRegexNodeSpecifier that)) {
       return false;
     }
-    NameRegexNodeSpecifier that = (NameRegexNodeSpecifier) o;
     return Objects.equals(_namePattern.pattern(), that._namePattern.pattern());
   }
 

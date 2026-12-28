@@ -256,10 +256,9 @@ final class VpnGateway implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof VpnGateway)) {
+    if (!(o instanceof VpnGateway that)) {
       return false;
     }
-    VpnGateway that = (VpnGateway) o;
     return Objects.equals(_attachmentVpcIds, that._attachmentVpcIds)
         && Objects.equals(_tags, that._tags)
         && Objects.equals(_vpnGatewayId, that._vpnGatewayId);

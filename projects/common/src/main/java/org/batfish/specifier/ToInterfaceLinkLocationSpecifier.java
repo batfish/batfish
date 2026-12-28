@@ -22,10 +22,9 @@ public class ToInterfaceLinkLocationSpecifier implements LocationSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ToInterfaceLinkLocationSpecifier)) {
+    if (!(o instanceof ToInterfaceLinkLocationSpecifier other)) {
       return false;
     }
-    ToInterfaceLinkLocationSpecifier other = (ToInterfaceLinkLocationSpecifier) o;
     return _inner.equals(other._inner);
   }
 

@@ -329,10 +329,9 @@ public final class Instance implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Instance)) {
+    if (!(o instanceof Instance instance)) {
       return false;
     }
-    Instance instance = (Instance) o;
     return Objects.equals(_instanceId, instance._instanceId)
         && Objects.equals(_networkInterfaces, instance._networkInterfaces)
         && Objects.equals(_primaryPrivateIpAddress, instance._primaryPrivateIpAddress)

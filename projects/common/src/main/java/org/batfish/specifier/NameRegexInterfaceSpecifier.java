@@ -24,10 +24,9 @@ public final class NameRegexInterfaceSpecifier implements InterfaceSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameRegexInterfaceSpecifier)) {
+    if (!(o instanceof NameRegexInterfaceSpecifier that)) {
       return false;
     }
-    NameRegexInterfaceSpecifier that = (NameRegexInterfaceSpecifier) o;
     return Objects.equals(_pattern.pattern(), that._pattern.pattern());
   }
 

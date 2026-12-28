@@ -27,10 +27,10 @@ public final class LiteralCommunitySet extends CommunitySetExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof LiteralCommunitySet)) {
+    if (!(obj instanceof LiteralCommunitySet literalCommunitySet)) {
       return false;
     }
-    return _communitySet.equals(((LiteralCommunitySet) obj)._communitySet);
+    return _communitySet.equals(literalCommunitySet._communitySet);
   }
 
   @Override

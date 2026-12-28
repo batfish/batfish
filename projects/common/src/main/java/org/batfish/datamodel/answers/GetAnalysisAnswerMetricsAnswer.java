@@ -30,10 +30,10 @@ public class GetAnalysisAnswerMetricsAnswer {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof GetAnalysisAnswerMetricsAnswer)) {
+    if (!(obj instanceof GetAnalysisAnswerMetricsAnswer getAnalysisAnswerMetricsAnswer)) {
       return false;
     }
-    return _results.equals(((GetAnalysisAnswerMetricsAnswer) obj)._results);
+    return _results.equals(getAnalysisAnswerMetricsAnswer._results);
   }
 
   @JsonProperty(BfConsts.PROP_RESULTS)

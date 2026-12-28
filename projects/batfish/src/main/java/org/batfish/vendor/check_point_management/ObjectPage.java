@@ -35,10 +35,9 @@ public final class ObjectPage implements Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof ObjectPage)) {
+    if (!(o instanceof ObjectPage that)) {
       return false;
     }
-    ObjectPage that = (ObjectPage) o;
     return _objects.equals(that._objects);
   }
 

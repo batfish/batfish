@@ -54,10 +54,9 @@ public class Layer2VniConfig extends VniConfig
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Layer2VniConfig)) {
+    if (!(o instanceof Layer2VniConfig vniConfig)) {
       return false;
     }
-    Layer2VniConfig vniConfig = (Layer2VniConfig) o;
     return _vni == vniConfig._vni
         && _vrf.equals(vniConfig._vrf)
         && _rd.equals(vniConfig._rd)

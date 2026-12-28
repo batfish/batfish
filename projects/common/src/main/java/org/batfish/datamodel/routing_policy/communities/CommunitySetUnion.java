@@ -42,10 +42,9 @@ public final class CommunitySetUnion extends CommunitySetExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunitySetUnion)) {
+    if (!(obj instanceof CommunitySetUnion rhs)) {
       return false;
     }
-    CommunitySetUnion rhs = (CommunitySetUnion) obj;
     return _exprs.equals(rhs._exprs);
   }
 

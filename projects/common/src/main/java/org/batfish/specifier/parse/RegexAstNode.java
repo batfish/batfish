@@ -30,10 +30,9 @@ final class RegexAstNode implements AstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RegexAstNode)) {
+    if (!(o instanceof RegexAstNode that)) {
       return false;
     }
-    RegexAstNode that = (RegexAstNode) o;
     return Objects.equals(_regex, that._regex);
   }
 

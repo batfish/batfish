@@ -104,20 +104,17 @@ public class NamedStructuresAnswerer extends Answerer {
 
           Object namedStructuresMap = structTypeMapGetter.apply(configurations.get(nodeName));
 
-          if (namedStructuresMap instanceof Map<?, ?>) {
+          if (namedStructuresMap instanceof Map<?, ?> map) {
             if (question.getIndicatePresence()) {
               row.put(COL_STRUCTURE_NAME, structName)
-                  .put(
-                      COL_PRESENT_ON_NODE,
-                      ((Map<?, ?>) namedStructuresMap).containsKey(structName));
+                  .put(COL_PRESENT_ON_NODE, map.containsKey(structName));
               rows.add(row.build());
             } else {
-              if (((Map<?, ?>) namedStructuresMap).containsKey(structName)) {
+              if (map.containsKey(structName)) {
                 row.put(COL_STRUCTURE_NAME, structName)
                     .put(
                         COL_STRUCTURE_DEFINITION,
-                        insertedObject(
-                            ((Map<?, ?>) namedStructuresMap).get(structName), structureType));
+                        insertedObject(map.get(structName), structureType));
                 rows.add(row.build());
               }
             }
@@ -156,8 +153,8 @@ public class NamedStructuresAnswerer extends Answerer {
     for (String node : nodes) {
       Object namedStructuresMap = structMapGetter.apply(configurations.get(node));
 
-      if (namedStructuresMap instanceof Map<?, ?>) {
-        for (Map.Entry<?, ?> entry : ((Map<?, ?>) namedStructuresMap).entrySet()) {
+      if (namedStructuresMap instanceof Map<?, ?> map) {
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
           structNames.add((String) entry.getKey());
         }
       }

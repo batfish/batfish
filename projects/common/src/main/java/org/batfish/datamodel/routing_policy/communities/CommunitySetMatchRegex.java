@@ -33,10 +33,9 @@ public final class CommunitySetMatchRegex extends CommunitySetMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunitySetMatchRegex)) {
+    if (!(obj instanceof CommunitySetMatchRegex rhs)) {
       return false;
     }
-    CommunitySetMatchRegex rhs = (CommunitySetMatchRegex) obj;
     return _communitySetRendering.equals(rhs._communitySetRendering) && _regex.equals(rhs._regex);
   }
 

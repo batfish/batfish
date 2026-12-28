@@ -77,10 +77,9 @@ public final class VxlanNode {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof VxlanNode)) {
+    if (!(obj instanceof VxlanNode rhs)) {
       return false;
     }
-    VxlanNode rhs = (VxlanNode) obj;
     return _hostname.equals(rhs._hostname) && _vni == rhs._vni && _vniLayer == rhs._vniLayer;
   }
 

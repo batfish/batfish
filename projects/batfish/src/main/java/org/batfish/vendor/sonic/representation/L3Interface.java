@@ -36,10 +36,9 @@ public class L3Interface implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof L3Interface)) {
+    if (!(o instanceof L3Interface that)) {
       return false;
     }
-    L3Interface that = (L3Interface) o;
     return _addresses.equals(that._addresses);
   }
 

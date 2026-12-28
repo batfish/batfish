@@ -208,8 +208,7 @@ public class IpsecUtil {
             : initiatorOwner.getIkePhase1Policies().get(initiator.getIkePhase1Policy());
 
     IkePhase1Policy responderIkeP1Policy;
-    if (responder instanceof IpsecStaticPeerConfig) {
-      IpsecStaticPeerConfig ipsecStaticPeerConfig = (IpsecStaticPeerConfig) responder;
+    if (responder instanceof IpsecStaticPeerConfig ipsecStaticPeerConfig) {
       responderIkeP1Policy =
           ipsecStaticPeerConfig.getIkePhase1Policy() == null
               ? null

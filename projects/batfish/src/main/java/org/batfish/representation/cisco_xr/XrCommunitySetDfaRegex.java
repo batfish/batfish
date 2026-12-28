@@ -28,10 +28,9 @@ public final class XrCommunitySetDfaRegex implements XrCommunitySetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof XrCommunitySetDfaRegex)) {
+    if (!(o instanceof XrCommunitySetDfaRegex that)) {
       return false;
     }
-    XrCommunitySetDfaRegex that = (XrCommunitySetDfaRegex) o;
     return _regex.equals(that._regex);
   }
 

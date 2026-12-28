@@ -25,10 +25,9 @@ public final class PolicyRuleUpdateMetric implements PolicyRuleUpdate {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PolicyRuleUpdateMetric)) {
+    if (!(o instanceof PolicyRuleUpdateMetric that)) {
       return false;
     }
-    PolicyRuleUpdateMetric that = (PolicyRuleUpdateMetric) o;
     return _metric == that._metric;
   }
 

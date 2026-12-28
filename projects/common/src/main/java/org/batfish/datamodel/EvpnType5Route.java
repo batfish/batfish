@@ -208,10 +208,9 @@ public final class EvpnType5Route extends EvpnRoute<EvpnType5Route.Builder, Evpn
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EvpnType5Route)) {
+    if (!(o instanceof EvpnType5Route other)) {
       return false;
     }
-    EvpnType5Route other = (EvpnType5Route) o;
     return (_hashCode == other._hashCode || _hashCode == 0 || other._hashCode == 0)
         && _network.equals(other._network)
         && _attributes.equals(other._attributes)

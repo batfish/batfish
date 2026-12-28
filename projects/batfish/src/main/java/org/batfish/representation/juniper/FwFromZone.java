@@ -67,10 +67,9 @@ public final class FwFromZone implements FwFrom {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FwFromZone)) {
+    if (!(o instanceof FwFromZone that)) {
       return false;
     }
-    FwFromZone that = (FwFromZone) o;
     return _junosHost == that._junosHost && Objects.equals(_zoneName, that._zoneName);
   }
 

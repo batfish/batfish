@@ -255,10 +255,9 @@ public final class EvpnType2Route extends EvpnRoute<EvpnType2Route.Builder, Evpn
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EvpnType2Route)) {
+    if (!(o instanceof EvpnType2Route other)) {
       return false;
     }
-    EvpnType2Route other = (EvpnType2Route) o;
     return (_hashCode == other._hashCode || _hashCode == 0 || other._hashCode == 0)
         && Objects.equals(_network, other._network)
         && Objects.equals(_ip, other._ip)

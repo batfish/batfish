@@ -65,10 +65,9 @@ public final class Layer2Node implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Layer2Node)) {
+    if (!(obj instanceof Layer2Node rhs)) {
       return false;
     }
-    Layer2Node rhs = (Layer2Node) obj;
     return _hostname.equals(rhs._hostname)
         && _interfaceName.equals(rhs._interfaceName)
         && Objects.equals(_switchportVlanRange, rhs._switchportVlanRange);

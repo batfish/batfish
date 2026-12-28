@@ -72,10 +72,9 @@ public final class Result {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Result)) {
+    if (!(o instanceof Result result)) {
       return false;
     }
-    Result result = (Result) o;
     return _booleanValue == result._booleanValue
         && _exit == result._exit
         && _fallThrough == result._fallThrough

@@ -83,10 +83,9 @@ public class IpsecPhase2Proposal implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IpsecPhase2Proposal)) {
+    if (!(o instanceof IpsecPhase2Proposal other)) {
       return false;
     }
-    IpsecPhase2Proposal other = (IpsecPhase2Proposal) o;
     return Objects.equals(_authenticationAlgorithm, other._authenticationAlgorithm)
         && Objects.equals(_encryptionAlgorithm, other._encryptionAlgorithm)
         && Objects.equals(_ipsecEncapsulationMode, other._ipsecEncapsulationMode)

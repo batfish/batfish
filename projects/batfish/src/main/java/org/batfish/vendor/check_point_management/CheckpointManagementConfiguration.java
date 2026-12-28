@@ -76,10 +76,9 @@ public final class CheckpointManagementConfiguration implements VendorSupplement
     if (this == o) {
       return true;
     }
-    if (!(o instanceof CheckpointManagementConfiguration)) {
+    if (!(o instanceof CheckpointManagementConfiguration that)) {
       return false;
     }
-    CheckpointManagementConfiguration that = (CheckpointManagementConfiguration) o;
     return _servers.equals(that._servers);
   }
 

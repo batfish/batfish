@@ -55,10 +55,9 @@ public final class FlowDiff implements Comparable<FlowDiff> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FlowDiff)) {
+    if (!(o instanceof FlowDiff flowDiff)) {
       return false;
     }
-    FlowDiff flowDiff = (FlowDiff) o;
     return Objects.equals(_fieldName, flowDiff._fieldName)
         && Objects.equals(_oldValue, flowDiff._oldValue)
         && Objects.equals(_newValue, flowDiff._newValue);

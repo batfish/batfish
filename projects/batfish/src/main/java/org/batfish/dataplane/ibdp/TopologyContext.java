@@ -204,10 +204,9 @@ public final class TopologyContext implements TopologyContainer {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof TopologyContext)) {
+    if (!(obj instanceof TopologyContext rhs)) {
       return false;
     }
-    TopologyContext rhs = (TopologyContext) obj;
     return _bgpTopology.equals(rhs._bgpTopology)
         && _eigrpTopology.equals(rhs._eigrpTopology)
         && _ipsecTopology.equals(rhs._ipsecTopology)

@@ -51,10 +51,9 @@ public final class FirewallSessionTraceInfo {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FirewallSessionTraceInfo)) {
+    if (!(o instanceof FirewallSessionTraceInfo that)) {
       return false;
     }
-    FirewallSessionTraceInfo that = (FirewallSessionTraceInfo) o;
     return _hostname.equals(that._hostname)
         && _sessionScope.equals(that._sessionScope)
         && _action.equals(that._action)

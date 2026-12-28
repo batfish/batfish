@@ -1761,10 +1761,9 @@ public final class BDDReachabilityAnalysisFactory {
 
     // remove any edges at which a forbidden node becomes transited.
     return edgeStream.filter(edge ->
-        !(edge.getPreState() instanceof PreOutEdgePostNat
+        !(edge.getPreState() instanceof PreOutEdgePostNat preOutEdgePostNat
             && edge.getPostState() instanceof PreInInterface
-            && forbiddenTransitNodes.contains(
-                ((PreOutEdgePostNat) edge.getPreState()).getSrcNode())));
+            && forbiddenTransitNodes.contains(preOutEdgePostNat.getSrcNode())));
   }
 
   /**
@@ -1784,9 +1783,9 @@ public final class BDDReachabilityAnalysisFactory {
     BDD notTransited = _requiredTransitNodeBDD.not();
 
     return edgeStream.map(edge -> {
-      if (edge.getPreState() instanceof PreOutEdgePostNat
+      if (edge.getPreState() instanceof PreOutEdgePostNat preOutEdgePostNat
           && edge.getPostState() instanceof PreInInterface) {
-        String hostname = ((PreOutEdgePostNat) edge.getPreState()).getSrcNode();
+        String hostname = preOutEdgePostNat.getSrcNode();
         return requiredTransitNodes.contains(hostname) ? adaptEdgeSetTransitedBit(edge) : edge;
       } else if (edge.getPreState() instanceof OriginateVrf
           || edge.getPreState() instanceof OriginateInterface

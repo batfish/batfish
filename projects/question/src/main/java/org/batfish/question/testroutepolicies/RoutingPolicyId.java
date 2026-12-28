@@ -29,10 +29,9 @@ public final class RoutingPolicyId implements Comparable<RoutingPolicyId> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoutingPolicyId)) {
+    if (!(o instanceof RoutingPolicyId that)) {
       return false;
     }
-    RoutingPolicyId that = (RoutingPolicyId) o;
     return Objects.equals(_node, that._node) && Objects.equals(_policy, that._policy);
   }
 

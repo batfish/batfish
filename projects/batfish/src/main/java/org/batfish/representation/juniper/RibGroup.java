@@ -58,10 +58,9 @@ public class RibGroup implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RibGroup)) {
+    if (!(o instanceof RibGroup ribGroup)) {
       return false;
     }
-    RibGroup ribGroup = (RibGroup) o;
     return Objects.equals(_name, ribGroup._name)
         && Objects.equals(_exportRib, ribGroup._exportRib)
         && Objects.equals(_importPolicies, ribGroup._importPolicies);

@@ -31,10 +31,10 @@ public final class SetLocalPreference extends Statement {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof SetLocalPreference)) {
+    if (!(obj instanceof SetLocalPreference setLocalPreference)) {
       return false;
     }
-    return _localPreference.equals(((SetLocalPreference) obj)._localPreference);
+    return _localPreference.equals(setLocalPreference._localPreference);
   }
 
   @Override

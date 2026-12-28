@@ -215,14 +215,14 @@ public final class AutocompleteSuggestion {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof AutocompleteSuggestion)) {
+    if (!(o instanceof AutocompleteSuggestion autocompleteSuggestion)) {
       return false;
     }
     // ignore rank and description
-    return Objects.equals(_isPartial, ((AutocompleteSuggestion) o)._isPartial)
-        && Objects.equals(_text, ((AutocompleteSuggestion) o)._text)
-        && Objects.equals(_insertionIndex, ((AutocompleteSuggestion) o)._insertionIndex)
-        && Objects.equals(_hint, ((AutocompleteSuggestion) o)._hint);
+    return Objects.equals(_isPartial, autocompleteSuggestion._isPartial)
+        && Objects.equals(_text, autocompleteSuggestion._text)
+        && Objects.equals(_insertionIndex, autocompleteSuggestion._insertionIndex)
+        && Objects.equals(_hint, autocompleteSuggestion._hint);
   }
 
   @JsonProperty(PROP_DESCRIPTION)

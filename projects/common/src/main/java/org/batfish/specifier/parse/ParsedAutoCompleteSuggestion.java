@@ -63,14 +63,14 @@ final class ParsedAutoCompleteSuggestion {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof ParsedAutoCompleteSuggestion)) {
+    if (!(o instanceof ParsedAutoCompleteSuggestion parsedAutoCompleteSuggestion)) {
       return false;
     }
-    return Objects.equals(_anchorType, ((ParsedAutoCompleteSuggestion) o)._anchorType)
-        && Objects.equals(_description, ((ParsedAutoCompleteSuggestion) o)._description)
-        && Objects.equals(_hint, ((ParsedAutoCompleteSuggestion) o)._hint)
-        && Objects.equals(_insertionIndex, ((ParsedAutoCompleteSuggestion) o)._insertionIndex)
-        && Objects.equals(_text, ((ParsedAutoCompleteSuggestion) o)._text);
+    return Objects.equals(_anchorType, parsedAutoCompleteSuggestion._anchorType)
+        && Objects.equals(_description, parsedAutoCompleteSuggestion._description)
+        && Objects.equals(_hint, parsedAutoCompleteSuggestion._hint)
+        && Objects.equals(_insertionIndex, parsedAutoCompleteSuggestion._insertionIndex)
+        && Objects.equals(_text, parsedAutoCompleteSuggestion._text);
   }
 
   public @Nonnull Anchor.Type getAnchorType() {

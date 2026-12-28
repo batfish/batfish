@@ -41,10 +41,9 @@ public class NatRuleThenPrefixName implements NatRuleThen, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NatRuleThenPrefixName)) {
+    if (!(o instanceof NatRuleThenPrefixName that)) {
       return false;
     }
-    NatRuleThenPrefixName that = (NatRuleThenPrefixName) o;
     return _name.equals(that._name) && _ipField == that._ipField;
   }
 
@@ -64,11 +63,10 @@ public class NatRuleThenPrefixName implements NatRuleThen, Serializable {
 
     AddressBookEntry addressBookEntry = addressBookEntryMap.get(_name);
 
-    if (!(addressBookEntry instanceof AddressAddressBookEntry)) {
+    if (!(addressBookEntry instanceof AddressAddressBookEntry addressAddressBookEntry)) {
       throw new BatfishException("unknown address book entry");
     }
 
-    AddressAddressBookEntry addressAddressBookEntry = (AddressAddressBookEntry) addressBookEntry;
     Prefix subnet = addressAddressBookEntry.getIpWildcard().toPrefix();
 
     return ImmutableList.of(

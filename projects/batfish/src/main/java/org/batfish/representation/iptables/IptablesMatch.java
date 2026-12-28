@@ -66,11 +66,11 @@ public class IptablesMatch implements Serializable {
       throw new BatfishException("Unknown matchdata type");
     }
 
-    if (_matchData instanceof Ip) {
-      Prefix pfx = ((Ip) _matchData).toPrefix();
+    if (_matchData instanceof Ip ip) {
+      Prefix pfx = ip.toPrefix();
       return IpWildcard.create(pfx);
-    } else if (_matchData instanceof Prefix) {
-      return IpWildcard.create((Prefix) _matchData);
+    } else if (_matchData instanceof Prefix prefix) {
+      return IpWildcard.create(prefix);
     } else {
       throw new BatfishException("Unknown matchdata type: " + _matchData);
     }

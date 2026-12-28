@@ -41,10 +41,9 @@ abstract class IspBgpPeer {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspBgpPeer)) {
+    if (!(o instanceof IspBgpPeer that)) {
       return false;
     }
-    IspBgpPeer that = (IspBgpPeer) o;
     return _localAsn.equals(that._localAsn)
         && _remoteAsn.equals(that._remoteAsn)
         && (_ebgpMultiHop == that._ebgpMultiHop);

@@ -1747,8 +1747,8 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
         // TODO: apply and merge transformations of generationPolicy
         if (generationPolicy == null || generationPolicy.processReadOnly(potentialContributor)) {
           activated = true;
-          if (potentialContributor instanceof HasReadableAsPath) {
-            contributorAsPaths.add(((HasReadableAsPath) potentialContributor).getAsPath());
+          if (potentialContributor instanceof HasReadableAsPath hasReadableAsPath) {
+            contributorAsPaths.add(hasReadableAsPath.getAsPath());
           }
         }
       }
@@ -2140,7 +2140,7 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
       }
       return Optional.empty();
     }
-    if (exportCandidate instanceof EvpnType5Route) {
+    if (exportCandidate instanceof EvpnType5Route evpnType5Route) {
       // Need to specially set NH for EVPN type 5 routes.
       // invariants of export candidate being EVPN
       assert addressFamily instanceof EvpnAddressFamily;
@@ -2149,7 +2149,7 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
           (EvpnType5Route.Builder) transformedOutgoingRouteBuilder,
           (EvpnAddressFamily) addressFamily,
           exportCandidate.getNextHop(),
-          ((EvpnType5Route) exportCandidate).getVni())) {
+          evpnType5Route.getVni())) {
         // do not export if next hop could not be set
         return Optional.empty();
       }
@@ -2232,11 +2232,10 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
         ourSessionProperties.isEbgp() ? RoutingProtocol.BGP : RoutingProtocol.IBGP;
 
     Bgpv4Route.Builder transformedOutgoingRouteBuilder =
-        exportCandidate.getRoute() instanceof GeneratedRoute
+        exportCandidate.getRoute() instanceof GeneratedRoute generatedRoute
             ? BgpProtocolHelper.convertGeneratedRouteToBgp(
-                (GeneratedRoute) exportCandidate.getRoute(),
-                Optional.ofNullable(
-                        ((GeneratedRoute) exportCandidate.getRoute()).getAttributePolicy())
+                generatedRoute,
+                Optional.ofNullable(generatedRoute.getAttributePolicy())
                     .flatMap(_policies::get)
                     .orElse(null),
                 _process.getRouterId(),

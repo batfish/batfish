@@ -47,9 +47,9 @@ public final class Transitions {
     if (thn.equals(els)) {
       return thn;
     }
-    if (thn instanceof Constraint && els instanceof Constraint) {
-      BDD trueBdd = ((Constraint) thn).getConstraint();
-      BDD falseBdd = ((Constraint) els).getConstraint();
+    if (thn instanceof Constraint thnConstraint && els instanceof Constraint elsConstraint) {
+      BDD trueBdd = thnConstraint.getConstraint();
+      BDD falseBdd = elsConstraint.getConstraint();
       return constraint(guard.ite(trueBdd, falseBdd));
     }
     return or(compose(constraint(guard), thn), compose(constraint(guard.not()), els));
@@ -62,8 +62,8 @@ public final class Transitions {
         return ZERO;
       } else if (transition == IDENTITY) {
         continue;
-      } else if (transition instanceof Composite) {
-        List<Transition> composedTransitions = ((Composite) transition).getTransitions();
+      } else if (transition instanceof Composite composite) {
+        List<Transition> composedTransitions = composite.getTransitions();
         // invariant: composedTransitions can't be merged any further, don't contain ZERO or
         // IDENTITY
         if (mergedTransitions.isEmpty()) {
@@ -195,48 +195,43 @@ public final class Transitions {
     if (t2 == IDENTITY) {
       return t1;
     }
-    if (t1 instanceof Constraint) {
-      if (t2 instanceof Constraint) {
-        BDD bdd1 = ((Constraint) t1).getConstraint();
-        BDD bdd2 = ((Constraint) t2).getConstraint();
+    if (t1 instanceof Constraint c1) {
+      if (t2 instanceof Constraint c2) {
+        BDD bdd1 = c1.getConstraint();
+        BDD bdd2 = c2.getConstraint();
         return constraint(bdd1.and(bdd2));
-      } else if (t2 instanceof EraseAndSet) {
-        BDD constraintBdd = ((Constraint) t1).getConstraint();
-        EraseAndSet eas = (EraseAndSet) t2;
+      } else if (t2 instanceof EraseAndSet eas) {
+        BDD constraintBdd = c1.getConstraint();
         BDD eraseVars = eas.getEraseVars();
         if (!constraintBdd.testsVars(eraseVars)) {
           // constraint doesn't refer to eraseVars
           return eraseAndSet(eraseVars, constraintBdd.and(eas.getSetValue()));
         }
-      } else if (t2 instanceof Or) {
-        return mergeComposed(t1, (Or) t2);
-      } else if (t2 instanceof RemoveSourceConstraint) {
-        BDD constraintBdd = ((Constraint) t1).getConstraint();
-        BDDSourceManager mgr = ((RemoveSourceConstraint) t2).getSourceManager();
+      } else if (t2 instanceof Or or) {
+        return mergeComposed(t1, or);
+      } else if (t2 instanceof RemoveSourceConstraint removeSourceConstraint) {
+        BDD constraintBdd = c1.getConstraint();
+        BDDSourceManager mgr = removeSourceConstraint.getSourceManager();
         // Note: this optimization is a no-op in reverse direction, but adds explicit checking
         // of validity in the forward direction. (See RemoveSourceConstraint#transitForward).
         return compose(
             constraint(constraintBdd.and(mgr.isValidValue())),
             eraseAndSet(mgr.getFiniteDomain().getVar(), constraintBdd.getFactory().one()));
-      } else if (t2 instanceof Transform) {
-        BDD constraintBdd = ((Constraint) t1).getConstraint();
-        Transform transform = (Transform) t2;
+      } else if (t2 instanceof Transform transform) {
+        BDD constraintBdd = c1.getConstraint();
         return transform(
             constraintBdd.and(transform.getForwardRelation()), transform.getPairingFactory());
       }
       // can't merge
       return null;
     }
-    if (t1 instanceof EraseAndSet) {
-      if (t2 instanceof Constraint) {
-        EraseAndSet eas = (EraseAndSet) t1;
-        BDD vars = eas.getEraseVars();
-        BDD value = eas.getSetValue();
-        BDD constraint = ((Constraint) t2).getConstraint();
+    if (t1 instanceof EraseAndSet eas1) {
+      if (t2 instanceof Constraint c2) {
+        BDD vars = eas1.getEraseVars();
+        BDD value = eas1.getSetValue();
+        BDD constraint = c2.getConstraint();
         return eraseAndSet(vars, value.and(constraint));
-      } else if (t2 instanceof EraseAndSet) {
-        EraseAndSet eas1 = (EraseAndSet) t1;
-        EraseAndSet eas2 = (EraseAndSet) t2;
+      } else if (t2 instanceof EraseAndSet eas2) {
         BDD vars1 = eas1.getEraseVars();
         BDD vars2 = eas2.getEraseVars();
         BDD val1 = eas1.getSetValue();
@@ -254,9 +249,7 @@ public final class Transitions {
       // can't merge
       return null;
     }
-    if (t1 instanceof RemoveSourceConstraint && t2 instanceof AddSourceConstraint) {
-      RemoveSourceConstraint remove = (RemoveSourceConstraint) t1;
-      AddSourceConstraint add = (AddSourceConstraint) t2;
+    if (t1 instanceof RemoveSourceConstraint remove && t2 instanceof AddSourceConstraint add) {
       BDDSourceManager mgr = remove.getSourceManager();
 
       if (!mgr.isValidValue().isOne()) {
@@ -273,24 +266,21 @@ public final class Transitions {
       ImmutableBDDInteger var = mgr.getFiniteDomain().getVar();
       return eraseAndSet(var, add.getSourceBdd());
     }
-    if (t1 instanceof Or) {
-      return mergeComposed((Or) t1, t2);
+    if (t1 instanceof Or or) {
+      return mergeComposed(or, t2);
     }
-    if (t1 instanceof Transform) {
-      if (t2 instanceof Constraint) {
-        Transform transform = (Transform) t1;
+    if (t1 instanceof Transform transform1) {
+      if (t2 instanceof Constraint c2) {
         BDD constraintBdd =
-            ((Constraint) t2)
-                .getConstraint()
-                .replace(transform.getPairingFactory().getSwapPairing());
+            c2.getConstraint().replace(transform1.getPairingFactory().getSwapPairing());
         return transform(
-            constraintBdd.and(transform.getForwardRelation()), transform.getPairingFactory());
+            constraintBdd.and(transform1.getForwardRelation()), transform1.getPairingFactory());
       }
-      if (t2 instanceof Or) {
-        return mergeComposed(t1, (Or) t2);
+      if (t2 instanceof Or or) {
+        return mergeComposed(t1, or);
       }
-      if (t2 instanceof Transform) {
-        return ((Transform) t1).tryCompose((Transform) t2).orElse(null);
+      if (t2 instanceof Transform transform2) {
+        return transform1.tryCompose(transform2).orElse(null);
       }
     }
     // couldn't merge
@@ -330,7 +320,7 @@ public final class Transitions {
   private static Transition or(Stream<Transition> transitions) {
     Iterator<Transition> flatTransitions =
         transitions
-            .flatMap(t -> t instanceof Or ? ((Or) t).getTransitions().stream() : Stream.of(t))
+            .flatMap(t -> t instanceof Or or ? or.getTransitions().stream() : Stream.of(t))
             .iterator();
     boolean foundIdentity = false;
     List<Transition> disjuncts = new ArrayList<>();
@@ -343,24 +333,24 @@ public final class Transitions {
 
       if (t == IDENTITY) {
         foundIdentity = true;
-      } else if (t instanceof Constraint) {
+      } else if (t instanceof Constraint constraint) {
         // constraints are redundant if identity is found, so ignore
         if (!foundIdentity) {
           if (constraints == null) {
             constraints = new ArrayList<>();
           }
-          constraints.add((Constraint) t);
+          constraints.add(constraint);
         }
-      } else if (t instanceof EraseAndSet) {
+      } else if (t instanceof EraseAndSet eraseAndSet) {
         if (eraseAndSets == null) {
           eraseAndSets = new ArrayList<>();
         }
-        eraseAndSets.add((EraseAndSet) t);
-      } else if (t instanceof Transform) {
+        eraseAndSets.add(eraseAndSet);
+      } else if (t instanceof Transform transform) {
         if (transforms == null) {
           transforms = new ArrayList<>();
         }
-        transforms.add((Transform) t);
+        transforms.add(transform);
       } else if (t != ZERO) { // ignore ZERO
         // unmergable
         disjuncts.add(t);

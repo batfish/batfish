@@ -37,10 +37,9 @@ public final class TableViewRow {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof TableViewRow)) {
+    if (!(obj instanceof TableViewRow rhs)) {
       return false;
     }
-    TableViewRow rhs = (TableViewRow) obj;
     return _id == rhs._id && _row.equals(rhs._row);
   }
 

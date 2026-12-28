@@ -559,10 +559,9 @@ public final class Interface extends ComparableStructure<String> {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof Dependency)) {
+      if (!(o instanceof Dependency that)) {
         return false;
       }
-      Dependency that = (Dependency) o;
       return _interfaceName.equals(that._interfaceName) && _type == that._type;
     }
 
@@ -1272,14 +1271,14 @@ public final class Interface extends ComparableStructure<String> {
 
   @JsonIgnore
   public @Nullable ConcreteInterfaceAddress getConcreteAddress() {
-    return _address instanceof ConcreteInterfaceAddress
-        ? (ConcreteInterfaceAddress) _address
+    return _address instanceof ConcreteInterfaceAddress concreteInterfaceAddress
+        ? concreteInterfaceAddress
         : null;
   }
 
   @JsonIgnore
   public @Nullable LinkLocalAddress getLinkLocalAddress() {
-    return _address instanceof LinkLocalAddress ? (LinkLocalAddress) _address : null;
+    return _address instanceof LinkLocalAddress linkLocalAddress ? linkLocalAddress : null;
   }
 
   @JsonIgnore
@@ -1306,8 +1305,8 @@ public final class Interface extends ComparableStructure<String> {
 
   @JsonIgnore
   public @Nullable Prefix getPrimaryNetwork() {
-    if (_address instanceof ConcreteInterfaceAddress) {
-      return ((ConcreteInterfaceAddress) _address).getPrefix();
+    if (_address instanceof ConcreteInterfaceAddress concreteInterfaceAddress) {
+      return concreteInterfaceAddress.getPrefix();
     }
     return null;
   }

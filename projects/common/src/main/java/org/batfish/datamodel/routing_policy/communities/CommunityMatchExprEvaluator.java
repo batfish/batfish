@@ -114,116 +114,116 @@ public final class CommunityMatchExprEvaluator
   public Boolean visitExtendedCommunityGlobalAdministratorHighMatch(
       ExtendedCommunityGlobalAdministratorHighMatch extendedCommunityGlobalAdministratorHighMatch,
       Community arg) {
-    if (!(arg instanceof ExtendedCommunity)) {
+    if (!(arg instanceof ExtendedCommunity extendedCommunity)) {
       return false;
     }
     return extendedCommunityGlobalAdministratorHighMatch
         .getExpr()
         .accept(
             IntMatchExprEvaluator.instance(),
-            new LiteralInt((int) ((((ExtendedCommunity) arg).getGlobalAdministrator()) >> 16)));
+            new LiteralInt((int) ((extendedCommunity.getGlobalAdministrator()) >> 16)));
   }
 
   @Override
   public Boolean visitExtendedCommunityGlobalAdministratorLowMatch(
       ExtendedCommunityGlobalAdministratorLowMatch extendedCommunityGlobalAdministratorLowMatch,
       Community arg) {
-    if (!(arg instanceof ExtendedCommunity)) {
+    if (!(arg instanceof ExtendedCommunity extendedCommunity)) {
       return false;
     }
     return extendedCommunityGlobalAdministratorLowMatch
         .getExpr()
         .accept(
             IntMatchExprEvaluator.instance(),
-            new LiteralInt((int) ((((ExtendedCommunity) arg).getGlobalAdministrator()) & 0xFFFF)));
+            new LiteralInt((int) ((extendedCommunity.getGlobalAdministrator()) & 0xFFFF)));
   }
 
   @Override
   public Boolean visitExtendedCommunityGlobalAdministratorMatch(
       ExtendedCommunityGlobalAdministratorMatch extendedCommunityGlobalAdministratorMatch,
       Community arg) {
-    if (!(arg instanceof ExtendedCommunity)) {
+    if (!(arg instanceof ExtendedCommunity extendedCommunity)) {
       return false;
     }
     return extendedCommunityGlobalAdministratorMatch
         .getExpr()
         .accept(
             LongMatchExprEvaluator.instance(),
-            new LiteralLong(((ExtendedCommunity) arg).getGlobalAdministrator()));
+            new LiteralLong(extendedCommunity.getGlobalAdministrator()));
   }
 
   @Override
   public Boolean visitExtendedCommunityLocalAdministratorMatch(
       ExtendedCommunityLocalAdministratorMatch extendedCommunityLocalAdministratorMatch,
       Community arg) {
-    if (!(arg instanceof ExtendedCommunity)) {
+    if (!(arg instanceof ExtendedCommunity extendedCommunity)) {
       return false;
     }
     return extendedCommunityLocalAdministratorMatch
         .getExpr()
         .accept(
             LongMatchExprEvaluator.instance(),
-            new LiteralLong(((ExtendedCommunity) arg).getLocalAdministrator()));
+            new LiteralLong(extendedCommunity.getLocalAdministrator()));
   }
 
   @Override
   public Boolean visitOpaqueExtendedCommunities(
       OpaqueExtendedCommunities opaqueExtendedCommunities, Community arg) {
-    if (!(arg instanceof ExtendedCommunity)) {
+    if (!(arg instanceof ExtendedCommunity extendedCommunity)) {
       return false;
     }
-    return ((ExtendedCommunity) arg).isOpaque()
+    return extendedCommunity.isOpaque()
         && opaqueExtendedCommunities.getIsTransitive() == arg.isTransitive()
-        && opaqueExtendedCommunities.getSubtype() == ((ExtendedCommunity) arg).getSubtype();
+        && opaqueExtendedCommunities.getSubtype() == extendedCommunity.getSubtype();
   }
 
   @Override
   public @Nonnull Boolean visitRouteTargetExtendedCommunities(
       RouteTargetExtendedCommunities routeTargetExtendedCommunities, Community arg) {
-    if (!(arg instanceof ExtendedCommunity)) {
+    if (!(arg instanceof ExtendedCommunity extendedCommunity)) {
       return false;
     }
-    return ((ExtendedCommunity) arg).isRouteTarget();
+    return extendedCommunity.isRouteTarget();
   }
 
   @Override
   public @Nonnull Boolean visitSiteOfOriginExtendedCommunities(
       SiteOfOriginExtendedCommunities siteOfOriginExtendedCommunities, Community arg) {
-    if (!(arg instanceof ExtendedCommunity)) {
+    if (!(arg instanceof ExtendedCommunity extendedCommunity)) {
       return false;
     }
-    return ((ExtendedCommunity) arg).isRouteOrigin();
+    return extendedCommunity.isRouteOrigin();
   }
 
   @Override
   public Boolean visitStandardCommunityHighMatch(
       StandardCommunityHighMatch standardCommunityHighMatch, Community arg) {
-    if (!(arg instanceof StandardCommunity)) {
+    if (!(arg instanceof StandardCommunity standardCommunity)) {
       return false;
     }
     return standardCommunityHighMatch
         .getExpr()
-        .accept(IntMatchExprEvaluator.instance(), new LiteralInt(((StandardCommunity) arg).high()));
+        .accept(IntMatchExprEvaluator.instance(), new LiteralInt(standardCommunity.high()));
   }
 
   @Override
   public Boolean visitStandardCommunityLowMatch(
       StandardCommunityLowMatch standardCommunityLowMatch, Community arg) {
-    if (!(arg instanceof StandardCommunity)) {
+    if (!(arg instanceof StandardCommunity standardCommunity)) {
       return false;
     }
     return standardCommunityLowMatch
         .getExpr()
-        .accept(IntMatchExprEvaluator.instance(), new LiteralInt(((StandardCommunity) arg).low()));
+        .accept(IntMatchExprEvaluator.instance(), new LiteralInt(standardCommunity.low()));
   }
 
   @Override
   public @Nonnull Boolean visitVpnDistinguisherExtendedCommunities(
       VpnDistinguisherExtendedCommunities vpnDistinguisherExtendedCommunities, Community arg) {
-    if (!(arg instanceof ExtendedCommunity)) {
+    if (!(arg instanceof ExtendedCommunity extendedCommunity)) {
       return false;
     }
-    return ((ExtendedCommunity) arg).isVpnDistinguisher();
+    return extendedCommunity.isVpnDistinguisher();
   }
 
   private final @Nonnull CommunityContext _ctx;

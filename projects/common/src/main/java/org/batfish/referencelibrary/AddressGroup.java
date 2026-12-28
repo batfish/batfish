@@ -64,12 +64,12 @@ public class AddressGroup implements Comparable<AddressGroup>, Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof AddressGroup)) {
+    if (!(o instanceof AddressGroup addressGroup)) {
       return false;
     }
-    return Objects.equals(_name, ((AddressGroup) o)._name)
-        && Objects.equals(_addresses, ((AddressGroup) o)._addresses)
-        && Objects.equals(_childGroupNames, ((AddressGroup) o)._childGroupNames);
+    return Objects.equals(_name, addressGroup._name)
+        && Objects.equals(_addresses, addressGroup._addresses)
+        && Objects.equals(_childGroupNames, addressGroup._childGroupNames);
   }
 
   @JsonProperty(PROP_ADDRESSES)

@@ -32,10 +32,9 @@ public final class ColumnSortOption {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ColumnSortOption)) {
+    if (!(obj instanceof ColumnSortOption rhs)) {
       return false;
     }
-    ColumnSortOption rhs = (ColumnSortOption) obj;
     return _column.equals(rhs._column) && _reversed == rhs._reversed;
   }
 

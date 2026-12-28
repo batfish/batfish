@@ -169,8 +169,8 @@ class PacketPolicyToBdd {
       _edges.put(source, target, transitions);
     }
     transitions.add(transition);
-    if (target instanceof PacketPolicyAction) {
-      _actions.add((PacketPolicyAction) target);
+    if (target instanceof PacketPolicyAction packetPolicyAction) {
+      _actions.add(packetPolicyAction);
     }
   }
 

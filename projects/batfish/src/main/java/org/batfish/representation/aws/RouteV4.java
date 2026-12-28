@@ -28,10 +28,9 @@ final class RouteV4 extends Route {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RouteV4)) {
+    if (!(o instanceof RouteV4 route)) {
       return false;
     }
-    RouteV4 route = (RouteV4) o;
     return Objects.equals(_destinationCidrBlock, route._destinationCidrBlock)
         && _state == route._state
         && Objects.equals(_target, route._target)

@@ -114,10 +114,9 @@ final class VpcEndpointInterface extends VpcEndpoint {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof VpcEndpointInterface)) {
+    if (!(o instanceof VpcEndpointInterface that)) {
       return false;
     }
-    VpcEndpointInterface that = (VpcEndpointInterface) o;
     return _networkInterfaceIds.equals(that._networkInterfaceIds)
         && _subnetIds.equals(that._subnetIds)
         && _id.equals(that._id)

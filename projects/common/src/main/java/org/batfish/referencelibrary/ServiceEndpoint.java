@@ -56,12 +56,12 @@ public class ServiceEndpoint implements Comparable<ServiceEndpoint>, Serializabl
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof ServiceEndpoint)) {
+    if (!(o instanceof ServiceEndpoint serviceEndpoint)) {
       return false;
     }
-    return Objects.equals(_name, ((ServiceEndpoint) o)._name)
-        && Objects.equals(_address, ((ServiceEndpoint) o)._address)
-        && Objects.equals(_service, ((ServiceEndpoint) o)._service);
+    return Objects.equals(_name, serviceEndpoint._name)
+        && Objects.equals(_address, serviceEndpoint._address)
+        && Objects.equals(_service, serviceEndpoint._service);
   }
 
   @JsonProperty(PROP_ADDRESS)

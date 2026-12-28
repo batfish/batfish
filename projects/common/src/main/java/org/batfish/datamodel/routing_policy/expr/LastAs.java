@@ -33,9 +33,7 @@ public final class LastAs extends AsExpr {
   public long evaluate(Environment environment) {
     AsPath asPath;
     if (environment.getUseOutputAttributes()
-        && environment.getOutputRoute() instanceof BgpRoute.Builder<?, ?>) {
-      BgpRoute.Builder<?, ?> bgpRouteBuilder =
-          (BgpRoute.Builder<?, ?>) environment.getOutputRoute();
+        && environment.getOutputRoute() instanceof BgpRoute.Builder<?, ?> bgpRouteBuilder) {
       asPath = bgpRouteBuilder.getAsPath();
     } else if (environment.getReadFromIntermediateBgpAttributes()) {
       asPath = environment.getIntermediateBgpAttributes().getAsPath();

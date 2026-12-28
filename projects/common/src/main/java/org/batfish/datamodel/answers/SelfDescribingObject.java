@@ -54,10 +54,9 @@ public class SelfDescribingObject {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof SelfDescribingObject)) {
+    if (!(obj instanceof SelfDescribingObject rhs)) {
       return false;
     }
-    SelfDescribingObject rhs = (SelfDescribingObject) obj;
     return Objects.equals(_name, rhs._name)
         && _schema.equals(rhs._schema)
         && Objects.equals(_value, rhs._value);

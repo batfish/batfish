@@ -84,10 +84,9 @@ public class Interface extends BfObject {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Interface)) {
+    if (!(o instanceof Interface that)) {
       return false;
     }
-    Interface that = (Interface) o;
     return _name.equals(that._name) && _nodeId.equals(that._nodeId) && _type == that._type;
   }
 

@@ -456,10 +456,10 @@ public final class ParsedAutoComplete {
   }
 
   private static boolean nodeNameMatches(String nodeName, NodeAstNode nodeAst) {
-    if (nodeAst instanceof NameNodeAstNode) {
-      return nodeName.equalsIgnoreCase(((NameNodeAstNode) nodeAst).getName());
-    } else if (nodeAst instanceof NameRegexNodeAstNode) {
-      return ((NameRegexNodeAstNode) nodeAst).getPattern().matcher(nodeName).find();
+    if (nodeAst instanceof NameNodeAstNode nameNodeAstNode) {
+      return nodeName.equalsIgnoreCase(nameNodeAstNode.getName());
+    } else if (nodeAst instanceof NameRegexNodeAstNode nameRegexNodeAstNode) {
+      return nameRegexNodeAstNode.getPattern().matcher(nodeName).find();
     } else {
       throw new IllegalArgumentException("Can only match node names or regexes");
     }

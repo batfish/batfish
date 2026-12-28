@@ -39,10 +39,9 @@ public final class NameServer implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameServer)) {
+    if (!(o instanceof NameServer that)) {
       return false;
     }
-    NameServer that = (NameServer) o;
     return _ip.equals(that._ip)
         && Objects.equals(_useVrf, that._useVrf)
         && Objects.equals(_sourceInterface, that._sourceInterface);

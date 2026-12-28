@@ -43,10 +43,9 @@ public class RouteTargetExtendedCommunityExpr extends CommunityExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof RouteTargetExtendedCommunityExpr)) {
+    if (!(obj instanceof RouteTargetExtendedCommunityExpr rhs)) {
       return false;
     }
-    RouteTargetExtendedCommunityExpr rhs = (RouteTargetExtendedCommunityExpr) obj;
     return _gaExpr.equals(rhs._gaExpr) && _laExpr.equals(rhs._laExpr);
   }
 

@@ -59,10 +59,9 @@ public class StaticRoute implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof StaticRoute)) {
+    if (!(obj instanceof StaticRoute rhs)) {
       return false;
     }
-    StaticRoute rhs = (StaticRoute) obj;
     return _network.equals(rhs._network)
         && Objects.equals(_nextHopIp, rhs._nextHopIp)
         && Objects.equals(_nextHopInterface, rhs._nextHopInterface)

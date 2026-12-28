@@ -51,10 +51,9 @@ public final class VxlanVniPropertiesQuestion extends Question {
 
   @Override
   public boolean equals(@Nullable Object o) {
-    if (!(o instanceof VxlanVniPropertiesQuestion)) {
+    if (!(o instanceof VxlanVniPropertiesQuestion that)) {
       return false;
     }
-    VxlanVniPropertiesQuestion that = (VxlanVniPropertiesQuestion) o;
     return Objects.equals(_nodes, that._nodes) && Objects.equals(_properties, that._properties);
   }
 

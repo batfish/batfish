@@ -38,13 +38,13 @@ public class NodeRoleDimensionBean {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof NodeRoleDimensionBean)) {
+    if (!(o instanceof NodeRoleDimensionBean nodeRoleDimensionBean)) {
       return false;
     }
-    return Objects.equals(name, ((NodeRoleDimensionBean) o).name)
-        && Objects.equals(roles, ((NodeRoleDimensionBean) o).roles)
-        && Objects.equals(roleDimensionMappings, ((NodeRoleDimensionBean) o).roleDimensionMappings)
-        && Objects.equals(snapshot, ((NodeRoleDimensionBean) o).snapshot);
+    return Objects.equals(name, nodeRoleDimensionBean.name)
+        && Objects.equals(roles, nodeRoleDimensionBean.roles)
+        && Objects.equals(roleDimensionMappings, nodeRoleDimensionBean.roleDimensionMappings)
+        && Objects.equals(snapshot, nodeRoleDimensionBean.snapshot);
   }
 
   @Override

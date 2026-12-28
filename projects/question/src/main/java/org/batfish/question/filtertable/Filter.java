@@ -99,11 +99,10 @@ public class Filter {
 
     @Override
     public boolean equals(Object o) {
-      if (!(o instanceof Operand)) {
+      if (!(o instanceof Operand operand)) {
         return false;
       }
-      return Objects.equals(_type, ((Operand) o)._type)
-          && Objects.equals(_value, ((Operand) o)._value);
+      return Objects.equals(_type, operand._type) && Objects.equals(_value, operand._value);
     }
 
     public Type getType() {
@@ -201,12 +200,12 @@ public class Filter {
   }
 
   private static int compareValues(Object columnValue, Object filterValue) {
-    if (columnValue instanceof Integer) {
-      return ((Integer) columnValue).compareTo((Integer) filterValue);
-    } else if (columnValue instanceof String) {
-      return ((String) columnValue).compareTo((String) filterValue);
-    } else if (columnValue instanceof Boolean) {
-      return ((Boolean) columnValue).compareTo((Boolean) filterValue);
+    if (columnValue instanceof Integer i) {
+      return i.compareTo((Integer) filterValue);
+    } else if (columnValue instanceof String s) {
+      return s.compareTo((String) filterValue);
+    } else if (columnValue instanceof Boolean b) {
+      return b.compareTo((Boolean) filterValue);
     } else {
       throw new IllegalArgumentException("Unhandle type extracted from column: " + columnValue);
     }

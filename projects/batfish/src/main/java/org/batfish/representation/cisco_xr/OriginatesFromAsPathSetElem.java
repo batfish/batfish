@@ -44,10 +44,9 @@ public final class OriginatesFromAsPathSetElem implements AsPathSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof OriginatesFromAsPathSetElem)) {
+    if (!(o instanceof OriginatesFromAsPathSetElem that)) {
       return false;
     }
-    OriginatesFromAsPathSetElem that = (OriginatesFromAsPathSetElem) o;
     return _asRanges.equals(that._asRanges) && _exact == that._exact;
   }
 

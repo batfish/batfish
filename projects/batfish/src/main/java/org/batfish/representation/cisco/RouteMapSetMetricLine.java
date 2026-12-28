@@ -29,11 +29,10 @@ public class RouteMapSetMetricLine extends RouteMapSetLine {
    * the sign of {@code set metric +N} and {@code set metric -N} there, and sets the metric to N.
    */
   RouteMapSetMetricLine toBgpRedistributionLine() {
-    if (_metric instanceof IncrementMetric) {
-      return new RouteMapSetMetricLine(new LiteralLong(((IncrementMetric) _metric).getAddend()));
-    } else if (_metric instanceof DecrementMetric) {
-      return new RouteMapSetMetricLine(
-          new LiteralLong(((DecrementMetric) _metric).getSubtrahend()));
+    if (_metric instanceof IncrementMetric incrementMetric) {
+      return new RouteMapSetMetricLine(new LiteralLong(incrementMetric.getAddend()));
+    } else if (_metric instanceof DecrementMetric decrementMetric) {
+      return new RouteMapSetMetricLine(new LiteralLong(decrementMetric.getSubtrahend()));
     }
     return this;
   }

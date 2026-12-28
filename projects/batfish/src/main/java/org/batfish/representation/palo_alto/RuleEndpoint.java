@@ -47,10 +47,9 @@ public final class RuleEndpoint implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof RuleEndpoint)) {
+    if (!(obj instanceof RuleEndpoint o)) {
       return false;
     }
-    RuleEndpoint o = (RuleEndpoint) obj;
     return _type == o._type && Objects.equals(_value, o._value);
   }
 

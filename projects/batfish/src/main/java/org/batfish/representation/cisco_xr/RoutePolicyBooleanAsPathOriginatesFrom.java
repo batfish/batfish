@@ -38,10 +38,9 @@ public final class RoutePolicyBooleanAsPathOriginatesFrom extends RoutePolicyBoo
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoutePolicyBooleanAsPathOriginatesFrom)) {
+    if (!(o instanceof RoutePolicyBooleanAsPathOriginatesFrom that)) {
       return false;
     }
-    RoutePolicyBooleanAsPathOriginatesFrom that = (RoutePolicyBooleanAsPathOriginatesFrom) o;
     return _exact == that._exact && _ranges.equals(that._ranges);
   }
 

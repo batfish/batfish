@@ -418,8 +418,8 @@ public final class Utils {
    */
   static @Nonnull Ip getInterfaceLinkLocalIp(Configuration configuration, String ifaceName) {
     InterfaceAddress ifaceAddress = getInterfaceAddress(configuration, ifaceName);
-    if (ifaceAddress instanceof LinkLocalAddress) {
-      return ((LinkLocalAddress) ifaceAddress).getIp();
+    if (ifaceAddress instanceof LinkLocalAddress linkLocalAddress) {
+      return linkLocalAddress.getIp();
     }
     throw new IllegalArgumentException(
         String.format(

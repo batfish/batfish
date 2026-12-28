@@ -23,10 +23,10 @@ public class LiteralUint16 implements Uint16RangeExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof LiteralUint16)) {
+    if (!(obj instanceof LiteralUint16 literalUint16)) {
       return false;
     }
-    return _value == ((LiteralUint16) obj)._value;
+    return _value == literalUint16._value;
   }
 
   @Override

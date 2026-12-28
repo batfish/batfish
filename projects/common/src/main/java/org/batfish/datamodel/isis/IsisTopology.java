@@ -89,10 +89,10 @@ public final class IsisTopology {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof IsisTopology)) {
+    if (!(obj instanceof IsisTopology isisTopology)) {
       return false;
     }
-    return _network.equals(((IsisTopology) obj)._network);
+    return _network.equals(isisTopology._network);
   }
 
   @Override

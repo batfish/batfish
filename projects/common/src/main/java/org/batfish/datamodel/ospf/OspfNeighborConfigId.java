@@ -102,10 +102,9 @@ public final class OspfNeighborConfigId implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof OspfNeighborConfigId)) {
+    if (!(o instanceof OspfNeighborConfigId other)) {
       return false;
     }
-    OspfNeighborConfigId other = (OspfNeighborConfigId) o;
     return _hostname.equals(other._hostname)
         && _vrfName.equals(other._vrfName)
         && _procName.equals(other._procName)

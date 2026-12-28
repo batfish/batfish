@@ -29,10 +29,9 @@ public final class LiteralCommunityMember implements CommunityMember {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LiteralCommunityMember)) {
+    if (!(o instanceof LiteralCommunityMember lcm)) {
       return false;
     }
-    LiteralCommunityMember lcm = (LiteralCommunityMember) o;
     return _community.equals(lcm._community);
   }
 

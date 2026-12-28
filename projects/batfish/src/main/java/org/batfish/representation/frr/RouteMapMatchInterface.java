@@ -34,10 +34,10 @@ public class RouteMapMatchInterface implements RouteMapMatch {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof RouteMapMatchInterface)) {
+    if (!(obj instanceof RouteMapMatchInterface routeMapMatchInterface)) {
       return false;
     }
-    return _interfaces.equals(((RouteMapMatchInterface) obj)._interfaces);
+    return _interfaces.equals(routeMapMatchInterface._interfaces);
   }
 
   @Override

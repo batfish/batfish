@@ -63,10 +63,9 @@ public final class MatchProtocol extends BooleanExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof MatchProtocol)) {
+    if (!(o instanceof MatchProtocol that)) {
       return false;
     }
-    MatchProtocol that = (MatchProtocol) o;
     return _protocols.equals(that._protocols);
   }
 

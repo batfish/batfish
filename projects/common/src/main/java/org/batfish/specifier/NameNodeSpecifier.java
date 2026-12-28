@@ -20,10 +20,9 @@ public final class NameNodeSpecifier implements NodeSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameNodeSpecifier)) {
+    if (!(o instanceof NameNodeSpecifier that)) {
       return false;
     }
-    NameNodeSpecifier that = (NameNodeSpecifier) o;
     return Objects.equals(_name, that._name);
   }
 

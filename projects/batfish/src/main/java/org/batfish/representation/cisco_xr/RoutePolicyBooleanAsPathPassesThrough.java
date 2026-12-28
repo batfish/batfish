@@ -38,10 +38,9 @@ public final class RoutePolicyBooleanAsPathPassesThrough extends RoutePolicyBool
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoutePolicyBooleanAsPathPassesThrough)) {
+    if (!(o instanceof RoutePolicyBooleanAsPathPassesThrough that)) {
       return false;
     }
-    RoutePolicyBooleanAsPathPassesThrough that = (RoutePolicyBooleanAsPathPassesThrough) o;
     return _exact == that._exact && _ranges.equals(that._ranges);
   }
 

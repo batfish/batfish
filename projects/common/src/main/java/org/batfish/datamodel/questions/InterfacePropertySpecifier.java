@@ -365,10 +365,10 @@ public class InterfacePropertySpecifier extends PropertySpecifier {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof InterfacePropertySpecifier)) {
+    if (!(o instanceof InterfacePropertySpecifier interfacePropertySpecifier)) {
       return false;
     }
-    return _properties.equals(((InterfacePropertySpecifier) o)._properties);
+    return _properties.equals(interfacePropertySpecifier._properties);
   }
 
   @Override

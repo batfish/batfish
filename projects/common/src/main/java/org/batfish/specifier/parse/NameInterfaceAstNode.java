@@ -29,10 +29,9 @@ final class NameInterfaceAstNode implements InterfaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameInterfaceAstNode)) {
+    if (!(o instanceof NameInterfaceAstNode that)) {
       return false;
     }
-    NameInterfaceAstNode that = (NameInterfaceAstNode) o;
     return Objects.equals(_name, that._name);
   }
 

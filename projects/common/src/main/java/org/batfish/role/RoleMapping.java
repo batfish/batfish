@@ -81,13 +81,13 @@ public class RoleMapping {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof RoleMapping)) {
+    if (!(o instanceof RoleMapping roleMapping)) {
       return false;
     }
-    return Objects.equals(_name, ((RoleMapping) o)._name)
-        && Objects.equals(_regex, ((RoleMapping) o)._regex)
-        && Objects.equals(_roleDimensionGroups, ((RoleMapping) o)._roleDimensionGroups)
-        && Objects.equals(_canonicalRoleNames, ((RoleMapping) o)._canonicalRoleNames);
+    return Objects.equals(_name, roleMapping._name)
+        && Objects.equals(_regex, roleMapping._regex)
+        && Objects.equals(_roleDimensionGroups, roleMapping._roleDimensionGroups)
+        && Objects.equals(_canonicalRoleNames, roleMapping._canonicalRoleNames);
   }
 
   @Override

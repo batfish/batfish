@@ -127,10 +127,9 @@ public class BgpPeerInfo {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpPeerInfo)) {
+    if (!(o instanceof BgpPeerInfo that)) {
       return false;
     }
-    BgpPeerInfo that = (BgpPeerInfo) o;
     return _hostname.equals(that._hostname)
         && Objects.equals(_overrideLocalAddress, that._overrideLocalAddress)
         && _peerAddress.equals(that._peerAddress)

@@ -33,10 +33,9 @@ final class NetworkAclEntryV6 extends NetworkAclEntry {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NetworkAclEntryV6)) {
+    if (!(o instanceof NetworkAclEntryV6 that)) {
       return false;
     }
-    NetworkAclEntryV6 that = (NetworkAclEntryV6) o;
     return _isAllow == that._isAllow
         && _isEgress == that._isEgress
         && _ruleNumber == that._ruleNumber

@@ -68,10 +68,9 @@ public final class Container {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof Container)) {
+    if (!(o instanceof Container other)) {
       return false;
     }
-    Container other = (Container) o;
     return Objects.equals(_name, other._name) && Objects.equals(_testrigs, other._testrigs);
   }
 

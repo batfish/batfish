@@ -28,11 +28,11 @@ public class InterfaceGroupBean {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof InterfaceGroupBean)) {
+    if (!(o instanceof InterfaceGroupBean interfaceGroupBean)) {
       return false;
     }
-    return Objects.equals(interfaces, ((InterfaceGroupBean) o).interfaces)
-        && Objects.equals(name, ((InterfaceGroupBean) o).name);
+    return Objects.equals(interfaces, interfaceGroupBean.interfaces)
+        && Objects.equals(name, interfaceGroupBean.name);
   }
 
   @Override

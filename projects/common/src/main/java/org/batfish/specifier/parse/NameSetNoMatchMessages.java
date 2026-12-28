@@ -72,11 +72,11 @@ final class NameSetNoMatchMessages implements NoMatchMessages {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameSetNoMatchMessages)) {
+    if (!(o instanceof NameSetNoMatchMessages nameSetNoMatchMessages)) {
       return false;
     }
-    return Objects.equals(_ast, ((NameSetNoMatchMessages) o)._ast)
-        && Objects.equals(_grammar, ((NameSetNoMatchMessages) o)._grammar);
+    return Objects.equals(_ast, nameSetNoMatchMessages._ast)
+        && Objects.equals(_grammar, nameSetNoMatchMessages._grammar);
   }
 
   @Override

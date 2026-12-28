@@ -20,10 +20,10 @@ public final class ConcreteUnicastAddressIp implements UnicastAddressIp {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ConcreteUnicastAddressIp)) {
+    if (!(obj instanceof ConcreteUnicastAddressIp concreteUnicastAddressIp)) {
       return false;
     }
-    return _ip.equals(((ConcreteUnicastAddressIp) obj)._ip);
+    return _ip.equals(concreteUnicastAddressIp._ip);
   }
 
   @Override

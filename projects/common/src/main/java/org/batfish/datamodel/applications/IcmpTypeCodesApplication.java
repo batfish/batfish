@@ -89,10 +89,9 @@ public final class IcmpTypeCodesApplication extends IcmpApplication {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IcmpTypeCodesApplication)) {
+    if (!(o instanceof IcmpTypeCodesApplication that)) {
       return false;
     }
-    IcmpTypeCodesApplication that = (IcmpTypeCodesApplication) o;
     return _type == that._type && _codes.equals(that._codes);
   }
 

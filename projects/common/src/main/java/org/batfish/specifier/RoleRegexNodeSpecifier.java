@@ -28,13 +28,12 @@ public final class RoleRegexNodeSpecifier implements NodeSpecifier {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof RoleRegexNodeSpecifier)) {
+    if (!(o instanceof RoleRegexNodeSpecifier roleRegexNodeSpecifier)) {
       return false;
     }
     // .pattern() based equality ignores options like Pattern.CASE_INSENSITIVE
-    return Objects.equals(
-            _rolePattern.pattern(), ((RoleRegexNodeSpecifier) o)._rolePattern.pattern())
-        && Objects.equals(_roleDimension, ((RoleRegexNodeSpecifier) o)._roleDimension);
+    return Objects.equals(_rolePattern.pattern(), roleRegexNodeSpecifier._rolePattern.pattern())
+        && Objects.equals(_roleDimension, roleRegexNodeSpecifier._roleDimension);
   }
 
   @Override

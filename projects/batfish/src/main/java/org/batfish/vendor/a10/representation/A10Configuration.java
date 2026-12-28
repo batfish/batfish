@@ -367,7 +367,7 @@ public final class A10Configuration extends VendorConfiguration {
    */
   private void convertHealthChecks() {
     for (Server server : _servers.values()) {
-      if (!(server.getTarget() instanceof ServerTargetAddress)) {
+      if (!(server.getTarget() instanceof ServerTargetAddress serverTargetAddress)) {
         // Not an IPv4 server
         continue;
       }
@@ -389,7 +389,7 @@ public final class A10Configuration extends VendorConfiguration {
         // undefined health monitor
         continue;
       }
-      Ip ip = ((ServerTargetAddress) server.getTarget()).getAddress();
+      Ip ip = serverTargetAddress.getAddress();
       // TODO: Use configured health monitor method (e.g. ICMP, TCP/123, etc.)
       //       instead of forcing ICMP (which is the default)
       TrackMethod method = reachability(ip, DEFAULT_VRF_NAME);
@@ -962,8 +962,7 @@ public final class A10Configuration extends VendorConfiguration {
     }
 
     // Aggregates and members - must happen after initial VLAN settings are set
-    if (iface instanceof TrunkInterface) {
-      TrunkInterface trunkIface = (TrunkInterface) iface;
+    if (iface instanceof TrunkInterface trunkIface) {
       String trunkName = getInterfaceName(iface);
       ImmutableSet<String> memberNames =
           trunkIface.getMembers().stream()

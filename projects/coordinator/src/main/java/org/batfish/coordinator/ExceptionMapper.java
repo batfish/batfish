@@ -13,10 +13,9 @@ import org.apache.logging.log4j.Logger;
 public final class ExceptionMapper implements javax.ws.rs.ext.ExceptionMapper<Exception> {
   @Override
   public Response toResponse(Exception exception) {
-    if (exception instanceof WebApplicationException) {
+    if (exception instanceof WebApplicationException e) {
       // An exception that already maps directly to a standard HTTP Response, likely thrown
       // somewhere inside Jersey aka if the user typed a bad URI.
-      WebApplicationException e = (WebApplicationException) exception;
       Response r = e.getResponse();
       if (r.hasEntity()) {
         return r;

@@ -29,10 +29,9 @@ final class NameRoutingPolicyAstNode implements RoutingPolicyAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameRoutingPolicyAstNode)) {
+    if (!(o instanceof NameRoutingPolicyAstNode that)) {
       return false;
     }
-    NameRoutingPolicyAstNode that = (NameRoutingPolicyAstNode) o;
     return Objects.equals(_name, that._name);
   }
 

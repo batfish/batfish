@@ -339,10 +339,10 @@ public class NodePropertySpecifier extends PropertySpecifier {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof NodePropertySpecifier)) {
+    if (!(o instanceof NodePropertySpecifier nodePropertySpecifier)) {
       return false;
     }
-    return _properties.equals(((NodePropertySpecifier) o)._properties);
+    return _properties.equals(nodePropertySpecifier._properties);
   }
 
   @Override

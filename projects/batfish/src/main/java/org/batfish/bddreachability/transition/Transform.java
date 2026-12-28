@@ -173,10 +173,9 @@ public class Transform implements Transition {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Transform)) {
+    if (!(o instanceof Transform transform)) {
       return false;
     }
-    Transform transform = (Transform) o;
     // Exclude _reverseRelations, _swapPairing and _vars, which are lazy initialized and/or
     // determined by _forwardRelation and _pairingFactory.
     return _forwardRelation.equals(transform._forwardRelation)

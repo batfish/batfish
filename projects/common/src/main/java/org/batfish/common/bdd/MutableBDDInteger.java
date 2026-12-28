@@ -362,10 +362,9 @@ public final class MutableBDDInteger extends BDDInteger {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof MutableBDDInteger)) {
+    if (!(o instanceof MutableBDDInteger other)) {
       return false;
     }
-    MutableBDDInteger other = (MutableBDDInteger) o;
     // No need to check _factory
     return Arrays.equals(_bitvec, other._bitvec);
   }

@@ -166,10 +166,9 @@ public final class IcmpCode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IcmpCode)) {
+    if (!(o instanceof IcmpCode icmpCode)) {
       return false;
     }
-    IcmpCode icmpCode = (IcmpCode) o;
     return _type == icmpCode._type
         && _code == icmpCode._code
         && Objects.equals(_name, icmpCode._name);

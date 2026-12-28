@@ -168,15 +168,14 @@ public class SimpleExtendedAccessListServiceSpecifier implements AccessListServi
               return Optional.empty();
             }
             ObjectGroup objectGroup = objectGroups.get(portGroupPortSpec.getName());
-            if (!(objectGroup instanceof PortObjectGroup)) {
+            if (!(objectGroup instanceof PortObjectGroup portObjectGroup)) {
               return Optional.empty();
             }
             return Optional.of(
                 IntegerSpace.unionOfSubRanges(
-                    ((PortObjectGroup) objectGroup)
-                        .getLines().stream()
-                            .flatMap(line -> line.getRanges().stream())
-                            .collect(Collectors.toList())));
+                    portObjectGroup.getLines().stream()
+                        .flatMap(line -> line.getRanges().stream())
+                        .collect(Collectors.toList())));
           }
         });
   }

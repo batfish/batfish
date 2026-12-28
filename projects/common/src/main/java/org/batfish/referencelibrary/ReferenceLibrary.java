@@ -68,10 +68,10 @@ public class ReferenceLibrary {
 
   @Override
   public boolean equals(@Nullable Object o) {
-    if (!(o instanceof ReferenceLibrary)) {
+    if (!(o instanceof ReferenceLibrary referenceLibrary)) {
       return false;
     }
-    return Objects.equals(_books, ((ReferenceLibrary) o)._books);
+    return Objects.equals(_books, referenceLibrary._books);
   }
 
   /** Returns the specified dimension in this ReferenceLibrary object */

@@ -148,10 +148,9 @@ public class TransferParam {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TransferParam)) {
+    if (!(o instanceof TransferParam that)) {
       return false;
     }
-    TransferParam that = (TransferParam) o;
     return _indent == that._indent
         && _defaultAcceptLocal == that._defaultAcceptLocal
         && _readIntermediateBgpAttributes == that._readIntermediateBgpAttributes

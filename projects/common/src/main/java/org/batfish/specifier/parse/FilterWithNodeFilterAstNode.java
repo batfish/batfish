@@ -26,10 +26,9 @@ final class FilterWithNodeFilterAstNode implements FilterAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FilterWithNodeFilterAstNode)) {
+    if (!(o instanceof FilterWithNodeFilterAstNode that)) {
       return false;
     }
-    FilterWithNodeFilterAstNode that = (FilterWithNodeFilterAstNode) o;
     return Objects.equals(_nodeAstNode, that._nodeAstNode)
         && Objects.equals(_filterAstNode, that._filterAstNode);
   }

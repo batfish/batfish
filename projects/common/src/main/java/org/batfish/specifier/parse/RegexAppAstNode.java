@@ -33,10 +33,9 @@ final class RegexAppAstNode implements AppAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RegexAppAstNode)) {
+    if (!(o instanceof RegexAppAstNode that)) {
       return false;
     }
-    RegexAppAstNode that = (RegexAppAstNode) o;
     return Objects.equals(_regex, that._regex);
   }
 

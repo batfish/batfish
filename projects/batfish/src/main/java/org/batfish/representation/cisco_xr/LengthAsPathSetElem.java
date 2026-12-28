@@ -34,10 +34,9 @@ public final class LengthAsPathSetElem implements AsPathSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LengthAsPathSetElem)) {
+    if (!(o instanceof LengthAsPathSetElem that)) {
       return false;
     }
-    LengthAsPathSetElem that = (LengthAsPathSetElem) o;
     return _length == that._length && _all == that._all && _comparator == that._comparator;
   }
 

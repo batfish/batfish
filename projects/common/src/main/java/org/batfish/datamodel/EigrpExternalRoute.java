@@ -149,10 +149,9 @@ public class EigrpExternalRoute extends EigrpRoute {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof EigrpExternalRoute)) {
+    if (!(obj instanceof EigrpExternalRoute rhs)) {
       return false;
     }
-    EigrpExternalRoute rhs = (EigrpExternalRoute) obj;
     return getAdministrativeCost() == rhs.getAdministrativeCost()
         && Objects.equals(_destinationAsn, rhs._destinationAsn)
         && _metric.equals(rhs._metric)

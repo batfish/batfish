@@ -43,9 +43,7 @@ public final class MatchLocalPreference extends BooleanExpr {
   public Result evaluate(Environment environment) {
     long localPref;
     if (environment.getUseOutputAttributes()
-        && environment.getOutputRoute() instanceof BgpRoute.Builder<?, ?>) {
-      BgpRoute.Builder<?, ?> bgpRouteBuilder =
-          (BgpRoute.Builder<?, ?>) environment.getOutputRoute();
+        && environment.getOutputRoute() instanceof BgpRoute.Builder<?, ?> bgpRouteBuilder) {
       localPref = bgpRouteBuilder.getLocalPreference();
     } else if (environment.getReadFromIntermediateBgpAttributes()) {
       localPref = environment.getIntermediateBgpAttributes().getLocalPreference();

@@ -89,10 +89,9 @@ public final class FibLookupOverrideLookupIp implements Action {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FibLookupOverrideLookupIp)) {
+    if (!(o instanceof FibLookupOverrideLookupIp that)) {
       return false;
     }
-    FibLookupOverrideLookupIp that = (FibLookupOverrideLookupIp) o;
     return _ips.equals(that._ips)
         && _requireConnected == that._requireConnected
         && _vrfExpr.equals(that._vrfExpr)

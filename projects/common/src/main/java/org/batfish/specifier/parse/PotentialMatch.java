@@ -31,12 +31,12 @@ class PotentialMatch {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof PotentialMatch)) {
+    if (!(o instanceof PotentialMatch potentialMatch)) {
       return false;
     }
-    return Objects.equals(_anchor, ((PotentialMatch) o)._anchor)
-        && Objects.equals(_matchPrefix, ((PotentialMatch) o)._matchPrefix)
-        && Objects.equals(_path, ((PotentialMatch) o)._path);
+    return Objects.equals(_anchor, potentialMatch._anchor)
+        && Objects.equals(_matchPrefix, potentialMatch._matchPrefix)
+        && Objects.equals(_path, potentialMatch._path);
   }
 
   PathElement getAnchor() {

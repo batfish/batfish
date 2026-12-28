@@ -191,8 +191,8 @@ public class BgpPeerConfigurationAnswerer extends Answerer {
 
     // Row should have local interface for unnumbered peers, local & remote IP for other peers.
     // Local IP will be taken care of in BgpPeerPropertySpecifier (see its getLocalIp() method).
-    if (peer instanceof BgpUnnumberedPeerConfig) {
-      rowBuilder.put(COL_LOCAL_INTERFACE, ((BgpUnnumberedPeerConfig) peer).getPeerInterface());
+    if (peer instanceof BgpUnnumberedPeerConfig bgpUnnumberedPeerConfig) {
+      rowBuilder.put(COL_LOCAL_INTERFACE, bgpUnnumberedPeerConfig.getPeerInterface());
     } else {
       rowBuilder.put(COL_REMOTE_IP, getRemoteIp(peer));
     }
@@ -222,11 +222,11 @@ public class BgpPeerConfigurationAnswerer extends Answerer {
 
   @VisibleForTesting
   static SelfDescribingObject getRemoteIp(@Nonnull BgpPeerConfig peer) {
-    if (peer instanceof BgpActivePeerConfig) {
-      return new SelfDescribingObject(Schema.IP, ((BgpActivePeerConfig) peer).getPeerAddress());
+    if (peer instanceof BgpActivePeerConfig bgpActivePeerConfig) {
+      return new SelfDescribingObject(Schema.IP, bgpActivePeerConfig.getPeerAddress());
     }
-    if (peer instanceof BgpPassivePeerConfig) {
-      return new SelfDescribingObject(Schema.PREFIX, ((BgpPassivePeerConfig) peer).getPeerPrefix());
+    if (peer instanceof BgpPassivePeerConfig bgpPassivePeerConfig) {
+      return new SelfDescribingObject(Schema.PREFIX, bgpPassivePeerConfig.getPeerPrefix());
     }
     throw new IllegalArgumentException(
         String.format("Peer is neither Active nor Passive: %s", peer));

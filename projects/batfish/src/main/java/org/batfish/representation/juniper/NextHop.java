@@ -52,10 +52,9 @@ public class NextHop implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NextHop)) {
+    if (!(o instanceof NextHop that)) {
       return false;
     }
-    NextHop that = (NextHop) o;
     return Objects.equals(_nextHopIp, that._nextHopIp)
         && Objects.equals(_nextHopIp6, that._nextHopIp6)
         && Objects.equals(_nextHopInterface, that._nextHopInterface);

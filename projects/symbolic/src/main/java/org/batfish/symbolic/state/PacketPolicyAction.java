@@ -31,11 +31,10 @@ public final class PacketPolicyAction implements StateExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PacketPolicyAction)) {
+    if (!(o instanceof PacketPolicyAction that)) {
       return false;
     }
 
-    PacketPolicyAction that = (PacketPolicyAction) o;
     return _hostname.equals(that._hostname)
         && _vrf.equals(that._vrf)
         && _policyName.equals(that._policyName)

@@ -36,10 +36,9 @@ public class InterfaceKeyProperties implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InterfaceKeyProperties)) {
+    if (!(o instanceof InterfaceKeyProperties that)) {
       return false;
     }
-    InterfaceKeyProperties that = (InterfaceKeyProperties) o;
     return Objects.equals(_forcedMgmtRoutes, that._forcedMgmtRoutes)
         && Objects.equals(_gwAddr, that._gwAddr)
         && Objects.equals(_secondary, that._secondary);

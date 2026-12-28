@@ -212,10 +212,10 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
 
   /** Gets the {@link Cluster} for the specified gateway. */
   private Optional<Cluster> getCluster(GatewayOrServer gateway, ManagementDomain domain) {
-    if (!(gateway instanceof ClusterMember)) {
+    if (!(gateway instanceof ClusterMember clusterMember)) {
       return Optional.empty();
     }
-    Class<? extends Cluster> clusterClass = ((ClusterMember) gateway).getClusterClass();
+    Class<? extends Cluster> clusterClass = clusterMember.getClusterClass();
     String gatewayName = gateway.getName();
     Cluster cluster = null;
     for (GatewayOrServer gatewayOrServer : domain.getGatewaysAndServers().values()) {
@@ -301,8 +301,7 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
     AddressSpaceToIpSpace addressSpaceToIpSpace = new AddressSpaceToIpSpace(objs);
     objs.values()
         .forEach(obj -> {
-          if (obj instanceof UnknownTypedManagementObject) {
-            UnknownTypedManagementObject utmo = (UnknownTypedManagementObject) obj;
+          if (obj instanceof UnknownTypedManagementObject utmo) {
             _w.redFlagf(
                 "Batfish does not handle converting objects of type %s. These objects will"
                     + " be ignored.",
@@ -310,8 +309,7 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
             return;
           }
 
-          if (obj instanceof AddressSpace) {
-            AddressSpace addressSpace = (AddressSpace) obj;
+          if (obj instanceof AddressSpace addressSpace) {
             IpSpace ipSpace = addressSpace.accept(addressSpaceToIpSpace);
             _c.getIpSpaces().put(obj.getName(), ipSpace);
 
@@ -750,11 +748,11 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
    * Interface}.
    */
   private static boolean nexthopIsValid(NexthopTarget target, Map<String, Interface> interfaces) {
-    if (target instanceof NexthopAddress) {
-      Ip addr = ((NexthopAddress) target).getAddress();
+    if (target instanceof NexthopAddress nexthopAddress) {
+      Ip addr = nexthopAddress.getAddress();
       return interfaces.values().stream().anyMatch(i -> ifaceContainsAddress(i, addr));
-    } else if (target instanceof NexthopLogical) {
-      String targetInterface = ((NexthopLogical) target).getInterface();
+    } else if (target instanceof NexthopLogical nexthopLogical) {
+      String targetInterface = nexthopLogical.getInterface();
       // Guaranteed by extraction
       assert interfaces.containsKey(targetInterface);
     }
@@ -771,10 +769,10 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
 
   /** Convert specified VS {@link NexthopTarget} into a VI {@link NextHop}. */
   private static NextHop toNextHop(NexthopTarget target) {
-    if (target instanceof NexthopAddress) {
-      return NextHopIp.of(((NexthopAddress) target).getAddress());
-    } else if (target instanceof NexthopLogical) {
-      return NextHopInterface.of(((NexthopLogical) target).getInterface());
+    if (target instanceof NexthopAddress nexthopAddress) {
+      return NextHopIp.of(nexthopAddress.getAddress());
+    } else if (target instanceof NexthopLogical nexthopLogical) {
+      return NextHopInterface.of(nexthopLogical.getInterface());
     }
     assert target instanceof NexthopBlackhole || target instanceof NexthopReject;
     return NextHopDiscard.instance();

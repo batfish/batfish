@@ -49,10 +49,9 @@ public class VlanMember implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof VlanMember)) {
+    if (!(o instanceof VlanMember that)) {
       return false;
     }
-    VlanMember that = (VlanMember) o;
     return Objects.equals(_taggingMode, that._taggingMode);
   }
 

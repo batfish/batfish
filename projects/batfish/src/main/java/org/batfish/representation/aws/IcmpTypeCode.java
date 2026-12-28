@@ -46,10 +46,9 @@ final class IcmpTypeCode implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IcmpTypeCode)) {
+    if (!(o instanceof IcmpTypeCode other)) {
       return false;
     }
-    IcmpTypeCode other = (IcmpTypeCode) o;
     return _code == other._code && _type == other._type;
   }
 

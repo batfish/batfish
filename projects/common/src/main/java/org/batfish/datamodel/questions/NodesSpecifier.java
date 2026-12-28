@@ -102,10 +102,9 @@ public class NodesSpecifier {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof NodesSpecifier)) {
+    if (!(obj instanceof NodesSpecifier rhs)) {
       return false;
     }
-    NodesSpecifier rhs = (NodesSpecifier) obj;
     return Objects.equals(_expression, rhs._expression)
         && Objects.equals(_regex.pattern(), rhs._regex.pattern())
         && Objects.equals(_type, rhs._type)

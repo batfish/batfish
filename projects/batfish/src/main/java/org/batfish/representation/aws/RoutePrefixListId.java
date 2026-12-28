@@ -27,10 +27,9 @@ final class RoutePrefixListId extends Route {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoutePrefixListId)) {
+    if (!(o instanceof RoutePrefixListId route)) {
       return false;
     }
-    RoutePrefixListId route = (RoutePrefixListId) o;
     return Objects.equals(_prefixListId, route._prefixListId)
         && _state == route._state
         && Objects.equals(_target, route._target)

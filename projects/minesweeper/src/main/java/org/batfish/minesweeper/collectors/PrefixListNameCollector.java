@@ -17,8 +17,8 @@ import org.batfish.minesweeper.utils.Tuple;
 public class PrefixListNameCollector extends RoutingPolicyCollector<String> {
   @Override
   public Set<String> visitHasRoute(HasRoute hasRoute, Tuple<Set<String>, Configuration> arg) {
-    if (hasRoute.getExpr() instanceof NamedPrefixSet) {
-      return ImmutableSet.of(((NamedPrefixSet) hasRoute.getExpr()).getName());
+    if (hasRoute.getExpr() instanceof NamedPrefixSet namedPrefixSet) {
+      return ImmutableSet.of(namedPrefixSet.getName());
     }
     return ImmutableSet.of();
   }
@@ -26,8 +26,8 @@ public class PrefixListNameCollector extends RoutingPolicyCollector<String> {
   @Override
   public Set<String> visitMatchPrefixSet(
       MatchPrefixSet matchPrefixSet, Tuple<Set<String>, Configuration> arg) {
-    if (matchPrefixSet.getPrefixSet() instanceof NamedPrefixSet) {
-      return ImmutableSet.of(((NamedPrefixSet) matchPrefixSet.getPrefixSet()).getName());
+    if (matchPrefixSet.getPrefixSet() instanceof NamedPrefixSet namedPrefixSet) {
+      return ImmutableSet.of(namedPrefixSet.getName());
     }
     return ImmutableSet.of();
   }

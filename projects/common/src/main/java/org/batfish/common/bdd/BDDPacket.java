@@ -577,10 +577,9 @@ public class BDDPacket implements Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof BDDPacket)) {
+    if (!(o instanceof BDDPacket other)) {
       return false;
     }
-    BDDPacket other = (BDDPacket) o;
 
     return _dstIp.equals(other._dstIp)
         && _srcIp.equals(other._srcIp)

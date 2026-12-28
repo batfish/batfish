@@ -85,10 +85,9 @@ public class RipInternalRoute extends RipRoute {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RipRoute)) {
+    if (!(o instanceof RipRoute other)) {
       return false;
     }
-    RipRoute other = (RipRoute) o;
     return _network.equals(other._network)
         && getAdministrativeCost() == other.getAdministrativeCost()
         && getMetric() == other.getMetric()

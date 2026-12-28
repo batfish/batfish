@@ -2322,8 +2322,7 @@ public final class AristaConfiguration extends VendorConfiguration {
       // Easy. Standard ACLs filter only on the source address.
       AclIpSpace.Builder space = AclIpSpace.builder();
       for (StandardAccessListLine line : stdacl.getLines().values()) {
-        if (line instanceof StandardAccessListActionLine) {
-          StandardAccessListActionLine actionLine = (StandardAccessListActionLine) line;
+        if (line instanceof StandardAccessListActionLine actionLine) {
           space.thenAction(actionLine.getAction(), actionLine.getSourceIps().toIpSpace());
         }
       }

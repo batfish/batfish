@@ -24,10 +24,11 @@ public final class ApplicationOrApplicationGroupReference
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ApplicationOrApplicationGroupReference)) {
+    if (!(o
+        instanceof ApplicationOrApplicationGroupReference applicationOrApplicationGroupReference)) {
       return false;
     }
-    return _name.equals(((ApplicationOrApplicationGroupReference) o).getName());
+    return _name.equals(applicationOrApplicationGroupReference.getName());
   }
 
   @Override

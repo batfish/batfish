@@ -42,10 +42,9 @@ public class IsisLevelSettings implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof IsisLevelSettings)) {
+    if (!(obj instanceof IsisLevelSettings rhs)) {
       return false;
     }
-    IsisLevelSettings rhs = (IsisLevelSettings) obj;
     return _wideMetricsOnly == rhs._wideMetricsOnly;
   }
 

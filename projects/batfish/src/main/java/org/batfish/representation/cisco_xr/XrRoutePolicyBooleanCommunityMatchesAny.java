@@ -73,10 +73,9 @@ public final class XrRoutePolicyBooleanCommunityMatchesAny extends RoutePolicyBo
     if (this == o) {
       return true;
     }
-    if (!(o instanceof XrRoutePolicyBooleanCommunityMatchesAny)) {
+    if (!(o instanceof XrRoutePolicyBooleanCommunityMatchesAny that)) {
       return false;
     }
-    XrRoutePolicyBooleanCommunityMatchesAny that = (XrRoutePolicyBooleanCommunityMatchesAny) o;
     return _expr.equals(that._expr);
   }
 

@@ -30,10 +30,9 @@ final class TransitGatewayRouteV6 extends TransitGatewayRoute {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TransitGatewayRouteV6)) {
+    if (!(o instanceof TransitGatewayRouteV6 that)) {
       return false;
     }
-    TransitGatewayRouteV6 that = (TransitGatewayRouteV6) o;
     return Objects.equals(_destinationCidrBlock, that._destinationCidrBlock)
         && _state == that._state
         && _type == that._type

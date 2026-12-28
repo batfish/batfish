@@ -41,10 +41,9 @@ public class FalseExpr extends AclLineMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof FalseExpr)) {
+    if (!(obj instanceof FalseExpr rhs)) {
       return false;
     }
-    FalseExpr rhs = (FalseExpr) obj;
     return Objects.equals(_traceElement, rhs._traceElement);
   }
 

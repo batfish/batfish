@@ -171,10 +171,9 @@ public final class AddressFamilyCapabilities implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof AddressFamilyCapabilities)) {
+    if (!(o instanceof AddressFamilyCapabilities that)) {
       return false;
     }
-    AddressFamilyCapabilities that = (AddressFamilyCapabilities) o;
     return _additionalPathsReceive == that._additionalPathsReceive
         && _additionalPathsSelectAll == that._additionalPathsSelectAll
         && _additionalPathsSend == that._additionalPathsSend

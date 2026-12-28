@@ -43,11 +43,9 @@ public final class IncrementLocalPreference extends LongExpr {
     long oldLocalPreference;
     if (environment.getReadFromIntermediateBgpAttributes()) {
       oldLocalPreference = environment.getIntermediateBgpAttributes().getLocalPreference();
-    } else if (!(environment.getOriginalRoute() instanceof HasReadableLocalPreference)) {
+    } else if (!(environment.getOriginalRoute() instanceof HasReadableLocalPreference oldRoute)) {
       oldLocalPreference = 0L;
     } else {
-      HasReadableLocalPreference oldRoute =
-          (HasReadableLocalPreference) environment.getOriginalRoute();
       oldLocalPreference = oldRoute.getLocalPreference();
     }
     return Math.min(oldLocalPreference + _addend, MAX_LOCAL_PREFERENCE);

@@ -168,10 +168,10 @@ public final class ParsedInterfaceSpecifier implements InterfaceSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ParsedInterfaceSpecifier)) {
+    if (!(o instanceof ParsedInterfaceSpecifier parsedInterfaceSpecifier)) {
       return false;
     }
-    return Objects.equals(_ast, ((ParsedInterfaceSpecifier) o)._ast);
+    return Objects.equals(_ast, parsedInterfaceSpecifier._ast);
   }
 
   @Override

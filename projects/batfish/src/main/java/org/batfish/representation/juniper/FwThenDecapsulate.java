@@ -39,10 +39,9 @@ public final class FwThenDecapsulate implements FwThen {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FwThenDecapsulate)) {
+    if (!(o instanceof FwThenDecapsulate that)) {
       return false;
     }
-    FwThenDecapsulate that = (FwThenDecapsulate) o;
     return _type == that._type && Objects.equals(_routingInstance, that._routingInstance);
   }
 

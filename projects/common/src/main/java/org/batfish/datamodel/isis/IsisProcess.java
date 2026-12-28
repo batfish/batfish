@@ -164,10 +164,9 @@ public class IsisProcess implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof IsisProcess)) {
+    if (!(obj instanceof IsisProcess rhs)) {
       return false;
     }
-    IsisProcess rhs = (IsisProcess) obj;
     return Objects.equals(_generatedRoutes, rhs._generatedRoutes)
         && Objects.equals(_level1, rhs._level1)
         && Objects.equals(_level2, rhs._level2)

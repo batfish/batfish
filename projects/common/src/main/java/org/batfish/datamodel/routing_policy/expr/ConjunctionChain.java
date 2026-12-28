@@ -84,10 +84,9 @@ public final class ConjunctionChain extends BooleanExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ConjunctionChain)) {
+    if (!(o instanceof ConjunctionChain that)) {
       return false;
     }
-    ConjunctionChain that = (ConjunctionChain) o;
     return Objects.equals(_subroutines, that._subroutines);
   }
 

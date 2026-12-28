@@ -43,10 +43,9 @@ public final class BidirectionalTrace {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BidirectionalTrace)) {
+    if (!(o instanceof BidirectionalTrace that)) {
       return false;
     }
-    BidirectionalTrace that = (BidirectionalTrace) o;
     return _forwardFlow.equals(that._forwardFlow)
         && _forwardTrace.equals(that._forwardTrace)
         && _newSessions.equals(that._newSessions)

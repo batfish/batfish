@@ -22,10 +22,9 @@ public final class VrfNameRegexInterfaceSpecifier implements InterfaceSpecifier 
     if (this == o) {
       return true;
     }
-    if (!(o instanceof VrfNameRegexInterfaceSpecifier)) {
+    if (!(o instanceof VrfNameRegexInterfaceSpecifier that)) {
       return false;
     }
-    VrfNameRegexInterfaceSpecifier that = (VrfNameRegexInterfaceSpecifier) o;
     return Objects.equals(_pattern.pattern(), that._pattern.pattern());
   }
 

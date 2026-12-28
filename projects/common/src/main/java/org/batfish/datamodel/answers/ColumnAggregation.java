@@ -33,10 +33,9 @@ public class ColumnAggregation {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ColumnAggregation)) {
+    if (!(obj instanceof ColumnAggregation rhs)) {
       return false;
     }
-    ColumnAggregation rhs = (ColumnAggregation) obj;
     return _aggregation == rhs._aggregation && _column.equals(rhs._column);
   }
 

@@ -195,10 +195,9 @@ public final class OspfTopology {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof EdgeId)) {
+      if (!(o instanceof EdgeId other)) {
         return false;
       }
-      EdgeId other = (EdgeId) o;
       return _tail.equals(other._tail) && _head.equals(other._head);
     }
 

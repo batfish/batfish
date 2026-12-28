@@ -131,10 +131,9 @@ public final class InterfaceClagSettings implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof InterfaceClagSettings)) {
+    if (!(obj instanceof InterfaceClagSettings rhs)) {
       return false;
     }
-    InterfaceClagSettings rhs = (InterfaceClagSettings) obj;
     return Objects.equals(_backupIp, rhs._backupIp)
         && Objects.equals(_backupIpVrf, rhs._backupIpVrf)
         && Objects.equals(_peerIp, rhs._peerIp)

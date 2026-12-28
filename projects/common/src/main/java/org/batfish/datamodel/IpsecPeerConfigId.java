@@ -23,10 +23,9 @@ public class IpsecPeerConfigId {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IpsecPeerConfigId)) {
+    if (!(o instanceof IpsecPeerConfigId other)) {
       return false;
     }
-    IpsecPeerConfigId other = (IpsecPeerConfigId) o;
     return _ipsecPeerConfigName.equals(other._ipsecPeerConfigName)
         && _hostName.equals(other._hostName);
   }

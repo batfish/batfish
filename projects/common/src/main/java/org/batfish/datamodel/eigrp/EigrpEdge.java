@@ -36,10 +36,9 @@ public final class EigrpEdge implements Serializable, Comparable<EigrpEdge> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EigrpEdge)) {
+    if (!(o instanceof EigrpEdge rhs)) {
       return false;
     }
-    EigrpEdge rhs = (EigrpEdge) o;
     return _node1.equals(rhs._node1) && _node2.equals(rhs._node2);
   }
 

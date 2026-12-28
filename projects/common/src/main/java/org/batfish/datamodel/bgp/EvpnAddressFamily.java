@@ -128,10 +128,9 @@ public final class EvpnAddressFamily extends AddressFamily {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EvpnAddressFamily)) {
+    if (!(o instanceof EvpnAddressFamily that)) {
       return false;
     }
-    EvpnAddressFamily that = (EvpnAddressFamily) o;
     return _addressFamilyCapabilities.equals(that._addressFamilyCapabilities)
         && Objects.equals(_exportPolicy, that._exportPolicy)
         && Objects.equals(_importPolicy, that._importPolicy)

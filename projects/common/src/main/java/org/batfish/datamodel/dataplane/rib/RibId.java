@@ -61,10 +61,9 @@ public final class RibId implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RibId)) {
+    if (!(o instanceof RibId ribId)) {
       return false;
     }
-    RibId ribId = (RibId) o;
     return Objects.equals(_hostname, ribId._hostname)
         && Objects.equals(_vrfName, ribId._vrfName)
         && Objects.equals(_ribName, ribId._ribName);

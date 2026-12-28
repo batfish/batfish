@@ -59,10 +59,9 @@ public final class MlagPropertiesQuestion extends Question {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof MlagPropertiesQuestion)) {
+    if (!(o instanceof MlagPropertiesQuestion that)) {
       return false;
     }
-    MlagPropertiesQuestion that = (MlagPropertiesQuestion) o;
     return Objects.equals(_nodeSpecInput, that._nodeSpecInput)
         && Objects.equals(_mlagIdSpecInput, that._mlagIdSpecInput);
   }

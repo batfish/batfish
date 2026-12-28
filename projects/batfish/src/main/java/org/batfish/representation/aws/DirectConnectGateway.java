@@ -488,10 +488,9 @@ final class DirectConnectGateway implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof DirectConnectGateway)) {
+    if (!(o instanceof DirectConnectGateway that)) {
       return false;
     }
-    DirectConnectGateway that = (DirectConnectGateway) o;
     return _amazonSideAsn == that._amazonSideAsn
         && Objects.equals(_directConnectGatewayId, that._directConnectGatewayId)
         && Objects.equals(_directConnectGatewayName, that._directConnectGatewayName)

@@ -25,10 +25,10 @@ public final class ServiceOrServiceGroupReference
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ServiceOrServiceGroupReference)) {
+    if (!(o instanceof ServiceOrServiceGroupReference serviceOrServiceGroupReference)) {
       return false;
     }
-    return _name.equals(((ServiceOrServiceGroupReference) o).getName());
+    return _name.equals(serviceOrServiceGroupReference.getName());
   }
 
   @Override

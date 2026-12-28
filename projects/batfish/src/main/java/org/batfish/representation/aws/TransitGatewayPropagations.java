@@ -86,10 +86,9 @@ final class TransitGatewayPropagations implements AwsVpcEntity, Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof Propagation)) {
+      if (!(o instanceof Propagation that)) {
         return false;
       }
-      Propagation that = (Propagation) o;
       return _enabled == that._enabled
           && Objects.equals(_resourceId, that._resourceId)
           && Objects.equals(_resourceType, that._resourceType)
@@ -136,10 +135,9 @@ final class TransitGatewayPropagations implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TransitGatewayPropagations)) {
+    if (!(o instanceof TransitGatewayPropagations that)) {
       return false;
     }
-    TransitGatewayPropagations that = (TransitGatewayPropagations) o;
     return Objects.equals(_routeTableId, that._routeTableId)
         && Objects.equals(_propagations, that._propagations);
   }

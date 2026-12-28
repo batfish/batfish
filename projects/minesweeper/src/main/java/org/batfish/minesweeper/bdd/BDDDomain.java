@@ -138,10 +138,9 @@ public final class BDDDomain<T> {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof BDDDomain<?>)) {
+    if (!(o instanceof BDDDomain<?> other)) {
       return false;
     }
-    BDDDomain<?> other = (BDDDomain<?>) o;
     // Values is ignored here, because we should only be checking equality for the same input
     // domain and bit assignment.
     return _integer.equals(other._integer);

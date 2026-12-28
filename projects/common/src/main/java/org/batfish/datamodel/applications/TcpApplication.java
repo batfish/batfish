@@ -28,10 +28,9 @@ public final class TcpApplication extends PortsApplication {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TcpApplication)) {
+    if (!(o instanceof TcpApplication that)) {
       return false;
     }
-    TcpApplication that = (TcpApplication) o;
     return Objects.equals(_ports, that._ports);
   }
 

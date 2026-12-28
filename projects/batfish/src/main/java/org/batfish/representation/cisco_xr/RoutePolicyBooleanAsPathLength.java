@@ -32,10 +32,9 @@ public final class RoutePolicyBooleanAsPathLength extends RoutePolicyBoolean {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoutePolicyBooleanAsPathLength)) {
+    if (!(o instanceof RoutePolicyBooleanAsPathLength that)) {
       return false;
     }
-    RoutePolicyBooleanAsPathLength that = (RoutePolicyBooleanAsPathLength) o;
     return _length == that._length && _all == that._all && _comparator == that._comparator;
   }
 

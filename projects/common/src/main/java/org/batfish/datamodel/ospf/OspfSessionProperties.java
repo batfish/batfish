@@ -48,10 +48,9 @@ public final class OspfSessionProperties {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof OspfSessionProperties)) {
+    if (!(o instanceof OspfSessionProperties that)) {
       return false;
     }
-    OspfSessionProperties that = (OspfSessionProperties) o;
     return _area == that._area && Objects.equals(_ipLink, that._ipLink);
   }
 

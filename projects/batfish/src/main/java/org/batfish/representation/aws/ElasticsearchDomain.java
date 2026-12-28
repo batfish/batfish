@@ -263,10 +263,9 @@ public final class ElasticsearchDomain implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ElasticsearchDomain)) {
+    if (!(o instanceof ElasticsearchDomain that)) {
       return false;
     }
-    ElasticsearchDomain that = (ElasticsearchDomain) o;
     return _arn.equals(that._arn)
         && _available == that._available
         && _instanceCount == that._instanceCount

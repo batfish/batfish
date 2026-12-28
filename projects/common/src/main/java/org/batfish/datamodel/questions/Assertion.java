@@ -56,10 +56,9 @@ public class Assertion {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof Assertion)) {
+    if (!(o instanceof Assertion other)) {
       return false;
     }
-    Assertion other = (Assertion) o;
     return Objects.equals(_assertionType, other.getType())
         && Objects.equals(_expect, other.getExpect());
   }

@@ -78,10 +78,10 @@ public final class ParsedNameSetSpecifier implements NameSetSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ParsedNameSetSpecifier)) {
+    if (!(o instanceof ParsedNameSetSpecifier parsedNameSetSpecifier)) {
       return false;
     }
-    return Objects.equals(_ast, ((ParsedNameSetSpecifier) o)._ast);
+    return Objects.equals(_ast, parsedNameSetSpecifier._ast);
   }
 
   @Override

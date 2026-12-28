@@ -24,10 +24,9 @@ public class Tuple<T1, T2> {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof Tuple<?, ?>)) {
+    if (!(o instanceof Tuple<?, ?> other)) {
       return false;
     }
-    Tuple<?, ?> other = (Tuple<?, ?>) o;
     return Objects.equals(_first, other._first) && Objects.equals(_second, other._second);
   }
 

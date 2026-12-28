@@ -1610,8 +1610,7 @@ public class CumulusNcluConfigurationBuilder extends CumulusNcluParserBaseListen
     int line = token.getLine();
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       ParseWarning warning =
           new ParseWarning(
               line, lineText, unrecToken.getParserContext(), "This syntax is unrecognized");

@@ -51,10 +51,9 @@ public final class TypesInterfaceSpecifier implements InterfaceSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TypesInterfaceSpecifier)) {
+    if (!(o instanceof TypesInterfaceSpecifier that)) {
       return false;
     }
-    TypesInterfaceSpecifier that = (TypesInterfaceSpecifier) o;
     return Objects.equals(_interfaceTypes, that._interfaceTypes);
   }
 

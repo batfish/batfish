@@ -107,10 +107,10 @@ public final class ParsedIpProtocolSpecifier implements IpProtocolSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ParsedIpProtocolSpecifier)) {
+    if (!(o instanceof ParsedIpProtocolSpecifier parsedIpProtocolSpecifier)) {
       return false;
     }
-    return Objects.equals(_ast, ((ParsedIpProtocolSpecifier) o)._ast);
+    return Objects.equals(_ast, parsedIpProtocolSpecifier._ast);
   }
 
   @Override

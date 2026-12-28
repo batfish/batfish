@@ -97,10 +97,9 @@ public class If extends Statement {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof If)) {
+    if (!(obj instanceof If other)) {
       return false;
     }
-    If other = (If) obj;
     return Objects.equals(_guard, other._guard)
         && Objects.equals(_trueStatements, other._trueStatements)
         && Objects.equals(_falseStatements, other._falseStatements);

@@ -239,14 +239,14 @@ public abstract class VendorConfiguration implements Serializable {
       IntConsumer collect) {
     for (int i = 0; i < ctx.getChildCount(); ++i) {
       ParseTree child = ctx.getChild(i);
-      if (child instanceof TerminalNode) {
-        int originalLine = parser.getLine(((TerminalNode) child).getSymbol());
+      if (child instanceof TerminalNode terminalNode) {
+        int originalLine = parser.getLine(terminalNode.getSymbol());
         collect.accept(originalLine);
         if (extraLines != null) {
           extraLines.getOrDefault(originalLine, ImmutableSet.of()).forEach(collect::accept);
         }
-      } else if (child instanceof RuleContext) {
-        collectLines((RuleContext) child, parser, extraLines, collect);
+      } else if (child instanceof RuleContext ruleContext) {
+        collectLines(ruleContext, parser, extraLines, collect);
       }
     }
   }

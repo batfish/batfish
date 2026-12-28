@@ -71,10 +71,9 @@ public final class BgpSessionProperties {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpSessionProperties)) {
+    if (!(o instanceof BgpSessionProperties bgpSessionProperties)) {
       return false;
     }
-    BgpSessionProperties bgpSessionProperties = (BgpSessionProperties) o;
     return _localAs == bgpSessionProperties._localAs
         && _remoteAs == bgpSessionProperties._remoteAs
         && Objects.equals(_localIp, bgpSessionProperties._localIp)

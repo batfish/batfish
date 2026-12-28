@@ -40,8 +40,8 @@ enum RouteMapPolicyType {
     return switch (this) {
       case DEFAULT -> line;
       case BGP_REDISTRIBUTION ->
-          line instanceof RouteMapSetMetricLine
-              ? ((RouteMapSetMetricLine) line).toBgpRedistributionLine()
+          line instanceof RouteMapSetMetricLine routeMapSetMetricLine
+              ? routeMapSetMetricLine.toBgpRedistributionLine()
               : line;
     };
   }

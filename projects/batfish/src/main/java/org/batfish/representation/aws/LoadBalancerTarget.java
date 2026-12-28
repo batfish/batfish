@@ -58,10 +58,9 @@ public final class LoadBalancerTarget implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LoadBalancerTarget)) {
+    if (!(o instanceof LoadBalancerTarget that)) {
       return false;
     }
-    LoadBalancerTarget that = (LoadBalancerTarget) o;
     return Objects.equals(_availabilityZone, that._availabilityZone)
         && _id.equals(that._id)
         && _port == that._port;

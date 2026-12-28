@@ -151,7 +151,7 @@ final class BgpProtocolHelperTransformBgpRouteOnExportTest {
    * class variables representing the BGP session.
    */
   private Bgpv4Route.Builder runTransformBgpRoutePreExport(AbstractRoute route) {
-    if (route instanceof GeneratedRoute) {
+    if (route instanceof GeneratedRoute generatedRoute) {
       return BgpProtocolHelper.transformBgpRoutePreExport(
           _fromNeighbor,
           _toNeighbor,
@@ -159,20 +159,20 @@ final class BgpProtocolHelperTransformBgpRouteOnExportTest {
           _fromBgpProcess,
           _toBgpProcess,
           convertGeneratedRouteToBgp(
-                  (GeneratedRoute) route,
+                  generatedRoute,
                   _fromBgpProcess.getRouterId(),
                   NextHopIp.of(Objects.requireNonNull(_fromNeighbor.getLocalIp())),
                   false)
               .build(),
           Type.IPV4_UNICAST);
-    } else if (route instanceof Bgpv4Route) {
+    } else if (route instanceof Bgpv4Route bgpv4Route) {
       return BgpProtocolHelper.transformBgpRoutePreExport(
           _fromNeighbor,
           _toNeighbor,
           _sessionProperties,
           _fromBgpProcess,
           _toBgpProcess,
-          (Bgpv4Route) route,
+          bgpv4Route,
           Type.IPV4_UNICAST);
     } else {
       RoutingProtocol protocol =

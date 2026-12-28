@@ -78,10 +78,9 @@ public final class DnsServerGroup implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof DnsServerGroup)) {
+    if (!(o instanceof DnsServerGroup that)) {
       return false;
     }
-    DnsServerGroup that = (DnsServerGroup) o;
     return _name.equals(that._name)
         && _nameServers.equals(that._nameServers)
         && Objects.equals(_domainName, that._domainName)

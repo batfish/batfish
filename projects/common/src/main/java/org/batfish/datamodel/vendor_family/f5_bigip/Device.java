@@ -135,10 +135,9 @@ public final class Device implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Device)) {
+    if (!(obj instanceof Device rhs)) {
       return false;
     }
-    Device rhs = (Device) obj;
     return Objects.equals(_baseMac, rhs._baseMac)
         && Objects.equals(_configSyncIp, rhs._configSyncIp)
         && Objects.equals(_hostname, rhs._hostname)

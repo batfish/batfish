@@ -143,10 +143,9 @@ public class CommunityMemberParseResult {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof CommunityMemberParseResult)) {
+    if (!(o instanceof CommunityMemberParseResult cmpr)) {
       return false;
     }
-    CommunityMemberParseResult cmpr = (CommunityMemberParseResult) o;
     return _member.equals(cmpr._member) && Objects.equals(_warning, cmpr._warning);
   }
 

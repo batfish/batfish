@@ -172,8 +172,7 @@ public final class BDDReachabilityUtils {
   public static IngressLocation toIngressLocation(StateExpr stateExpr) {
     checkArgument(stateExpr instanceof OriginateVrf || stateExpr instanceof OriginateInterfaceLink);
 
-    if (stateExpr instanceof OriginateVrf) {
-      OriginateVrf originateVrf = (OriginateVrf) stateExpr;
+    if (stateExpr instanceof OriginateVrf originateVrf) {
       return IngressLocation.vrf(originateVrf.getHostname(), originateVrf.getVrf());
     } else {
       OriginateInterfaceLink originateInterfaceLink = (OriginateInterfaceLink) stateExpr;

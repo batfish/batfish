@@ -30,11 +30,11 @@ public class BatfishParseTreeWalker extends ParseTreeWalker {
    */
   @Override
   public void walk(ParseTreeListener listener, ParseTree t) {
-    if (t instanceof ErrorNode) {
-      listener.visitErrorNode((ErrorNode) t);
+    if (t instanceof ErrorNode errorNode) {
+      listener.visitErrorNode(errorNode);
       return;
-    } else if (t instanceof TerminalNode) {
-      listener.visitTerminal((TerminalNode) t);
+    } else if (t instanceof TerminalNode terminalNode) {
+      listener.visitTerminal(terminalNode);
       return;
     }
     RuleNode r = (RuleNode) t;

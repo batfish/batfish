@@ -33,10 +33,9 @@ final class RegexEnumSetAstNode implements EnumSetAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RegexEnumSetAstNode)) {
+    if (!(o instanceof RegexEnumSetAstNode that)) {
       return false;
     }
-    RegexEnumSetAstNode that = (RegexEnumSetAstNode) o;
     return Objects.equals(_regex, that._regex);
   }
 

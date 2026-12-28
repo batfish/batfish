@@ -37,10 +37,9 @@ public final class UniqueLengthAsPathSetElem implements AsPathSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof UniqueLengthAsPathSetElem)) {
+    if (!(o instanceof UniqueLengthAsPathSetElem that)) {
       return false;
     }
-    UniqueLengthAsPathSetElem that = (UniqueLengthAsPathSetElem) o;
     return _length == that._length && _all == that._all && _comparator == that._comparator;
   }
 

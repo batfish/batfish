@@ -37,10 +37,9 @@ final class IpWildcardAstNode implements IpSpaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IpWildcardAstNode)) {
+    if (!(o instanceof IpWildcardAstNode that)) {
       return false;
     }
-    IpWildcardAstNode that = (IpWildcardAstNode) o;
     return Objects.equals(_ipWildcard, that._ipWildcard);
   }
 

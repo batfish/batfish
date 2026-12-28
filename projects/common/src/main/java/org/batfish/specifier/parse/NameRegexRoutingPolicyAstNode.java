@@ -33,10 +33,9 @@ final class NameRegexRoutingPolicyAstNode implements RoutingPolicyAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameRegexRoutingPolicyAstNode)) {
+    if (!(o instanceof NameRegexRoutingPolicyAstNode that)) {
       return false;
     }
-    NameRegexRoutingPolicyAstNode that = (NameRegexRoutingPolicyAstNode) o;
     return Objects.equals(_regex, that._regex);
   }
 

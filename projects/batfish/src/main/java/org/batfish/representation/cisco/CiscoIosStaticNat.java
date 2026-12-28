@@ -45,10 +45,9 @@ public class CiscoIosStaticNat extends CiscoIosNat {
 
   @Override
   public boolean equals(@Nullable Object o) {
-    if (!(o instanceof CiscoIosStaticNat)) {
+    if (!(o instanceof CiscoIosStaticNat other)) {
       return false;
     }
-    CiscoIosStaticNat other = (CiscoIosStaticNat) o;
     return (getAction() == other.getAction())
         && (getAddRoute() == other.getAddRoute())
         && Objects.equals(getRouteMap(), other.getRouteMap())

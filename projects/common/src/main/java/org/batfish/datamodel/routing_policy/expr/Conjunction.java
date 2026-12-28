@@ -112,10 +112,9 @@ public final class Conjunction extends BooleanExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Conjunction)) {
+    if (!(obj instanceof Conjunction other)) {
       return false;
     }
-    Conjunction other = (Conjunction) obj;
     return Objects.equals(_conjuncts, other._conjuncts);
   }
 

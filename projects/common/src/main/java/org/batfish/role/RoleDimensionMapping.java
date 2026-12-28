@@ -109,12 +109,12 @@ public class RoleDimensionMapping implements Comparable<RoleDimensionMapping> {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof RoleDimensionMapping)) {
+    if (!(o instanceof RoleDimensionMapping roleDimensionMapping)) {
       return false;
     }
-    return Objects.equals(_regex, ((RoleDimensionMapping) o)._regex)
-        && Objects.equals(_groups, ((RoleDimensionMapping) o)._groups)
-        && Objects.equals(_canonicalRoleNames, ((RoleDimensionMapping) o)._canonicalRoleNames);
+    return Objects.equals(_regex, roleDimensionMapping._regex)
+        && Objects.equals(_groups, roleDimensionMapping._groups)
+        && Objects.equals(_canonicalRoleNames, roleDimensionMapping._canonicalRoleNames);
   }
 
   @JsonProperty(PROP_CANONICAL_ROLE_NAMES)

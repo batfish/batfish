@@ -76,10 +76,9 @@ public class BgpSessionStatusQuestion extends BgpSessionQuestion {
     if (o == this) {
       return true;
     }
-    if (!(o instanceof BgpSessionStatusQuestion)) {
+    if (!(o instanceof BgpSessionStatusQuestion that)) {
       return false;
     }
-    BgpSessionStatusQuestion that = (BgpSessionStatusQuestion) o;
     return Objects.equals(_nodes, that._nodes)
         && Objects.equals(_remoteNodes, that._remoteNodes)
         && Objects.equals(_status, that._status)

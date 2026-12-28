@@ -114,10 +114,10 @@ final class NodeNoMatchMessages implements NoMatchMessages {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NodeNoMatchMessages)) {
+    if (!(o instanceof NodeNoMatchMessages nodeNoMatchMessages)) {
       return false;
     }
-    return Objects.equals(_ast, ((NodeNoMatchMessages) o)._ast);
+    return Objects.equals(_ast, nodeNoMatchMessages._ast);
   }
 
   @Override

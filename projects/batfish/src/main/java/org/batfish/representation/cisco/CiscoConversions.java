@@ -677,10 +677,8 @@ public class CiscoConversions {
 
   private static @Nonnull TrackAction toTrackAction(HsrpTrackAction hsrpTrackAction) {
     // skip visitor overhead since there are only two types
-    if (hsrpTrackAction instanceof HsrpDecrementPriority) {
-      int decrement =
-          firstNonNull(
-              ((HsrpDecrementPriority) hsrpTrackAction).getDecrement(), DEFAULT_HSRP_DECREMENT);
+    if (hsrpTrackAction instanceof HsrpDecrementPriority hsrpDecrementPriority) {
+      int decrement = firstNonNull(hsrpDecrementPriority.getDecrement(), DEFAULT_HSRP_DECREMENT);
       return new DecrementPriority(decrement);
     } else {
       assert hsrpTrackAction instanceof HsrpShutdown;
@@ -1092,10 +1090,9 @@ public class CiscoConversions {
 
     for (AclLine line : ipAccessList.getLines()) {
       // Does not support types of ACL line other than ExprAclLine
-      if (!(line instanceof ExprAclLine)) {
+      if (!(line instanceof ExprAclLine exprAclLine)) {
         return null;
       }
-      ExprAclLine exprAclLine = (ExprAclLine) line;
       HeaderSpace originalHeaderSpace =
           HeaderSpaceConverter.convert(exprAclLine.getMatchCondition());
 
@@ -1712,14 +1709,13 @@ public class CiscoConversions {
     IpSpace dstIpSpace = line.getDestinationAddressSpecifier().toIpSpace();
     AclLineMatchExpr matchService = line.getServiceSpecifier().toAclLineMatchExpr(objectGroups);
     AclLineMatchExpr match;
-    if (matchService instanceof MatchHeaderSpace) {
+    if (matchService instanceof MatchHeaderSpace matchHeaderSpace) {
       match =
           new MatchHeaderSpace(
-              ((MatchHeaderSpace) matchService)
-                  .getHeaderspace().toBuilder()
-                      .setSrcIps(srcIpSpace)
-                      .setDstIps(dstIpSpace)
-                      .build());
+              matchHeaderSpace.getHeaderspace().toBuilder()
+                  .setSrcIps(srcIpSpace)
+                  .setDstIps(dstIpSpace)
+                  .build());
     } else {
       match = and(matchService, matchSrc(srcIpSpace), matchDst(dstIpSpace));
     }

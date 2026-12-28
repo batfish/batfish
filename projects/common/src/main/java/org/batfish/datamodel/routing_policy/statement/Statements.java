@@ -53,8 +53,8 @@ public enum Statements {
 
     @Override
     public boolean equals(Object rhs) {
-      if (rhs instanceof StaticStatement) {
-        return _type == ((StaticStatement) rhs)._type;
+      if (rhs instanceof StaticStatement staticStatement) {
+        return _type == staticStatement._type;
       }
       return false;
     }
@@ -157,13 +157,11 @@ public enum Statements {
                       .newBuilder()
                       .setMetric(originalRoute.getMetric())
                       .setTag(originalRoute.getTag());
-              if (originalRoute instanceof HasReadableAsPath) {
-                intermediateBgpAttributes.setAsPath(
-                    ((HasReadableAsPath) originalRoute).getAsPath());
+              if (originalRoute instanceof HasReadableAsPath hasReadableAsPath) {
+                intermediateBgpAttributes.setAsPath(hasReadableAsPath.getAsPath());
               }
-              if (originalRoute instanceof HasReadableCommunities) {
-                intermediateBgpAttributes.setCommunities(
-                    ((HasReadableCommunities) originalRoute).getCommunities());
+              if (originalRoute instanceof HasReadableCommunities hasReadableCommunities) {
+                intermediateBgpAttributes.setCommunities(hasReadableCommunities.getCommunities());
               }
               environment.setIntermediateBgpAttributes(intermediateBgpAttributes);
             }

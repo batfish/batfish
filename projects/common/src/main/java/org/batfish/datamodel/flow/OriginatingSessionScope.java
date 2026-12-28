@@ -41,10 +41,10 @@ public final class OriginatingSessionScope implements SessionScope {
     if (obj == this) {
       return true;
     }
-    if (!(obj instanceof OriginatingSessionScope)) {
+    if (!(obj instanceof OriginatingSessionScope originatingSessionScope)) {
       return false;
     }
-    return _originatingVrf.equals(((OriginatingSessionScope) obj)._originatingVrf);
+    return _originatingVrf.equals(originatingSessionScope._originatingVrf);
   }
 
   @Override

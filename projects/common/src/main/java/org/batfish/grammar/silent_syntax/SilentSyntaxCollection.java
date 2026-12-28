@@ -40,10 +40,9 @@ public final class SilentSyntaxCollection implements Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof SilentSyntaxElem)) {
+      if (!(o instanceof SilentSyntaxElem that)) {
         return false;
       }
-      SilentSyntaxElem that = (SilentSyntaxElem) o;
       return _line == that._line && _ruleName.equals(that._ruleName) && _text.equals(that._text);
     }
 

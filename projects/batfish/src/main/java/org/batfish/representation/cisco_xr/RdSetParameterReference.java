@@ -21,10 +21,9 @@ public final class RdSetParameterReference implements RdMatchExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RdSetParameterReference)) {
+    if (!(o instanceof RdSetParameterReference that)) {
       return false;
     }
-    RdSetParameterReference that = (RdSetParameterReference) o;
     return _name.equals(that._name);
   }
 

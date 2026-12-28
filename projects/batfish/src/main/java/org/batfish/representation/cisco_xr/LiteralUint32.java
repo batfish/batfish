@@ -23,10 +23,10 @@ public class LiteralUint32 implements Uint32RangeExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof LiteralUint32)) {
+    if (!(obj instanceof LiteralUint32 literalUint32)) {
       return false;
     }
-    return _value == ((LiteralUint32) obj)._value;
+    return _value == literalUint32._value;
   }
 
   @Override

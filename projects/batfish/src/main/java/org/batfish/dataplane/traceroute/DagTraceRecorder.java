@@ -53,10 +53,9 @@ public class DagTraceRecorder implements TraceRecorder {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof NodeKey)) {
+      if (!(o instanceof NodeKey nodeKey)) {
         return false;
       }
-      NodeKey nodeKey = (NodeKey) o;
       return _initialFlow.equals(nodeKey._initialFlow) && _hop.equals(nodeKey._hop);
     }
 

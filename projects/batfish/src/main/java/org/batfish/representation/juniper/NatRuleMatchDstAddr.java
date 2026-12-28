@@ -25,10 +25,9 @@ public final class NatRuleMatchDstAddr implements NatRuleMatch {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NatRuleMatchDstAddr)) {
+    if (!(o instanceof NatRuleMatchDstAddr that)) {
       return false;
     }
-    NatRuleMatchDstAddr that = (NatRuleMatchDstAddr) o;
     return Objects.equals(_prefix, that._prefix);
   }
 

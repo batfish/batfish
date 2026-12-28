@@ -132,10 +132,10 @@ public class OspfInterfacePropertySpecifier extends PropertySpecifier {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof OspfInterfacePropertySpecifier)) {
+    if (!(o instanceof OspfInterfacePropertySpecifier ospfInterfacePropertySpecifier)) {
       return false;
     }
-    return _properties.equals(((OspfInterfacePropertySpecifier) o)._properties);
+    return _properties.equals(ospfInterfacePropertySpecifier._properties);
   }
 
   @Override

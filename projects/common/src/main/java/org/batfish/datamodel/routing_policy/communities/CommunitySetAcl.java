@@ -42,10 +42,10 @@ public final class CommunitySetAcl extends CommunitySetMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunitySetAcl)) {
+    if (!(obj instanceof CommunitySetAcl communitySetAcl)) {
       return false;
     }
-    return _lines.equals(((CommunitySetAcl) obj)._lines);
+    return _lines.equals(communitySetAcl._lines);
   }
 
   @Override

@@ -26,10 +26,9 @@ public final class TypesNodeSpecifier implements NodeSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TypesNodeSpecifier)) {
+    if (!(o instanceof TypesNodeSpecifier that)) {
       return false;
     }
-    TypesNodeSpecifier that = (TypesNodeSpecifier) o;
     return Objects.equals(_types, that._types);
   }
 

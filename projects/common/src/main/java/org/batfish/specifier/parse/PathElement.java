@@ -38,10 +38,9 @@ final class PathElement {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PathElement)) {
+    if (!(o instanceof PathElement that)) {
       return false;
     }
-    PathElement that = (PathElement) o;
     return _anchorType == that._anchorType
         && Objects.equals(_label, that._label)
         && _level == that._level

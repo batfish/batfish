@@ -43,10 +43,9 @@ public final class InterfaceLocation implements Location {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InterfaceLocation)) {
+    if (!(o instanceof InterfaceLocation that)) {
       return false;
     }
-    InterfaceLocation that = (InterfaceLocation) o;
     return _interfaceName.equals(that._interfaceName) && _nodeName.equals(that._nodeName);
   }
 

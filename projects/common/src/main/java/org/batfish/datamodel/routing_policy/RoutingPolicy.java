@@ -156,10 +156,9 @@ public class RoutingPolicy implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoutingPolicy)) {
+    if (!(o instanceof RoutingPolicy policy)) {
       return false;
     }
-    RoutingPolicy policy = (RoutingPolicy) o;
     // Skip owner, sources
     return Objects.equals(_name, policy._name) && Objects.equals(_statements, policy._statements);
   }

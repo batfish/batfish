@@ -21,10 +21,9 @@ final class OperatorAstNode implements AstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof OperatorAstNode)) {
+    if (!(o instanceof OperatorAstNode that)) {
       return false;
     }
-    OperatorAstNode that = (OperatorAstNode) o;
     return Objects.equals(_operator, that._operator);
   }
 

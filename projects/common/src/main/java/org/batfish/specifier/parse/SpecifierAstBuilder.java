@@ -132,8 +132,8 @@ final class SpecifierAstBuilder {
         String msg,
         org.antlr.v4.runtime.RecognitionException e) {
       int startIndex =
-          offendingSymbol instanceof org.antlr.v4.runtime.Token
-              ? ((org.antlr.v4.runtime.Token) offendingSymbol).getStartIndex()
+          offendingSymbol instanceof org.antlr.v4.runtime.Token token
+              ? token.getStartIndex()
               : charPositionInLine;
       throw new SpecifierParseException(
           String.format(

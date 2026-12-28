@@ -23,10 +23,9 @@ public final class NameInterfaceSpecifier implements InterfaceSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameInterfaceSpecifier)) {
+    if (!(o instanceof NameInterfaceSpecifier that)) {
       return false;
     }
-    NameInterfaceSpecifier that = (NameInterfaceSpecifier) o;
     return Objects.equals(_name, that._name);
   }
 

@@ -135,10 +135,10 @@ public final class ParsedLocationSpecifier implements LocationSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ParsedLocationSpecifier)) {
+    if (!(o instanceof ParsedLocationSpecifier parsedLocationSpecifier)) {
       return false;
     }
-    return Objects.equals(_ast, ((ParsedLocationSpecifier) o)._ast);
+    return Objects.equals(_ast, parsedLocationSpecifier._ast);
   }
 
   @Override

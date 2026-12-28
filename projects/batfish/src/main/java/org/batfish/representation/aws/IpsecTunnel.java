@@ -372,10 +372,9 @@ final class IpsecTunnel implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IpsecTunnel)) {
+    if (!(o instanceof IpsecTunnel that)) {
       return false;
     }
-    IpsecTunnel that = (IpsecTunnel) o;
     return Objects.equals(_cgwBgpAsn, that._cgwBgpAsn)
         && _cgwInsidePrefixLength == that._cgwInsidePrefixLength
         && _ikeLifetime == that._ikeLifetime

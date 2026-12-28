@@ -457,22 +457,20 @@ public final class IspModelingUtils {
     String ispIfaceName = ispToSnapshotInterfaceName(snapshotHostname, snapshotIface.getName());
     Layer1Node snapshotL1node = new Layer1Node(snapshotHostname, snapshotIface.getName());
 
-    if (bgpPeerConfig instanceof BgpUnnumberedPeerConfig) {
+    if (bgpPeerConfig instanceof BgpUnnumberedPeerConfig bgpUnnumberedPeerConfig) {
       IspInterface ispInterface =
           new IspInterface(ispIfaceName, LINK_LOCAL_ADDRESS, snapshotL1node, null);
       return new SnapshotConnection(
           ImmutableList.of(ispInterface),
-          IspBgpUnnumberedPeer.create((BgpUnnumberedPeerConfig) bgpPeerConfig, ispIfaceName));
+          IspBgpUnnumberedPeer.create(bgpUnnumberedPeerConfig, ispIfaceName));
     }
 
-    if (bgpPeerConfig instanceof BgpActivePeerConfig) {
-      Ip peerAddress = ((BgpActivePeerConfig) bgpPeerConfig).getPeerAddress();
+    if (bgpPeerConfig instanceof BgpActivePeerConfig bgpActivePeerConfig) {
+      Ip peerAddress = bgpActivePeerConfig.getPeerAddress();
       checkArgument(peerAddress != null, "Peer address should not be null");
       ConcreteInterfaceAddress ifaceAddress =
           getSnapshotIfaceAddressForBgpPeer(
-                  (BgpActivePeerConfig) bgpPeerConfig,
-                  null,
-                  snapshotIface.getAllConcreteAddresses())
+                  bgpActivePeerConfig, null, snapshotIface.getAllConcreteAddresses())
               .get();
       InterfaceAddress ispInterfaceAddress =
           ConcreteInterfaceAddress.create(peerAddress, ifaceAddress.getNetworkBits());
@@ -480,7 +478,7 @@ public final class IspModelingUtils {
           new IspInterface(ispIfaceName, ispInterfaceAddress, snapshotL1node, null);
       return new SnapshotConnection(
           ImmutableList.of(ispInterface),
-          IspBgpActivePeer.create((BgpActivePeerConfig) bgpPeerConfig, ifaceAddress.getIp()));
+          IspBgpActivePeer.create(bgpActivePeerConfig, ifaceAddress.getIp()));
     }
     throw new IllegalArgumentException("makeRemote called with illegal BgpPeerConfig type");
   }
@@ -1032,8 +1030,8 @@ public final class IspModelingUtils {
                 .flatMap(sc -> sc.getInterfaces().stream())
                 .map(IspInterface::getAddress)
                 .map(addr ->
-                    addr instanceof ConcreteInterfaceAddress
-                        ? ((ConcreteInterfaceAddress) addr).getIp()
+                    addr instanceof ConcreteInterfaceAddress concreteInterfaceAddress
+                        ? concreteInterfaceAddress.getIp()
                         : LINK_LOCAL_IP)
                 .min(Ip::compareTo)
                 .orElse(Ip.ZERO),
@@ -1208,8 +1206,7 @@ public final class IspModelingUtils {
     if (!commonCriteria) {
       return false;
     }
-    if (bgpPeerConfig instanceof BgpActivePeerConfig) {
-      BgpActivePeerConfig activePeerConfig = (BgpActivePeerConfig) bgpPeerConfig;
+    if (bgpPeerConfig instanceof BgpActivePeerConfig activePeerConfig) {
 
       return Objects.nonNull(activePeerConfig.getPeerAddress()) // peer address is defined
           && getSnapshotIfaceAddressForBgpPeer(activePeerConfig, null, interfaceAddresses)
@@ -1310,10 +1307,10 @@ public final class IspModelingUtils {
   @VisibleForTesting
   static void addBgpPeerToIsp(IspBgpPeer ispBgpPeer, BgpProcess bgpProcess, Role ispRole) {
     BgpPeerConfig.Builder<?, ?> ispPeerConfig =
-        ispBgpPeer instanceof IspBgpActivePeer
+        ispBgpPeer instanceof IspBgpActivePeer ispBgpActivePeer
             ? BgpActivePeerConfig.builder()
-                .setPeerAddress(((IspBgpActivePeer) ispBgpPeer).getPeerAddress())
-                .setLocalIp(((IspBgpActivePeer) ispBgpPeer).getLocalIp())
+                .setPeerAddress(ispBgpActivePeer.getPeerAddress())
+                .setLocalIp(ispBgpActivePeer.getLocalIp())
             : BgpUnnumberedPeerConfig.builder()
                 .setPeerInterface(((IspBgpUnnumberedPeer) ispBgpPeer).getLocalIfacename())
                 .setLocalIp(LINK_LOCAL_IP);

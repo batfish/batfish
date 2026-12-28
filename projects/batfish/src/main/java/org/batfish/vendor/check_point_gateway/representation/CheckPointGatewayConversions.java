@@ -125,9 +125,9 @@ public final class CheckPointGatewayConversions {
             .findAny()
             .orElse(null);
     for (AccessRuleOrSection acl : access.getRulebase()) {
-      if (acl instanceof AccessRule) {
+      if (acl instanceof AccessRule accessRule) {
         toAclLine(
-                (AccessRule) acl,
+                accessRule,
                 objects,
                 serviceToMatchExpr,
                 addressSpaceToMatchExpr,
@@ -270,14 +270,14 @@ public final class CheckPointGatewayConversions {
         services.stream()
             .map(objs::get)
             .map(o -> {
-              if (!(o instanceof Service)) {
+              if (!(o instanceof Service svc)) {
                 w.redFlagf(
                     "Cannot convert %s (type %s) to a service match expression,"
                         + " making unmatchable.",
                     o.getName(), o.getClass().getSimpleName());
                 return FalseExpr.INSTANCE;
               }
-              return serviceToMatchExpr.visit((Service) o, permitting);
+              return serviceToMatchExpr.visit(svc, permitting);
             })
             .filter(Objects::nonNull)
             .collect(ImmutableList.toImmutableList()));
@@ -291,14 +291,13 @@ public final class CheckPointGatewayConversions {
               + " to deny action",
           uid.getValue());
       return LineAction.DENY;
-    } else if (!(obj instanceof RulebaseAction)) {
+    } else if (!(obj instanceof RulebaseAction ra)) {
       w.redFlagf(
           "Cannot convert object '%s' (Uid '%s') of type %s into an access-rule action,"
               + " defaulting to deny action",
           obj.getName(), uid.getValue(), obj.getClass().getSimpleName());
       return LineAction.DENY;
     } else {
-      RulebaseAction ra = (RulebaseAction) obj;
       return switch (ra.getAction()) {
         case DROP -> LineAction.DENY;
         case ACCEPT -> LineAction.PERMIT;
@@ -387,12 +386,11 @@ public final class CheckPointGatewayConversions {
       toCheck.remove(uid);
       alreadyChecked.add(uid);
       GatewayOrServer gatewayOrServer = gateways.get(uid);
-      if (gatewayOrServer instanceof Cluster) {
-        ((Cluster) gatewayOrServer)
-            .getClusterMemberNames().stream()
-                .map(gatewayNamesToUids::get)
-                .filter(memberUid -> memberUid != null && !alreadyChecked.contains(memberUid))
-                .forEach(toCheck::add);
+      if (gatewayOrServer instanceof Cluster cluster) {
+        cluster.getClusterMemberNames().stream()
+            .map(gatewayNamesToUids::get)
+            .filter(memberUid -> memberUid != null && !alreadyChecked.contains(memberUid))
+            .forEach(toCheck::add);
       }
     }
     return false;

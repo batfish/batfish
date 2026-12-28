@@ -47,7 +47,7 @@ final class AsaNatUtil {
     // realSource is expected to be a wildcard, network object, or group
     AclLineMatchExpr matchExpr = matchSrc(realSource.toIpSpace());
 
-    if (!(mappedSource instanceof NetworkObjectAddressSpecifier)) {
+    if (!(mappedSource instanceof NetworkObjectAddressSpecifier networkObjectAddressSpecifier)) {
       /*
        * Network object groups not supported for mappedSource
        * A valid network object group here would consist of one or more ranges and hosts.
@@ -58,8 +58,7 @@ final class AsaNatUtil {
       return null;
     }
 
-    NetworkObject mappedSourceObj =
-        networkObjects.get(((NetworkObjectAddressSpecifier) mappedSource).getName());
+    NetworkObject mappedSourceObj = networkObjects.get(networkObjectAddressSpecifier.getName());
     if (mappedSourceObj instanceof HostNetworkObject) {
       w.redFlag("PAT is not supported.");
       return null;
@@ -90,11 +89,11 @@ final class AsaNatUtil {
       return null;
     }
 
-    if (object instanceof HostNetworkObject) {
-      return ((HostNetworkObject) object).getPrefix();
+    if (object instanceof HostNetworkObject hostNetworkObject) {
+      return hostNetworkObject.getPrefix();
     }
-    if (object instanceof SubnetNetworkObject) {
-      return ((SubnetNetworkObject) object).getPrefix();
+    if (object instanceof SubnetNetworkObject subnetNetworkObject) {
+      return subnetNetworkObject.getPrefix();
     }
     if (object instanceof FqdnNetworkObject) {
       // Previously warned that these are not supported
@@ -141,19 +140,17 @@ final class AsaNatUtil {
       // Not supported, will warn about this when creating transformations
       return null;
     }
-    if (mappedSource instanceof NetworkObjectAddressSpecifier) {
+    if (mappedSource instanceof NetworkObjectAddressSpecifier networkObjectAddressSpecifier) {
       return realPrefix.equals(
-          getNetworkObjectPrefix((NetworkObjectAddressSpecifier) mappedSource, networkObjects, w));
+          getNetworkObjectPrefix(networkObjectAddressSpecifier, networkObjects, w));
     }
-    if (mappedSource instanceof WildcardAddressSpecifier) {
+    if (mappedSource instanceof WildcardAddressSpecifier wildcardAddressSpecifier) {
       // Specified as 'any'
       if (mappedSource.toIpSpace().equals(IpWildcard.ANY.toIpSpace())) {
         return realPrefix.equals(Prefix.ZERO);
       }
       // Specified as inline IP, so only compare start IP
-      return realPrefix
-          .getStartIp()
-          .equals(((WildcardAddressSpecifier) mappedSource).getIpWildcard().getIp());
+      return realPrefix.getStartIp().equals(wildcardAddressSpecifier.getIpWildcard().getIp());
     }
     throw new BatfishException("Unexpected NetworkObject type");
   }
@@ -237,30 +234,26 @@ final class AsaNatUtil {
         w.redFlag("Network object groups not supported for static transformations.");
         return null;
       }
-      if (matchAddress instanceof WildcardAddressSpecifier
-          && shiftAddress instanceof NetworkObjectAddressSpecifier) {
+      if (matchAddress instanceof WildcardAddressSpecifier wildcardAddressSpecifier
+          && shiftAddress instanceof NetworkObjectAddressSpecifier networkObjectAddressSpecifier) {
         // If match or shift address was specified as an inline IP, the prefix length was not known
         // at the time it was created. Get the correct prefix length.
-        shiftPrefix =
-            getNetworkObjectPrefix((NetworkObjectAddressSpecifier) shiftAddress, networkObjects, w);
+        shiftPrefix = getNetworkObjectPrefix(networkObjectAddressSpecifier, networkObjects, w);
         matchPrefix =
             shiftPrefix == null
                 ? null
-                : getEqualLengthPrefix((WildcardAddressSpecifier) matchAddress, shiftPrefix);
-      } else if (shiftAddress instanceof WildcardAddressSpecifier
-          && matchAddress instanceof NetworkObjectAddressSpecifier) {
-        matchPrefix =
-            getNetworkObjectPrefix((NetworkObjectAddressSpecifier) matchAddress, networkObjects, w);
+                : getEqualLengthPrefix(wildcardAddressSpecifier, shiftPrefix);
+      } else if (shiftAddress instanceof WildcardAddressSpecifier wildcardAddressSpecifier
+          && matchAddress instanceof NetworkObjectAddressSpecifier networkObjectAddressSpecifier) {
+        matchPrefix = getNetworkObjectPrefix(networkObjectAddressSpecifier, networkObjects, w);
         shiftPrefix =
             matchPrefix == null
                 ? null
-                : getEqualLengthPrefix((WildcardAddressSpecifier) shiftAddress, matchPrefix);
-      } else if (matchAddress instanceof NetworkObjectAddressSpecifier
-          && shiftAddress instanceof NetworkObjectAddressSpecifier) {
-        matchPrefix =
-            getNetworkObjectPrefix((NetworkObjectAddressSpecifier) matchAddress, networkObjects, w);
-        shiftPrefix =
-            getNetworkObjectPrefix((NetworkObjectAddressSpecifier) shiftAddress, networkObjects, w);
+                : getEqualLengthPrefix(wildcardAddressSpecifier, matchPrefix);
+      } else if (matchAddress instanceof NetworkObjectAddressSpecifier matchSpecifier
+          && shiftAddress instanceof NetworkObjectAddressSpecifier shiftSpecifier) {
+        matchPrefix = getNetworkObjectPrefix(matchSpecifier, networkObjects, w);
+        shiftPrefix = getNetworkObjectPrefix(shiftSpecifier, networkObjects, w);
       } else {
         w.redFlag("Unsupported address specifier.");
         return null;

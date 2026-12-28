@@ -77,10 +77,9 @@ public final class Address implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Address)) {
+    if (!(o instanceof Address address)) {
       return false;
     }
-    Address address = (Address) o;
     return Objects.equals(_instanceId, address._instanceId)
         && Objects.equals(_privateIp, address._privateIp)
         && Objects.equals(_publicIp, address._publicIp)

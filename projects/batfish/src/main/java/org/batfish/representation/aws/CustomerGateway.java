@@ -72,10 +72,9 @@ final class CustomerGateway implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof CustomerGateway)) {
+    if (!(o instanceof CustomerGateway that)) {
       return false;
     }
-    CustomerGateway that = (CustomerGateway) o;
     return Objects.equals(_bgpAsn, that._bgpAsn)
         && Objects.equals(_customerGatewayId, that._customerGatewayId)
         && Objects.equals(_ipAddress, that._ipAddress)

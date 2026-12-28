@@ -24,10 +24,9 @@ public final class ZoneNameInterfaceSpecifier implements InterfaceSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ZoneNameInterfaceSpecifier)) {
+    if (!(o instanceof ZoneNameInterfaceSpecifier that)) {
       return false;
     }
-    ZoneNameInterfaceSpecifier that = (ZoneNameInterfaceSpecifier) o;
     return Objects.equals(_name, that._name);
   }
 

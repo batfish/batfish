@@ -86,10 +86,9 @@ public final class InitializationMetadata {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof InitializationMetadata)) {
+    if (!(obj instanceof InitializationMetadata rhs)) {
       return false;
     }
-    InitializationMetadata rhs = (InitializationMetadata) obj;
     return _currentStatus == rhs._currentStatus
         && Objects.equals(_errMessage, rhs._errMessage)
         && _statusHistory.equals(rhs._statusHistory);

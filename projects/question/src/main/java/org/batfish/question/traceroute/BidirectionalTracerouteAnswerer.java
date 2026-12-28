@@ -96,10 +96,9 @@ public class BidirectionalTracerouteAnswerer extends Answerer {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof FlowAndSessions)) {
+      if (!(o instanceof FlowAndSessions that)) {
         return false;
       }
-      FlowAndSessions that = (FlowAndSessions) o;
       return Objects.equals(_flow, that._flow) && Objects.equals(_sessions, that._sessions);
     }
 
@@ -245,10 +244,9 @@ public class BidirectionalTracerouteAnswerer extends Answerer {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof Key)) {
+      if (!(o instanceof Key key)) {
         return false;
       }
-      Key key = (Key) o;
       return Objects.equals(_forwardFlow, key._forwardFlow)
           && Objects.equals(_newSessions, key._newSessions)
           && Objects.equals(_reverseFlow, key._reverseFlow);

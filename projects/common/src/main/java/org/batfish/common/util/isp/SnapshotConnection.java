@@ -26,10 +26,9 @@ final class SnapshotConnection {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof SnapshotConnection)) {
+    if (!(o instanceof SnapshotConnection that)) {
       return false;
     }
-    SnapshotConnection that = (SnapshotConnection) o;
     return _interfaces.equals(that._interfaces) && _bgpPeer.equals(that._bgpPeer);
   }
 

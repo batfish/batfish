@@ -33,7 +33,7 @@ public final class PsFromState extends PsFrom {
 
   @Override
   public boolean equals(Object o) {
-    return o instanceof PsFromState && _state == ((PsFromState) o)._state;
+    return o instanceof PsFromState psFromState && _state == psFromState._state;
   }
 
   @Override

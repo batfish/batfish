@@ -29,10 +29,10 @@ public final class CommunitySetMatchExprReference extends CommunitySetMatchExpr 
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunitySetMatchExprReference)) {
+    if (!(obj instanceof CommunitySetMatchExprReference communitySetMatchExprReference)) {
       return false;
     }
-    return _name.equals(((CommunitySetMatchExprReference) obj)._name);
+    return _name.equals(communitySetMatchExprReference._name);
   }
 
   @Override

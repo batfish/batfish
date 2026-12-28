@@ -132,10 +132,9 @@ public class A10VirtualServerConfigurationAnswerer extends Answerer {
     Multiset<Row> rows = HashMultiset.create();
     for (String nodeName : nodes) {
       VendorConfiguration vc = vendorConfigurations.get(nodeName);
-      if (!(vc instanceof A10Configuration)) {
+      if (!(vc instanceof A10Configuration a10Vc)) {
         continue;
       }
-      A10Configuration a10Vc = (A10Configuration) vc;
       Node node = new Node(nodeName);
       for (VirtualServer virtualServer : a10Vc.getVirtualServers().values()) {
         Ip virtualServerIp = A10Conversion.getTargetIp(virtualServer);

@@ -26,10 +26,9 @@ public final class XrCommunitySet implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof XrCommunitySet)) {
+    if (!(o instanceof XrCommunitySet that)) {
       return false;
     }
-    XrCommunitySet that = (XrCommunitySet) o;
     return _elements.equals(that._elements);
   }
 

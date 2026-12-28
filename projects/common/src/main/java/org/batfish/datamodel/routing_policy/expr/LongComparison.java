@@ -39,10 +39,9 @@ public final class LongComparison extends LongMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof LongComparison)) {
+    if (!(obj instanceof LongComparison rhs)) {
       return false;
     }
-    LongComparison rhs = (LongComparison) obj;
     return _comparator == rhs._comparator && _expr.equals(rhs._expr);
   }
 

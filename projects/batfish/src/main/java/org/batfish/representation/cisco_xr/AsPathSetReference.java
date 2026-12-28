@@ -21,10 +21,9 @@ public class AsPathSetReference implements AsPathSetExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof AsPathSetReference)) {
+    if (!(o instanceof AsPathSetReference that)) {
       return false;
     }
-    AsPathSetReference that = (AsPathSetReference) o;
     return _name.equals(that._name);
   }
 

@@ -494,13 +494,12 @@ public final class BgpTopologyUtils {
    * @throws IllegalArgumentException if the candidate is unnumbered
    */
   public static Set<Ip> getFeasibleLocalIps(Set<Ip> initiatorLocalIps, BgpPeerConfig candidate) {
-    if (candidate instanceof BgpPassivePeerConfig) {
-      BgpPassivePeerConfig passiveCandidate = (BgpPassivePeerConfig) candidate;
+    if (candidate instanceof BgpPassivePeerConfig passiveCandidate) {
       return initiatorLocalIps.stream()
           .filter(passiveCandidate::hasCompatibleRemotePrefix)
           .collect(ImmutableSet.toImmutableSet());
-    } else if (candidate instanceof BgpActivePeerConfig) {
-      Ip candidatePeerAddress = ((BgpActivePeerConfig) candidate).getPeerAddress();
+    } else if (candidate instanceof BgpActivePeerConfig bgpActivePeerConfig) {
+      Ip candidatePeerAddress = bgpActivePeerConfig.getPeerAddress();
       return candidatePeerAddress != null && initiatorLocalIps.contains(candidatePeerAddress)
           ? ImmutableSet.of(candidatePeerAddress)
           : ImmutableSet.of();
@@ -566,10 +565,9 @@ public final class BgpTopologyUtils {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof ReverseFlowAndFirewallSessions)) {
+      if (!(o instanceof ReverseFlowAndFirewallSessions that)) {
         return false;
       }
-      ReverseFlowAndFirewallSessions that = (ReverseFlowAndFirewallSessions) o;
       return _reverseFlow.equals(that._reverseFlow)
           && _firewallSessions.equals(that._firewallSessions);
     }
@@ -828,10 +826,9 @@ public final class BgpTopologyUtils {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof AsPair)) {
+      if (!(o instanceof AsPair asPair)) {
         return false;
       }
-      AsPair asPair = (AsPair) o;
       return _localAs == asPair._localAs
           && _remoteAs == asPair._remoteAs
           && _confedSessionType == asPair._confedSessionType;

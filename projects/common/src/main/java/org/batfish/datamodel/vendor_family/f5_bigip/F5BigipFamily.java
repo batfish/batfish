@@ -148,10 +148,9 @@ public final class F5BigipFamily implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof F5BigipFamily)) {
+    if (!(obj instanceof F5BigipFamily rhs)) {
       return false;
     }
-    F5BigipFamily rhs = (F5BigipFamily) obj;
     return _devices.equals(rhs._devices)
         && _deviceGroups.equals(rhs._deviceGroups)
         && _haGroups.equals(rhs._haGroups)

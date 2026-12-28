@@ -121,10 +121,9 @@ public final class VirtualAddress implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof VirtualAddress)) {
+    if (!(obj instanceof VirtualAddress rhs)) {
       return false;
     }
-    VirtualAddress rhs = (VirtualAddress) obj;
     return Objects.equals(_address, rhs._address)
         && Objects.equals(_address6, rhs._address6)
         && Objects.equals(_arpDisabled, rhs._arpDisabled)

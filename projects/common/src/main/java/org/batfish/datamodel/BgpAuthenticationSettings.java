@@ -48,10 +48,9 @@ public class BgpAuthenticationSettings implements Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof BgpAuthenticationSettings)) {
+    if (!(o instanceof BgpAuthenticationSettings other)) {
       return false;
     }
-    BgpAuthenticationSettings other = (BgpAuthenticationSettings) o;
     return Objects.equals(_authenticationAlgorithm, other._authenticationAlgorithm)
         && Objects.equals(_authenticationKey, other._authenticationKey)
         && Objects.equals(_authenticationKeyChainName, other._authenticationKeyChainName);

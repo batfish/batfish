@@ -3825,11 +3825,11 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
 
   @Override
   public void exitIp_slai_vrf(Ip_slai_vrfContext ctx) {
-    if (!(_currentSla instanceof HasWritableVrf)) {
+    if (!(_currentSla instanceof HasWritableVrf hasWritableVrf)) {
       warn(ctx, "Cannot set vrf for this ip sla type");
       return;
     }
-    ((HasWritableVrf) _currentSla).setVrf(toString(ctx.name));
+    hasWritableVrf.setVrf(toString(ctx.name));
   }
 
   private static @Nonnull String toString(VariableContext ctx) {
@@ -11291,8 +11291,7 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
     _configuration.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(

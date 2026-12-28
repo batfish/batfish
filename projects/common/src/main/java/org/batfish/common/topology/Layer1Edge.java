@@ -52,10 +52,9 @@ public final class Layer1Edge implements Comparable<Layer1Edge> {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Layer1Edge)) {
+    if (!(obj instanceof Layer1Edge rhs)) {
       return false;
     }
-    Layer1Edge rhs = (Layer1Edge) obj;
     return _node1.equals(rhs._node1) && _node2.equals(rhs._node2);
   }
 

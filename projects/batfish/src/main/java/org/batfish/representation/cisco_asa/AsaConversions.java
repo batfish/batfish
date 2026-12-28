@@ -971,10 +971,9 @@ public class AsaConversions {
 
     for (AclLine line : ipAccessList.getLines()) {
       // Does not support types of ACL line other than ExprAclLine
-      if (!(line instanceof ExprAclLine)) {
+      if (!(line instanceof ExprAclLine exprAclLine)) {
         return null;
       }
-      ExprAclLine exprAclLine = (ExprAclLine) line;
       HeaderSpace originalHeaderSpace =
           HeaderSpaceConverter.convert(exprAclLine.getMatchCondition());
 
@@ -1509,14 +1508,13 @@ public class AsaConversions {
     AclLineMatchExpr matchService =
         line.getServiceSpecifier().toAclLineMatchExpr(objectGroups, serviceObjects);
     AclLineMatchExpr match;
-    if (matchService instanceof MatchHeaderSpace) {
+    if (matchService instanceof MatchHeaderSpace matchHeaderSpace) {
       match =
           new MatchHeaderSpace(
-              ((MatchHeaderSpace) matchService)
-                  .getHeaderspace().toBuilder()
-                      .setSrcIps(srcIpSpace)
-                      .setDstIps(dstIpSpace)
-                      .build());
+              matchHeaderSpace.getHeaderspace().toBuilder()
+                  .setSrcIps(srcIpSpace)
+                  .setDstIps(dstIpSpace)
+                  .build());
     } else {
       match = and(matchService, matchSrc(srcIpSpace), matchDst(dstIpSpace));
     }

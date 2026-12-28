@@ -79,10 +79,9 @@ public final class LoadBalancerListener implements AwsVpcEntity, Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof DefaultAction)) {
+      if (!(o instanceof DefaultAction that)) {
         return false;
       }
-      DefaultAction that = (DefaultAction) o;
       return Objects.equals(_order, that._order)
           && _targetGroupArn.equals(that._targetGroupArn)
           && _type == that._type;
@@ -213,10 +212,9 @@ public final class LoadBalancerListener implements AwsVpcEntity, Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof Listener)) {
+      if (!(o instanceof Listener that)) {
         return false;
       }
-      Listener that = (Listener) o;
       return _listenerArn.equals(that._listenerArn)
           && _defaultActions.equals(that._defaultActions)
           && _protocol == that._protocol
@@ -272,10 +270,9 @@ public final class LoadBalancerListener implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LoadBalancerListener)) {
+    if (!(o instanceof LoadBalancerListener that)) {
       return false;
     }
-    LoadBalancerListener that = (LoadBalancerListener) o;
     return _loadBalancerArn.equals(that._loadBalancerArn) && _listeners.equals(that._listeners);
   }
 

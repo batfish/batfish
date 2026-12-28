@@ -46,10 +46,9 @@ public final class LinkLocalAddress extends InterfaceAddress {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LinkLocalAddress)) {
+    if (!(o instanceof LinkLocalAddress that)) {
       return false;
     }
-    LinkLocalAddress that = (LinkLocalAddress) o;
     return _ip.equals(that._ip);
   }
 

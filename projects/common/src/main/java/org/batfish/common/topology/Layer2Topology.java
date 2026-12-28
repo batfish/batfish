@@ -204,10 +204,10 @@ public final class Layer2Topology implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Layer2Topology)) {
+    if (!(obj instanceof Layer2Topology layer2Topology)) {
       return false;
     }
-    return _representativeByNode.equals(((Layer2Topology) obj)._representativeByNode);
+    return _representativeByNode.equals(layer2Topology._representativeByNode);
   }
 
   @Override

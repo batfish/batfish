@@ -29,10 +29,9 @@ public final class DfaRegexAsPathSetElem implements AsPathSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof DfaRegexAsPathSetElem)) {
+    if (!(o instanceof DfaRegexAsPathSetElem that)) {
       return false;
     }
-    DfaRegexAsPathSetElem that = (DfaRegexAsPathSetElem) o;
     return _regex.equals(that._regex);
   }
 

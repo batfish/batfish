@@ -41,10 +41,9 @@ public final class BDDTracer {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof BDDHop)) {
+      if (!(o instanceof BDDHop bddHop)) {
         return false;
       }
-      BDDHop bddHop = (BDDHop) o;
       return _state.equals(bddHop._state) && _bdd.equals(bddHop._bdd);
     }
 
@@ -81,10 +80,9 @@ public final class BDDTracer {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof BDDTrace)) {
+      if (!(o instanceof BDDTrace bddTrace)) {
         return false;
       }
-      BDDTrace bddTrace = (BDDTrace) o;
       return _hops.equals(bddTrace._hops) && _bddDisposition == bddTrace._bddDisposition;
     }
 

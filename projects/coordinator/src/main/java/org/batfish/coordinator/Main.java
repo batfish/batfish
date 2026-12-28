@@ -99,10 +99,9 @@ public class Main {
   static String readQuestionTemplate(Path file, Map<String, String> templates) throws IOException {
     String questionText = CommonUtil.readFile(file);
     JsonNode parsed = BatfishObjectMapper.mapper().readTree(questionText);
-    if (!(parsed instanceof ObjectNode)) {
+    if (!(parsed instanceof ObjectNode questionObj)) {
       throw new BatfishException(String.format("Question in file:%s has no instance name", file));
     }
-    ObjectNode questionObj = (ObjectNode) parsed;
     if (questionObj.hasNonNull(BfConsts.PROP_INSTANCE)) {
       JsonNode instanceDataObj = questionObj.get(BfConsts.PROP_INSTANCE);
       String instanceDataStr = instanceDataObj.toString();

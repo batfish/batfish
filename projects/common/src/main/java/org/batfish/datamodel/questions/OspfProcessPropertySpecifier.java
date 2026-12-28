@@ -110,10 +110,10 @@ public class OspfProcessPropertySpecifier extends PropertySpecifier {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof OspfProcessPropertySpecifier)) {
+    if (!(o instanceof OspfProcessPropertySpecifier ospfProcessPropertySpecifier)) {
       return false;
     }
-    return _properties.equals(((OspfProcessPropertySpecifier) o)._properties);
+    return _properties.equals(ospfProcessPropertySpecifier._properties);
   }
 
   @Override

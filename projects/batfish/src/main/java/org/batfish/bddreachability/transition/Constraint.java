@@ -21,10 +21,9 @@ public final class Constraint implements Transition {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Constraint)) {
+    if (!(o instanceof Constraint that)) {
       return false;
     }
-    Constraint that = (Constraint) o;
     return Objects.equals(_constraint, that._constraint);
   }
 

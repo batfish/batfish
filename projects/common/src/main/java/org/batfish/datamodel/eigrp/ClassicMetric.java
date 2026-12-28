@@ -121,10 +121,9 @@ public final class ClassicMetric implements EigrpMetric {
 
   @Override
   public boolean isCompatible(EigrpMetric o) {
-    if (!(o instanceof ClassicMetric)) {
+    if (!(o instanceof ClassicMetric that)) {
       return false;
     }
-    ClassicMetric that = (ClassicMetric) o;
     return _k1 == that._k1
         && _k2 == that._k2
         && _k3 == that._k3
@@ -150,10 +149,9 @@ public final class ClassicMetric implements EigrpMetric {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ClassicMetric)) {
+    if (!(o instanceof ClassicMetric that)) {
       return false;
     }
-    ClassicMetric that = (ClassicMetric) o;
     return _k1 == that._k1
         && _k2 == that._k2
         && _k3 == that._k3

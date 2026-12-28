@@ -77,10 +77,9 @@ public final class LoadBalancerTargetHealth implements AwsVpcEntity, Serializabl
       if (this == o) {
         return true;
       }
-      if (!(o instanceof TargetHealth)) {
+      if (!(o instanceof TargetHealth that)) {
         return false;
       }
-      TargetHealth that = (TargetHealth) o;
       return Objects.equals(_description, that._description)
           && Objects.equals(_reason, that._reason)
           && _state == that._state;
@@ -138,10 +137,9 @@ public final class LoadBalancerTargetHealth implements AwsVpcEntity, Serializabl
       if (this == o) {
         return true;
       }
-      if (!(o instanceof TargetHealthDescription)) {
+      if (!(o instanceof TargetHealthDescription that)) {
         return false;
       }
-      TargetHealthDescription that = (TargetHealthDescription) o;
       return _target.equals(that._target) && _targetHealth.equals(that._targetHealth);
     }
 
@@ -197,10 +195,9 @@ public final class LoadBalancerTargetHealth implements AwsVpcEntity, Serializabl
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LoadBalancerTargetHealth)) {
+    if (!(o instanceof LoadBalancerTargetHealth that)) {
       return false;
     }
-    LoadBalancerTargetHealth that = (LoadBalancerTargetHealth) o;
     return _targetGroupArn.equals(that._targetGroupArn)
         && _targetHealthDescriptions.equals(that._targetHealthDescriptions);
   }

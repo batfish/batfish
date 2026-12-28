@@ -85,10 +85,9 @@ public class BgpPeerConfigurationQuestion extends Question {
 
   @Override
   public boolean equals(@Nullable Object o) {
-    if (!(o instanceof BgpPeerConfigurationQuestion)) {
+    if (!(o instanceof BgpPeerConfigurationQuestion that)) {
       return false;
     }
-    BgpPeerConfigurationQuestion that = (BgpPeerConfigurationQuestion) o;
     return Objects.equals(_nodes, that._nodes)
         && Objects.equals(_properties, that._properties)
         && Objects.equals(_propertySpecifier, that._propertySpecifier);

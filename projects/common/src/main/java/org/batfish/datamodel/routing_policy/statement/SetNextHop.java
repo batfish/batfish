@@ -62,10 +62,9 @@ public final class SetNextHop extends Statement {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof SetNextHop)) {
+    if (!(o instanceof SetNextHop that)) {
       return false;
     }
-    SetNextHop that = (SetNextHop) o;
     return _expr.equals(that._expr);
   }
 

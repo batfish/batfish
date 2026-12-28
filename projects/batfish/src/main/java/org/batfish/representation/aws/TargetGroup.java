@@ -108,10 +108,9 @@ public final class TargetGroup implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TargetGroup)) {
+    if (!(o instanceof TargetGroup that)) {
       return false;
     }
-    TargetGroup that = (TargetGroup) o;
     return _targetGroupArn.equals(that._targetGroupArn)
         && _loadBalancerArns.equals(that._loadBalancerArns)
         && _protocol == that._protocol

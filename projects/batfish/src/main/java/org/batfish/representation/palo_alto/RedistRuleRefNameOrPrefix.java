@@ -35,10 +35,9 @@ public final class RedistRuleRefNameOrPrefix implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RedistRuleRefNameOrPrefix)) {
+    if (!(o instanceof RedistRuleRefNameOrPrefix that)) {
       return false;
     }
-    RedistRuleRefNameOrPrefix that = (RedistRuleRefNameOrPrefix) o;
     return Objects.equals(_redistProfileName, that._redistProfileName)
         && Objects.equals(_prefix, that._prefix);
   }

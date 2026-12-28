@@ -409,8 +409,8 @@ public final class AclLineMatchExprs {
     if (expr == FALSE) {
       return TRUE;
     }
-    if (expr instanceof NotMatchExpr) {
-      return ((NotMatchExpr) expr).getOperand();
+    if (expr instanceof NotMatchExpr notMatchExpr) {
+      return notMatchExpr.getOperand();
     }
     return new NotMatchExpr(expr);
   }

@@ -97,10 +97,9 @@ public final class CiscoIosDynamicNat extends CiscoIosNat {
 
   @Override
   public boolean equals(@Nullable Object o) {
-    if (!(o instanceof CiscoIosDynamicNat)) {
+    if (!(o instanceof CiscoIosDynamicNat other)) {
       return false;
     }
-    CiscoIosDynamicNat other = (CiscoIosDynamicNat) o;
     return (getAction() == other.getAction())
         && (getAddRoute() == other.getAddRoute())
         && Objects.equals(getVrf(), other.getVrf())
@@ -269,8 +268,8 @@ public final class CiscoIosDynamicNat extends CiscoIosNat {
     // Expect all lines to be header space matches for NAT ACL
     if (!natAcl.getLines().stream()
         .allMatch(l ->
-            l instanceof ExprAclLine
-                && ((ExprAclLine) l).getMatchCondition() instanceof MatchHeaderSpace)) {
+            l instanceof ExprAclLine exprAclLine
+                && exprAclLine.getMatchCondition() instanceof MatchHeaderSpace)) {
       return Optional.empty();
     }
 

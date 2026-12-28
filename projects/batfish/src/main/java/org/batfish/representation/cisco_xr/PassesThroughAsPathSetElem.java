@@ -44,10 +44,9 @@ public final class PassesThroughAsPathSetElem implements AsPathSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PassesThroughAsPathSetElem)) {
+    if (!(o instanceof PassesThroughAsPathSetElem that)) {
       return false;
     }
-    PassesThroughAsPathSetElem that = (PassesThroughAsPathSetElem) o;
     return _asRanges.equals(that._asRanges) && _exact == that._exact;
   }
 

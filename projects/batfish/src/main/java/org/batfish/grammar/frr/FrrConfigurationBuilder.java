@@ -396,8 +396,7 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
     _vc.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(
@@ -1861,7 +1860,7 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
             : ctx.regex.getText();
     BgpCommunityList communityList =
         _frr.getBgpCommunityLists().computeIfAbsent(name, BgpCommunityListExpanded::new);
-    if (!(communityList instanceof BgpCommunityListExpanded)) {
+    if (!(communityList instanceof BgpCommunityListExpanded communityListExpanded)) {
       warn(
           ctx,
           String.format(
@@ -1870,7 +1869,6 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
               name));
       return;
     }
-    BgpCommunityListExpanded communityListExpanded = (BgpCommunityListExpanded) communityList;
     addLineBySeq(
         ctx,
         communityListExpanded.getLines(),
@@ -1891,7 +1889,7 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
     }
     BgpCommunityList communityList =
         _frr.getBgpCommunityLists().computeIfAbsent(name, BgpCommunityListStandard::new);
-    if (!(communityList instanceof BgpCommunityListStandard)) {
+    if (!(communityList instanceof BgpCommunityListStandard communityListStandard)) {
       warn(
           ctx,
           String.format(
@@ -1900,7 +1898,6 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
               name));
       return;
     }
-    BgpCommunityListStandard communityListStandard = (BgpCommunityListStandard) communityList;
     addLineBySeq(
         ctx,
         communityListStandard.getLines(),

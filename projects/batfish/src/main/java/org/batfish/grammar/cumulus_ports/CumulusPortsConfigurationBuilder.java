@@ -46,8 +46,7 @@ public class CumulusPortsConfigurationBuilder extends CumulusPortsParserBaseList
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
     _config.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(

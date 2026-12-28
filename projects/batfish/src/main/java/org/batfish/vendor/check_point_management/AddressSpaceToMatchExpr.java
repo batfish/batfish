@@ -74,12 +74,12 @@ public class AddressSpaceToMatchExpr {
       List<AclLineMatchExpr> descendantObjExprs = new ArrayList<>();
       for (Uid memberUid : group.getMembers()) {
         NamedManagementObject member = _objs.get(memberUid);
-        if (member instanceof Group) {
+        if (member instanceof Group memberGroup) {
           if (!alreadyTraversedMembers.contains(memberUid)) {
-            descendantObjExprs.add(getDescendantMatchExpr((Group) member, alreadyTraversedMembers));
+            descendantObjExprs.add(getDescendantMatchExpr(memberGroup, alreadyTraversedMembers));
           }
-        } else if (member instanceof AddressSpace) {
-          descendantObjExprs.add(this.visit((AddressSpace) member));
+        } else if (member instanceof AddressSpace addressSpace) {
+          descendantObjExprs.add(this.visit(addressSpace));
         } else {
           // Don't match non-address-space objects
           descendantObjExprs.add(FalseExpr.INSTANCE);

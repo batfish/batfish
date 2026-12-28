@@ -79,10 +79,9 @@ public final class BgpRouteDiff implements Comparable<BgpRouteDiff> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpRouteDiff)) {
+    if (!(o instanceof BgpRouteDiff diff)) {
       return false;
     }
-    BgpRouteDiff diff = (BgpRouteDiff) o;
     return Objects.equals(_fieldName, diff._fieldName)
         && Objects.equals(_oldValue, diff._oldValue)
         && Objects.equals(_newValue, diff._newValue);

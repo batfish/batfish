@@ -110,10 +110,10 @@ public final class Topology implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Topology)) {
+    if (!(obj instanceof Topology topology)) {
       return false;
     }
-    return _edges.equals(((Topology) obj)._edges);
+    return _edges.equals(topology._edges);
   }
 
   @Override

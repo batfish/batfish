@@ -3241,8 +3241,9 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   @Override
   public void exitEos_rbino_neighbor_neighbor(Eos_rbino_neighbor_neighborContext ctx) {
-    if (_currentAristaBgpNeighbor instanceof AristaBgpPeerGroupNeighbor) {
-      String name = ((AristaBgpPeerGroupNeighbor) _currentAristaBgpNeighbor).getName();
+    if (_currentAristaBgpNeighbor
+        instanceof AristaBgpPeerGroupNeighbor aristaBgpPeerGroupNeighbor) {
+      String name = aristaBgpPeerGroupNeighbor.getName();
       warn(
           ctx,
           String.format("Incomplete: need peer group suffix to delete BGP peer group %s", name));
@@ -3250,8 +3251,8 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
         // Still need to delete it so it doesn't end up created.
         _currentAristaBgpProcess.deletePeerGroup(name);
       }
-    } else if (_currentAristaBgpNeighbor instanceof AristaBgpV4Neighbor) {
-      Ip ip = ((AristaBgpV4Neighbor) _currentAristaBgpNeighbor).getIp();
+    } else if (_currentAristaBgpNeighbor instanceof AristaBgpV4Neighbor aristaBgpV4Neighbor) {
+      Ip ip = aristaBgpV4Neighbor.getIp();
       _currentAristaBgpVrf.getV4neighbors().remove(ip);
       if (_currentAristaBgpNeighborIsBrandNew) {
         warn(
@@ -3323,9 +3324,9 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   @Override
   public void exitEos_rbinon_peer_group(Eos_rbinon_peer_groupContext ctx) {
-    if (_currentAristaBgpNeighbor instanceof AristaBgpHasPeerGroup) {
+    if (_currentAristaBgpNeighbor instanceof AristaBgpHasPeerGroup aristaBgpHasPeerGroup) {
       // clearing the peer group for a concrete neighbor.
-      ((AristaBgpHasPeerGroup) _currentAristaBgpNeighbor).setPeerGroup(null);
+      aristaBgpHasPeerGroup.setPeerGroup(null);
     } else {
       assert _currentAristaBgpNeighbor instanceof AristaBgpPeerGroupNeighbor;
       String name = ((AristaBgpPeerGroupNeighbor) _currentAristaBgpNeighbor).getName();
@@ -8530,8 +8531,7 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
     _configuration.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(

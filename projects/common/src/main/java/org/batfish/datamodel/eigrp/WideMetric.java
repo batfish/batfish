@@ -151,10 +151,9 @@ public final class WideMetric implements EigrpMetric {
 
   @Override
   public boolean isCompatible(EigrpMetric o) {
-    if (!(o instanceof WideMetric)) {
+    if (!(o instanceof WideMetric that)) {
       return false;
     }
-    WideMetric that = (WideMetric) o;
     return _k1 == that._k1
         && _k2 == that._k2
         && _k3 == that._k3
@@ -181,10 +180,9 @@ public final class WideMetric implements EigrpMetric {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof WideMetric)) {
+    if (!(o instanceof WideMetric that)) {
       return false;
     }
-    WideMetric that = (WideMetric) o;
     return _k1 == that._k1
         && _k2 == that._k2
         && _k3 == that._k3

@@ -243,10 +243,9 @@ public final class Virtual implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Virtual)) {
+    if (!(obj instanceof Virtual rhs)) {
       return false;
     }
-    Virtual rhs = (Virtual) obj;
     return Objects.equals(_description, rhs._description)
         && Objects.equals(_destination, rhs._destination)
         && Objects.equals(_destinationPort, rhs._destinationPort)

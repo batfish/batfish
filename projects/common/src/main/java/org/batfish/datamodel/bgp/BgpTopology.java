@@ -78,10 +78,10 @@ public final class BgpTopology {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof BgpTopology)) {
+    if (!(obj instanceof BgpTopology bgpTopology)) {
       return false;
     }
-    return _graph.equals(((BgpTopology) obj)._graph);
+    return _graph.equals(bgpTopology._graph);
   }
 
   @Override
@@ -120,10 +120,9 @@ public final class BgpTopology {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof EdgeId)) {
+      if (!(o instanceof EdgeId other)) {
         return false;
       }
-      EdgeId other = (EdgeId) o;
       return _tail.equals(other._tail) && _head.equals(other._head);
     }
 

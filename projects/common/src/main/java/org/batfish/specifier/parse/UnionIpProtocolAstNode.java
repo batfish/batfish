@@ -27,10 +27,9 @@ final class UnionIpProtocolAstNode implements IpProtocolAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof UnionIpProtocolAstNode)) {
+    if (!(o instanceof UnionIpProtocolAstNode that)) {
       return false;
     }
-    UnionIpProtocolAstNode that = (UnionIpProtocolAstNode) o;
     return Objects.equals(_left, that._left) && Objects.equals(_right, that._right);
   }
 

@@ -35,10 +35,9 @@ public final class DnsSourceInterface implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof DnsSourceInterface)) {
+    if (!(o instanceof DnsSourceInterface that)) {
       return false;
     }
-    DnsSourceInterface that = (DnsSourceInterface) o;
     return _interface.equals(that._interface) && Objects.equals(_vrf, that._vrf);
   }
 

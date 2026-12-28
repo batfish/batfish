@@ -2710,9 +2710,8 @@ public class PaloAltoConfiguration extends VendorConfiguration {
 
     // remove-private-as is an eBGP option that is enabled by default
     boolean removePrivateAs =
-        pg.getTypeAndOptions() instanceof EbgpPeerGroupType
-            && firstNonNull(
-                ((EbgpPeerGroupType) pg.getTypeAndOptions()).getRemovePrivateAs(), Boolean.TRUE);
+        pg.getTypeAndOptions() instanceof EbgpPeerGroupType ebgpPeerGroupType
+            && firstNonNull(ebgpPeerGroupType.getRemovePrivateAs(), Boolean.TRUE);
     ipv4af.setExportPolicy(
         computeAndSetPerPeerExportPolicy(peer, _c, vr, bgp, pg.getName(), removePrivateAs, _w)
             .getName());

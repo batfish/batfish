@@ -83,10 +83,9 @@ final class TransitGatewayRouteTable implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TransitGatewayRouteTable)) {
+    if (!(o instanceof TransitGatewayRouteTable that)) {
       return false;
     }
-    TransitGatewayRouteTable that = (TransitGatewayRouteTable) o;
     return _defaultAssociationRouteTable == that._defaultAssociationRouteTable
         && _defaultPropagationRouteTable == that._defaultPropagationRouteTable
         && Objects.equals(_gatewayId, that._gatewayId)

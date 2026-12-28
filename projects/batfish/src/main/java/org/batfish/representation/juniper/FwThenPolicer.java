@@ -28,10 +28,9 @@ public final class FwThenPolicer implements FwThen {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FwThenPolicer)) {
+    if (!(o instanceof FwThenPolicer that)) {
       return false;
     }
-    FwThenPolicer that = (FwThenPolicer) o;
     return Objects.equals(_policerName, that._policerName);
   }
 

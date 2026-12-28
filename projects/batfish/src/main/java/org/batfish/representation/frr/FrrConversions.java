@@ -236,10 +236,9 @@ public final class FrrConversions {
           ImmutableSortedMap.Builder<ConcreteInterfaceAddress, ConnectedRouteMetadata> metadata =
               ImmutableSortedMap.naturalOrder();
           for (InterfaceAddress a : i.getAllAddresses()) {
-            if (!(a instanceof ConcreteInterfaceAddress)) {
+            if (!(a instanceof ConcreteInterfaceAddress address)) {
               continue;
             }
-            ConcreteInterfaceAddress address = (ConcreteInterfaceAddress) a;
             metadata.put(
                 address, ConnectedRouteMetadata.builder().setGenerateLocalRoute(false).build());
           }
@@ -620,14 +619,11 @@ public final class FrrConversions {
       return;
     }
 
-    if (neighbor instanceof BgpInterfaceNeighbor) {
-      BgpInterfaceNeighbor interfaceNeighbor = (BgpInterfaceNeighbor) neighbor;
+    if (neighbor instanceof BgpInterfaceNeighbor interfaceNeighbor) {
       addInterfaceBgpNeighbor(c, vc, frr, interfaceNeighbor, localAs, bgpVrf, viBgpProcess, w);
-    } else if (neighbor instanceof BgpIpNeighbor) {
-      BgpIpNeighbor ipNeighbor = (BgpIpNeighbor) neighbor;
+    } else if (neighbor instanceof BgpIpNeighbor ipNeighbor) {
       addIpv4BgpNeighbor(c, vc, frr, ipNeighbor, localAs, bgpVrf, viBgpProcess, w);
-    } else if (neighbor instanceof BgpDynamicNeighbor) {
-      BgpDynamicNeighbor passiveNeighbor = (BgpDynamicNeighbor) neighbor;
+    } else if (neighbor instanceof BgpDynamicNeighbor passiveNeighbor) {
       addPassiveBgpNeighbor(c, vc, frr, passiveNeighbor, localAs, bgpVrf, viBgpProcess, w);
     } else if (!(neighbor instanceof BgpIpv6Neighbor || neighbor instanceof BgpDynamic6Neighbor)) {
       throw new IllegalArgumentException(
@@ -1832,21 +1828,19 @@ public final class FrrConversions {
       Configuration c, Map<String, BgpCommunityList> bgpCommunityLists) {
     // create CommunitySetMatchExpr for route-map match community
     bgpCommunityLists.forEach((name, list) -> {
-      if (list instanceof BgpCommunityListStandard) {
-        c.getCommunitySetMatchExprs()
-            .put(name, toCommunitySetMatchExpr((BgpCommunityListStandard) list));
-      } else if (list instanceof BgpCommunityListExpanded) {
-        c.getCommunitySetMatchExprs()
-            .put(name, toCommunitySetMatchExpr((BgpCommunityListExpanded) list));
+      if (list instanceof BgpCommunityListStandard bgpCommunityListStandard) {
+        c.getCommunitySetMatchExprs().put(name, toCommunitySetMatchExpr(bgpCommunityListStandard));
+      } else if (list instanceof BgpCommunityListExpanded bgpCommunityListExpanded) {
+        c.getCommunitySetMatchExprs().put(name, toCommunitySetMatchExpr(bgpCommunityListExpanded));
       }
     });
 
     // The following code-block is only for "set comm-list delete" statements.
     bgpCommunityLists.forEach((name, list) -> {
-      if (list instanceof BgpCommunityListStandard) {
-        c.getCommunityMatchExprs().put(name, toCommunityMatchExpr((BgpCommunityListStandard) list));
-      } else if (list instanceof BgpCommunityListExpanded) {
-        c.getCommunityMatchExprs().put(name, toCommunityMatchExpr((BgpCommunityListExpanded) list));
+      if (list instanceof BgpCommunityListStandard bgpCommunityListStandard) {
+        c.getCommunityMatchExprs().put(name, toCommunityMatchExpr(bgpCommunityListStandard));
+      } else if (list instanceof BgpCommunityListExpanded bgpCommunityListExpanded) {
+        c.getCommunityMatchExprs().put(name, toCommunityMatchExpr(bgpCommunityListExpanded));
       }
     });
   }

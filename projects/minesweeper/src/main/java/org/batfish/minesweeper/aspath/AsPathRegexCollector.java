@@ -30,8 +30,7 @@ public class AsPathRegexCollector extends RoutingPolicyCollector<SymbolicAsPathR
   public Set<SymbolicAsPathRegex> visitMatchLegacyAsPath(
       LegacyMatchAsPath legacyMatchAsPath, Tuple<Set<String>, Configuration> arg) {
     AsPathSetExpr expr = legacyMatchAsPath.getExpr();
-    if (expr instanceof NamedAsPathSet) {
-      NamedAsPathSet namedSet = (NamedAsPathSet) expr;
+    if (expr instanceof NamedAsPathSet namedSet) {
       AsPathAccessList list = arg.getSecond().getAsPathAccessLists().get(namedSet.getName());
       // conversion to VI should guarantee list is not null
       assert list != null;

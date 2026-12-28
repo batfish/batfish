@@ -33,10 +33,9 @@ final class NameRegexInterfaceAstNode implements InterfaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameRegexInterfaceAstNode)) {
+    if (!(o instanceof NameRegexInterfaceAstNode that)) {
       return false;
     }
-    NameRegexInterfaceAstNode that = (NameRegexInterfaceAstNode) o;
     return Objects.equals(_regex, that._regex);
   }
 

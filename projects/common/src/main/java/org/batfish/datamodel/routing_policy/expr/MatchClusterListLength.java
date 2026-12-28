@@ -30,12 +30,11 @@ public final class MatchClusterListLength extends BooleanExpr {
     // Treat as 0 if undefined
     int effectiveClusterListLength;
     if (environment.getUseOutputAttributes()
-        && environment.getOutputRoute() instanceof HasReadableClusterList) {
-      effectiveClusterListLength =
-          ((HasReadableClusterList) environment.getOutputRoute()).getClusterList().size();
-    } else if (environment.getOriginalRoute() instanceof HasReadableClusterList) {
-      effectiveClusterListLength =
-          ((HasReadableClusterList) environment.getOriginalRoute()).getClusterList().size();
+        && environment.getOutputRoute() instanceof HasReadableClusterList hasReadableClusterList) {
+      effectiveClusterListLength = hasReadableClusterList.getClusterList().size();
+    } else if (environment.getOriginalRoute()
+        instanceof HasReadableClusterList hasReadableClusterList) {
+      effectiveClusterListLength = hasReadableClusterList.getClusterList().size();
     } else {
       effectiveClusterListLength = 0;
     }

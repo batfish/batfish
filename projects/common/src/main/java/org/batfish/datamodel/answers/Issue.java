@@ -64,10 +64,9 @@ public class Issue {
       if (this == obj) {
         return true;
       }
-      if (!(obj instanceof Type)) {
+      if (!(obj instanceof Type rhs)) {
         return false;
       }
-      Type rhs = (Type) obj;
       return Objects.equals(_major, rhs._major) && Objects.equals(_minor, rhs._minor);
     }
 
@@ -121,10 +120,9 @@ public class Issue {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Issue)) {
+    if (!(obj instanceof Issue rhs)) {
       return false;
     }
-    Issue rhs = (Issue) obj;
     return Objects.equals(_explanation, rhs._explanation)
         && Objects.equals(_severity, rhs._severity)
         && Objects.equals(_type, rhs._type)

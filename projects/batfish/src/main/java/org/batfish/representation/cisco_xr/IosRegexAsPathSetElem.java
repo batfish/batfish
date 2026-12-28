@@ -29,10 +29,9 @@ public final class IosRegexAsPathSetElem implements AsPathSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IosRegexAsPathSetElem)) {
+    if (!(o instanceof IosRegexAsPathSetElem that)) {
       return false;
     }
-    IosRegexAsPathSetElem that = (IosRegexAsPathSetElem) o;
     return _regex.equals(that._regex);
   }
 

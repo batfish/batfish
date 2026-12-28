@@ -43,10 +43,10 @@ public final class IncomingSessionScope implements SessionScope {
     if (obj == this) {
       return true;
     }
-    if (!(obj instanceof IncomingSessionScope)) {
+    if (!(obj instanceof IncomingSessionScope incomingSessionScope)) {
       return false;
     }
-    return _incomingInterfaces.equals(((IncomingSessionScope) obj)._incomingInterfaces);
+    return _incomingInterfaces.equals(incomingSessionScope._incomingInterfaces);
   }
 
   @Override

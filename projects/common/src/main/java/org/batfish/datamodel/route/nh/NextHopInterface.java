@@ -70,10 +70,9 @@ public final class NextHopInterface implements NextHop {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NextHopInterface)) {
+    if (!(o instanceof NextHopInterface that)) {
       return false;
     }
-    NextHopInterface that = (NextHopInterface) o;
     return _interfaceName.equals(that._interfaceName) && Objects.equals(_ip, that._ip);
   }
 

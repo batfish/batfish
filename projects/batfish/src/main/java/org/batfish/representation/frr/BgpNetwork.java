@@ -36,10 +36,9 @@ public class BgpNetwork implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpNetwork)) {
+    if (!(o instanceof BgpNetwork that)) {
       return false;
     }
-    BgpNetwork that = (BgpNetwork) o;
     return _network.equals(that._network) && Objects.equals(_routeMap, that._routeMap);
   }
 

@@ -97,10 +97,9 @@ public final class FirstMatchChain extends BooleanExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FirstMatchChain)) {
+    if (!(o instanceof FirstMatchChain that)) {
       return false;
     }
-    FirstMatchChain that = (FirstMatchChain) o;
     return Objects.equals(_subroutines, that._subroutines);
   }
 

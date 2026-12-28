@@ -22,10 +22,9 @@ public class InterfaceReference implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InterfaceReference)) {
+    if (!(o instanceof InterfaceReference that)) {
       return false;
     }
-    InterfaceReference that = (InterfaceReference) o;
     return _number == that._number && Objects.equals(_type, that._type);
   }
 

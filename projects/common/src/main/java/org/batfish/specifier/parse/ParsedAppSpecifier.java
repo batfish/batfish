@@ -105,10 +105,10 @@ public final class ParsedAppSpecifier implements ApplicationSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ParsedAppSpecifier)) {
+    if (!(o instanceof ParsedAppSpecifier parsedAppSpecifier)) {
       return false;
     }
-    return Objects.equals(_ast, ((ParsedAppSpecifier) o)._ast);
+    return Objects.equals(_ast, parsedAppSpecifier._ast);
   }
 
   @Override

@@ -35,10 +35,9 @@ public final class SnapshotMetadataEntry {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof SnapshotMetadataEntry)) {
+    if (!(obj instanceof SnapshotMetadataEntry rhs)) {
       return false;
     }
-    SnapshotMetadataEntry rhs = (SnapshotMetadataEntry) obj;
     return _name.equals(rhs._name) && _metadata.equals(rhs._metadata);
   }
 

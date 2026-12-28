@@ -91,10 +91,9 @@ public class BgpProcessConfigurationQuestion extends Question {
 
   @Override
   public boolean equals(@Nullable Object o) {
-    if (!(o instanceof BgpProcessConfigurationQuestion)) {
+    if (!(o instanceof BgpProcessConfigurationQuestion that)) {
       return false;
     }
-    BgpProcessConfigurationQuestion that = (BgpProcessConfigurationQuestion) o;
     return Objects.equals(_nodes, that._nodes)
         && Objects.equals(_nodeSpecifier, that._nodeSpecifier)
         && Objects.equals(_properties, that._properties)

@@ -42,10 +42,9 @@ final class LoadBalancerTransformation {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LoadBalancerTransformation)) {
+    if (!(o instanceof LoadBalancerTransformation that)) {
       return false;
     }
-    LoadBalancerTransformation that = (LoadBalancerTransformation) o;
     return _guard.equals(that._guard) && _step.equals(that._step);
   }
 

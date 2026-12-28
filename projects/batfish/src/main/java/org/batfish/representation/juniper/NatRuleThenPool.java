@@ -39,10 +39,9 @@ public final class NatRuleThenPool implements NatRuleThen, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NatRuleThenPool)) {
+    if (!(o instanceof NatRuleThenPool that)) {
       return false;
     }
-    NatRuleThenPool that = (NatRuleThenPool) o;
     return Objects.equals(_poolName, that._poolName);
   }
 

@@ -25,10 +25,10 @@ public final class CommunityIs extends CommunityMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunityIs)) {
+    if (!(obj instanceof CommunityIs communityIs)) {
       return false;
     }
-    return _community.equals(((CommunityIs) obj)._community);
+    return _community.equals(communityIs._community);
   }
 
   @Override

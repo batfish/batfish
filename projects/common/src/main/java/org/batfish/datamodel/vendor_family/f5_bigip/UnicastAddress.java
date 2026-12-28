@@ -69,10 +69,9 @@ public final class UnicastAddress implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof UnicastAddress)) {
+    if (!(obj instanceof UnicastAddress rhs)) {
       return false;
     }
-    UnicastAddress rhs = (UnicastAddress) obj;
     return Objects.equals(_effectiveIp, rhs._effectiveIp)
         && _effectivePort == rhs._effectivePort
         && Objects.equals(_ip, rhs._ip)

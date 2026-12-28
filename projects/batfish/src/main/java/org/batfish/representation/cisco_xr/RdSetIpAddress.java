@@ -27,10 +27,9 @@ public final class RdSetIpAddress implements RdSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RdSetIpAddress)) {
+    if (!(o instanceof RdSetIpAddress that)) {
       return false;
     }
-    RdSetIpAddress that = (RdSetIpAddress) o;
     return _ip.equals(that._ip) && _low.equals(that._low);
   }
 

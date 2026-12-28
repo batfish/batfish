@@ -82,10 +82,9 @@ public final class OspfAreaSummary implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof OspfAreaSummary)) {
+    if (!(o instanceof OspfAreaSummary that)) {
       return false;
     }
-    OspfAreaSummary that = (OspfAreaSummary) o;
     return getBehavior() == that.getBehavior() && Objects.equals(getMetric(), that.getMetric());
   }
 

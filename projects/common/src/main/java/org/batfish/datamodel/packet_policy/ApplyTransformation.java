@@ -36,10 +36,9 @@ public class ApplyTransformation implements Statement {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ApplyTransformation)) {
+    if (!(o instanceof ApplyTransformation that)) {
       return false;
     }
-    ApplyTransformation that = (ApplyTransformation) o;
     return _transformation.equals(that._transformation);
   }
 

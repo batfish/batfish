@@ -88,10 +88,9 @@ final class DirectConnectVirtualInterface implements AwsVpcEntity, Serializable 
       if (this == o) {
         return true;
       }
-      if (!(o instanceof BgpPeer)) {
+      if (!(o instanceof BgpPeer that)) {
         return false;
       }
-      BgpPeer that = (BgpPeer) o;
       return _asn == that._asn
           && Objects.equals(_amazonAddress, that._amazonAddress)
           && Objects.equals(_customerAddress, that._customerAddress);
@@ -256,10 +255,9 @@ final class DirectConnectVirtualInterface implements AwsVpcEntity, Serializable 
     if (this == o) {
       return true;
     }
-    if (!(o instanceof DirectConnectVirtualInterface)) {
+    if (!(o instanceof DirectConnectVirtualInterface that)) {
       return false;
     }
-    DirectConnectVirtualInterface that = (DirectConnectVirtualInterface) o;
     return _vlan == that._vlan
         && _asn == that._asn
         && Objects.equals(_virtualInterfaceId, that._virtualInterfaceId)

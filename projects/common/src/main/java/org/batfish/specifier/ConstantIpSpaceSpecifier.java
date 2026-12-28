@@ -20,10 +20,9 @@ public final class ConstantIpSpaceSpecifier implements IpSpaceSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ConstantIpSpaceSpecifier)) {
+    if (!(o instanceof ConstantIpSpaceSpecifier that)) {
       return false;
     }
-    ConstantIpSpaceSpecifier that = (ConstantIpSpaceSpecifier) o;
     return Objects.equals(_ipSpace, that._ipSpace);
   }
 

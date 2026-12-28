@@ -33,10 +33,12 @@ public final class ExtendedCommunityGlobalAdministratorMatch extends CommunityMa
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ExtendedCommunityGlobalAdministratorMatch)) {
+    if (!(obj
+        instanceof
+        ExtendedCommunityGlobalAdministratorMatch extendedCommunityGlobalAdministratorMatch)) {
       return false;
     }
-    return _expr.equals(((ExtendedCommunityGlobalAdministratorMatch) obj)._expr);
+    return _expr.equals(extendedCommunityGlobalAdministratorMatch._expr);
   }
 
   @Override

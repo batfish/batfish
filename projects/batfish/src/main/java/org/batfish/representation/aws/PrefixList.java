@@ -61,10 +61,9 @@ public final class PrefixList implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PrefixList)) {
+    if (!(o instanceof PrefixList that)) {
       return false;
     }
-    PrefixList that = (PrefixList) o;
     return _cidrs.equals(that._cidrs)
         && Objects.equals(_prefixListId, that._prefixListId)
         && _prefixListName.equals(that._prefixListName);

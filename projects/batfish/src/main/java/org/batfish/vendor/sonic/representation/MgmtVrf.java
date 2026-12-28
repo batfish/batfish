@@ -42,10 +42,9 @@ public class MgmtVrf implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof MgmtVrf)) {
+    if (!(o instanceof MgmtVrf that)) {
       return false;
     }
-    MgmtVrf that = (MgmtVrf) o;
     return Objects.equals(_mgmtVrfEnabled, that._mgmtVrfEnabled);
   }
 

@@ -1456,8 +1456,7 @@ class FlowTracer {
           public Void visitFibForward(FibForward fibForward) {
             assert !routeInfos.isEmpty();
             RouteInfo primaryRouteInfo = routeInfos.get(0);
-            if (primaryRouteInfo.getNextHop() instanceof NextHopVtep) {
-              NextHopVtep nhVtep = (NextHopVtep) primaryRouteInfo.getNextHop();
+            if (primaryRouteInfo.getNextHop() instanceof NextHopVtep nhVtep) {
               routingStepDetailBuilder.setForwardingDetail(
                   ForwardedIntoVxlanTunnel.of(nhVtep.getVni(), nhVtep.getVtepIp()));
             } else {

@@ -52,10 +52,9 @@ public final class BDDPrefix {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof BDDPrefix)) {
+    if (!(o instanceof BDDPrefix other)) {
       return false;
     }
-    BDDPrefix other = (BDDPrefix) o;
 
     return _ip.equals(other._ip) && _prefixLength.equals(other._prefixLength);
   }

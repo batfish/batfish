@@ -128,10 +128,9 @@ public final class BgpPeerConfigId implements Comparable<BgpPeerConfigId> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpPeerConfigId)) {
+    if (!(o instanceof BgpPeerConfigId other)) {
       return false;
     }
-    BgpPeerConfigId other = (BgpPeerConfigId) o;
     return (_hashCode == other._hashCode || _hashCode == 0 || other._hashCode == 0)
         && _type == other._type
         && _hostname.equals(other._hostname)

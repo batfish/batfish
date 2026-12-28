@@ -35,10 +35,9 @@ final class RoleNodeAstNode implements NodeAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoleNodeAstNode)) {
+    if (!(o instanceof RoleNodeAstNode that)) {
       return false;
     }
-    RoleNodeAstNode that = (RoleNodeAstNode) o;
     return Objects.equals(_dimensionName, that._dimensionName)
         && Objects.equals(_roleName, that._roleName);
   }

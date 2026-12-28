@@ -36,10 +36,9 @@ final class UnionAppAstNode implements AppAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof UnionAppAstNode)) {
+    if (!(o instanceof UnionAppAstNode that)) {
       return false;
     }
-    UnionAppAstNode that = (UnionAppAstNode) o;
     return Objects.equals(_left, that._left) && Objects.equals(_right, that._right);
   }
 

@@ -46,10 +46,10 @@ public class ApplyAny implements TransformationStep, Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ApplyAny)) {
+    if (!(obj instanceof ApplyAny applyAny)) {
       return false;
     }
-    return _steps.equals(((ApplyAny) obj)._steps);
+    return _steps.equals(applyAny._steps);
   }
 
   @Override

@@ -28,10 +28,9 @@ public final class RemoveSourceConstraint implements Transition {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RemoveSourceConstraint)) {
+    if (!(o instanceof RemoveSourceConstraint that)) {
       return false;
     }
-    RemoveSourceConstraint that = (RemoveSourceConstraint) o;
     return _mgr.equals(that._mgr);
   }
 

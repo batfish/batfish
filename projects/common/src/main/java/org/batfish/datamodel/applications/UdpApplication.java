@@ -28,10 +28,9 @@ public final class UdpApplication extends PortsApplication {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof UdpApplication)) {
+    if (!(o instanceof UdpApplication that)) {
       return false;
     }
-    UdpApplication that = (UdpApplication) o;
     return Objects.equals(_ports, that._ports);
   }
 

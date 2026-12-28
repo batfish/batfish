@@ -55,10 +55,9 @@ public final class Bgpv4ToEvpnVrfLeakConfig implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Bgpv4ToEvpnVrfLeakConfig)) {
+    if (!(o instanceof Bgpv4ToEvpnVrfLeakConfig that)) {
       return false;
     }
-    Bgpv4ToEvpnVrfLeakConfig that = (Bgpv4ToEvpnVrfLeakConfig) o;
     return _attachRouteTargets.equals(that._attachRouteTargets)
         && _importFromVrf.equals(that._importFromVrf)
         && _srcVrfRouteDistinguisher.equals(that._srcVrfRouteDistinguisher);

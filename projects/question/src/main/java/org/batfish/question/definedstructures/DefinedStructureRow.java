@@ -64,10 +64,9 @@ public class DefinedStructureRow implements Comparable<DefinedStructureRow> {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof DefinedStructureRow)) {
+    if (!(o instanceof DefinedStructureRow other)) {
       return false;
     }
-    DefinedStructureRow other = (DefinedStructureRow) o;
     return Objects.equals(_definitionLines, other._definitionLines)
         && Objects.equals(_filename, other._filename)
         && Objects.equals(_structName, other._structName)

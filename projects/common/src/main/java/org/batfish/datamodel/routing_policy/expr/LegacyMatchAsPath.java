@@ -50,10 +50,9 @@ public final class LegacyMatchAsPath extends BooleanExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof LegacyMatchAsPath)) {
+    if (!(obj instanceof LegacyMatchAsPath other)) {
       return false;
     }
-    LegacyMatchAsPath other = (LegacyMatchAsPath) obj;
     return Objects.equals(_expr, other._expr);
   }
 

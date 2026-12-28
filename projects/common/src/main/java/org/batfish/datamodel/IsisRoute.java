@@ -260,10 +260,9 @@ public class IsisRoute extends AbstractRoute {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IsisRoute)) {
+    if (!(o instanceof IsisRoute rhs)) {
       return false;
     }
-    IsisRoute rhs = (IsisRoute) o;
     return getAdministrativeCost() == rhs.getAdministrativeCost()
         && _area.equals(rhs._area)
         && _attach == rhs._attach

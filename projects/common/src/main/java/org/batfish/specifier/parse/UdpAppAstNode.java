@@ -33,10 +33,9 @@ final class UdpAppAstNode extends PortAppAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof UdpAppAstNode)) {
+    if (!(o instanceof UdpAppAstNode that)) {
       return false;
     }
-    UdpAppAstNode that = (UdpAppAstNode) o;
     return Objects.equals(_ports, that._ports);
   }
 

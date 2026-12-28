@@ -78,10 +78,9 @@ public final class MatchBgpSessionType extends BooleanExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof MatchBgpSessionType)) {
+    if (!(o instanceof MatchBgpSessionType that)) {
       return false;
     }
-    MatchBgpSessionType that = (MatchBgpSessionType) o;
     return _types.equals(that._types);
   }
 

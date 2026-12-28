@@ -135,13 +135,13 @@ public class NodeRolesData {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NodeRolesData)) {
+    if (!(o instanceof NodeRolesData nodeRolesData)) {
       return false;
     }
-    return Objects.equals(_defaultDimension, ((NodeRolesData) o)._defaultDimension)
-        && Objects.equals(_roleMappings, ((NodeRolesData) o)._roleMappings)
-        && Objects.equals(_roleDimensionOrder, ((NodeRolesData) o)._roleDimensionOrder)
-        && Objects.equals(_type, ((NodeRolesData) o)._type);
+    return Objects.equals(_defaultDimension, nodeRolesData._defaultDimension)
+        && Objects.equals(_roleMappings, nodeRolesData._roleMappings)
+        && Objects.equals(_roleDimensionOrder, nodeRolesData._roleDimensionOrder)
+        && Objects.equals(_type, nodeRolesData._type);
   }
 
   @JsonProperty(PROP_DEFAULT_DIMENSION)

@@ -236,10 +236,9 @@ public class AclIp6Space extends Ip6Space {
    * <p>This function makes {@code union(union(a, b), c)} equivalent to {@code union(a, b, c)}.
    */
   private static Stream<Ip6Space> flattenAclIp6SpacesForUnion(Ip6Space space) {
-    if (!(space instanceof AclIp6Space)) {
+    if (!(space instanceof AclIp6Space aclSpace)) {
       return Stream.of(space);
     }
-    AclIp6Space aclSpace = (AclIp6Space) space;
     List<AclIp6SpaceLine> lines = aclSpace.getLines();
     if (lines.stream().allMatch(l -> l.getAction() == LineAction.PERMIT)) {
       // This is just a big union, flatten it into the list of spaces it unions.

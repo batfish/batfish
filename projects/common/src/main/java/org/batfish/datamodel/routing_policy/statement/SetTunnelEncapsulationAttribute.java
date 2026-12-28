@@ -45,10 +45,9 @@ public final class SetTunnelEncapsulationAttribute extends Statement {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof SetTunnelEncapsulationAttribute)) {
+    if (!(o instanceof SetTunnelEncapsulationAttribute other)) {
       return false;
     }
-    SetTunnelEncapsulationAttribute other = (SetTunnelEncapsulationAttribute) o;
     return _expr.equals(other._expr);
   }
 
@@ -64,11 +63,10 @@ public final class SetTunnelEncapsulationAttribute extends Statement {
 
   @Override
   public @Nonnull Result execute(Environment environment) {
-    if (!(environment.getOutputRoute() instanceof BgpRoute.Builder<?, ?>)) {
+    if (!(environment.getOutputRoute() instanceof BgpRoute.Builder<?, ?> outputRoute)) {
       // Do nothing for non-BGP routes
       return new Result();
     }
-    BgpRoute.Builder<?, ?> outputRoute = (BgpRoute.Builder<?, ?>) environment.getOutputRoute();
     TunnelEncapsulationAttribute tunnelEncapsulationAttribute = _expr.evaluate(environment);
     if (tunnelEncapsulationAttribute == null) {
       // TODO Currently this shouldn't be possible. If it becomes possible, update with comment.

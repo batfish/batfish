@@ -45,10 +45,9 @@ public final class InterfaceAddress implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof InterfaceAddress)) {
+    if (!(obj instanceof InterfaceAddress o)) {
       return false;
     }
-    InterfaceAddress o = (InterfaceAddress) obj;
     return _type == o._type && _value.equals(o._value);
   }
 

@@ -33,10 +33,9 @@ final class TcpAppAstNode extends PortAppAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TcpAppAstNode)) {
+    if (!(o instanceof TcpAppAstNode that)) {
       return false;
     }
-    TcpAppAstNode that = (TcpAppAstNode) o;
     return Objects.equals(_ports, that._ports);
   }
 

@@ -24,10 +24,9 @@ final class ConnectedToInterfaceAstNode implements InterfaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ConnectedToInterfaceAstNode)) {
+    if (!(o instanceof ConnectedToInterfaceAstNode that)) {
       return false;
     }
-    ConnectedToInterfaceAstNode that = (ConnectedToInterfaceAstNode) o;
     return Objects.equals(_ipSpaceAstNode, that._ipSpaceAstNode);
   }
 

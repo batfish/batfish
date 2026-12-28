@@ -40,10 +40,9 @@ public class StandardCommunityHighLowExprs extends CommunityExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof StandardCommunityHighLowExprs)) {
+    if (!(obj instanceof StandardCommunityHighLowExprs rhs)) {
       return false;
     }
-    StandardCommunityHighLowExprs rhs = (StandardCommunityHighLowExprs) obj;
     return _highExpr.equals(rhs._highExpr) && _lowExpr.equals(rhs._lowExpr);
   }
 

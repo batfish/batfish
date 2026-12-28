@@ -85,10 +85,10 @@ public final class VxlanTopology {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof VxlanTopology)) {
+    if (!(obj instanceof VxlanTopology vxlanTopology)) {
       return false;
     }
-    return _graph.equals(((VxlanTopology) obj)._graph);
+    return _graph.equals(vxlanTopology._graph);
   }
 
   @Override

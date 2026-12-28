@@ -36,10 +36,9 @@ final class AddressGroupIpSpaceAstNode implements IpSpaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof AddressGroupIpSpaceAstNode)) {
+    if (!(o instanceof AddressGroupIpSpaceAstNode that)) {
       return false;
     }
-    AddressGroupIpSpaceAstNode that = (AddressGroupIpSpaceAstNode) o;
     return Objects.equals(_addressGroup, that._addressGroup)
         && Objects.equals(_referenceBook, that._referenceBook);
   }

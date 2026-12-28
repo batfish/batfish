@@ -74,10 +74,9 @@ public final class Layer3VniConfig extends VniConfig
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Layer3VniConfig)) {
+    if (!(o instanceof Layer3VniConfig vniConfig)) {
       return false;
     }
-    Layer3VniConfig vniConfig = (Layer3VniConfig) o;
     return _vni == vniConfig._vni
         && Objects.equals(_vrf, vniConfig._vrf)
         && Objects.equals(_rd, vniConfig._rd)

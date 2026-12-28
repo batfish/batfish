@@ -182,10 +182,9 @@ public final class EigrpNeighborConfig implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EigrpNeighborConfig)) {
+    if (!(o instanceof EigrpNeighborConfig other)) {
       return false;
     }
-    EigrpNeighborConfig other = (EigrpNeighborConfig) o;
     return _asn == other._asn
         && Objects.equals(_exportPolicy, other._exportPolicy)
         && Objects.equals(_hostname, other._hostname)

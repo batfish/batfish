@@ -236,8 +236,7 @@ public final class ReplaceAsesInAsSequence extends Statement {
       return new Result();
     }
     long replacementAs = maybeReplacementAs.get();
-    if ((environment.getOutputRoute() instanceof HasWritableAsPath<?, ?>)) {
-      HasWritableAsPath<?, ?> outputRoute = (HasWritableAsPath<?, ?>) environment.getOutputRoute();
+    if ((environment.getOutputRoute() instanceof HasWritableAsPath<?, ?> outputRoute)) {
       outputRoute.setAsPath(replace(outputRoute.getAsPath(), replacementAs));
 
       if (environment.getWriteToIntermediateBgpAttributes()) {

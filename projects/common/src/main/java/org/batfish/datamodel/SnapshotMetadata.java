@@ -59,10 +59,9 @@ public final class SnapshotMetadata {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof SnapshotMetadata)) {
+    if (!(obj instanceof SnapshotMetadata rhs)) {
       return false;
     }
-    SnapshotMetadata rhs = (SnapshotMetadata) obj;
     return _creationTimestamp.equals(rhs._creationTimestamp)
         && _initializationMetadata.equals(rhs._initializationMetadata)
         && Objects.equals(_parentSnapshotId, rhs._parentSnapshotId);

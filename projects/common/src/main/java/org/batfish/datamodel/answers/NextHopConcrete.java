@@ -29,10 +29,10 @@ public final class NextHopConcrete implements NextHopResult {
 
   @Override
   public boolean equals(@Nullable Object obj) {
-    if (!(obj instanceof NextHopConcrete)) {
+    if (!(obj instanceof NextHopConcrete nextHopConcrete)) {
       return false;
     }
-    return _nextHop.equals(((NextHopConcrete) obj)._nextHop);
+    return _nextHop.equals(nextHopConcrete._nextHop);
   }
 
   @Override

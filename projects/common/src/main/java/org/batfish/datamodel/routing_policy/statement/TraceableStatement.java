@@ -58,10 +58,9 @@ public class TraceableStatement extends Statement {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof TraceableStatement)) {
+    if (!(obj instanceof TraceableStatement other)) {
       return false;
     }
-    TraceableStatement other = (TraceableStatement) obj;
     return Objects.equals(_innerStatements, other._innerStatements)
         && Objects.equals(_traceElement, other._traceElement);
   }

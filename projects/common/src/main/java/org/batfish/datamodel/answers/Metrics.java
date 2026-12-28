@@ -98,10 +98,9 @@ public class Metrics {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Metrics)) {
+    if (!(obj instanceof Metrics rhs)) {
       return false;
     }
-    Metrics rhs = (Metrics) obj;
     return _aggregations.equals(rhs._aggregations)
         && _emptyColumns.equals(rhs._emptyColumns)
         && _numExcludedRows == rhs._numExcludedRows

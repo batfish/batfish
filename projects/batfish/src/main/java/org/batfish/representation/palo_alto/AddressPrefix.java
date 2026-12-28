@@ -28,10 +28,9 @@ public class AddressPrefix implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof AddressPrefix)) {
+    if (!(o instanceof AddressPrefix that)) {
       return false;
     }
-    AddressPrefix that = (AddressPrefix) o;
     return _exact == that._exact && _prefix.equals(that._prefix);
   }
 

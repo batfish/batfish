@@ -82,10 +82,9 @@ public final class XrRoutePolicyDeleteCommunityStatement extends RoutePolicySetS
     if (this == o) {
       return true;
     }
-    if (!(o instanceof XrRoutePolicyDeleteCommunityStatement)) {
+    if (!(o instanceof XrRoutePolicyDeleteCommunityStatement that)) {
       return false;
     }
-    XrRoutePolicyDeleteCommunityStatement that = (XrRoutePolicyDeleteCommunityStatement) o;
     return _negated == that._negated && _expr.equals(that._expr);
   }
 

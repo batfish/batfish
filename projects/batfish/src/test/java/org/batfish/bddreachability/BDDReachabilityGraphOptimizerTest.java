@@ -38,10 +38,9 @@ class BDDReachabilityGraphOptimizerTest {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof DummyState)) {
+      if (!(o instanceof DummyState that)) {
         return false;
       }
-      DummyState that = (DummyState) o;
       return _name.equals(that._name);
     }
 

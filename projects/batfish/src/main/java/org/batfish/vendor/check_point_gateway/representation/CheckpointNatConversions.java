@@ -243,12 +243,12 @@ public class CheckpointNatConversions {
       NamedManagementObject dst,
       NamedManagementObject service,
       Warnings warnings) {
-    if (src instanceof Original || !(src instanceof NatTranslatedSource)) {
+    if (src instanceof Original || !(src instanceof NatTranslatedSource natTranslatedSource)) {
       warnings.redFlagf(
           "Manual Hide NAT rule translated-source %s has invalid type %s and will be" + " ignored",
           src.getName(), src.getClass().getSimpleName());
       return false;
-    } else if (!CHECK_IPV4_TRANSLATED_SOURCE.visit((NatTranslatedSource) src)) {
+    } else if (!CHECK_IPV4_TRANSLATED_SOURCE.visit(natTranslatedSource)) {
       // unsupported for foreseeable future, so don't bother warning
       return false;
     } else if (!(dst instanceof Original || dst instanceof Host)) {
@@ -455,26 +455,25 @@ public class CheckpointNatConversions {
               + " is missing",
           hasNatSettings.getClass(), hasNatSettings.getName());
       return false;
-    } else if (natSettings.getHideBehind() instanceof UnhandledNatHideBehind) {
+    } else if (natSettings.getHideBehind()
+        instanceof UnhandledNatHideBehind unhandledNatHideBehind) {
       warnings.redFlagf(
           "NAT hide-behind \"%s\" is not recognized: NAT settings on %s %s will be" + " ignored",
-          ((UnhandledNatHideBehind) natSettings.getHideBehind()).getName(),
-          hasNatSettings.getClass(),
-          hasNatSettings.getName());
+          unhandledNatHideBehind.getName(), hasNatSettings.getClass(), hasNatSettings.getName());
       return false;
     }
     return true;
   }
 
   static boolean isValidAutomaticStaticRule(HasNatSettings hasNatSettings, Warnings warnings) {
-    if (!(hasNatSettings instanceof Host)) {
+    if (!(hasNatSettings instanceof Host host)) {
       // TODO Support automatic static NAT on constructs other than hosts
       warnings.redFlagf(
           "Automatic static NAT rules on non-host objects are not yet supported: NAT settings"
               + " on %s %s will be ignored",
           hasNatSettings.getClass(), hasNatSettings.getName());
       return false;
-    } else if (((Host) hasNatSettings).getIpv4Address() == null) {
+    } else if (host.getIpv4Address() == null) {
       // TODO Support IPv6
       return false;
     }

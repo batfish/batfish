@@ -14,10 +14,9 @@ public class BgpNeighborIdAddress implements BgpNeighborId {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpNeighborIdAddress)) {
+    if (!(o instanceof BgpNeighborIdAddress that)) {
       return false;
     }
-    BgpNeighborIdAddress that = (BgpNeighborIdAddress) o;
     return _address.equals(that._address);
   }
 

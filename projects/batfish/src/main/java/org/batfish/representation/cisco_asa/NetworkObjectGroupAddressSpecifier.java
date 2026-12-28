@@ -26,10 +26,9 @@ public class NetworkObjectGroupAddressSpecifier implements AccessListAddressSpec
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NetworkObjectGroupAddressSpecifier)) {
+    if (!(o instanceof NetworkObjectGroupAddressSpecifier that)) {
       return false;
     }
-    NetworkObjectGroupAddressSpecifier that = (NetworkObjectGroupAddressSpecifier) o;
     return Objects.equals(_name, that._name);
   }
 

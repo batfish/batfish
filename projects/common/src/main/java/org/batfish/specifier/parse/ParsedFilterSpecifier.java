@@ -129,10 +129,10 @@ public final class ParsedFilterSpecifier implements FilterSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ParsedFilterSpecifier)) {
+    if (!(o instanceof ParsedFilterSpecifier parsedFilterSpecifier)) {
       return false;
     }
-    return Objects.equals(_ast, ((ParsedFilterSpecifier) o)._ast);
+    return Objects.equals(_ast, parsedFilterSpecifier._ast);
   }
 
   @Override

@@ -24,10 +24,9 @@ public final class NamedAsPathSet extends AsPathSetExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof NamedAsPathSet)) {
+    if (!(obj instanceof NamedAsPathSet other)) {
       return false;
     }
-    NamedAsPathSet other = (NamedAsPathSet) obj;
     return Objects.equals(_name, other._name);
   }
 
@@ -50,15 +49,15 @@ public final class NamedAsPathSet extends AsPathSetExpr {
     if (list != null) {
       AsPath inputAsPath;
       if (environment.getUseOutputAttributes()) {
-        if (environment.getOutputRoute() instanceof HasReadableAsPath) {
-          inputAsPath = ((HasReadableAsPath) environment.getOutputRoute()).getAsPath();
+        if (environment.getOutputRoute() instanceof HasReadableAsPath hasReadableAsPath) {
+          inputAsPath = hasReadableAsPath.getAsPath();
         } else {
           inputAsPath = AsPath.empty();
         }
       } else if (environment.getReadFromIntermediateBgpAttributes()) {
         inputAsPath = environment.getIntermediateBgpAttributes().getAsPath();
-      } else if (environment.getOriginalRoute() instanceof HasReadableAsPath) {
-        inputAsPath = ((HasReadableAsPath) environment.getOriginalRoute()).getAsPath();
+      } else if (environment.getOriginalRoute() instanceof HasReadableAsPath hasReadableAsPath) {
+        inputAsPath = hasReadableAsPath.getAsPath();
       } else {
         inputAsPath = AsPath.empty();
       }

@@ -18,6 +18,7 @@
         <exclude name="AccessorClassGeneration"/>
         <exclude name="AccessorMethodGeneration"/>
         <exclude name="ArrayIsStoredDirectly"/>
+        <exclude name="AssertWithoutMessage"/>
         <exclude name="AvoidPrintStackTrace"/>
         <exclude name="AvoidStringBufferField"/>
         <exclude name="AvoidUsingHardCodedIP"/>

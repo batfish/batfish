@@ -78,7 +78,7 @@ public final class BooleanExprs {
 
     @Override
     public boolean equals(Object rhs) {
-      return rhs instanceof StaticBooleanExpr && _type == ((StaticBooleanExpr) rhs)._type;
+      return rhs instanceof StaticBooleanExpr staticBooleanExpr && _type == staticBooleanExpr._type;
     }
 
     @Override

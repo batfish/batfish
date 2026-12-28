@@ -25,10 +25,9 @@ public final class NatRuleMatchSrcAddr implements NatRuleMatch {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NatRuleMatchSrcAddr)) {
+    if (!(o instanceof NatRuleMatchSrcAddr that)) {
       return false;
     }
-    NatRuleMatchSrcAddr that = (NatRuleMatchSrcAddr) o;
     return Objects.equals(_prefix, that._prefix);
   }
 

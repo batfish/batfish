@@ -383,10 +383,9 @@ public class Warnings implements Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof ParseWarning)) {
+      if (!(o instanceof ParseWarning that)) {
         return false;
       }
-      ParseWarning that = (ParseWarning) o;
       return _line == that._line
           && Objects.equals(_comment, that._comment)
           && _parserContext.equals(that._parserContext)

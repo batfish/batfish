@@ -43,10 +43,9 @@ public final class FibLookup implements Action {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FibLookup)) {
+    if (!(o instanceof FibLookup fibLookup)) {
       return false;
     }
-    FibLookup fibLookup = (FibLookup) o;
     return _vrfExpr.equals(fibLookup._vrfExpr);
   }
 

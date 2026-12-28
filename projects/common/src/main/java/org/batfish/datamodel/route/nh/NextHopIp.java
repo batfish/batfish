@@ -37,10 +37,9 @@ public final class NextHopIp implements NextHop {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NextHopIp)) {
+    if (!(o instanceof NextHopIp nextHopIp)) {
       return false;
     }
-    NextHopIp nextHopIp = (NextHopIp) o;
     return _ip.equals(nextHopIp._ip);
   }
 

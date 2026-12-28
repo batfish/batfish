@@ -104,10 +104,9 @@ public final class DispositionSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof DispositionSpecifier)) {
+    if (!(o instanceof DispositionSpecifier that)) {
       return false;
     }
-    DispositionSpecifier that = (DispositionSpecifier) o;
     return Objects.equals(_dispositions, that._dispositions);
   }
 

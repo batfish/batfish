@@ -237,10 +237,9 @@ public class AclIpSpace extends IpSpace {
    * <p>This function makes {@code union(union(a, b), c)} equivalent to {@code union(a, b, c)}.
    */
   private static Stream<IpSpace> flattenAclIpSpacesForUnion(IpSpace space) {
-    if (!(space instanceof AclIpSpace)) {
+    if (!(space instanceof AclIpSpace aclSpace)) {
       return Stream.of(space);
     }
-    AclIpSpace aclSpace = (AclIpSpace) space;
     List<AclIpSpaceLine> lines = aclSpace.getLines();
     if (lines.stream().allMatch(l -> l.getAction() == LineAction.PERMIT)) {
       // This is just a big union, flatten it into the list of spaces it unions.
@@ -311,12 +310,12 @@ public class AclIpSpace extends IpSpace {
     for (AclIpSpaceLine line : _lines) {
       out.writeBoolean(line.getAction() == LineAction.PERMIT);
       IpSpace space = line.getIpSpace();
-      if (space instanceof IpIpSpace) {
+      if (space instanceof IpIpSpace ipIpSpace) {
         out.writeByte(SPACE_IP);
-        out.writeInt((int) ((IpIpSpace) space).getIp().asLong());
-      } else if (space instanceof PrefixIpSpace) {
+        out.writeInt((int) ipIpSpace.getIp().asLong());
+      } else if (space instanceof PrefixIpSpace prefixIpSpace) {
         out.writeByte(SPACE_PREFIX);
-        Prefix prefix = ((PrefixIpSpace) space).getPrefix();
+        Prefix prefix = prefixIpSpace.getPrefix();
         out.writeInt((int) prefix.getStartIp().asLong());
         out.writeByte(prefix.getPrefixLength());
       } else {

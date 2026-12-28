@@ -26,10 +26,9 @@ final class NameAppAstNode implements AppAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameAppAstNode)) {
+    if (!(o instanceof NameAppAstNode that)) {
       return false;
     }
-    NameAppAstNode that = (NameAppAstNode) o;
     return Objects.equals(_namedApplication, that._namedApplication);
   }
 

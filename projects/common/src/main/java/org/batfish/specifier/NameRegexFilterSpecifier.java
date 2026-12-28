@@ -24,10 +24,9 @@ public final class NameRegexFilterSpecifier implements FilterSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameRegexFilterSpecifier)) {
+    if (!(o instanceof NameRegexFilterSpecifier that)) {
       return false;
     }
-    NameRegexFilterSpecifier that = (NameRegexFilterSpecifier) o;
     return Objects.equals(_pattern.pattern(), that._pattern.pattern());
   }
 

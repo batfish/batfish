@@ -33,10 +33,9 @@ public final class LiteralVrfName implements VrfExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LiteralVrfName)) {
+    if (!(o instanceof LiteralVrfName that)) {
       return false;
     }
-    LiteralVrfName that = (LiteralVrfName) o;
     return _vrfName.equals(that._vrfName);
   }
 

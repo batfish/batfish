@@ -98,14 +98,14 @@ public final class InputValidationNotes {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof InputValidationNotes)) {
+    if (!(o instanceof InputValidationNotes inputValidationNotes)) {
       return false;
     }
 
-    return Objects.equals(_description, ((InputValidationNotes) o)._description)
-        && Objects.equals(_errorIndex, ((InputValidationNotes) o)._errorIndex)
-        && Objects.equals(_expansions, ((InputValidationNotes) o)._expansions)
-        && Objects.equals(_validity, ((InputValidationNotes) o)._validity);
+    return Objects.equals(_description, inputValidationNotes._description)
+        && Objects.equals(_errorIndex, inputValidationNotes._errorIndex)
+        && Objects.equals(_expansions, inputValidationNotes._expansions)
+        && Objects.equals(_validity, inputValidationNotes._validity);
   }
 
   @Override

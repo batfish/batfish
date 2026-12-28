@@ -23,10 +23,9 @@ public final class NameRoutingPolicySpecifier implements RoutingPolicySpecifier 
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameRoutingPolicySpecifier)) {
+    if (!(o instanceof NameRoutingPolicySpecifier that)) {
       return false;
     }
-    NameRoutingPolicySpecifier that = (NameRoutingPolicySpecifier) o;
     return Objects.equals(_name, that._name);
   }
 

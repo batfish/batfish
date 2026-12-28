@@ -42,10 +42,9 @@ public final class EvpnL3VniPropertiesQuestion extends Question {
 
   @Override
   public boolean equals(@Nullable Object o) {
-    if (!(o instanceof EvpnL3VniPropertiesQuestion)) {
+    if (!(o instanceof EvpnL3VniPropertiesQuestion that)) {
       return false;
     }
-    EvpnL3VniPropertiesQuestion that = (EvpnL3VniPropertiesQuestion) o;
     return Objects.equals(_nodes, that._nodes);
   }
 

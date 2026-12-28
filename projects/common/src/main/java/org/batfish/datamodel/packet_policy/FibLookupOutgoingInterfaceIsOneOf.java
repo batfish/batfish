@@ -60,10 +60,9 @@ public class FibLookupOutgoingInterfaceIsOneOf implements BoolExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FibLookupOutgoingInterfaceIsOneOf)) {
+    if (!(o instanceof FibLookupOutgoingInterfaceIsOneOf that)) {
       return false;
     }
-    FibLookupOutgoingInterfaceIsOneOf that = (FibLookupOutgoingInterfaceIsOneOf) o;
     return _vrf.equals(that._vrf) && _interfaceNames.equals(that._interfaceNames);
   }
 

@@ -24,10 +24,9 @@ public final class RdSetIosRegex implements RdSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RdSetIosRegex)) {
+    if (!(o instanceof RdSetIosRegex that)) {
       return false;
     }
-    RdSetIosRegex that = (RdSetIosRegex) o;
     return _regex.equals(that._regex);
   }
 

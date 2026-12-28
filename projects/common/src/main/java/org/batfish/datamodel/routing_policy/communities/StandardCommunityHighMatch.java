@@ -33,10 +33,10 @@ public final class StandardCommunityHighMatch extends CommunityMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof StandardCommunityHighMatch)) {
+    if (!(obj instanceof StandardCommunityHighMatch standardCommunityHighMatch)) {
       return false;
     }
-    return _expr.equals(((StandardCommunityHighMatch) obj)._expr);
+    return _expr.equals(standardCommunityHighMatch._expr);
   }
 
   @Override

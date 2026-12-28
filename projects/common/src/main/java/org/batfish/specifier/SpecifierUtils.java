@@ -14,10 +14,8 @@ public final class SpecifierUtils {
   @VisibleForTesting
   static boolean isActive(Location l, Map<String, Configuration> configs) {
     Configuration c = configs.get(l.getNodeName());
-    if (l instanceof InterfaceLocation) {
-      return c.getAllInterfaces()
-          .get(((InterfaceLocation) l).getInterfaceName())
-          .canOriginateIpTraffic();
+    if (l instanceof InterfaceLocation interfaceLocation) {
+      return c.getAllInterfaces().get(interfaceLocation.getInterfaceName()).canOriginateIpTraffic();
     } else {
       assert l instanceof InterfaceLinkLocation;
       return c.getAllInterfaces()

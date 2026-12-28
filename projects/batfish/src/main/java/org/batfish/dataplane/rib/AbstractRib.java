@@ -317,7 +317,7 @@ public abstract class AbstractRib<R extends AbstractRouteDecorator> implements G
   @Override
   public boolean equals(@Nullable Object other) {
     return (this == other)
-        || (other instanceof AbstractRib<?> && _tree.equals(((AbstractRib<?>) other)._tree));
+        || (other instanceof AbstractRib<?> abstractRib && _tree.equals(abstractRib._tree));
   }
 
   @Override

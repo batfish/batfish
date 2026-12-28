@@ -128,10 +128,9 @@ final class IspModel {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspModel)) {
+    if (!(o instanceof IspModel ispModel)) {
       return false;
     }
-    IspModel ispModel = (IspModel) o;
     return _asn == ispModel._asn
         && _role == ispModel._role
         && Objects.equals(_name, ispModel._name)

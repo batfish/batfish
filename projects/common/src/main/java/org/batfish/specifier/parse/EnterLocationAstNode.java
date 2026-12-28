@@ -24,10 +24,9 @@ final class EnterLocationAstNode implements LocationAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EnterLocationAstNode)) {
+    if (!(o instanceof EnterLocationAstNode that)) {
       return false;
     }
-    EnterLocationAstNode that = (EnterLocationAstNode) o;
     return Objects.equals(_interfaceLocationAst, that._interfaceLocationAst);
   }
 

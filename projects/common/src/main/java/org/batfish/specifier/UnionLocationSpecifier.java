@@ -31,10 +31,9 @@ public final class UnionLocationSpecifier implements LocationSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof UnionLocationSpecifier)) {
+    if (!(o instanceof UnionLocationSpecifier other)) {
       return false;
     }
-    UnionLocationSpecifier other = (UnionLocationSpecifier) o;
     return _locationSpecifier1.equals(other._locationSpecifier1)
         && _locationSpecifier2.equals(other._locationSpecifier2);
   }

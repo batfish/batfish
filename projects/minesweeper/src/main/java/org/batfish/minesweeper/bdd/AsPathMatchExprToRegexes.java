@@ -61,7 +61,7 @@ public class AsPathMatchExprToRegexes
   public Set<SymbolicAsPathRegex> visitHasAsPathLength(
       HasAsPathLength hasAsPathLength, CommunitySetMatchExprToBDD.Arg arg) {
     IntComparison cmp = hasAsPathLength.getComparison();
-    if (!(cmp.getExpr() instanceof LiteralInt)) {
+    if (!(cmp.getExpr() instanceof LiteralInt literalInt)) {
       throw new UnsupportedOperationException(hasAsPathLength.toString());
     }
 
@@ -69,7 +69,7 @@ public class AsPathMatchExprToRegexes
     // path isn't so long it looks like an attack. Pick a semi-arbitrary threshold (64 ASNs) and
     // assume every realistic AS Path is shorter than that.
     // Return true if the filter allows all paths length 64 or less, and false otherwise.
-    int val = ((LiteralInt) cmp.getExpr()).getValue();
+    int val = literalInt.getValue();
     Set<SymbolicAsPathRegex> any = ImmutableSet.of(SymbolicAsPathRegex.ALL_AS_PATHS);
     Set<SymbolicAsPathRegex> none = ImmutableSet.of();
     return switch (cmp.getComparator()) {

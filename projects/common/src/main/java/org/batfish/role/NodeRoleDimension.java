@@ -134,10 +134,9 @@ public final class NodeRoleDimension implements Comparable<NodeRoleDimension> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NodeRoleDimension)) {
+    if (!(o instanceof NodeRoleDimension other)) {
       return false;
     }
-    NodeRoleDimension other = (NodeRoleDimension) o;
     return _name.equals(other._name) && _roleDimensionMappings.equals(other._roleDimensionMappings);
   }
 

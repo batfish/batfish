@@ -125,10 +125,9 @@ public final class IpPermissions implements Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof IpRange)) {
+      if (!(o instanceof IpRange that)) {
         return false;
       }
-      IpRange that = (IpRange) o;
       return Objects.equals(_prefix, that._prefix)
           && Objects.equals(_description, that._description);
     }
@@ -164,10 +163,9 @@ public final class IpPermissions implements Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof PrefixListId)) {
+      if (!(o instanceof PrefixListId that)) {
         return false;
       }
-      PrefixListId that = (PrefixListId) o;
       return _id.equals(that._id);
     }
 
@@ -212,10 +210,9 @@ public final class IpPermissions implements Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof UserIdGroupPair)) {
+      if (!(o instanceof UserIdGroupPair that)) {
         return false;
       }
-      UserIdGroupPair that = (UserIdGroupPair) o;
       return Objects.equals(_groupId, that._groupId)
           && Objects.equals(_description, that._description);
     }
@@ -494,10 +491,9 @@ public final class IpPermissions implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IpPermissions)) {
+    if (!(o instanceof IpPermissions that)) {
       return false;
     }
-    IpPermissions that = (IpPermissions) o;
     return Objects.equals(_fromPort, that._fromPort)
         && Objects.equals(_toPort, that._toPort)
         && Objects.equals(_ipProtocol, that._ipProtocol)
