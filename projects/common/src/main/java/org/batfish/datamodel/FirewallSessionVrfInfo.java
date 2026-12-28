@@ -38,10 +38,9 @@ public final class FirewallSessionVrfInfo implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FirewallSessionVrfInfo)) {
+    if (!(o instanceof FirewallSessionVrfInfo that)) {
       return false;
     }
-    FirewallSessionVrfInfo that = (FirewallSessionVrfInfo) o;
     return _fibLookup == that._fibLookup;
   }
 

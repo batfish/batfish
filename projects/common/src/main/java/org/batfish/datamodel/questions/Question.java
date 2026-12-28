@@ -116,11 +116,10 @@ public abstract class Question implements IQuestion {
   private static String preprocessQuestion(String rawQuestionText) {
     try {
       JsonNode parsed = BatfishObjectMapper.mapper().readTree(rawQuestionText);
-      if (!(parsed instanceof ObjectNode)) {
+      if (!(parsed instanceof ObjectNode jobj)) {
         throw new BatfishException(
             String.format("Question text [%s] is not a JSON object", rawQuestionText));
       }
-      ObjectNode jobj = (ObjectNode) parsed;
       if (jobj.hasNonNull(BfConsts.PROP_INSTANCE)) {
         String instanceDataStr = jobj.get(BfConsts.PROP_INSTANCE).toString();
         InstanceData instanceData =
@@ -209,8 +208,7 @@ public abstract class Question implements IQuestion {
         if (value.textValue().equals("${" + varName + "}")) {
           questionObject.remove(key);
         }
-      } else if (value instanceof ObjectNode) {
-        ObjectNode childObject = (ObjectNode) value;
+      } else if (value instanceof ObjectNode childObject) {
         JsonNode classValue = childObject.get("class");
         if (classValue != null
             && classValue.isTextual()

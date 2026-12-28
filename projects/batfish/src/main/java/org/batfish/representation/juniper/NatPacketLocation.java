@@ -87,10 +87,9 @@ public final class NatPacketLocation implements Serializable, Comparable<NatPack
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NatPacketLocation)) {
+    if (!(o instanceof NatPacketLocation that)) {
       return false;
     }
-    NatPacketLocation that = (NatPacketLocation) o;
     return Objects.equals(_name, that._name) && _type == that._type;
   }
 

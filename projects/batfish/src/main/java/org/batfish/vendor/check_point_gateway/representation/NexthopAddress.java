@@ -21,10 +21,9 @@ public class NexthopAddress implements NexthopTarget {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NexthopAddress)) {
+    if (!(o instanceof NexthopAddress other)) {
       return false;
     }
-    NexthopAddress other = (NexthopAddress) o;
     return Objects.equals(_address, other._address);
   }
 

@@ -43,10 +43,9 @@ final class IspInterface {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspInterface)) {
+    if (!(o instanceof IspInterface that)) {
       return false;
     }
-    IspInterface that = (IspInterface) o;
     return _name.equals(that._name)
         && _address.equals(that._address)
         && _layer1Remote.equals(that._layer1Remote)

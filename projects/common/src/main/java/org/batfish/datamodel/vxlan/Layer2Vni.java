@@ -123,10 +123,9 @@ public final class Layer2Vni implements Vni {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Layer2Vni)) {
+    if (!(obj instanceof Layer2Vni rhs)) {
       return false;
     }
-    Layer2Vni rhs = (Layer2Vni) obj;
     return Objects.equals(_bumTransportMethod, rhs._bumTransportMethod)
         && Objects.equals(_bumTransportIps, rhs._bumTransportIps)
         && Objects.equals(_sourceAddress, rhs._sourceAddress)

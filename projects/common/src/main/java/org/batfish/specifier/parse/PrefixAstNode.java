@@ -30,10 +30,9 @@ final class PrefixAstNode implements IpSpaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PrefixAstNode)) {
+    if (!(o instanceof PrefixAstNode that)) {
       return false;
     }
-    PrefixAstNode that = (PrefixAstNode) o;
     return Objects.equals(_prefix, that._prefix);
   }
 

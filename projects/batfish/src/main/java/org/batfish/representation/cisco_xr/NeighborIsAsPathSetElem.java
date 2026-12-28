@@ -44,10 +44,9 @@ public final class NeighborIsAsPathSetElem implements AsPathSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NeighborIsAsPathSetElem)) {
+    if (!(o instanceof NeighborIsAsPathSetElem that)) {
       return false;
     }
-    NeighborIsAsPathSetElem that = (NeighborIsAsPathSetElem) o;
     return _asRanges.equals(that._asRanges) && _exact == that._exact;
   }
 

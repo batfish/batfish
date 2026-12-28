@@ -46,11 +46,11 @@ public final class SetWeight extends Statement {
 
   @Override
   public Result execute(Environment environment) {
-    if (!(environment.getOutputRoute() instanceof HasWritableWeight)) {
+    if (!(environment.getOutputRoute() instanceof HasWritableWeight hasWritableWeight)) {
       return new Result();
     }
     int weight = _weight.evaluate(environment);
-    HasWritableWeight<?, ?> outputRoute = (HasWritableWeight) environment.getOutputRoute();
+    HasWritableWeight<?, ?> outputRoute = hasWritableWeight;
     outputRoute.setWeight(weight);
     if (environment.getWriteToIntermediateBgpAttributes()) {
       environment.getIntermediateBgpAttributes().setWeight(weight);

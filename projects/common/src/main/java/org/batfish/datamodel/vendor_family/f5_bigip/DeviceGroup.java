@@ -99,10 +99,9 @@ public final class DeviceGroup implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof DeviceGroup)) {
+    if (!(obj instanceof DeviceGroup rhs)) {
       return false;
     }
-    DeviceGroup rhs = (DeviceGroup) obj;
     return Objects.equals(_autoSync, rhs._autoSync)
         && _devices.equals(rhs._devices)
         && Objects.equals(_hidden, rhs._hidden)

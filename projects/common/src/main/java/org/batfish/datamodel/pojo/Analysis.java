@@ -66,10 +66,9 @@ public class Analysis {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof Analysis)) {
+    if (!(o instanceof Analysis other)) {
       return false;
     }
-    Analysis other = (Analysis) o;
     return Objects.equals(_name, other._name) && Objects.equals(_questions, other._questions);
   }
 

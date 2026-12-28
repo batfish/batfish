@@ -57,10 +57,9 @@ public final class PsThenMetricExpression extends PsThen {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof PsThenMetricExpression)) {
+    if (!(o instanceof PsThenMetricExpression that)) {
       return false;
     }
-    PsThenMetricExpression that = (PsThenMetricExpression) o;
     return _target == that._target
         && _source == that._source
         && _multiplier == that._multiplier

@@ -24,10 +24,9 @@ public final class DifferenceLocationSpecifier implements LocationSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof DifferenceLocationSpecifier)) {
+    if (!(o instanceof DifferenceLocationSpecifier other)) {
       return false;
     }
-    DifferenceLocationSpecifier other = (DifferenceLocationSpecifier) o;
     return _locationSpecifier1.equals(other._locationSpecifier1)
         && _locationSpecifier2.equals(other._locationSpecifier2);
   }

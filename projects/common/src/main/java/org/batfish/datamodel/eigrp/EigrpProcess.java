@@ -173,10 +173,9 @@ public final class EigrpProcess implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EigrpProcess)) {
+    if (!(o instanceof EigrpProcess that)) {
       return false;
     }
-    EigrpProcess that = (EigrpProcess) o;
     return _asn == that._asn
         && Objects.equals(_redistributionPolicy, that._redistributionPolicy)
         && _mode == that._mode

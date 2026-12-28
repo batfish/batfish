@@ -40,10 +40,9 @@ public final class SetOrigin extends Statement {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof SetOrigin)) {
+    if (!(o instanceof SetOrigin other)) {
       return false;
     }
-    SetOrigin other = (SetOrigin) o;
     return _origin.equals(other._origin);
   }
 
@@ -54,12 +53,10 @@ public final class SetOrigin extends Statement {
 
   @Override
   public @Nonnull Result execute(Environment environment) {
-    if (!(environment.getOutputRoute() instanceof HasWritableOriginType<?, ?>)) {
+    if (!(environment.getOutputRoute() instanceof HasWritableOriginType<?, ?> outputRoute)) {
       // Do nothing for routes without origin type
       return new Result();
     }
-    HasWritableOriginType<?, ?> outputRoute =
-        (HasWritableOriginType<?, ?>) environment.getOutputRoute();
     OriginType originType = _origin.evaluate(environment);
     outputRoute.setOriginType(originType);
     if (environment.getWriteToIntermediateBgpAttributes()) {

@@ -58,13 +58,11 @@ public final class AsPathContext {
   public static Optional<AsPathContext> fromEnvironment(Environment environment) {
     AsPath inputAsPath = null;
     if (environment.getUseOutputAttributes()
-        && environment.getOutputRoute() instanceof HasReadableAsPath) {
-      HasReadableAsPath outputRoute = (HasReadableAsPath) environment.getOutputRoute();
+        && environment.getOutputRoute() instanceof HasReadableAsPath outputRoute) {
       inputAsPath = outputRoute.getAsPath();
     } else if (environment.getReadFromIntermediateBgpAttributes()) {
       inputAsPath = environment.getIntermediateBgpAttributes().getAsPath();
-    } else if (environment.getOriginalRoute() instanceof HasReadableAsPath) {
-      HasReadableAsPath originalRoute = (HasReadableAsPath) environment.getOriginalRoute();
+    } else if (environment.getOriginalRoute() instanceof HasReadableAsPath originalRoute) {
       inputAsPath = originalRoute.getAsPath();
     }
     if (inputAsPath == null) {

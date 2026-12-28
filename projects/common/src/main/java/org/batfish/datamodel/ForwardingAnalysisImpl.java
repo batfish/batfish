@@ -683,10 +683,10 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
     // interface -> the distinct networks of routes forwarding out it, in FIB entry order
     Map<String, Set<Prefix>> networksByInterface = new LinkedHashMap<>();
     for (FibEntry entry : fib.allEntries()) {
-      if (!(entry.getAction() instanceof FibForward)) {
+      if (!(entry.getAction() instanceof FibForward fibForward)) {
         continue;
       }
-      String iface = ((FibForward) entry.getAction()).getInterfaceName();
+      String iface = fibForward.getInterfaceName();
       // Cannot determine IPs for null interface here because it is not tied to a single VRF.
       if (iface.equals(Interface.NULL_INTERFACE_NAME)) {
         continue;
@@ -864,10 +864,9 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
           new LinkedHashMap<>();
       Map<AbstractRoute, ImmutableSet.Builder<Ip>> arpIps = new HashMap<>();
       for (FibEntry entry : fib.allEntries()) {
-        if (!(entry.getAction() instanceof FibForward)) {
+        if (!(entry.getAction() instanceof FibForward forward)) {
           continue;
         }
-        FibForward forward = (FibForward) entry.getAction();
         AbstractRoute route = entry.getTopLevelRoute();
         groups
             .computeIfAbsent(forward.getInterfaceName(), i -> new LinkedHashMap<>())
@@ -1118,11 +1117,11 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
       Map<Location, LocationInfo> locationInfo, IpSpaceToBDD toBdd, BDD unownedIpsBDD) {
     ImmutableMultimap.Builder<String, String> builder = ImmutableMultimap.builder();
     locationInfo.forEach((location, info) -> {
-      if (!(location instanceof InterfaceLinkLocation)) {
+      if (!(location instanceof InterfaceLinkLocation interfaceLinkLocation)) {
         return;
       }
       if (toBdd.visit(info.getArpIps()).andSat(unownedIpsBDD)) {
-        builder.put(location.getNodeName(), ((InterfaceLinkLocation) location).getInterfaceName());
+        builder.put(location.getNodeName(), interfaceLinkLocation.getInterfaceName());
       }
     });
     return builder.build();

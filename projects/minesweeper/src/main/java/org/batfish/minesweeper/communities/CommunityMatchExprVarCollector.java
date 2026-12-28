@@ -238,11 +238,10 @@ public class CommunityMatchExprVarCollector
    * constant; this method returns that constant.
    */
   private static Optional<Integer> intMatchEqualityExprToInt(IntMatchExpr intMatchExpr) {
-    if (intMatchExpr instanceof IntComparison) {
-      IntComparison intComp = (IntComparison) intMatchExpr;
+    if (intMatchExpr instanceof IntComparison intComp) {
       IntExpr expr = intComp.getExpr();
-      if (intComp.getComparator() == IntComparator.EQ && expr instanceof LiteralInt) {
-        return Optional.of(((LiteralInt) expr).getValue());
+      if (intComp.getComparator() == IntComparator.EQ && expr instanceof LiteralInt literalInt) {
+        return Optional.of(literalInt.getValue());
       }
     }
     return Optional.empty();

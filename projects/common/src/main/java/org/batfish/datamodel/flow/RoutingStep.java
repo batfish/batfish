@@ -101,10 +101,9 @@ public final class RoutingStep extends Step<RoutingStepDetail> {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof RoutingStepDetail)) {
+      if (!(o instanceof RoutingStepDetail that)) {
         return false;
       }
-      RoutingStepDetail that = (RoutingStepDetail) o;
       return _vrf.equals(that._vrf)
           && _routes.equals(that._routes)
           && Objects.equals(_arpIp, that._arpIp)

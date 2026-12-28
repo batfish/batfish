@@ -3304,10 +3304,10 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
      */
     return ctx.str_content().children.stream()
         .map(child -> {
-          if (child instanceof Double_quoted_stringContext) {
-            return toString((Double_quoted_stringContext) child);
-          } else if (child instanceof Single_quoted_stringContext) {
-            return toString((Single_quoted_stringContext) child);
+          if (child instanceof Double_quoted_stringContext double_quoted_stringContext) {
+            return toString(double_quoted_stringContext);
+          } else if (child instanceof Single_quoted_stringContext single_quoted_stringContext) {
+            return toString(single_quoted_stringContext);
           } else {
             assert child instanceof TerminalNode;
             int type = ((TerminalNode) child).getSymbol().getType();
@@ -3443,8 +3443,7 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
     _c.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(

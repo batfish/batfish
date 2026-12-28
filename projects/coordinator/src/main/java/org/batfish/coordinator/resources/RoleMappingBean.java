@@ -26,13 +26,13 @@ public class RoleMappingBean {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof org.batfish.coordinator.resources.RoleMappingBean)) {
+    if (!(o instanceof RoleMappingBean other)) {
       return false;
     }
-    return Objects.equals(name, ((RoleMappingBean) o).name)
-        && Objects.equals(regex, ((RoleMappingBean) o).regex)
-        && Objects.equals(roleDimensionGroups, ((RoleMappingBean) o).roleDimensionGroups)
-        && Objects.equals(canonicalRoleNames, ((RoleMappingBean) o).canonicalRoleNames);
+    return Objects.equals(name, other.name)
+        && Objects.equals(regex, other.regex)
+        && Objects.equals(roleDimensionGroups, other.roleDimensionGroups)
+        && Objects.equals(canonicalRoleNames, other.canonicalRoleNames);
   }
 
   @Override

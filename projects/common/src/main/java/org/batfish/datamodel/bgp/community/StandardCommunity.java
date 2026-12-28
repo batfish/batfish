@@ -149,10 +149,9 @@ public final class StandardCommunity extends Community {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof StandardCommunity)) {
+    if (!(o instanceof StandardCommunity that)) {
       return false;
     }
-    StandardCommunity that = (StandardCommunity) o;
     return _value == that._value;
   }
 

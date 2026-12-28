@@ -36,10 +36,9 @@ final class IspBgpUnnumberedPeer extends IspBgpPeer {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspBgpUnnumberedPeer)) {
+    if (!(o instanceof IspBgpUnnumberedPeer that)) {
       return false;
     }
-    IspBgpUnnumberedPeer that = (IspBgpUnnumberedPeer) o;
     return _localIfaceName.equals(that._localIfaceName) && super.equals(o);
   }
 

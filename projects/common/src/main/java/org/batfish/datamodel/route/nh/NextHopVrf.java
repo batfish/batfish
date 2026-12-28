@@ -29,10 +29,9 @@ public final class NextHopVrf implements NextHop {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NextHopVrf)) {
+    if (!(o instanceof NextHopVrf that)) {
       return false;
     }
-    NextHopVrf that = (NextHopVrf) o;
     return _vrfName.equals(that._vrfName);
   }
 

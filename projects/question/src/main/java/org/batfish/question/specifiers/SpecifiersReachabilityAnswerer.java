@@ -21,10 +21,10 @@ public final class SpecifiersReachabilityAnswerer extends Answerer {
   public AnswerElement answer(NetworkSnapshot snapshot) {
     SpecifiersReachabilityQuestion question = (SpecifiersReachabilityQuestion) _question;
     AnswerElement answer = _batfish.standard(snapshot, question.getReachabilityParameters());
-    if (answer instanceof TraceWrapperAsAnswerElement) {
+    if (answer instanceof TraceWrapperAsAnswerElement traceWrapperAsAnswerElement) {
       TableAnswerElement tableAnswer = new TableAnswerElement(TracerouteAnswerer.metadata(false));
       TracerouteAnswerer.flowTracesToRows(
-              ((TraceWrapperAsAnswerElement) answer).getFlowTraces(), question.getMaxTraces())
+              traceWrapperAsAnswerElement.getFlowTraces(), question.getMaxTraces())
           .forEach(tableAnswer::addRow);
       return tableAnswer;
     } else {

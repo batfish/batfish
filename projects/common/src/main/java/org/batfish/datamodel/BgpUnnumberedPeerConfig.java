@@ -185,10 +185,9 @@ public final class BgpUnnumberedPeerConfig extends BgpPeerConfig {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpUnnumberedPeerConfig)) {
+    if (!(o instanceof BgpUnnumberedPeerConfig that)) {
       return false;
     }
-    BgpUnnumberedPeerConfig that = (BgpUnnumberedPeerConfig) o;
     return _peerInterface.equals(that._peerInterface) && super.equals(o);
   }
 

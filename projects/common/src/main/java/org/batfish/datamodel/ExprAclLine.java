@@ -188,10 +188,9 @@ public final class ExprAclLine extends AclLine {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ExprAclLine)) {
+    if (!(obj instanceof ExprAclLine other)) {
       return false;
     }
-    ExprAclLine other = (ExprAclLine) obj;
     return _action == other._action
         && Objects.equals(_matchCondition, other._matchCondition)
         && Objects.equals(_name, other._name)

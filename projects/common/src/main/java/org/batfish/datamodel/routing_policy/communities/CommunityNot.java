@@ -13,8 +13,8 @@ import org.batfish.datamodel.bgp.community.Community;
 public final class CommunityNot extends CommunityMatchExpr {
 
   public static CommunityMatchExpr not(CommunityMatchExpr expr) {
-    if (expr instanceof CommunityNot) {
-      return ((CommunityNot) expr)._expr;
+    if (expr instanceof CommunityNot communityNot) {
+      return communityNot._expr;
     }
     return new CommunityNot(expr);
   }
@@ -34,10 +34,10 @@ public final class CommunityNot extends CommunityMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunityNot)) {
+    if (!(obj instanceof CommunityNot communityNot)) {
       return false;
     }
-    return _expr.equals(((CommunityNot) obj)._expr);
+    return _expr.equals(communityNot._expr);
   }
 
   @Override

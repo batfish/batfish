@@ -50,10 +50,10 @@ public final class SetCommunities extends Statement {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof SetCommunities)) {
+    if (!(obj instanceof SetCommunities setCommunities)) {
       return false;
     }
-    return _communitySetExpr.equals(((SetCommunities) obj)._communitySetExpr);
+    return _communitySetExpr.equals(setCommunities._communitySetExpr);
   }
 
   @Override

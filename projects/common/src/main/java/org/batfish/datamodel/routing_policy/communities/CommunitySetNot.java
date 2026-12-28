@@ -15,8 +15,8 @@ import javax.annotation.Nullable;
 public final class CommunitySetNot extends CommunitySetMatchExpr {
 
   public static CommunitySetMatchExpr not(CommunitySetMatchExpr expr) {
-    if (expr instanceof CommunitySetNot) {
-      return ((CommunitySetNot) expr)._expr;
+    if (expr instanceof CommunitySetNot communitySetNot) {
+      return communitySetNot._expr;
     }
     return new CommunitySetNot(expr);
   }
@@ -36,10 +36,10 @@ public final class CommunitySetNot extends CommunitySetMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunitySetNot)) {
+    if (!(obj instanceof CommunitySetNot communitySetNot)) {
       return false;
     }
-    return _expr.equals(((CommunitySetNot) obj)._expr);
+    return _expr.equals(communitySetNot._expr);
   }
 
   @Override

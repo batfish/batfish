@@ -516,10 +516,9 @@ public final class BgpSessionProperties {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpSessionProperties)) {
+    if (!(o instanceof BgpSessionProperties that)) {
       return false;
     }
-    BgpSessionProperties that = (BgpSessionProperties) o;
     return _remoteAs == that._remoteAs
         && _localAs == that._localAs
         && _remoteIp.equals(that._remoteIp)
@@ -626,10 +625,9 @@ public final class BgpSessionProperties {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof RouteExchange)) {
+      if (!(o instanceof RouteExchange that)) {
         return false;
       }
-      RouteExchange that = (RouteExchange) o;
       return _additionalPaths == that._additionalPaths
           && _advertiseExternal == that._advertiseExternal
           && _advertiseInactive == that._advertiseInactive;

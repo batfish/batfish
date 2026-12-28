@@ -181,10 +181,9 @@ public final class SecurityGroup implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof SecurityGroup)) {
+    if (!(o instanceof SecurityGroup that)) {
       return false;
     }
-    SecurityGroup that = (SecurityGroup) o;
     return Objects.equals(_description, that._description)
         && Objects.equals(_groupId, that._groupId)
         && Objects.equals(_groupName, that._groupName)

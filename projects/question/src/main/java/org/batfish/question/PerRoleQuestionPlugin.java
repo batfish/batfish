@@ -61,8 +61,8 @@ public class PerRoleQuestionPlugin extends QuestionPlugin {
 
       Question innerQuestion = question.getQuestion();
       INodeRegexQuestion innerNRQuestion;
-      if (innerQuestion instanceof INodeRegexQuestion) {
-        innerNRQuestion = (INodeRegexQuestion) innerQuestion;
+      if (innerQuestion instanceof INodeRegexQuestion iNodeRegexQuestion) {
+        innerNRQuestion = iNodeRegexQuestion;
       } else {
         throw new BatfishException(
             "The question " + innerQuestion.getName() + " does not implement INodeRegexQuestion");

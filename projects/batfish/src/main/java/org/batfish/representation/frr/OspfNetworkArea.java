@@ -32,10 +32,9 @@ public final class OspfNetworkArea implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof OspfNetworkArea)) {
+    if (!(o instanceof OspfNetworkArea that)) {
       return false;
     }
-    OspfNetworkArea that = (OspfNetworkArea) o;
     return _area == that._area && Objects.equals(_prefix, that._prefix);
   }
 

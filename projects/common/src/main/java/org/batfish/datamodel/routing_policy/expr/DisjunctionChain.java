@@ -84,10 +84,9 @@ public final class DisjunctionChain extends BooleanExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof DisjunctionChain)) {
+    if (!(o instanceof DisjunctionChain that)) {
       return false;
     }
-    DisjunctionChain that = (DisjunctionChain) o;
     return Objects.equals(_subroutines, that._subroutines);
   }
 

@@ -52,10 +52,9 @@ public final class Layer1Node implements Comparable<Layer1Node> {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Layer1Node)) {
+    if (!(obj instanceof Layer1Node rhs)) {
       return false;
     }
-    Layer1Node rhs = (Layer1Node) obj;
     return _hostname.equals(rhs._hostname) && _interfaceName.equals(rhs._interfaceName);
   }
 

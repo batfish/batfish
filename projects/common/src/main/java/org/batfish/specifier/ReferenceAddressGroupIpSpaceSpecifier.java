@@ -30,10 +30,9 @@ public final class ReferenceAddressGroupIpSpaceSpecifier implements IpSpaceSpeci
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ReferenceAddressGroupIpSpaceSpecifier)) {
+    if (!(o instanceof ReferenceAddressGroupIpSpaceSpecifier other)) {
       return false;
     }
-    ReferenceAddressGroupIpSpaceSpecifier other = (ReferenceAddressGroupIpSpaceSpecifier) o;
     return Objects.equals(_addressGroupName, other._addressGroupName)
         && Objects.equals(_bookName, other._bookName);
   }

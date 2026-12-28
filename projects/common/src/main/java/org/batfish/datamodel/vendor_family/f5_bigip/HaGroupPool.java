@@ -50,10 +50,9 @@ public final class HaGroupPool implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof HaGroupPool)) {
+    if (!(obj instanceof HaGroupPool rhs)) {
       return false;
     }
-    HaGroupPool rhs = (HaGroupPool) obj;
     return _name.equals(rhs._name) && Objects.equals(_weight, rhs._weight);
   }
 

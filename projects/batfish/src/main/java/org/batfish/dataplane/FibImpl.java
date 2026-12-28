@@ -215,10 +215,10 @@ public final class FibImpl implements Fib {
       AbstractRoute route,
       ResolutionRestriction<R> restriction,
       Map<ResolutionKey, ResolvedNextHop> resolvedNextHops) {
-    if (!(route.getNextHop() instanceof NextHopIp)) {
+    if (!(route.getNextHop() instanceof NextHopIp nextHopIp)) {
       return resolveRoute(rib, route, restriction);
     }
-    ResolutionKey key = ResolutionKey.of(route, (NextHopIp) route.getNextHop());
+    ResolutionKey key = ResolutionKey.of(route, nextHopIp);
     ResolvedNextHop resolved = resolvedNextHops.get(key);
     if (resolved != null && resolved.appliesTo(route)) {
       ImmutableList<AbstractRoute> steps = ImmutableList.of(route);

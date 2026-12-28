@@ -64,10 +64,9 @@ public class EigrpInterfaceSettings implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof EigrpInterfaceSettings)) {
+    if (!(obj instanceof EigrpInterfaceSettings rhs)) {
       return false;
     }
-    EigrpInterfaceSettings rhs = (EigrpInterfaceSettings) obj;
     return Objects.equals(_asn, rhs._asn)
         && (_enabled == rhs._enabled)
         && Objects.equals(_exportPolicy, rhs._exportPolicy)

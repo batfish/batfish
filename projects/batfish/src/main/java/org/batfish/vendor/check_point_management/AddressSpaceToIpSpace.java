@@ -67,8 +67,8 @@ public class AddressSpaceToIpSpace implements AddressSpaceVisitor<IpSpace> {
     Set<Uid> descendantObjects = new HashSet<>();
     for (Uid memberUid : group.getMembers()) {
       NamedManagementObject member = _objs.get(memberUid);
-      if (member instanceof Group) {
-        descendantObjects.addAll(getDescendantObjects((Group) member, alreadyTraversedMembers));
+      if (member instanceof Group memberGroup) {
+        descendantObjects.addAll(getDescendantObjects(memberGroup, alreadyTraversedMembers));
       } else if (member instanceof AddressSpace) {
         descendantObjects.add(memberUid);
       }

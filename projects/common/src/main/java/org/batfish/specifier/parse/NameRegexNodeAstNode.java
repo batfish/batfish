@@ -33,10 +33,9 @@ final class NameRegexNodeAstNode implements NodeAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameRegexNodeAstNode)) {
+    if (!(o instanceof NameRegexNodeAstNode that)) {
       return false;
     }
-    NameRegexNodeAstNode that = (NameRegexNodeAstNode) o;
     return Objects.equals(_regex, that._regex);
   }
 

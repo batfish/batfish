@@ -81,10 +81,9 @@ public class AssignPortFromPool implements TransformationStep, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof AssignPortFromPool)) {
+    if (!(o instanceof AssignPortFromPool that)) {
       return false;
     }
-    AssignPortFromPool that = (AssignPortFromPool) o;
     return _type == that._type
         && _portField == that._portField
         && _poolStart == that._poolStart

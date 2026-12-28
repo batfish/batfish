@@ -55,10 +55,9 @@ final class IspBgpActivePeer extends IspBgpPeer {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspBgpActivePeer)) {
+    if (!(o instanceof IspBgpActivePeer that)) {
       return false;
     }
-    IspBgpActivePeer that = (IspBgpActivePeer) o;
     return _peerAddress.equals(that._peerAddress)
         && _localIp.equals(that._localIp)
         && super.equals(o);

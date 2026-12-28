@@ -100,10 +100,9 @@ public final class VrrpPropertiesQuestion extends Question {
 
   @Override
   public boolean equals(@Nullable Object o) {
-    if (!(o instanceof VrrpPropertiesQuestion)) {
+    if (!(o instanceof VrrpPropertiesQuestion that)) {
       return false;
     }
-    VrrpPropertiesQuestion that = (VrrpPropertiesQuestion) o;
     return Objects.equals(_nodes, that._nodes) && Objects.equals(_interfaces, that._interfaces);
   }
 

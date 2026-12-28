@@ -184,10 +184,9 @@ public final class TcpFlagsMatchConditions
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TcpFlagsMatchConditions)) {
+    if (!(o instanceof TcpFlagsMatchConditions other)) {
       return false;
     }
-    TcpFlagsMatchConditions other = (TcpFlagsMatchConditions) o;
     return Objects.equals(_tcpFlags, other._tcpFlags)
         && _useAck == other._useAck
         && _useCwr == other._useCwr

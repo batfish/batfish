@@ -28,10 +28,9 @@ public final class LocationIpSpaceSpecifier implements IpSpaceSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LocationIpSpaceSpecifier)) {
+    if (!(o instanceof LocationIpSpaceSpecifier that)) {
       return false;
     }
-    LocationIpSpaceSpecifier that = (LocationIpSpaceSpecifier) o;
     return Objects.equals(_locationSpecifier, that._locationSpecifier);
   }
 

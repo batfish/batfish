@@ -24,10 +24,9 @@ public final class RdSetDfaRegex implements RdSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RdSetDfaRegex)) {
+    if (!(o instanceof RdSetDfaRegex that)) {
       return false;
     }
-    RdSetDfaRegex that = (RdSetDfaRegex) o;
     return _regex.equals(that._regex);
   }
 

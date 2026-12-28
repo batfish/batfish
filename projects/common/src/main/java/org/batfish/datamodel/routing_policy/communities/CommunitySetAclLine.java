@@ -33,10 +33,9 @@ public final class CommunitySetAclLine implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunitySetAclLine)) {
+    if (!(obj instanceof CommunitySetAclLine rhs)) {
       return false;
     }
-    CommunitySetAclLine rhs = (CommunitySetAclLine) obj;
     return _action == rhs._action && _communitySetMatchExpr.equals(rhs._communitySetMatchExpr);
   }
 

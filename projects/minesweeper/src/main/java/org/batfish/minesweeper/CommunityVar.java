@@ -140,10 +140,9 @@ public final class CommunityVar extends SymbolicRegex implements Comparable<Comm
     if (this == o) {
       return true;
     }
-    if (!(o instanceof CommunityVar)) {
+    if (!(o instanceof CommunityVar that)) {
       return false;
     }
-    CommunityVar that = (CommunityVar) o;
     return _type == that._type
         && _regex.equals(that._regex)
         && Objects.equals(_literalValue, that._literalValue);

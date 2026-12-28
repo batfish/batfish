@@ -143,10 +143,9 @@ public class InterfacePropertiesQuestion extends Question {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InterfacePropertiesQuestion)) {
+    if (!(o instanceof InterfacePropertiesQuestion that)) {
       return false;
     }
-    InterfacePropertiesQuestion that = (InterfacePropertiesQuestion) o;
     return Objects.equals(_nodes, that._nodes)
         && Objects.equals(_nodeSpecifier, that._nodeSpecifier)
         && Objects.equals(_interfaces, that._interfaces)

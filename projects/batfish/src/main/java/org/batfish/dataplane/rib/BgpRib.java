@@ -659,10 +659,9 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
   private static int compareReceivedFromInterface(ReceivedFrom lhs, ReceivedFrom rhs) {
     // lhs and rhs should have same type if previously compared via type preference
     assert lhs.getClass().equals(rhs.getClass());
-    if (!(lhs instanceof ReceivedFromInterface)) {
+    if (!(lhs instanceof ReceivedFromInterface ilhs)) {
       return 0;
     }
-    ReceivedFromInterface ilhs = (ReceivedFromInterface) lhs;
     ReceivedFromInterface irhs = (ReceivedFromInterface) rhs;
     return ilhs.getInterface().compareTo(irhs.getInterface());
   }

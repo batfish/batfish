@@ -50,10 +50,9 @@ final class IssueAggregation {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof ParseWarningTriplet)) {
+      if (!(o instanceof ParseWarningTriplet triplet)) {
         return false;
       }
-      ParseWarningTriplet triplet = (ParseWarningTriplet) o;
       return Objects.equals(_text, triplet._text)
           && Objects.equals(_parserContext, triplet._parserContext)
           && Objects.equals(_comment, triplet._comment);
@@ -98,10 +97,9 @@ final class IssueAggregation {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof ErrorDetailsTriplet)) {
+      if (!(o instanceof ErrorDetailsTriplet triplet)) {
         return false;
       }
-      ErrorDetailsTriplet triplet = (ErrorDetailsTriplet) o;
       return Objects.equals(_lineContent, triplet._lineContent)
           && Objects.equals(_message, triplet._message)
           && Objects.equals(_parserContext, triplet._parserContext);

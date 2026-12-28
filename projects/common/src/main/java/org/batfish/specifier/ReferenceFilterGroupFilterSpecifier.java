@@ -25,10 +25,9 @@ public final class ReferenceFilterGroupFilterSpecifier implements FilterSpecifie
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ReferenceFilterGroupFilterSpecifier)) {
+    if (!(o instanceof ReferenceFilterGroupFilterSpecifier other)) {
       return false;
     }
-    ReferenceFilterGroupFilterSpecifier other = (ReferenceFilterGroupFilterSpecifier) o;
     return Objects.equals(_filterGroupName, other._filterGroupName)
         && Objects.equals(_bookName, other._bookName);
   }

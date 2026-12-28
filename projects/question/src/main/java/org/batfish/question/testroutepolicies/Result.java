@@ -38,10 +38,9 @@ public class Result<I, O> {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof Key<?>)) {
+      if (!(o instanceof Key<?> key)) {
         return false;
       }
-      Key<?> key = (Key<?>) o;
       return Objects.equals(_policyId, key._policyId)
           && Objects.equals(_inputRoute, key._inputRoute);
     }

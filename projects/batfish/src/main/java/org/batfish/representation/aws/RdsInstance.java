@@ -333,10 +333,9 @@ public final class RdsInstance implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RdsInstance)) {
+    if (!(o instanceof RdsInstance that)) {
       return false;
     }
-    RdsInstance that = (RdsInstance) o;
     return _multiAz == that._multiAz
         && Objects.equals(_dbInstanceIdentifier, that._dbInstanceIdentifier)
         && _dbInstanceStatus.equals(that._dbInstanceStatus)

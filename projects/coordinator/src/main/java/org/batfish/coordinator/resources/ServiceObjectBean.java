@@ -28,12 +28,12 @@ public class ServiceObjectBean {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof ServiceObjectBean)) {
+    if (!(o instanceof ServiceObjectBean serviceObjectBean)) {
       return false;
     }
-    return Objects.equals(ipProtocol, ((ServiceObjectBean) o).ipProtocol)
-        && Objects.equals(name, ((ServiceObjectBean) o).name)
-        && Objects.equals(ports, ((ServiceObjectBean) o).ports);
+    return Objects.equals(ipProtocol, serviceObjectBean.ipProtocol)
+        && Objects.equals(name, serviceObjectBean.name)
+        && Objects.equals(ports, serviceObjectBean.ports);
   }
 
   @Override

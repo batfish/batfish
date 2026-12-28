@@ -142,10 +142,9 @@ public final class Transformation implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Transformation)) {
+    if (!(o instanceof Transformation that)) {
       return false;
     }
-    Transformation that = (Transformation) o;
     return Objects.equals(_guard, that._guard)
         && Objects.equals(_transformationSteps, that._transformationSteps)
         && Objects.equals(_andThen, that._andThen)

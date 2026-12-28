@@ -40,10 +40,9 @@ public final class IntComparison extends IntMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof IntComparison)) {
+    if (!(obj instanceof IntComparison rhs)) {
       return false;
     }
-    IntComparison rhs = (IntComparison) obj;
     return _comparator == rhs._comparator && _expr.equals(rhs._expr);
   }
 

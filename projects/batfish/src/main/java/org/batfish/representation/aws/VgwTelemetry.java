@@ -76,10 +76,9 @@ final class VgwTelemetry implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof VgwTelemetry)) {
+    if (!(o instanceof VgwTelemetry that)) {
       return false;
     }
-    VgwTelemetry that = (VgwTelemetry) o;
     return _acceptedRouteCount == that._acceptedRouteCount
         && Objects.equals(_outsideIpAddress, that._outsideIpAddress)
         && Objects.equals(_status, that._status)

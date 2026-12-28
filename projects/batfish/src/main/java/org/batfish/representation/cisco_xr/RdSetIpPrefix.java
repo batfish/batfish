@@ -27,10 +27,9 @@ public final class RdSetIpPrefix implements RdSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RdSetIpPrefix)) {
+    if (!(o instanceof RdSetIpPrefix that)) {
       return false;
     }
-    RdSetIpPrefix that = (RdSetIpPrefix) o;
     return _prefix.equals(that._prefix) && _low.equals(that._low);
   }
 

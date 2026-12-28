@@ -79,10 +79,9 @@ public final class TcpFlags implements Serializable, Comparable<TcpFlags> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TcpFlags)) {
+    if (!(o instanceof TcpFlags tcpFlags)) {
       return false;
     }
-    TcpFlags tcpFlags = (TcpFlags) o;
     return _ack == tcpFlags._ack
         && _cwr == tcpFlags._cwr
         && _ece == tcpFlags._ece

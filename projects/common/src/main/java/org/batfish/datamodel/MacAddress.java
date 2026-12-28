@@ -76,10 +76,10 @@ public class MacAddress implements Comparable<MacAddress>, Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof MacAddress)) {
+    if (!(obj instanceof MacAddress macAddress)) {
       return false;
     }
-    return _longVal == ((MacAddress) obj)._longVal;
+    return _longVal == macAddress._longVal;
   }
 
   @Override

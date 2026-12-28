@@ -364,10 +364,10 @@ public final class AsPathStructuresVerifier {
   static final class AsPathSetExprVerifier {
 
     public Void accept(AsPathSetExpr expr, AsPathStructuresVerifierContext arg) {
-      if (expr instanceof NamedAsPathSet) {
-        return visitNamedAsPathSet((NamedAsPathSet) expr, arg);
-      } else if (expr instanceof VarAsPathSet) {
-        return visitVarAsPathSet((VarAsPathSet) expr, arg);
+      if (expr instanceof NamedAsPathSet namedAsPathSet) {
+        return visitNamedAsPathSet(namedAsPathSet, arg);
+      } else if (expr instanceof VarAsPathSet varAsPathSet) {
+        return visitVarAsPathSet(varAsPathSet, arg);
       } else {
         throw new IllegalArgumentException("Unknown AsPathSetExpr type: " + expr.getClass());
       }

@@ -31,10 +31,10 @@ public final class IpsecTopology {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof IpsecTopology)) {
+    if (!(obj instanceof IpsecTopology ipsecTopology)) {
       return false;
     }
-    return _graph.equals(((IpsecTopology) obj)._graph);
+    return _graph.equals(ipsecTopology._graph);
   }
 
   @Override

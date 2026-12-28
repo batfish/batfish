@@ -33,10 +33,9 @@ final class NameRegexFilterAstNode implements FilterAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameRegexFilterAstNode)) {
+    if (!(o instanceof NameRegexFilterAstNode that)) {
       return false;
     }
-    NameRegexFilterAstNode that = (NameRegexFilterAstNode) o;
     return Objects.equals(_regex, that._regex);
   }
 

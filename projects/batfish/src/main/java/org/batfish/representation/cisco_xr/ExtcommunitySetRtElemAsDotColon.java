@@ -43,10 +43,9 @@ public final class ExtcommunitySetRtElemAsDotColon implements ExtcommunitySetRtE
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ExtcommunitySetRtElemAsDotColon)) {
+    if (!(obj instanceof ExtcommunitySetRtElemAsDotColon rhs)) {
       return false;
     }
-    ExtcommunitySetRtElemAsDotColon rhs = (ExtcommunitySetRtElemAsDotColon) obj;
     return _gaHighRangeExpr.equals(rhs._gaHighRangeExpr)
         && _gaLowRangeExpr.equals(rhs._gaLowRangeExpr)
         && _laRangeExpr.equals(rhs._laRangeExpr);

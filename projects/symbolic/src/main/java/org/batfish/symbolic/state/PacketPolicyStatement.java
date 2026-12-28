@@ -42,10 +42,9 @@ public final class PacketPolicyStatement implements StateExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PacketPolicyStatement)) {
+    if (!(o instanceof PacketPolicyStatement that)) {
       return false;
     }
-    PacketPolicyStatement that = (PacketPolicyStatement) o;
     return _id == that._id
         && _hostname.equals(that._hostname)
         && _vrf.equals(that._vrf)

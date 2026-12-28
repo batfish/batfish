@@ -52,10 +52,9 @@ public final class TraceAndReverseFlow {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TraceAndReverseFlow)) {
+    if (!(o instanceof TraceAndReverseFlow that)) {
       return false;
     }
-    TraceAndReverseFlow that = (TraceAndReverseFlow) o;
     return _trace.equals(that._trace)
         && Objects.equals(_reverseFlow, that._reverseFlow)
         && _newFirewallSessions.equals(that._newFirewallSessions);

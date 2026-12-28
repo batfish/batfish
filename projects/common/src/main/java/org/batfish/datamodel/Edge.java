@@ -106,10 +106,9 @@ public class Edge implements Serializable, Comparable<Edge> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Edge)) {
+    if (!(o instanceof Edge edge)) {
       return false;
     }
-    Edge edge = (Edge) o;
     return Objects.equals(_tail, edge._tail) && Objects.equals(_head, edge._head);
   }
 

@@ -33,10 +33,9 @@ public final class NamedPrefixSet extends PrefixSetExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof NamedPrefixSet)) {
+    if (!(obj instanceof NamedPrefixSet other)) {
       return false;
     }
-    NamedPrefixSet other = (NamedPrefixSet) obj;
     return Objects.equals(_name, other._name);
   }
 

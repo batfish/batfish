@@ -92,14 +92,11 @@ public final class CommunityContext {
   public static @Nonnull CommunityContext fromEnvironment(Environment environment) {
     CommunitySet inputCommunitySet;
     if (environment.getUseOutputAttributes()
-        && environment.getOutputRoute() instanceof HasReadableCommunities) {
-      HasReadableCommunities outputRoute = (HasReadableCommunities) environment.getOutputRoute();
+        && environment.getOutputRoute() instanceof HasReadableCommunities outputRoute) {
       inputCommunitySet = outputRoute.getCommunities();
     } else if (environment.getReadFromIntermediateBgpAttributes()) {
       inputCommunitySet = environment.getIntermediateBgpAttributes().getCommunities();
-    } else if (environment.getOriginalRoute() instanceof HasReadableCommunities) {
-      HasReadableCommunities originalRoute =
-          (HasReadableCommunities) environment.getOriginalRoute();
+    } else if (environment.getOriginalRoute() instanceof HasReadableCommunities originalRoute) {
       inputCommunitySet = originalRoute.getCommunities();
     } else {
       inputCommunitySet = CommunitySet.empty();

@@ -85,10 +85,9 @@ public final class PrivateIpAddress implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PrivateIpAddress)) {
+    if (!(o instanceof PrivateIpAddress that)) {
       return false;
     }
-    PrivateIpAddress that = (PrivateIpAddress) o;
     return _primary == that._primary
         && Objects.equals(_privateIp, that._privateIp)
         && Objects.equals(_publicIp, that._publicIp);

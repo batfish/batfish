@@ -61,14 +61,14 @@ public final class ColumnMetadata {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof ColumnMetadata)) {
+    if (!(o instanceof ColumnMetadata columnMetadata)) {
       return false;
     }
-    return Objects.equals(_description, ((ColumnMetadata) o)._description)
-        && Objects.equals(_isKey, ((ColumnMetadata) o)._isKey)
-        && Objects.equals(_isValue, ((ColumnMetadata) o)._isValue)
-        && Objects.equals(_name, ((ColumnMetadata) o)._name)
-        && Objects.equals(_schema, ((ColumnMetadata) o)._schema);
+    return Objects.equals(_description, columnMetadata._description)
+        && Objects.equals(_isKey, columnMetadata._isKey)
+        && Objects.equals(_isValue, columnMetadata._isValue)
+        && Objects.equals(_name, columnMetadata._name)
+        && Objects.equals(_schema, columnMetadata._schema);
   }
 
   @JsonProperty(PROP_DESCRIPTION)

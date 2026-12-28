@@ -65,10 +65,9 @@ public final class ForwardOutInterface implements SessionAction {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ForwardOutInterface)) {
+    if (!(o instanceof ForwardOutInterface rhs)) {
       return false;
     }
-    ForwardOutInterface rhs = (ForwardOutInterface) o;
     return _outgoingInterface.equals(rhs._outgoingInterface)
         && Objects.equals(_nextHop, rhs._nextHop);
   }

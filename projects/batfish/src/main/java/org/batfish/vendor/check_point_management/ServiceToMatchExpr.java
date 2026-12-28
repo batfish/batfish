@@ -144,14 +144,13 @@ public class ServiceToMatchExpr implements ServiceVisitor<AclLineMatchExpr, Bool
     List<AclLineMatchExpr> descendantObjExprs = new ArrayList<>();
     for (Uid memberUid : group.getMembers()) {
       NamedManagementObject member = _objs.get(memberUid);
-      if (member instanceof ServiceGroup) {
+      if (member instanceof ServiceGroup serviceGroup) {
         if (!alreadyTraversedMembers.contains(memberUid)) {
           descendantObjExprs.add(
-              getDescendantMatchExpr(
-                  (ServiceGroup) member, alreadyTraversedMembers, permitUnsupported));
+              getDescendantMatchExpr(serviceGroup, alreadyTraversedMembers, permitUnsupported));
         }
-      } else if (member instanceof Service) {
-        descendantObjExprs.add(visit((Service) member, permitUnsupported));
+      } else if (member instanceof Service service) {
+        descendantObjExprs.add(visit(service, permitUnsupported));
       } else {
         // Don't match non-servicey objects
         descendantObjExprs.add(FalseExpr.INSTANCE);

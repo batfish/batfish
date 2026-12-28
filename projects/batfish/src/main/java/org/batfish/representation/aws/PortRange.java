@@ -46,10 +46,9 @@ final class PortRange implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PortRange)) {
+    if (!(o instanceof PortRange portRange)) {
       return false;
     }
-    PortRange portRange = (PortRange) o;
     return _from == portRange._from && _to == portRange._to;
   }
 

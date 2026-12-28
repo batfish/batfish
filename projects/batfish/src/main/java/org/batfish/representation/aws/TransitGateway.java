@@ -175,10 +175,9 @@ final class TransitGateway implements AwsVpcEntity, Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof TransitGatewayOptions)) {
+      if (!(o instanceof TransitGatewayOptions that)) {
         return false;
       }
-      TransitGatewayOptions that = (TransitGatewayOptions) o;
       return _amazonSideAsn == that._amazonSideAsn
           && _defaultRouteTableAssociation == that._defaultRouteTableAssociation
           && _defaultRouteTablePropagation == that._defaultRouteTablePropagation
@@ -954,10 +953,9 @@ final class TransitGateway implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TransitGateway)) {
+    if (!(o instanceof TransitGateway that)) {
       return false;
     }
-    TransitGateway that = (TransitGateway) o;
     return _gatewayId.equals(that._gatewayId)
         && _options.equals(that._options)
         && _ownerId.equals(that._ownerId)

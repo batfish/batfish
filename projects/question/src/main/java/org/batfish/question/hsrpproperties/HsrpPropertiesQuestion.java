@@ -100,10 +100,9 @@ public final class HsrpPropertiesQuestion extends Question {
 
   @Override
   public boolean equals(@Nullable Object o) {
-    if (!(o instanceof HsrpPropertiesQuestion)) {
+    if (!(o instanceof HsrpPropertiesQuestion that)) {
       return false;
     }
-    HsrpPropertiesQuestion that = (HsrpPropertiesQuestion) o;
     return Objects.equals(_nodes, that._nodes) && Objects.equals(_interfaces, that._interfaces);
   }
 

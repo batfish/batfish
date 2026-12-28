@@ -26,10 +26,9 @@ public final class NatRuleMatchDstPort implements NatRuleMatch {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NatRuleMatchDstPort)) {
+    if (!(o instanceof NatRuleMatchDstPort that)) {
       return false;
     }
-    NatRuleMatchDstPort that = (NatRuleMatchDstPort) o;
     return _from == that._from && _to == that._to;
   }
 

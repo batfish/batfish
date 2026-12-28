@@ -335,10 +335,9 @@ public final class RibDelta<R extends AbstractRouteDecorator> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RibDelta<?>)) {
+    if (!(o instanceof RibDelta<?> ribDelta)) {
       return false;
     }
-    RibDelta<?> ribDelta = (RibDelta<?>) o;
     return Objects.equals(_actions, ribDelta._actions);
   }
 

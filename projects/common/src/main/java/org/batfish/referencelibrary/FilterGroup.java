@@ -43,11 +43,10 @@ public class FilterGroup implements Comparable<FilterGroup>, Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof FilterGroup)) {
+    if (!(o instanceof FilterGroup rhs)) {
       return false;
     }
-    FilterGroup rhs = (FilterGroup) o;
-    return Objects.equals(_name, rhs._name) && Objects.equals(_filters, ((FilterGroup) o)._filters);
+    return Objects.equals(_name, rhs._name) && Objects.equals(_filters, rhs._filters);
   }
 
   @JsonProperty(PROP_FILTERS)

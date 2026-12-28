@@ -30,11 +30,9 @@ public final class InterfaceOspfNeighbor implements Serializable {
       return true;
     }
 
-    if (!(o instanceof InterfaceOspfNeighbor)) {
+    if (!(o instanceof InterfaceOspfNeighbor other)) {
       return false;
     }
-
-    InterfaceOspfNeighbor other = (InterfaceOspfNeighbor) o;
 
     return other.getIp().equals(_ip) && Objects.equals(_isDesignated, other.getDesignated());
   }

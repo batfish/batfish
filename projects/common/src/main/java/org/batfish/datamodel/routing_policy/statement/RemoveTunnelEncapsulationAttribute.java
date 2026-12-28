@@ -41,11 +41,10 @@ public final class RemoveTunnelEncapsulationAttribute extends Statement {
 
   @Override
   public @Nonnull Result execute(Environment environment) {
-    if (!(environment.getOutputRoute() instanceof BgpRoute.Builder<?, ?>)) {
+    if (!(environment.getOutputRoute() instanceof BgpRoute.Builder<?, ?> outputRoute)) {
       // Do nothing for non-BGP routes
       return new Result();
     }
-    BgpRoute.Builder<?, ?> outputRoute = (BgpRoute.Builder<?, ?>) environment.getOutputRoute();
     outputRoute.setTunnelEncapsulationAttribute(null);
     if (environment.getWriteToIntermediateBgpAttributes()) {
       environment.getIntermediateBgpAttributes().setTunnelEncapsulationAttribute(null);

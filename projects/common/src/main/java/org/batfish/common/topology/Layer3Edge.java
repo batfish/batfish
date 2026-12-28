@@ -66,10 +66,9 @@ public class Layer3Edge implements Comparable<Layer3Edge> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Layer3Edge)) {
+    if (!(o instanceof Layer3Edge that)) {
       return false;
     }
-    Layer3Edge that = (Layer3Edge) o;
     return Objects.equals(_interfaceAddresses1, that._interfaceAddresses1)
         && Objects.equals(_interfaceAddresses2, that._interfaceAddresses2)
         && Objects.equals(_nodeInterface1, that._nodeInterface1)

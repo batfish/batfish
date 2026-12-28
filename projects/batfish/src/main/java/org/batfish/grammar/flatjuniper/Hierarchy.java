@@ -659,11 +659,10 @@ final class Hierarchy {
        * and {@link #_wildcardChildren}.
        */
       private void addConsistently(@Nullable HierarchyChildNode addedChild) {
-        if (addedChild instanceof HierarchyLiteralNode) {
-          mutableLiteralChildren().put(addedChild._unquotedText, (HierarchyLiteralNode) addedChild);
-        } else if (addedChild instanceof HierarchyWildcardNode) {
-          mutableWildcardChildren()
-              .put(addedChild._unquotedText, (HierarchyWildcardNode) addedChild);
+        if (addedChild instanceof HierarchyLiteralNode hierarchyLiteralNode) {
+          mutableLiteralChildren().put(addedChild._unquotedText, hierarchyLiteralNode);
+        } else if (addedChild instanceof HierarchyWildcardNode hierarchyWildcardNode) {
+          mutableWildcardChildren().put(addedChild._unquotedText, hierarchyWildcardNode);
         }
       }
 

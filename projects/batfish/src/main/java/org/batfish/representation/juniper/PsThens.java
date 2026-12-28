@@ -59,8 +59,8 @@ public final class PsThens implements Serializable {
     if (isDefaultAction(then)) {
       return setDefaultAction(then);
     }
-    if (then instanceof PsThenMetricExpression) {
-      return addMetricExpression((PsThenMetricExpression) then);
+    if (then instanceof PsThenMetricExpression psThenMetricExpression) {
+      return addMetricExpression(psThenMetricExpression);
     }
     String family = getFamily(then);
     if (family == null) {
@@ -199,22 +199,22 @@ public final class PsThens implements Serializable {
   }
 
   private static @Nonnull String communityLabel(PsThen then) {
-    if (then instanceof PsThenCommunitySet) {
-      return "community set " + ((PsThenCommunitySet) then).getName();
-    } else if (then instanceof PsThenCommunityAdd) {
-      return "community add " + ((PsThenCommunityAdd) then).getName();
+    if (then instanceof PsThenCommunitySet psThenCommunitySet) {
+      return "community set " + psThenCommunitySet.getName();
+    } else if (then instanceof PsThenCommunityAdd psThenCommunityAdd) {
+      return "community add " + psThenCommunityAdd.getName();
     } else {
       return "community delete " + ((PsThenCommunityDelete) then).getName();
     }
   }
 
   private static @Nullable String communityActionName(PsThen then) {
-    if (then instanceof PsThenCommunitySet) {
-      return ((PsThenCommunitySet) then).getName();
-    } else if (then instanceof PsThenCommunityAdd) {
-      return ((PsThenCommunityAdd) then).getName();
-    } else if (then instanceof PsThenCommunityDelete) {
-      return ((PsThenCommunityDelete) then).getName();
+    if (then instanceof PsThenCommunitySet psThenCommunitySet) {
+      return psThenCommunitySet.getName();
+    } else if (then instanceof PsThenCommunityAdd psThenCommunityAdd) {
+      return psThenCommunityAdd.getName();
+    } else if (then instanceof PsThenCommunityDelete psThenCommunityDelete) {
+      return psThenCommunityDelete.getName();
     }
     return null;
   }

@@ -28,10 +28,9 @@ public final class InterfaceVlanTag implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InterfaceVlanTag)) {
+    if (!(o instanceof InterfaceVlanTag that)) {
       return false;
     }
-    InterfaceVlanTag that = (InterfaceVlanTag) o;
     return _vlanId == that._vlanId && Objects.equals(_tpid, that._tpid);
   }
 

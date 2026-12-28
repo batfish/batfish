@@ -41,10 +41,10 @@ public final class CommunitySetMatchAll extends CommunitySetMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunitySetMatchAll)) {
+    if (!(obj instanceof CommunitySetMatchAll communitySetMatchAll)) {
       return false;
     }
-    return _exprs.equals(((CommunitySetMatchAll) obj)._exprs);
+    return _exprs.equals(communitySetMatchAll._exprs);
   }
 
   @Override

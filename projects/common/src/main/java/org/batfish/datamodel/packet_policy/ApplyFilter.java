@@ -44,10 +44,9 @@ public class ApplyFilter implements Statement {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ApplyFilter)) {
+    if (!(o instanceof ApplyFilter that)) {
       return false;
     }
-    ApplyFilter that = (ApplyFilter) o;
     return _filter.equals(that._filter);
   }
 

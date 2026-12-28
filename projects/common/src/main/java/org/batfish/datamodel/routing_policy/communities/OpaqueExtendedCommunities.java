@@ -42,10 +42,9 @@ public final class OpaqueExtendedCommunities extends CommunityMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof OpaqueExtendedCommunities)) {
+    if (!(obj instanceof OpaqueExtendedCommunities that)) {
       return false;
     }
-    OpaqueExtendedCommunities that = (OpaqueExtendedCommunities) obj;
     return _isTransitive == that._isTransitive && _subType == that._subType;
   }
 

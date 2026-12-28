@@ -29,10 +29,9 @@ final class VrfInterfaceAstNode implements InterfaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof VrfInterfaceAstNode)) {
+    if (!(o instanceof VrfInterfaceAstNode that)) {
       return false;
     }
-    VrfInterfaceAstNode that = (VrfInterfaceAstNode) o;
     return Objects.equals(_vrfName, that._vrfName);
   }
 

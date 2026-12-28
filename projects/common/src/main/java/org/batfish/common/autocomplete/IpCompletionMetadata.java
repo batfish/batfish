@@ -49,10 +49,9 @@ public final class IpCompletionMetadata implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IpCompletionMetadata)) {
+    if (!(o instanceof IpCompletionMetadata that)) {
       return false;
     }
-    IpCompletionMetadata that = (IpCompletionMetadata) o;
     return Objects.equals(_ipSubset, that._ipSubset) && _relevances.equals(that._relevances);
   }
 

@@ -145,10 +145,10 @@ public final class ParsedIpSpaceSpecifier implements IpSpaceAssignmentSpecifier,
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ParsedIpSpaceSpecifier)) {
+    if (!(o instanceof ParsedIpSpaceSpecifier parsedIpSpaceSpecifier)) {
       return false;
     }
-    return Objects.equals(_ast, ((ParsedIpSpaceSpecifier) o)._ast);
+    return Objects.equals(_ast, parsedIpSpaceSpecifier._ast);
   }
 
   @Override

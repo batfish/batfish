@@ -95,10 +95,10 @@ public final class ParsedRoutingPolicySpecifier implements RoutingPolicySpecifie
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ParsedRoutingPolicySpecifier)) {
+    if (!(o instanceof ParsedRoutingPolicySpecifier parsedRoutingPolicySpecifier)) {
       return false;
     }
-    return Objects.equals(_ast, ((ParsedRoutingPolicySpecifier) o)._ast);
+    return Objects.equals(_ast, parsedRoutingPolicySpecifier._ast);
   }
 
   @Override

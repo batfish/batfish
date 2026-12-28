@@ -34,10 +34,9 @@ public final class RoutePolicyBooleanAsPathUniqueLength extends RoutePolicyBoole
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoutePolicyBooleanAsPathUniqueLength)) {
+    if (!(o instanceof RoutePolicyBooleanAsPathUniqueLength that)) {
       return false;
     }
-    RoutePolicyBooleanAsPathUniqueLength that = (RoutePolicyBooleanAsPathUniqueLength) o;
     return _length == that._length && _all == that._all && _comparator == that._comparator;
   }
 

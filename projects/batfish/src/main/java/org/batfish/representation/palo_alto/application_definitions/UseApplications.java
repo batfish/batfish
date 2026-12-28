@@ -30,8 +30,7 @@ public final class UseApplications {
       @JsonProperty(PROP_MEMBER) @Nullable JsonNode member) {
     checkArgument(member != null, "Missing %s", PROP_MEMBER);
     // List of members
-    if (member instanceof ArrayNode) {
-      ArrayNode arrayNode = (ArrayNode) member;
+    if (member instanceof ArrayNode arrayNode) {
       ImmutableList.Builder<String> names = ImmutableList.builder();
       arrayNode.forEach(item -> names.add(memberToName(item)));
       return new UseApplications(names.build());

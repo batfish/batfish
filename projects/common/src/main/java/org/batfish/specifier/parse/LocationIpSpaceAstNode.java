@@ -24,10 +24,9 @@ final class LocationIpSpaceAstNode implements IpSpaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LocationIpSpaceAstNode)) {
+    if (!(o instanceof LocationIpSpaceAstNode that)) {
       return false;
     }
-    LocationIpSpaceAstNode that = (LocationIpSpaceAstNode) o;
     return Objects.equals(_locationAst, that._locationAst);
   }
 

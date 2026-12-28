@@ -21,10 +21,9 @@ public final class VrfNameInterfaceSpecifier implements InterfaceSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof VrfNameInterfaceSpecifier)) {
+    if (!(o instanceof VrfNameInterfaceSpecifier that)) {
       return false;
     }
-    VrfNameInterfaceSpecifier that = (VrfNameInterfaceSpecifier) o;
     return Objects.equals(_name, that._name);
   }
 

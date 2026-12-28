@@ -29,10 +29,9 @@ public class AristaBgpRedistributionPolicy implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof AristaBgpRedistributionPolicy)) {
+    if (!(o instanceof AristaBgpRedistributionPolicy that)) {
       return false;
     }
-    AristaBgpRedistributionPolicy that = (AristaBgpRedistributionPolicy) o;
     return _type == that._type && Objects.equals(_routeMap, that._routeMap);
   }
 

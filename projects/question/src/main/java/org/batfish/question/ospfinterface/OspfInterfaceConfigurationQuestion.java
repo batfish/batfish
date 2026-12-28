@@ -50,10 +50,9 @@ public final class OspfInterfaceConfigurationQuestion extends Question {
 
   @Override
   public boolean equals(@Nullable Object o) {
-    if (!(o instanceof OspfInterfaceConfigurationQuestion)) {
+    if (!(o instanceof OspfInterfaceConfigurationQuestion that)) {
       return false;
     }
-    OspfInterfaceConfigurationQuestion that = (OspfInterfaceConfigurationQuestion) o;
     return Objects.equals(_nodes, that._nodes) && Objects.equals(_properties, that._properties);
   }
 

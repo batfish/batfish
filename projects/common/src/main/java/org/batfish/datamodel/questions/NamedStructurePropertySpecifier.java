@@ -159,10 +159,10 @@ public class NamedStructurePropertySpecifier extends PropertySpecifier {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof NamedStructurePropertySpecifier)) {
+    if (!(o instanceof NamedStructurePropertySpecifier namedStructurePropertySpecifier)) {
       return false;
     }
-    return _properties.equals(((NamedStructurePropertySpecifier) o)._properties);
+    return _properties.equals(namedStructurePropertySpecifier._properties);
   }
 
   @Override

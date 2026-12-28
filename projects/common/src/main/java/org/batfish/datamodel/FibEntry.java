@@ -47,10 +47,9 @@ public final class FibEntry implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FibEntry)) {
+    if (!(o instanceof FibEntry rhs)) {
       return false;
     }
-    FibEntry rhs = (FibEntry) o;
     return (_hashCode == rhs._hashCode || _hashCode == 0 || rhs._hashCode == 0)
         && _action.equals(rhs._action)
         && _topLevelRoute.equals(rhs._topLevelRoute);

@@ -25,10 +25,9 @@ public final class ZoneNameRegexInterfaceSpecifier implements InterfaceSpecifier
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ZoneNameRegexInterfaceSpecifier)) {
+    if (!(o instanceof ZoneNameRegexInterfaceSpecifier that)) {
       return false;
     }
-    ZoneNameRegexInterfaceSpecifier that = (ZoneNameRegexInterfaceSpecifier) o;
     return Objects.equals(_pattern.pattern(), that._pattern.pattern());
   }
 

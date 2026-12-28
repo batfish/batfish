@@ -48,10 +48,10 @@ public final class IntMatchAll extends IntMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof IntMatchAll)) {
+    if (!(obj instanceof IntMatchAll intMatchAll)) {
       return false;
     }
-    return _exprs.equals(((IntMatchAll) obj)._exprs);
+    return _exprs.equals(intMatchAll._exprs);
   }
 
   @Override

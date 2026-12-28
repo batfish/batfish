@@ -88,10 +88,9 @@ final class TransitGatewayVpcAttachment implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TransitGatewayVpcAttachment)) {
+    if (!(o instanceof TransitGatewayVpcAttachment that)) {
       return false;
     }
-    TransitGatewayVpcAttachment that = (TransitGatewayVpcAttachment) o;
     return Objects.equals(_attachmentId, that._attachmentId)
         && Objects.equals(_gatewayId, that._gatewayId)
         && Objects.equals(_vpcId, that._vpcId)

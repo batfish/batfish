@@ -22,10 +22,9 @@ public class WildcardAddressSpecifier implements AccessListAddressSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof WildcardAddressSpecifier)) {
+    if (!(o instanceof WildcardAddressSpecifier that)) {
       return false;
     }
-    WildcardAddressSpecifier that = (WildcardAddressSpecifier) o;
     return Objects.equals(_ipWildcard, that._ipWildcard);
   }
 

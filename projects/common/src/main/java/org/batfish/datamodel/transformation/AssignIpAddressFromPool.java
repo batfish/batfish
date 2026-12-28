@@ -75,10 +75,9 @@ public final class AssignIpAddressFromPool implements TransformationStep, Serial
     if (this == o) {
       return true;
     }
-    if (!(o instanceof AssignIpAddressFromPool)) {
+    if (!(o instanceof AssignIpAddressFromPool that)) {
       return false;
     }
-    AssignIpAddressFromPool that = (AssignIpAddressFromPool) o;
     return _type == that._type
         && _ipField == that._ipField
         && Objects.equals(_ipRanges, that._ipRanges);

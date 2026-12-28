@@ -225,10 +225,10 @@ public class BgpPeerPropertySpecifier extends PropertySpecifier {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof BgpPeerPropertySpecifier)) {
+    if (!(o instanceof BgpPeerPropertySpecifier bgpPeerPropertySpecifier)) {
       return false;
     }
-    return _properties.equals(((BgpPeerPropertySpecifier) o)._properties);
+    return _properties.equals(bgpPeerPropertySpecifier._properties);
   }
 
   @Override

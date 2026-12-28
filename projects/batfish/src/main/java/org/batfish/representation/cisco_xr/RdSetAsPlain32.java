@@ -26,10 +26,9 @@ public final class RdSetAsPlain32 implements RdSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RdSetAsPlain32)) {
+    if (!(o instanceof RdSetAsPlain32 that)) {
       return false;
     }
-    RdSetAsPlain32 that = (RdSetAsPlain32) o;
     return _high.equals(that._high) && _low.equals(that._low);
   }
 

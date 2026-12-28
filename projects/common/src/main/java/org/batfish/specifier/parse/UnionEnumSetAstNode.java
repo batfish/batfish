@@ -27,10 +27,9 @@ final class UnionEnumSetAstNode implements EnumSetAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof UnionEnumSetAstNode)) {
+    if (!(o instanceof UnionEnumSetAstNode that)) {
       return false;
     }
-    UnionEnumSetAstNode that = (UnionEnumSetAstNode) o;
     return Objects.equals(_left, that._left) && Objects.equals(_right, that._right);
   }
 

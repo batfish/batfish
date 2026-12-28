@@ -18,10 +18,9 @@ public final class PolicyRuleUpdateWeight implements PolicyRuleUpdate {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PolicyRuleUpdateWeight)) {
+    if (!(o instanceof PolicyRuleUpdateWeight that)) {
       return false;
     }
-    PolicyRuleUpdateWeight that = (PolicyRuleUpdateWeight) o;
     return _weight == that._weight;
   }
 

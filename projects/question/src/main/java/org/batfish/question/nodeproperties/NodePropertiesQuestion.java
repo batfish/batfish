@@ -93,10 +93,9 @@ public class NodePropertiesQuestion extends Question {
 
   @Override
   public boolean equals(@Nullable Object o) {
-    if (!(o instanceof NodePropertiesQuestion)) {
+    if (!(o instanceof NodePropertiesQuestion that)) {
       return false;
     }
-    NodePropertiesQuestion that = (NodePropertiesQuestion) o;
     return Objects.equals(_nodes, that._nodes)
         && Objects.equals(_nodeSpecifier, that._nodeSpecifier)
         && Objects.equals(_properties, that._properties)

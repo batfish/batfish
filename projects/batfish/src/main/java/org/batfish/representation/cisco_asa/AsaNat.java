@@ -216,10 +216,9 @@ public final class AsaNat implements Comparable<AsaNat>, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof AsaNat)) {
+    if (!(o instanceof AsaNat other)) {
       return false;
     }
-    AsaNat other = (AsaNat) o;
     return _dynamic == other._dynamic
         && _inactive == other._inactive
         && Objects.equals(_insideInterface, other._insideInterface)

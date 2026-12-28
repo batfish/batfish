@@ -77,10 +77,9 @@ final class BDDReverseTransformationRangesImpl implements BDDReverseTransformati
       if (this == o) {
         return true;
       }
-      if (!(o instanceof Key)) {
+      if (!(o instanceof Key key)) {
         return false;
       }
-      Key key = (Key) o;
       return Objects.equals(_node, key._node)
           && Objects.equals(_iface, key._iface)
           && Objects.equals(_transformationType, key._transformationType)

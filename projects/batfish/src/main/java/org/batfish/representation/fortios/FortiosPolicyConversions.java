@@ -353,8 +353,8 @@ public final class FortiosPolicyConversions {
       ServiceGroupMember serviceGroupMember,
       Map<String, ServiceGroupMember> serviceGroupMembers,
       String filename) {
-    if (serviceGroupMember instanceof Service) {
-      return toMatchExpr((Service) serviceGroupMember, filename);
+    if (serviceGroupMember instanceof Service service) {
+      return toMatchExpr(service, filename);
     } else {
       assert serviceGroupMember instanceof ServiceGroup;
       return toMatchExpr((ServiceGroup) serviceGroupMember, serviceGroupMembers, filename);

@@ -29,10 +29,9 @@ class UdpPortTest {
   @Test
   void testNamedApplicationCoverage() {
     for (NamedApplication app : NamedApplication.values()) {
-      if (!(app.getApplication() instanceof UdpApplication)) {
+      if (!(app.getApplication() instanceof UdpApplication udpApp)) {
         continue;
       }
-      UdpApplication udpApp = (UdpApplication) app.getApplication();
       for (SubRange portRange : udpApp.getPorts()) {
         for (int port = portRange.getStart(); port <= portRange.getEnd(); ++port) {
           assertTrue(UdpPort.of(port).getName().isPresent(), udpApp.toString());

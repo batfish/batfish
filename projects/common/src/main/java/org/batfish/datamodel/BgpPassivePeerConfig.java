@@ -126,10 +126,9 @@ public final class BgpPassivePeerConfig extends BgpPeerConfig {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpPassivePeerConfig)) {
+    if (!(o instanceof BgpPassivePeerConfig that)) {
       return false;
     }
-    BgpPassivePeerConfig that = (BgpPassivePeerConfig) o;
     return Objects.equals(_peerPrefix, that._peerPrefix) && super.equals(o);
   }
 

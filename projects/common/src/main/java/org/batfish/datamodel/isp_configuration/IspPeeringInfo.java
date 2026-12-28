@@ -45,10 +45,9 @@ public class IspPeeringInfo {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof Peer)) {
+      if (!(o instanceof Peer that)) {
         return false;
       }
-      Peer that = (Peer) o;
       return _asn == that._asn;
     }
 
@@ -97,10 +96,9 @@ public class IspPeeringInfo {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspPeeringInfo)) {
+    if (!(o instanceof IspPeeringInfo that)) {
       return false;
     }
-    IspPeeringInfo that = (IspPeeringInfo) o;
     return _peer1.equals(that._peer1) && _peer2.equals(that._peer2);
   }
 

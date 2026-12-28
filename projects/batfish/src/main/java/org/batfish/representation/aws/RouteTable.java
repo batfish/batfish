@@ -52,10 +52,9 @@ final class RouteTable implements AwsVpcEntity, Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof Association)) {
+      if (!(o instanceof Association that)) {
         return false;
       }
-      Association that = (Association) o;
       return _isMain == that._isMain && Objects.equals(_subnetId, that._subnetId);
     }
 
@@ -120,10 +119,9 @@ final class RouteTable implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RouteTable)) {
+    if (!(o instanceof RouteTable that)) {
       return false;
     }
-    RouteTable that = (RouteTable) o;
     return Objects.equals(_routes, that._routes)
         && Objects.equals(_associations, that._associations)
         && Objects.equals(_routeTableId, that._routeTableId)

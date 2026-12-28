@@ -30,10 +30,9 @@ class TcpPortTest {
   @Test
   void testNamedApplicationCoverage() {
     for (NamedApplication app : NamedApplication.values()) {
-      if (!(app.getApplication() instanceof TcpApplication)) {
+      if (!(app.getApplication() instanceof TcpApplication tcpApp)) {
         continue;
       }
-      TcpApplication tcpApp = (TcpApplication) app.getApplication();
       for (SubRange portRange : tcpApp.getPorts()) {
         for (int port = portRange.getStart(); port <= portRange.getEnd(); ++port) {
           assertTrue(TcpPort.of(port).getName().isPresent(), tcpApp.toString());

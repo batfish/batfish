@@ -79,10 +79,9 @@ public class Port implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Port)) {
+    if (!(o instanceof Port that)) {
       return false;
     }
-    Port that = (Port) o;
     return Objects.equals(_adminStatusUp, that._adminStatusUp)
         && Objects.equals(_alias, that._alias)
         && Objects.equals(_description, that._description)

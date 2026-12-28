@@ -126,10 +126,9 @@ public final class FirewallSessionInterfaceInfo implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FirewallSessionInterfaceInfo)) {
+    if (!(o instanceof FirewallSessionInterfaceInfo that)) {
       return false;
     }
-    FirewallSessionInterfaceInfo that = (FirewallSessionInterfaceInfo) o;
     return _action == that._action
         && Objects.equals(_sessionInterfaces, that._sessionInterfaces)
         && Objects.equals(_sources, that._sources)

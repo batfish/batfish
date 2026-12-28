@@ -44,10 +44,9 @@ public final class Noop implements TransformationStep, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Noop)) {
+    if (!(o instanceof Noop noop)) {
       return false;
     }
-    Noop noop = (Noop) o;
     return _type == noop._type;
   }
 

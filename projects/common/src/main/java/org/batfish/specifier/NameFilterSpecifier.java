@@ -23,10 +23,9 @@ public final class NameFilterSpecifier implements FilterSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameFilterSpecifier)) {
+    if (!(o instanceof NameFilterSpecifier that)) {
       return false;
     }
-    NameFilterSpecifier that = (NameFilterSpecifier) o;
     return Objects.equals(_name, that._name);
   }
 

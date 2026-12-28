@@ -444,8 +444,7 @@ final class AristaConversions {
 
     BgpPeerConfig.Builder<?, ?> newNeighborBuilder;
     LongSpace remoteAsns;
-    if (neighbor instanceof AristaBgpInterfaceNeighbor) {
-      AristaBgpInterfaceNeighbor unnumbered = (AristaBgpInterfaceNeighbor) neighbor;
+    if (neighbor instanceof AristaBgpInterfaceNeighbor unnumbered) {
       remoteAsns = getAsnSpace(unnumbered, peerFilters);
       if (remoteAsns.isEmpty()) {
         warnings.redFlagf("No acceptable remote-as for %s", neighbor.getTextDesc(vrf));

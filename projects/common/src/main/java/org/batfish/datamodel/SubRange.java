@@ -33,8 +33,7 @@ public final class SubRange implements Serializable, Comparable<SubRange> {
 
   @JsonCreator
   public SubRange(@Nullable Object o) {
-    if (o instanceof String) {
-      String s = (String) o;
+    if (o instanceof String s) {
       String[] parts = s.split("-");
       if (parts.length != 2) {
         throw new BatfishException("Invalid subrange: \"" + s + "\"");
@@ -49,8 +48,8 @@ public final class SubRange implements Serializable, Comparable<SubRange> {
       } catch (NumberFormatException e) {
         throw new BatfishException("Invalid subrange end: \"" + parts[1] + "\"", e);
       }
-    } else if (o instanceof Integer) {
-      int i = (Integer) o;
+    } else if (o instanceof Integer integer) {
+      int i = integer;
       _start = i;
       _end = i;
     } else if (o == null) {

@@ -45,10 +45,9 @@ public final class MatchLocalRouteSourcePrefixLength extends BooleanExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof MatchLocalRouteSourcePrefixLength)) {
+    if (!(obj instanceof MatchLocalRouteSourcePrefixLength other)) {
       return false;
     }
-    MatchLocalRouteSourcePrefixLength other = (MatchLocalRouteSourcePrefixLength) obj;
     return Objects.equals(_matchLength, other._matchLength);
   }
 

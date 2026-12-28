@@ -119,10 +119,9 @@ public class IsisInterfaceSettings implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof IsisInterfaceSettings)) {
+    if (!(obj instanceof IsisInterfaceSettings rhs)) {
       return false;
     }
-    IsisInterfaceSettings rhs = (IsisInterfaceSettings) obj;
     return Objects.equals(
             _bfdLivenessDetectionMinimumInterval, rhs._bfdLivenessDetectionMinimumInterval)
         && Objects.equals(_bfdLivenessDetectionMultiplier, rhs._bfdLivenessDetectionMultiplier)

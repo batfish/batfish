@@ -45,10 +45,10 @@ public final class CommunityExprsSet extends CommunitySetExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunityExprsSet)) {
+    if (!(obj instanceof CommunityExprsSet communityExprsSet)) {
       return false;
     }
-    return _exprs.equals(((CommunityExprsSet) obj)._exprs);
+    return _exprs.equals(communityExprsSet._exprs);
   }
 
   @Override

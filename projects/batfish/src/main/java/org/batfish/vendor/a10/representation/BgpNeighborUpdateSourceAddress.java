@@ -14,10 +14,9 @@ public class BgpNeighborUpdateSourceAddress implements BgpNeighborUpdateSource {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpNeighborUpdateSourceAddress)) {
+    if (!(o instanceof BgpNeighborUpdateSourceAddress that)) {
       return false;
     }
-    BgpNeighborUpdateSourceAddress that = (BgpNeighborUpdateSourceAddress) o;
     return _address.equals(that._address);
   }
 

@@ -3878,8 +3878,7 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
     int line = getLine(token);
     _mainConfiguration.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(

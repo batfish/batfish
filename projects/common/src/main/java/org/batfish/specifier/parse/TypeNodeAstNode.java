@@ -29,10 +29,9 @@ final class TypeNodeAstNode implements NodeAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TypeNodeAstNode)) {
+    if (!(o instanceof TypeNodeAstNode that)) {
       return false;
     }
-    TypeNodeAstNode that = (TypeNodeAstNode) o;
     return Objects.equals(_deviceType, that._deviceType);
   }
 

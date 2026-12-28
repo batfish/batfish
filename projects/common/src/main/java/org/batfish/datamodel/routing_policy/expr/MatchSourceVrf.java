@@ -47,10 +47,10 @@ public final class MatchSourceVrf extends BooleanExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof MatchSourceVrf)) {
+    if (!(obj instanceof MatchSourceVrf matchSourceVrf)) {
       return false;
     }
-    return _sourceVrf.equals(((MatchSourceVrf) obj)._sourceVrf);
+    return _sourceVrf.equals(matchSourceVrf._sourceVrf);
   }
 
   @Override

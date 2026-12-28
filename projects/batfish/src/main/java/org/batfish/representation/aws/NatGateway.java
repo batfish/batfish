@@ -368,10 +368,9 @@ final class NatGateway implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NatGateway)) {
+    if (!(o instanceof NatGateway that)) {
       return false;
     }
-    NatGateway that = (NatGateway) o;
     return Objects.equals(_natGatewayAddresses, that._natGatewayAddresses)
         && Objects.equals(_natGatewayId, that._natGatewayId)
         && Objects.equals(_subnetId, that._subnetId)

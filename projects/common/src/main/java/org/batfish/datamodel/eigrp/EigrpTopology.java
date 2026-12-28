@@ -67,10 +67,10 @@ public final class EigrpTopology {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof EigrpTopology)) {
+    if (!(obj instanceof EigrpTopology eigrpTopology)) {
       return false;
     }
-    return _network.equals(((EigrpTopology) obj)._network);
+    return _network.equals(eigrpTopology._network);
   }
 
   @Override

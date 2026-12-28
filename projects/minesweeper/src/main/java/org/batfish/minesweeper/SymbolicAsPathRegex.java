@@ -223,10 +223,9 @@ public class SymbolicAsPathRegex extends SymbolicRegex implements Comparable<Sym
     if (this == o) {
       return true;
     }
-    if (!(o instanceof SymbolicAsPathRegex)) {
+    if (!(o instanceof SymbolicAsPathRegex that)) {
       return false;
     }
-    SymbolicAsPathRegex that = (SymbolicAsPathRegex) o;
     return _regex.equals(that._regex);
   }
 

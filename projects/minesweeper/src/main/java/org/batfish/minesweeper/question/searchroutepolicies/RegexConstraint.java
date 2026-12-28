@@ -117,10 +117,9 @@ public class RegexConstraint {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RegexConstraint)) {
+    if (!(o instanceof RegexConstraint that)) {
       return false;
     }
-    RegexConstraint that = (RegexConstraint) o;
     return _regex.equals(that._regex) && _negated == that._negated && _regexType == that._regexType;
   }
 

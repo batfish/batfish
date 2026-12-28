@@ -26,10 +26,9 @@ public final class PolicyRuleUpdateOrigin implements PolicyRuleUpdate {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PolicyRuleUpdateOrigin)) {
+    if (!(o instanceof PolicyRuleUpdateOrigin that)) {
       return false;
     }
-    PolicyRuleUpdateOrigin that = (PolicyRuleUpdateOrigin) o;
     return _origin == that._origin;
   }
 

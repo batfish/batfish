@@ -8805,8 +8805,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
     _configuration.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(

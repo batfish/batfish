@@ -27,10 +27,9 @@ public final class RdSetAsDot implements RdSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RdSetAsDot)) {
+    if (!(o instanceof RdSetAsDot that)) {
       return false;
     }
-    RdSetAsDot that = (RdSetAsDot) o;
     return _asHigh16.equals(that._asHigh16)
         && _asLow16.equals(that._asLow16)
         && _low16.equals(that._low16);

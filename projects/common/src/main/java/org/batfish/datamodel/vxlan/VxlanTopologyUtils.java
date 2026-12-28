@@ -436,10 +436,9 @@ public final class VxlanTopologyUtils {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof VrfId)) {
+      if (!(o instanceof VrfId vrfId)) {
         return false;
       }
-      VrfId vrfId = (VrfId) o;
       return _hostname.equals(vrfId._hostname) && _vrfName.equals(vrfId._vrfName);
     }
 

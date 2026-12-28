@@ -233,10 +233,9 @@ public final class EvpnType3Route extends EvpnRoute<EvpnType3Route.Builder, Evpn
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EvpnType3Route)) {
+    if (!(o instanceof EvpnType3Route other)) {
       return false;
     }
-    EvpnType3Route other = (EvpnType3Route) o;
     return (_hashCode == other._hashCode || _hashCode == 0 || other._hashCode == 0)
         && _network.equals(other._network)
         && _attributes.equals(other._attributes)

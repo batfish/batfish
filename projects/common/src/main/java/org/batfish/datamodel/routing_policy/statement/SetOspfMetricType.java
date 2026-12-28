@@ -49,9 +49,7 @@ public class SetOspfMetricType extends Statement {
   @Override
   public Result execute(Environment environment) {
     Result result = new Result();
-    if ((environment.getOutputRoute() instanceof HasWritableOspfMetricType<?, ?>)) {
-      HasWritableOspfMetricType<?, ?> outputRoute =
-          (HasWritableOspfMetricType<?, ?>) environment.getOutputRoute();
+    if ((environment.getOutputRoute() instanceof HasWritableOspfMetricType<?, ?> outputRoute)) {
       outputRoute.setOspfMetricType(_metricType);
     }
     return result;

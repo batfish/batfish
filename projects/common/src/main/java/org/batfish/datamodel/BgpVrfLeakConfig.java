@@ -71,10 +71,9 @@ public final class BgpVrfLeakConfig implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpVrfLeakConfig)) {
+    if (!(o instanceof BgpVrfLeakConfig that)) {
       return false;
     }
-    BgpVrfLeakConfig that = (BgpVrfLeakConfig) o;
     return _admin == that._admin
         && _attachRouteTargets.equals(that._attachRouteTargets)
         && _importFromVrf.equals(that._importFromVrf)

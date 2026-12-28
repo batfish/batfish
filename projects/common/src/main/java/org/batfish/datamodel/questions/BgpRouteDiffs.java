@@ -38,10 +38,9 @@ public final class BgpRouteDiffs {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpRouteDiffs)) {
+    if (!(o instanceof BgpRouteDiffs that)) {
       return false;
     }
-    BgpRouteDiffs that = (BgpRouteDiffs) o;
     return Objects.equals(_diffs, that._diffs);
   }
 

@@ -28,10 +28,9 @@ public final class XrCommunitySetIosRegex implements XrCommunitySetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof XrCommunitySetIosRegex)) {
+    if (!(o instanceof XrCommunitySetIosRegex that)) {
       return false;
     }
-    XrCommunitySetIosRegex that = (XrCommunitySetIosRegex) o;
     return _regex.equals(that._regex);
   }
 

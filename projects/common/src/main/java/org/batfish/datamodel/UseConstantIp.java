@@ -33,10 +33,9 @@ public final class UseConstantIp extends SourceIpInference {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof UseConstantIp)) {
+    if (!(o instanceof UseConstantIp useConstantIp)) {
       return false;
     }
-    UseConstantIp useConstantIp = (UseConstantIp) o;
     return _ip.equals(useConstantIp._ip);
   }
 

@@ -40,10 +40,9 @@ public class ColumnAggregationResult {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ColumnAggregationResult)) {
+    if (!(obj instanceof ColumnAggregationResult rhs)) {
       return false;
     }
-    ColumnAggregationResult rhs = (ColumnAggregationResult) obj;
     return _aggregation == rhs._aggregation
         && _column.equals(rhs._column)
         && Objects.equals(_value, rhs._value);

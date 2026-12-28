@@ -26,10 +26,9 @@ public final class LocationInfo implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LocationInfo)) {
+    if (!(o instanceof LocationInfo other)) {
       return false;
     }
-    LocationInfo other = (LocationInfo) o;
     return _isSource == other._isSource
         && _sourceIps.equals(other._sourceIps)
         && _arpIps.equals(other._arpIps);

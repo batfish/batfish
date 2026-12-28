@@ -158,10 +158,9 @@ public final class BDDPairingFactory implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BDDPairingFactory)) {
+    if (!(o instanceof BDDPairingFactory that)) {
       return false;
     }
-    BDDPairingFactory that = (BDDPairingFactory) o;
     return _varPairs.equals(that._varPairs);
   }
 

@@ -28,11 +28,10 @@ public final class TypesFirstAscendingSpaceSeparated extends CommunitySetRenderi
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof TypesFirstAscendingSpaceSeparated)) {
+    if (!(obj instanceof TypesFirstAscendingSpaceSeparated typesFirstAscendingSpaceSeparated)) {
       return false;
     }
-    return _communityRendering.equals(
-        ((TypesFirstAscendingSpaceSeparated) obj)._communityRendering);
+    return _communityRendering.equals(typesFirstAscendingSpaceSeparated._communityRendering);
   }
 
   @Override

@@ -840,10 +840,9 @@ public final class PrefixTrieMultiMap<T> implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PrefixTrieMultiMap<?>)) {
+    if (!(o instanceof PrefixTrieMultiMap<?> that)) {
       return false;
     }
-    PrefixTrieMultiMap<?> that = (PrefixTrieMultiMap<?>) o;
     if (_numElements != that._numElements) {
       return false;
     }

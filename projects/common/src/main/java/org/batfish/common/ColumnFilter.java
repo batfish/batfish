@@ -50,10 +50,9 @@ public final class ColumnFilter {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ColumnFilter)) {
+    if (!(obj instanceof ColumnFilter rhs)) {
       return false;
     }
-    ColumnFilter rhs = (ColumnFilter) obj;
     return _column.equals(rhs._column)
         && _filterText.equals(rhs._filterText)
         && _exact == rhs._exact;

@@ -41,10 +41,9 @@ public class BorderInterfaceInfo {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BorderInterfaceInfo)) {
+    if (!(o instanceof BorderInterfaceInfo that)) {
       return false;
     }
-    BorderInterfaceInfo that = (BorderInterfaceInfo) o;
     return Objects.equals(_borderInterface, that._borderInterface);
   }
 

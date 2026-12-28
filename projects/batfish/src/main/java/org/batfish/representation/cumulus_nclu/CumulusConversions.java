@@ -423,11 +423,9 @@ public final class CumulusConversions {
       return;
     }
 
-    if (neighbor instanceof BgpInterfaceNeighbor) {
-      BgpInterfaceNeighbor interfaceNeighbor = (BgpInterfaceNeighbor) neighbor;
+    if (neighbor instanceof BgpInterfaceNeighbor interfaceNeighbor) {
       addInterfaceBgpNeighbor(c, vsConfig, interfaceNeighbor, localAs, bgpVrf, viBgpProcess, w);
-    } else if (neighbor instanceof BgpIpNeighbor) {
-      BgpIpNeighbor ipNeighbor = (BgpIpNeighbor) neighbor;
+    } else if (neighbor instanceof BgpIpNeighbor ipNeighbor) {
       addIpv4BgpNeighbor(c, vsConfig, ipNeighbor, localAs, bgpVrf, viBgpProcess, w);
     } else if (!(neighbor instanceof BgpPeerGroupNeighbor || neighbor instanceof BgpIpv6Neighbor)) {
       throw new IllegalArgumentException(
@@ -1312,21 +1310,19 @@ public final class CumulusConversions {
       Configuration c, Map<String, IpCommunityList> ipCommunityLists) {
     // create CommunitySetMatchExpr for route-map match community
     ipCommunityLists.forEach((name, list) -> {
-      if (list instanceof IpCommunityListStandard) {
-        c.getCommunitySetMatchExprs()
-            .put(name, toCommunitySetMatchExpr((IpCommunityListStandard) list));
-      } else if (list instanceof IpCommunityListExpanded) {
-        c.getCommunitySetMatchExprs()
-            .put(name, toCommunitySetMatchExpr((IpCommunityListExpanded) list));
+      if (list instanceof IpCommunityListStandard ipCommunityListStandard) {
+        c.getCommunitySetMatchExprs().put(name, toCommunitySetMatchExpr(ipCommunityListStandard));
+      } else if (list instanceof IpCommunityListExpanded ipCommunityListExpanded) {
+        c.getCommunitySetMatchExprs().put(name, toCommunitySetMatchExpr(ipCommunityListExpanded));
       }
     });
 
     // The following code-block is only for "set comm-list delete" statements.
     ipCommunityLists.forEach((name, list) -> {
-      if (list instanceof IpCommunityListStandard) {
-        c.getCommunityMatchExprs().put(name, toCommunityMatchExpr((IpCommunityListStandard) list));
-      } else if (list instanceof IpCommunityListExpanded) {
-        c.getCommunityMatchExprs().put(name, toCommunityMatchExpr((IpCommunityListExpanded) list));
+      if (list instanceof IpCommunityListStandard ipCommunityListStandard) {
+        c.getCommunityMatchExprs().put(name, toCommunityMatchExpr(ipCommunityListStandard));
+      } else if (list instanceof IpCommunityListExpanded ipCommunityListExpanded) {
+        c.getCommunityMatchExprs().put(name, toCommunityMatchExpr(ipCommunityListExpanded));
       }
     });
   }

@@ -21,10 +21,10 @@ public final class ConstantNameSetSpecifier implements NameSetSpecifier {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ConstantNameSetSpecifier)) {
+    if (!(obj instanceof ConstantNameSetSpecifier constantNameSetSpecifier)) {
       return false;
     }
-    return _names.equals(((ConstantNameSetSpecifier) obj)._names);
+    return _names.equals(constantNameSetSpecifier._names);
   }
 
   @Override

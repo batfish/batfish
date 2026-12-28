@@ -34,10 +34,9 @@ public final class CrossVrfEdgeId implements Comparable<CrossVrfEdgeId> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof CrossVrfEdgeId)) {
+    if (!(o instanceof CrossVrfEdgeId that)) {
       return false;
     }
-    CrossVrfEdgeId that = (CrossVrfEdgeId) o;
     return Objects.equals(_fromVrf, that._fromVrf) && Objects.equals(_toRib, that._toRib);
   }
 

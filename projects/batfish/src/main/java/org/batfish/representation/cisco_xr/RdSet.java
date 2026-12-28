@@ -23,10 +23,9 @@ public final class RdSet implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RdSet)) {
+    if (!(o instanceof RdSet that)) {
       return false;
     }
-    RdSet that = (RdSet) o;
     return _elements.equals(that._elements);
   }
 

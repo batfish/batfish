@@ -1237,9 +1237,9 @@ public final class VirtualRouter {
     for (StaticRoute sr : _vrf.getStaticRoutes()) {
       if (!isConditionalStaticRoute(sr)) {
         unconditional.add(sr);
-      } else if (sr.getNextHop() instanceof NextHopIp) {
+      } else if (sr.getNextHop() instanceof NextHopIp nextHopIp) {
         conditionalByNextHopIp
-            .computeIfAbsent(((NextHopIp) sr.getNextHop()).getIp(), ip -> ImmutableList.builder())
+            .computeIfAbsent(nextHopIp.getIp(), ip -> ImmutableList.builder())
             .add(sr);
       } else {
         conditionalWithoutNextHopIp.add(sr);

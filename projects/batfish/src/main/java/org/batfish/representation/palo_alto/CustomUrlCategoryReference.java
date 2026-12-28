@@ -19,10 +19,10 @@ public final class CustomUrlCategoryReference implements Reference {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof CustomUrlCategoryReference)) {
+    if (!(o instanceof CustomUrlCategoryReference customUrlCategoryReference)) {
       return false;
     }
-    return _name.equals(((CustomUrlCategoryReference) o).getName());
+    return _name.equals(customUrlCategoryReference.getName());
   }
 
   @Override

@@ -74,10 +74,9 @@ public class Vlan implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Vlan)) {
+    if (!(o instanceof Vlan that)) {
       return false;
     }
-    Vlan that = (Vlan) o;
     return Objects.equals(_adminStatusUp, that._adminStatusUp)
         && _dhcpServers.equals(that._dhcpServers)
         && _members.equals(that._members)

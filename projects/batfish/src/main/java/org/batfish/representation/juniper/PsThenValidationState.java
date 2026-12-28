@@ -37,7 +37,8 @@ public final class PsThenValidationState extends PsThen {
 
   @Override
   public boolean equals(Object o) {
-    return o instanceof PsThenValidationState && _state == ((PsThenValidationState) o)._state;
+    return o instanceof PsThenValidationState psThenValidationState
+        && _state == psThenValidationState._state;
   }
 
   @Override

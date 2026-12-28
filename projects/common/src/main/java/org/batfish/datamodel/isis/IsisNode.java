@@ -43,10 +43,9 @@ public final class IsisNode implements Comparable<IsisNode>, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IsisNode)) {
+    if (!(o instanceof IsisNode rhs)) {
       return false;
     }
-    IsisNode rhs = (IsisNode) o;
     return _node.equals(rhs._node) && _interfaceName.equals(rhs._interfaceName);
   }
 

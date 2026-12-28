@@ -187,10 +187,10 @@ public class Row implements Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof Row)) {
+    if (!(o instanceof Row row)) {
       return false;
     }
-    return _data.equals(((Row) o)._data);
+    return _data.equals(row._data);
   }
 
   /**

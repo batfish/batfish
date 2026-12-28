@@ -48,10 +48,9 @@ public final class Uint32HighLowExpr extends LongExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Uint32HighLowExpr)) {
+    if (!(obj instanceof Uint32HighLowExpr rhs)) {
       return false;
     }
-    Uint32HighLowExpr rhs = (Uint32HighLowExpr) obj;
     return _highExpr.equals(rhs._highExpr) && _lowExpr.equals(rhs._lowExpr);
   }
 

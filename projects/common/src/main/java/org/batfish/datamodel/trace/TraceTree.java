@@ -51,10 +51,9 @@ public final class TraceTree {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TraceTree)) {
+    if (!(o instanceof TraceTree other)) {
       return false;
     }
-    TraceTree other = (TraceTree) o;
     return Objects.equals(_traceElement, other._traceElement) && _children.equals(other._children);
   }
 

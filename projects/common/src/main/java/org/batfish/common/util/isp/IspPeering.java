@@ -33,10 +33,9 @@ public class IspPeering {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspPeering)) {
+    if (!(o instanceof IspPeering that)) {
       return false;
     }
-    IspPeering that = (IspPeering) o;
     return _asn1 == that._asn1 && _asn2 == that._asn2;
   }
 

@@ -92,10 +92,9 @@ public class AclTable implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof AclTable)) {
+    if (!(o instanceof AclTable that)) {
       return false;
     }
-    AclTable that = (AclTable) o;
     return _ports.equals(that._ports)
         && _services.equals(that._services)
         && Objects.equals(_stage, that._stage)

@@ -66,16 +66,16 @@ public class ReferenceBookBean {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof ReferenceBookBean)) {
+    if (!(o instanceof ReferenceBookBean referenceBookBean)) {
       return false;
     }
-    return Objects.equals(addressGroups, ((ReferenceBookBean) o).addressGroups)
-        && Objects.equals(filterGroups, ((ReferenceBookBean) o).filterGroups)
-        && Objects.equals(interfaceGroups, ((ReferenceBookBean) o).interfaceGroups)
-        && Objects.equals(name, ((ReferenceBookBean) o).name)
-        && Objects.equals(serviceEndpoints, ((ReferenceBookBean) o).serviceEndpoints)
-        && Objects.equals(serviceObjectGroups, ((ReferenceBookBean) o).serviceObjectGroups)
-        && Objects.equals(serviceObjects, ((ReferenceBookBean) o).serviceObjects);
+    return Objects.equals(addressGroups, referenceBookBean.addressGroups)
+        && Objects.equals(filterGroups, referenceBookBean.filterGroups)
+        && Objects.equals(interfaceGroups, referenceBookBean.interfaceGroups)
+        && Objects.equals(name, referenceBookBean.name)
+        && Objects.equals(serviceEndpoints, referenceBookBean.serviceEndpoints)
+        && Objects.equals(serviceObjectGroups, referenceBookBean.serviceObjectGroups)
+        && Objects.equals(serviceObjects, referenceBookBean.serviceObjects);
   }
 
   @Override

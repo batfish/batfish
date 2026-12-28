@@ -33,10 +33,12 @@ public final class ExtendedCommunityLocalAdministratorMatch extends CommunityMat
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ExtendedCommunityLocalAdministratorMatch)) {
+    if (!(obj
+        instanceof
+        ExtendedCommunityLocalAdministratorMatch extendedCommunityLocalAdministratorMatch)) {
       return false;
     }
-    return _expr.equals(((ExtendedCommunityLocalAdministratorMatch) obj)._expr);
+    return _expr.equals(extendedCommunityLocalAdministratorMatch._expr);
   }
 
   @Override

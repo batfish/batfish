@@ -1628,10 +1628,9 @@ public class WorkMgr extends AbstractCoordinator {
   /** Filter the supplied rawAnswer based on the options provided */
   public Answer filterAnswer(Answer rawAnswer, AnswerRowsOptions options) {
     AnswerElement answerElement = rawAnswer.getAnswerElements().get(0);
-    if (!(answerElement instanceof TableAnswerElement)) {
+    if (!(answerElement instanceof TableAnswerElement rawTable)) {
       return rawAnswer;
     }
-    TableAnswerElement rawTable = (TableAnswerElement) answerElement;
     Answer answer = new Answer();
     answer.setStatus(rawAnswer.getStatus());
     answer.addAnswerElement(processAnswerTable2(rawTable, options));

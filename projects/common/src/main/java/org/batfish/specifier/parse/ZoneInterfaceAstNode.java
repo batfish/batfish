@@ -28,10 +28,9 @@ final class ZoneInterfaceAstNode implements InterfaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ZoneInterfaceAstNode)) {
+    if (!(o instanceof ZoneInterfaceAstNode that)) {
       return false;
     }
-    ZoneInterfaceAstNode that = (ZoneInterfaceAstNode) o;
     return Objects.equals(_zoneName, that._zoneName);
   }
 

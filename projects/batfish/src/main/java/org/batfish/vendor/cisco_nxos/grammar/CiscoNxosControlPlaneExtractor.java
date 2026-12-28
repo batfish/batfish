@@ -1796,7 +1796,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
             : ctx.regex.getText();
     IpCommunityList communityList =
         _c.getIpCommunityLists().computeIfAbsent(name, IpCommunityListExpanded::new);
-    if (!(communityList instanceof IpCommunityListExpanded)) {
+    if (!(communityList instanceof IpCommunityListExpanded communityListExpanded)) {
       warn(
           ctx,
           String.format(
@@ -1805,7 +1805,6 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
               name));
       return;
     }
-    IpCommunityListExpanded communityListExpanded = (IpCommunityListExpanded) communityList;
     SortedMap<Long, IpCommunityListExpandedLine> lines = communityListExpanded.getLines();
     long seq;
     if (explicitSeq != null) {
@@ -1844,7 +1843,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     String name = nameOpt.get();
     IpCommunityList communityList =
         _c.getIpCommunityLists().computeIfAbsent(name, IpCommunityListStandard::new);
-    if (!(communityList instanceof IpCommunityListStandard)) {
+    if (!(communityList instanceof IpCommunityListStandard communityListStandard)) {
       warn(
           ctx,
           String.format(
@@ -1853,7 +1852,6 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
               name));
       return;
     }
-    IpCommunityListStandard communityListStandard = (IpCommunityListStandard) communityList;
     SortedMap<Long, IpCommunityListStandardLine> lines = communityListStandard.getLines();
     long seq;
     if (explicitSeq != null) {
@@ -1966,8 +1964,8 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     }
 
     InterfaceAddress addr = ifaceAddrWithAttributes.getAddress();
-    if (addr instanceof ConcreteInterfaceAddress) {
-      return ((ConcreteInterfaceAddress) addr).getPrefix().containsIp(ip);
+    if (addr instanceof ConcreteInterfaceAddress concreteInterfaceAddress) {
+      return concreteInterfaceAddress.getPrefix().containsIp(ip);
     }
     assert addr instanceof LinkLocalAddress;
     return ((LinkLocalAddress) addr).getPrefix().containsIp(ip);
@@ -3688,7 +3686,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     String name = nameOrErr.get();
     ObjectGroup existing = _c.getObjectGroups().get(name);
     if (existing != null) {
-      if (!(existing instanceof ObjectGroupIpAddress)) {
+      if (!(existing instanceof ObjectGroupIpAddress objectGroupIpAddress)) {
         warn(
             ctx,
             String.format(
@@ -3698,7 +3696,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
         _currentObjectGroupIpAddress = new ObjectGroupIpAddress("dummy");
         return;
       }
-      _currentObjectGroupIpAddress = (ObjectGroupIpAddress) existing;
+      _currentObjectGroupIpAddress = objectGroupIpAddress;
     } else {
       _currentObjectGroupIpAddress = new ObjectGroupIpAddress(name);
       _c.defineStructure(OBJECT_GROUP_IP_ADDRESS, name, ctx);
@@ -3752,7 +3750,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     String name = nameOrErr.get();
     ObjectGroup existing = _c.getObjectGroups().get(name);
     if (existing != null) {
-      if (!(existing instanceof ObjectGroupIpPort)) {
+      if (!(existing instanceof ObjectGroupIpPort objectGroupIpPort)) {
         warn(
             ctx,
             String.format(
@@ -3762,7 +3760,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
         _currentObjectGroupIpPort = new ObjectGroupIpPort("dummy");
         return;
       }
-      _currentObjectGroupIpPort = (ObjectGroupIpPort) existing;
+      _currentObjectGroupIpPort = objectGroupIpPort;
     } else {
       _currentObjectGroupIpPort = new ObjectGroupIpPort(name);
       _c.defineStructure(OBJECT_GROUP_IP_PORT, name, ctx);
@@ -5783,10 +5781,10 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     }
     PortSpec spec = portSpec.get();
     _currentTcpOptionsBuilder.setDstPortSpec(spec);
-    if (spec instanceof PortGroupPortSpec) {
+    if (spec instanceof PortGroupPortSpec portGroupPortSpec) {
       _c.referenceStructure(
           OBJECT_GROUP_IP_PORT,
-          ((PortGroupPortSpec) spec).getName(),
+          portGroupPortSpec.getName(),
           IP_ACCESS_LIST_DESTINATION_PORTGROUP,
           ctx.getStart().getLine());
     }
@@ -5811,10 +5809,10 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
       _currentTcpOptionsBuilder = TcpOptions.builder();
     }
     _currentTcpOptionsBuilder.setSrcPortSpec(spec);
-    if (spec instanceof PortGroupPortSpec) {
+    if (spec instanceof PortGroupPortSpec portGroupPortSpec) {
       _c.referenceStructure(
           OBJECT_GROUP_IP_PORT,
-          ((PortGroupPortSpec) spec).getName(),
+          portGroupPortSpec.getName(),
           IP_ACCESS_LIST_SOURCE_PORTGROUP,
           ctx.getStart().getLine());
     }
@@ -5871,10 +5869,10 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     }
     PortSpec spec = portSpec.get();
     _currentUdpOptionsBuilder.setDstPortSpec(spec);
-    if (spec instanceof PortGroupPortSpec) {
+    if (spec instanceof PortGroupPortSpec portGroupPortSpec) {
       _c.referenceStructure(
           OBJECT_GROUP_IP_PORT,
-          ((PortGroupPortSpec) spec).getName(),
+          portGroupPortSpec.getName(),
           IP_ACCESS_LIST_DESTINATION_PORTGROUP,
           ctx.getStart().getLine());
     }
@@ -5899,10 +5897,10 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     }
     PortSpec spec = portSpec.get();
     _currentUdpOptionsBuilder.setSrcPortSpec(spec);
-    if (spec instanceof PortGroupPortSpec) {
+    if (spec instanceof PortGroupPortSpec portGroupPortSpec) {
       _c.referenceStructure(
           OBJECT_GROUP_IP_PORT,
-          ((PortGroupPortSpec) spec).getName(),
+          portGroupPortSpec.getName(),
           IP_ACCESS_LIST_SOURCE_PORTGROUP,
           ctx.getStart().getLine());
     }
@@ -7056,13 +7054,13 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     ImmutableList.Builder<Ip> nextHops = ImmutableList.builder();
     RouteMapSetIpNextHop old = _currentRouteMapEntry.getSetIpNextHop();
     if (old != null) {
-      if (!(old instanceof RouteMapSetIpNextHopLiteral)) {
+      if (!(old instanceof RouteMapSetIpNextHopLiteral routeMapSetIpNextHopLiteral)) {
         warn(
             ctx,
             "Cannot mix literal next-hop IP(s) with peer-address, redist-unchanged, nor unchanged");
         return;
       }
-      nextHops.addAll(((RouteMapSetIpNextHopLiteral) old).getNextHops());
+      nextHops.addAll(routeMapSetIpNextHopLiteral.getNextHops());
     }
     ctx.next_hops.stream().map(CiscoNxosControlPlaneExtractor::toIp).forEach(nextHops::add);
     _currentRouteMapEntry.setSetIpNextHop(new RouteMapSetIpNextHopLiteral(nextHops.build()));
@@ -8473,8 +8471,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
     _c.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(

@@ -204,15 +204,14 @@ public class CommunitySetMatchExprToBDD
 
   @Override
   public BDD visitHasSize(HasSize hasSize, Arg arg) {
-    if (!(hasSize.getExpr() instanceof IntComparison)) {
+    if (!(hasSize.getExpr() instanceof IntComparison cmp)) {
       throw new UnsupportedOperationException(hasSize.toString());
     }
-    IntComparison cmp = (IntComparison) hasSize.getExpr();
-    if (!(cmp.getExpr() instanceof LiteralInt)) {
+    if (!(cmp.getExpr() instanceof LiteralInt literalInt)) {
       throw new UnsupportedOperationException(hasSize.toString());
     }
     BDDFactory factory = arg.getTransferBDD().getFactory();
-    int val = ((LiteralInt) cmp.getExpr()).getValue();
+    int val = literalInt.getValue();
     return switch (cmp.getComparator()) {
       case EQ ->
           // Too hard to predict what this clause is for.

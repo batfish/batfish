@@ -95,10 +95,9 @@ final class DirectConnectGatewayAssociation implements AwsVpcEntity, Serializabl
       if (this == o) {
         return true;
       }
-      if (!(o instanceof AssociatedGateway)) {
+      if (!(o instanceof AssociatedGateway that)) {
         return false;
       }
-      AssociatedGateway that = (AssociatedGateway) o;
       return Objects.equals(_id, that._id)
           && _type == that._type
           && Objects.equals(_ownerAccount, that._ownerAccount)
@@ -176,10 +175,9 @@ final class DirectConnectGatewayAssociation implements AwsVpcEntity, Serializabl
     if (this == o) {
       return true;
     }
-    if (!(o instanceof DirectConnectGatewayAssociation)) {
+    if (!(o instanceof DirectConnectGatewayAssociation that)) {
       return false;
     }
-    DirectConnectGatewayAssociation that = (DirectConnectGatewayAssociation) o;
     return Objects.equals(_associationId, that._associationId)
         && Objects.equals(_directConnectGatewayId, that._directConnectGatewayId)
         && Objects.equals(_associatedGateway, that._associatedGateway)
@@ -219,10 +217,9 @@ final class DirectConnectGatewayAssociation implements AwsVpcEntity, Serializabl
       if (this == o) {
         return true;
       }
-      if (!(o instanceof AllowedPrefix)) {
+      if (!(o instanceof AllowedPrefix that)) {
         return false;
       }
-      AllowedPrefix that = (AllowedPrefix) o;
       return Objects.equals(_cidr, that._cidr);
     }
 

@@ -147,10 +147,9 @@ public final class OspfNeighborConfig implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof OspfNeighborConfig)) {
+    if (!(o instanceof OspfNeighborConfig other)) {
       return false;
     }
-    OspfNeighborConfig other = (OspfNeighborConfig) o;
     return _area == other._area
         && _isPassive == other._isPassive
         && Objects.equals(_interfaceName, other._interfaceName)

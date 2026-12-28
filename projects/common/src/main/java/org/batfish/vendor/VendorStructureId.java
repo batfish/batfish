@@ -58,10 +58,9 @@ public final class VendorStructureId implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof VendorStructureId)) {
+    if (!(obj instanceof VendorStructureId other)) {
       return false;
     }
-    VendorStructureId other = (VendorStructureId) obj;
     return _filename.equals(other._filename)
         && _structureType.equals(other._structureType)
         && _structureName.equals(other._structureName);

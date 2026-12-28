@@ -55,10 +55,9 @@ public final class LocationCompletionMetadata implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LocationCompletionMetadata)) {
+    if (!(o instanceof LocationCompletionMetadata that)) {
       return false;
     }
-    LocationCompletionMetadata that = (LocationCompletionMetadata) o;
     return _location.equals(that._location)
         && _isSourceWithIps == that._isSourceWithIps
         && _isTracerouteSource == that._isTracerouteSource;

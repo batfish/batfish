@@ -29,10 +29,9 @@ public class RoutePolicyBooleanRdIn extends RoutePolicyBoolean {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoutePolicyBooleanRdIn)) {
+    if (!(o instanceof RoutePolicyBooleanRdIn that)) {
       return false;
     }
-    RoutePolicyBooleanRdIn that = (RoutePolicyBooleanRdIn) o;
     return _expr.equals(that._expr);
   }
 

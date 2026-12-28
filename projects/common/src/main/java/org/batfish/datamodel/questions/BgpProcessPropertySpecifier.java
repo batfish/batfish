@@ -175,10 +175,10 @@ public class BgpProcessPropertySpecifier extends PropertySpecifier {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof BgpProcessPropertySpecifier)) {
+    if (!(o instanceof BgpProcessPropertySpecifier bgpProcessPropertySpecifier)) {
       return false;
     }
-    return _properties.equals(((BgpProcessPropertySpecifier) o)._properties);
+    return _properties.equals(bgpProcessPropertySpecifier._properties);
   }
 
   @Override

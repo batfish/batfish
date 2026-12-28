@@ -28,10 +28,9 @@ public final class PolicyRuleMatchAsPathRegex implements PolicyRuleMatch {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PolicyRuleMatchAsPathRegex)) {
+    if (!(o instanceof PolicyRuleMatchAsPathRegex that)) {
       return false;
     }
-    PolicyRuleMatchAsPathRegex that = (PolicyRuleMatchAsPathRegex) o;
     return _regex.equals(that._regex);
   }
 

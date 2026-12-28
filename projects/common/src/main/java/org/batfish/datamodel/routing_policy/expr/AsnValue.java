@@ -33,7 +33,7 @@ public final class AsnValue extends LongExpr {
 
   @Override
   public boolean equals(Object obj) {
-    return obj instanceof AsnValue && ((AsnValue) obj)._asExpr.equals(_asExpr);
+    return obj instanceof AsnValue asnValue && asnValue._asExpr.equals(_asExpr);
   }
 
   @Override

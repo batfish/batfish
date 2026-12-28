@@ -56,11 +56,10 @@ public class NodeRole implements Comparable<NodeRole> {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof NodeRole)) {
+    if (!(o instanceof NodeRole nodeRole)) {
       return false;
     }
-    return Objects.equals(_name, ((NodeRole) o)._name)
-        && Objects.equals(_regex, ((NodeRole) o)._regex);
+    return Objects.equals(_name, nodeRole._name) && Objects.equals(_regex, nodeRole._regex);
   }
 
   @JsonProperty(PROP_NAME)

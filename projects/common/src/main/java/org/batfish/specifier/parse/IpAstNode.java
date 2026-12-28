@@ -30,10 +30,9 @@ final class IpAstNode implements IpSpaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IpAstNode)) {
+    if (!(o instanceof IpAstNode ipAstNode)) {
       return false;
     }
-    IpAstNode ipAstNode = (IpAstNode) o;
     return Objects.equals(_ip, ipAstNode._ip);
   }
 

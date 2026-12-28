@@ -28,8 +28,8 @@ public class RoutePolicyBooleanAsPathIn extends RoutePolicyBoolean {
 
   @Override
   public BooleanExpr toBooleanExpr(CiscoXrConfiguration cc, Configuration c, Warnings w) {
-    if (_asExpr instanceof AsPathSetReference) {
-      String name = ((AsPathSetReference) _asExpr).getName();
+    if (_asExpr instanceof AsPathSetReference asPathSetReference) {
+      String name = asPathSetReference.getName();
       if (!cc.getAsPathSets().containsKey(name)) {
         // Undefined, return false.
         return BooleanExprs.FALSE;
@@ -41,15 +41,14 @@ public class RoutePolicyBooleanAsPathIn extends RoutePolicyBoolean {
           MatchAsPath.of(
               InputAsPath.instance(),
               AsPathMatchExprReference.of(computeOriginalAsPathMatchExprName(name))));
-    } else if (_asExpr instanceof InlineAsPathSet) {
+    } else if (_asExpr instanceof InlineAsPathSet inlineAsPathSet) {
       BooleanExpr dedupedMatches =
           MatchAsPath.of(
               DedupedAsPath.of(InputAsPath.instance()),
-              toAsPathMatchExpr(((InlineAsPathSet) _asExpr).getAsPathSet(), true));
+              toAsPathMatchExpr(inlineAsPathSet.getAsPathSet(), true));
       BooleanExpr originalMatches =
           MatchAsPath.of(
-              InputAsPath.instance(),
-              toAsPathMatchExpr(((InlineAsPathSet) _asExpr).getAsPathSet(), false));
+              InputAsPath.instance(), toAsPathMatchExpr(inlineAsPathSet.getAsPathSet(), false));
       return new Disjunction(dedupedMatches, originalMatches);
     } else {
       assert _asExpr instanceof AsPathSetVariable;

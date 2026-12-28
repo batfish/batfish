@@ -23,10 +23,10 @@ public class NodeSpecifierInterfaceSpecifier implements InterfaceSpecifier {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof NodeSpecifierInterfaceSpecifier)) {
+    if (!(o instanceof NodeSpecifierInterfaceSpecifier nodeSpecifierInterfaceSpecifier)) {
       return false;
     }
-    return Objects.equals(_nodeSpecifier, ((NodeSpecifierInterfaceSpecifier) o)._nodeSpecifier);
+    return Objects.equals(_nodeSpecifier, nodeSpecifierInterfaceSpecifier._nodeSpecifier);
   }
 
   @Override

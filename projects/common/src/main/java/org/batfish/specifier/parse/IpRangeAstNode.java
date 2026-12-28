@@ -37,10 +37,9 @@ final class IpRangeAstNode implements IpSpaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IpRangeAstNode)) {
+    if (!(o instanceof IpRangeAstNode that)) {
       return false;
     }
-    IpRangeAstNode that = (IpRangeAstNode) o;
     return Objects.equals(_low, that._low) && Objects.equals(_high, that._high);
   }
 

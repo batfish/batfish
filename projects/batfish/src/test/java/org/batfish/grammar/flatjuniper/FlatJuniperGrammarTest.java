@@ -3025,7 +3025,7 @@ final class FlatJuniperGrammarTest {
   private static List<String> fibLookupVrfs(PacketPolicy policy) {
     return policy.getStatements().stream()
         .flatMap(s -> ((org.batfish.datamodel.packet_policy.If) s).getTrueStatements().stream())
-        .filter(s -> s instanceof Return && ((Return) s).getAction() instanceof FibLookup)
+        .filter(s -> s instanceof Return ret && ret.getAction() instanceof FibLookup)
         .map(s -> (FibLookup) ((Return) s).getAction())
         .map(fibLookup -> ((LiteralVrfName) fibLookup.getVrfExpr()).getVrfName())
         .collect(ImmutableList.toImmutableList());

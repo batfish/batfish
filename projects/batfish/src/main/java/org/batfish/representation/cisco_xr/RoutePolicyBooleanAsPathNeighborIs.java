@@ -39,10 +39,9 @@ public final class RoutePolicyBooleanAsPathNeighborIs extends RoutePolicyBoolean
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoutePolicyBooleanAsPathNeighborIs)) {
+    if (!(o instanceof RoutePolicyBooleanAsPathNeighborIs that)) {
       return false;
     }
-    RoutePolicyBooleanAsPathNeighborIs that = (RoutePolicyBooleanAsPathNeighborIs) o;
     return _exact == that._exact && _ranges.equals(that._ranges);
   }
 

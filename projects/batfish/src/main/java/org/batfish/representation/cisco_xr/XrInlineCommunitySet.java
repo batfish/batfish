@@ -25,10 +25,9 @@ public final class XrInlineCommunitySet implements XrCommunitySetExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof XrInlineCommunitySet)) {
+    if (!(o instanceof XrInlineCommunitySet that)) {
       return false;
     }
-    XrInlineCommunitySet that = (XrInlineCommunitySet) o;
     return _communitySet.equals(that._communitySet);
   }
 

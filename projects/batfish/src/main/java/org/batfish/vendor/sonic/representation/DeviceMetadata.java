@@ -36,10 +36,9 @@ public class DeviceMetadata implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof DeviceMetadata)) {
+    if (!(o instanceof DeviceMetadata that)) {
       return false;
     }
-    DeviceMetadata that = (DeviceMetadata) o;
     return Objects.equals(_hostname, that._hostname);
   }
 

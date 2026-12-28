@@ -26,10 +26,9 @@ public final class RdSetAsPlain16 implements RdSetElem {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RdSetAsPlain16)) {
+    if (!(o instanceof RdSetAsPlain16 that)) {
       return false;
     }
-    RdSetAsPlain16 that = (RdSetAsPlain16) o;
     return _high.equals(that._high) && _low.equals(that._low);
   }
 

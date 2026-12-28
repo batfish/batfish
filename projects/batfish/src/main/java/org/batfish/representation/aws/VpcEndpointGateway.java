@@ -153,10 +153,9 @@ public final class VpcEndpointGateway extends VpcEndpoint {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof VpcEndpointGateway)) {
+    if (!(o instanceof VpcEndpointGateway that)) {
       return false;
     }
-    VpcEndpointGateway that = (VpcEndpointGateway) o;
     return _id.equals(that._id)
         && _serviceName.equals(that._serviceName)
         && _vpcId.equals(that._vpcId)

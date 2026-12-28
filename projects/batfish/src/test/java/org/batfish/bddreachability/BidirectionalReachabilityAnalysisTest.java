@@ -186,7 +186,12 @@ final class BidirectionalReachabilityAnalysisTest {
   @TempDir public File temp;
 
   @BeforeAll
-  static void setupSessionFiblookupTests() {
+  static void setupTests() throws IOException {
+    setupSessionFiblookupTests();
+    setupForwardPassFinalNodesTests();
+  }
+
+  private static void setupSessionFiblookupTests() {
     SFL_INGRESS_LOCATION = new InterfaceLinkLocation(SFL_INGRESS_NODE, SFL_INGRESS_IFACE);
     SFL_DST_IP_SPACE_SINGLE_NODE =
         AclIpSpace.difference(
@@ -195,8 +200,7 @@ final class BidirectionalReachabilityAnalysisTest {
     SFL_DST_IP_SPACE_DUAL_NODE = SFL_NEIGHBOR_IFACE_ADDRESS.getIp().toIpSpace();
   }
 
-  @BeforeAll
-  static void setupForwardPassFinalNodesTests() throws IOException {
+  private static void setupForwardPassFinalNodesTests() throws IOException {
     NetworkFactory nf = new NetworkFactory();
     Configuration.Builder cb =
         nf.configurationBuilder().setConfigurationFormat(ConfigurationFormat.CISCO_IOS);
@@ -502,10 +506,9 @@ final class BidirectionalReachabilityAnalysisTest {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof MockTransition)) {
+      if (!(o instanceof MockTransition that)) {
         return false;
       }
-      MockTransition that = (MockTransition) o;
       return Objects.equals(_id, that._id);
     }
 

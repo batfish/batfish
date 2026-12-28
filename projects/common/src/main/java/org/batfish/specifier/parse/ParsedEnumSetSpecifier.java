@@ -241,10 +241,10 @@ public final class ParsedEnumSetSpecifier<T> implements EnumSetSpecifier<T> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ParsedEnumSetSpecifier)) {
+    if (!(o instanceof ParsedEnumSetSpecifier parsedEnumSetSpecifier)) {
       return false;
     }
-    return Objects.equals(_ast, ((ParsedEnumSetSpecifier) o)._ast);
+    return Objects.equals(_ast, parsedEnumSetSpecifier._ast);
   }
 
   @Override

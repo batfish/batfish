@@ -81,10 +81,9 @@ public class IpCompletionRelevance implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IpCompletionRelevance)) {
+    if (!(o instanceof IpCompletionRelevance relevance)) {
       return false;
     }
-    IpCompletionRelevance relevance = (IpCompletionRelevance) o;
     return _display.equals(relevance._display) && _matchTags.equals(relevance._matchTags);
   }
 

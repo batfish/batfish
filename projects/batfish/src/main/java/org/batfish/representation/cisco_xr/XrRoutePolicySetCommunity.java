@@ -84,10 +84,9 @@ public final class XrRoutePolicySetCommunity extends RoutePolicySetStatement {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof XrRoutePolicySetCommunity)) {
+    if (!(o instanceof XrRoutePolicySetCommunity that)) {
       return false;
     }
-    XrRoutePolicySetCommunity that = (XrRoutePolicySetCommunity) o;
     return _additive == that._additive && _expr.equals(that._expr);
   }
 

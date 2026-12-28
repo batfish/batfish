@@ -52,10 +52,9 @@ public class RouteMapEnvironment {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof RouteMapEnvironment)) {
+    if (!(o instanceof RouteMapEnvironment other)) {
       return false;
     }
-    RouteMapEnvironment other = (RouteMapEnvironment) o;
     return Objects.equals(_sessionProperties, other._sessionProperties)
         && Objects.equals(_successfulTracks, other._successfulTracks)
         && Objects.equals(_sourceVrf, other._sourceVrf);

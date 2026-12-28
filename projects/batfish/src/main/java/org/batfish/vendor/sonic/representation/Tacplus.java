@@ -35,10 +35,9 @@ public class Tacplus implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Tacplus)) {
+    if (!(o instanceof Tacplus that)) {
       return false;
     }
-    Tacplus that = (Tacplus) o;
     return Objects.equals(_srcIntf, that._srcIntf);
   }
 

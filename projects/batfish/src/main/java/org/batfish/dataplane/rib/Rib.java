@@ -368,8 +368,7 @@ public class Rib extends AnnotatedRib<AbstractRoute> implements Serializable {
   private static boolean isRecursiveNextHopIpRoute(AnnotatedRoute<AbstractRoute> route) {
     AbstractRoute abstractRoute = route.getAbstractRoute();
     return isNextHopIpRoute(route)
-        && (!(abstractRoute instanceof StaticRoute)
-            || ((StaticRoute) abstractRoute).getRecursive());
+        && (!(abstractRoute instanceof StaticRoute staticRoute) || staticRoute.getRecursive());
   }
 
   /** Create a new empty RIB. Resolvability of recursive routes will not be enforced. */

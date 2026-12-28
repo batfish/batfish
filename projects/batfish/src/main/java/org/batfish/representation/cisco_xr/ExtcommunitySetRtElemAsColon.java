@@ -41,10 +41,9 @@ public final class ExtcommunitySetRtElemAsColon implements ExtcommunitySetRtElem
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ExtcommunitySetRtElemAsColon)) {
+    if (!(obj instanceof ExtcommunitySetRtElemAsColon rhs)) {
       return false;
     }
-    ExtcommunitySetRtElemAsColon rhs = (ExtcommunitySetRtElemAsColon) obj;
     return _gaRangeExpr.equals(rhs._gaRangeExpr) && _laRangeExpr.equals(rhs._laRangeExpr);
   }
 

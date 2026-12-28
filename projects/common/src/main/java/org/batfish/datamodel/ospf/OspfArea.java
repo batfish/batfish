@@ -329,10 +329,9 @@ public class OspfArea implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof OspfArea)) {
+    if (!(o instanceof OspfArea ospfArea)) {
       return false;
     }
-    OspfArea ospfArea = (OspfArea) o;
     return _areaNumber == ospfArea._areaNumber
         && _injectDefaultRoute == ospfArea._injectDefaultRoute
         && _metricOfDefaultRoute == ospfArea._metricOfDefaultRoute

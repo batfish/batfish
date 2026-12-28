@@ -51,13 +51,13 @@ public class AsPathMatchExprAsPathCollector
   public Set<SymbolicAsPathRegex> visitHasAsPathLength(
       HasAsPathLength hasAsPathLength, Configuration arg) {
     IntComparison cmp = hasAsPathLength.getComparison();
-    if (!(cmp.getExpr() instanceof LiteralInt)) {
+    if (!(cmp.getExpr() instanceof LiteralInt literalInt)) {
       return ImmutableSet.of();
     }
 
     Set<SymbolicAsPathRegex> any = ImmutableSet.of(SymbolicAsPathRegex.ALL_AS_PATHS);
     Set<SymbolicAsPathRegex> none = ImmutableSet.of();
-    int val = ((LiteralInt) cmp.getExpr()).getValue();
+    int val = literalInt.getValue();
 
     // See AsPathMatchExprToRegexes#visitHasAsPathLength
     return switch (cmp.getComparator()) {

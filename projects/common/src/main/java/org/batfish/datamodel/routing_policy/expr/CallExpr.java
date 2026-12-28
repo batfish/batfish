@@ -79,10 +79,9 @@ public final class CallExpr extends BooleanExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CallExpr)) {
+    if (!(obj instanceof CallExpr other)) {
       return false;
     }
-    CallExpr other = (CallExpr) obj;
     return Objects.equals(_calledPolicyName, other._calledPolicyName);
   }
 

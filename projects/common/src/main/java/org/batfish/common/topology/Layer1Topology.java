@@ -89,10 +89,10 @@ public final class Layer1Topology {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Layer1Topology)) {
+    if (!(obj instanceof Layer1Topology layer1Topology)) {
       return false;
     }
-    return _graph.equals(((Layer1Topology) obj)._graph);
+    return _graph.equals(layer1Topology._graph);
   }
 
   @Override

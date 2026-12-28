@@ -25,7 +25,8 @@ public final class PsFromNlriRouteType extends PsFrom {
 
   @Override
   public boolean equals(Object o) {
-    return o instanceof PsFromNlriRouteType && _routeType == ((PsFromNlriRouteType) o)._routeType;
+    return o instanceof PsFromNlriRouteType psFromNlriRouteType
+        && _routeType == psFromNlriRouteType._routeType;
   }
 
   @Override

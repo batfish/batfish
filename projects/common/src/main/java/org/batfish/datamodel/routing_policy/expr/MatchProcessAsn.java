@@ -29,10 +29,9 @@ public final class MatchProcessAsn extends BooleanExpr {
 
   @Override
   public Result evaluate(Environment environment) {
-    if (!(environment.getOriginalRoute() instanceof EigrpRoute)) {
+    if (!(environment.getOriginalRoute() instanceof EigrpRoute route)) {
       return new Result(false);
     }
-    EigrpRoute route = (EigrpRoute) environment.getOriginalRoute();
     return new Result(route.getProcessAsn() == _asn);
   }
 
@@ -41,10 +40,10 @@ public final class MatchProcessAsn extends BooleanExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof MatchProcessAsn)) {
+    if (!(obj instanceof MatchProcessAsn matchProcessAsn)) {
       return false;
     }
-    return _asn == ((MatchProcessAsn) obj)._asn;
+    return _asn == matchProcessAsn._asn;
   }
 
   @Override

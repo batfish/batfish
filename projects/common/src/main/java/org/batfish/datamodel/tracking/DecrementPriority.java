@@ -22,10 +22,9 @@ public class DecrementPriority implements TrackAction {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof DecrementPriority)) {
+    if (!(obj instanceof DecrementPriority that)) {
       return false;
     }
-    DecrementPriority that = (DecrementPriority) obj;
     return _subtrahend == that._subtrahend;
   }
 

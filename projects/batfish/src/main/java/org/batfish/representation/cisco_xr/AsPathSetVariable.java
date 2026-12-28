@@ -21,10 +21,9 @@ public final class AsPathSetVariable implements AsPathSetExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof AsPathSetVariable)) {
+    if (!(o instanceof AsPathSetVariable that)) {
       return false;
     }
-    AsPathSetVariable that = (AsPathSetVariable) o;
     return _var.equals(that._var);
   }
 

@@ -349,10 +349,10 @@ public final class CompletionMetadataUtils {
     Configuration config = configurations.get(location.getNodeName());
     @Nullable
     String ifaceName =
-        location instanceof InterfaceLocation
-            ? ((InterfaceLocation) location).getInterfaceName()
-            : location instanceof InterfaceLinkLocation
-                ? ((InterfaceLinkLocation) location).getInterfaceName()
+        location instanceof InterfaceLocation interfaceLocation
+            ? interfaceLocation.getInterfaceName()
+            : location instanceof InterfaceLinkLocation interfaceLinkLocation
+                ? interfaceLinkLocation.getInterfaceName()
                 : null;
     @Nullable Interface iface = ifaceName != null ? config.getAllInterfaces().get(ifaceName) : null;
 
@@ -372,12 +372,11 @@ public final class CompletionMetadataUtils {
                   // fetch names of all defined structures of given type and configuration
                   Object namedStructuresMap = type.getGetter().apply(configuration);
                   // should be an instance of a Map
-                  if (namedStructuresMap instanceof Map<?, ?>) {
-                    ((Map<?, ?>) namedStructuresMap)
-                        .keySet()
+                  if (namedStructuresMap instanceof Map<?, ?> map) {
+                    map.keySet()
                         .forEach(key -> {
-                          if (key instanceof String) {
-                            structureNames.add((String) key);
+                          if (key instanceof String string) {
+                            structureNames.add(string);
                           }
                         });
                   }

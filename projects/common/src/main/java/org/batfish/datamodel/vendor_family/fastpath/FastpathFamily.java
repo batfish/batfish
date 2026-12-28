@@ -39,10 +39,10 @@ public final class FastpathFamily implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FastpathFamily)) {
+    if (!(o instanceof FastpathFamily fastpathFamily)) {
       return false;
     }
-    return Objects.equals(_telnetServerEnabled, ((FastpathFamily) o)._telnetServerEnabled);
+    return Objects.equals(_telnetServerEnabled, fastpathFamily._telnetServerEnabled);
   }
 
   @Override

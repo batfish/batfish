@@ -34,10 +34,9 @@ final class RegexNameSetAstNode implements NameSetAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RegexNameSetAstNode)) {
+    if (!(o instanceof RegexNameSetAstNode that)) {
       return false;
     }
-    RegexNameSetAstNode that = (RegexNameSetAstNode) o;
     return Objects.equals(_regex, that._regex);
   }
 

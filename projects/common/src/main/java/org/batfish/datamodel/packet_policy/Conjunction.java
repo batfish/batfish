@@ -43,10 +43,9 @@ public class Conjunction implements BoolExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Conjunction)) {
+    if (!(o instanceof Conjunction that)) {
       return false;
     }
-    Conjunction that = (Conjunction) o;
     return _conjuncts.equals(that._conjuncts);
   }
 

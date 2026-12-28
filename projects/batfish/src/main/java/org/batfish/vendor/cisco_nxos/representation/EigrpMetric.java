@@ -61,10 +61,9 @@ public final class EigrpMetric implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EigrpMetric)) {
+    if (!(o instanceof EigrpMetric that)) {
       return false;
     }
-    EigrpMetric that = (EigrpMetric) o;
     return _bandwidth == that._bandwidth
         && _delayTensOfMicroseconds == that._delayTensOfMicroseconds
         && _reliability == that._reliability

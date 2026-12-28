@@ -20,10 +20,9 @@ final class StringAstNode implements AstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof StringAstNode)) {
+    if (!(o instanceof StringAstNode that)) {
       return false;
     }
-    StringAstNode that = (StringAstNode) o;
     return Objects.equals(_str, that._str);
   }
 

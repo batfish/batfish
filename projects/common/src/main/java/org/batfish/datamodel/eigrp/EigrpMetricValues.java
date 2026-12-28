@@ -89,10 +89,9 @@ public final class EigrpMetricValues implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EigrpMetricValues)) {
+    if (!(o instanceof EigrpMetricValues that)) {
       return false;
     }
-    EigrpMetricValues that = (EigrpMetricValues) o;
     return Objects.equals(_bandwidth, that._bandwidth)
         && _delay == that._delay
         && _effectiveBandwidth == that._effectiveBandwidth

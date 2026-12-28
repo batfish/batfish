@@ -58,10 +58,9 @@ public final class Not extends BooleanExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Not)) {
+    if (!(obj instanceof Not other)) {
       return false;
     }
-    Not other = (Not) obj;
     return Objects.equals(_expr, other._expr);
   }
 

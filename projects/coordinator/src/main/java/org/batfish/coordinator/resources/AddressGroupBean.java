@@ -35,12 +35,12 @@ public class AddressGroupBean {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof AddressGroupBean)) {
+    if (!(o instanceof AddressGroupBean addressGroupBean)) {
       return false;
     }
-    return Objects.equals(addresses, ((AddressGroupBean) o).addresses)
-        && Objects.equals(childGroupNames, ((AddressGroupBean) o).childGroupNames)
-        && Objects.equals(name, ((AddressGroupBean) o).name);
+    return Objects.equals(addresses, addressGroupBean.addresses)
+        && Objects.equals(childGroupNames, addressGroupBean.childGroupNames)
+        && Objects.equals(name, addressGroupBean.name);
   }
 
   @Override

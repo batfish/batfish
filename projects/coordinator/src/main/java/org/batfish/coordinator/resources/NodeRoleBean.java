@@ -27,12 +27,12 @@ public class NodeRoleBean {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof NodeRoleBean)) {
+    if (!(o instanceof NodeRoleBean nodeRoleBean)) {
       return false;
     }
-    return Objects.equals(name, ((NodeRoleBean) o).name)
-        && Objects.equals(nodes, ((NodeRoleBean) o).nodes)
-        && Objects.equals(regex, ((NodeRoleBean) o).regex);
+    return Objects.equals(name, nodeRoleBean.name)
+        && Objects.equals(nodes, nodeRoleBean.nodes)
+        && Objects.equals(regex, nodeRoleBean.regex);
   }
 
   @Override

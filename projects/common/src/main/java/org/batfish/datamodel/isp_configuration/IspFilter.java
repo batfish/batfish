@@ -43,10 +43,9 @@ public class IspFilter {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspFilter)) {
+    if (!(o instanceof IspFilter ispFilter)) {
       return false;
     }
-    IspFilter ispFilter = (IspFilter) o;
     return Objects.equals(_onlyRemoteAsns, ispFilter._onlyRemoteAsns)
         && Objects.equals(_onlyRemoteIps, ispFilter._onlyRemoteIps);
   }

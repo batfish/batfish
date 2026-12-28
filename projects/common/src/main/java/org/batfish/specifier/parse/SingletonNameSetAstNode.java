@@ -30,10 +30,10 @@ final class SingletonNameSetAstNode implements NameSetAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof SingletonNameSetAstNode)) {
+    if (!(o instanceof SingletonNameSetAstNode singletonNameSetAstNode)) {
       return false;
     }
-    return Objects.equals(_name, ((SingletonNameSetAstNode) o)._name);
+    return Objects.equals(_name, singletonNameSetAstNode._name);
   }
 
   public String getName() {

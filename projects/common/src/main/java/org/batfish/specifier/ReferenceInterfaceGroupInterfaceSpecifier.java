@@ -26,10 +26,9 @@ public final class ReferenceInterfaceGroupInterfaceSpecifier implements Interfac
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ReferenceInterfaceGroupInterfaceSpecifier)) {
+    if (!(o instanceof ReferenceInterfaceGroupInterfaceSpecifier other)) {
       return false;
     }
-    ReferenceInterfaceGroupInterfaceSpecifier other = (ReferenceInterfaceGroupInterfaceSpecifier) o;
     return Objects.equals(_interfaceGroupName, other._interfaceGroupName)
         && Objects.equals(_bookName, other._bookName);
   }

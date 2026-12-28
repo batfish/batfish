@@ -25,10 +25,9 @@ final class NotEnumSetAstNode implements EnumSetAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NotEnumSetAstNode)) {
+    if (!(o instanceof NotEnumSetAstNode that)) {
       return false;
     }
-    NotEnumSetAstNode that = (NotEnumSetAstNode) o;
     return Objects.equals(_astNode, that._astNode);
   }
 

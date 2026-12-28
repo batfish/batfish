@@ -59,10 +59,10 @@ public final class Composite implements Transition {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Composite)) {
+    if (!(o instanceof Composite composite)) {
       return false;
     }
-    return _transitions.equals(((Composite) o)._transitions);
+    return _transitions.equals(composite._transitions);
   }
 
   @Override

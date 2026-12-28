@@ -64,8 +64,8 @@ public final class CommunitySet implements Serializable {
     if (extended == null) {
       ImmutableSet.Builder<ExtendedCommunity> ret = ImmutableSet.builder();
       for (Community c : _communities) {
-        if (c instanceof ExtendedCommunity) {
-          ret.add((ExtendedCommunity) c);
+        if (c instanceof ExtendedCommunity extendedCommunity) {
+          ret.add(extendedCommunity);
         }
       }
       extended = ret.build();
@@ -79,8 +79,8 @@ public final class CommunitySet implements Serializable {
     if (standard == null) {
       ImmutableSet.Builder<StandardCommunity> ret = ImmutableSet.builder();
       for (Community c : _communities) {
-        if (c instanceof StandardCommunity) {
-          ret.add((StandardCommunity) c);
+        if (c instanceof StandardCommunity standardCommunity) {
+          ret.add(standardCommunity);
         }
       }
       standard = ret.build();
@@ -94,10 +94,9 @@ public final class CommunitySet implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunitySet)) {
+    if (!(obj instanceof CommunitySet other)) {
       return false;
     }
-    CommunitySet other = (CommunitySet) obj;
     return _communities.equals(other._communities);
   }
 

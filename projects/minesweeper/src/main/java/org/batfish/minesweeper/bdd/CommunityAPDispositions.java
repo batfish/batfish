@@ -68,10 +68,9 @@ public class CommunityAPDispositions {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunityAPDispositions)) {
+    if (!(obj instanceof CommunityAPDispositions other)) {
       return false;
     }
-    CommunityAPDispositions other = (CommunityAPDispositions) obj;
     return _numAPs == other._numAPs
         && _mustExist.equals(other._mustExist)
         && _mustNotExist.equals(other._mustNotExist);

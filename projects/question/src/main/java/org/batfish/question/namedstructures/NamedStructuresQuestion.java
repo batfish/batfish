@@ -165,10 +165,9 @@ public class NamedStructuresQuestion extends Question {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NamedStructuresQuestion)) {
+    if (!(o instanceof NamedStructuresQuestion that)) {
       return false;
     }
-    NamedStructuresQuestion that = (NamedStructuresQuestion) o;
     return _ignoreGenerated == that._ignoreGenerated
         && _indicatePresence == that._indicatePresence
         && Objects.equals(_nodes, that._nodes)

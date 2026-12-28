@@ -229,8 +229,8 @@ public final class BgpRoute {
 
   @JsonProperty(PROP_NEXT_HOP_IP)
   private @Nullable Ip getNextHopIpJson() {
-    if (_nextHop instanceof NextHopConcrete) {
-      return LegacyNextHops.getNextHopIp(((NextHopConcrete) _nextHop).getNextHop()).orElse(null);
+    if (_nextHop instanceof NextHopConcrete nextHopConcrete) {
+      return LegacyNextHops.getNextHopIp(nextHopConcrete.getNextHop()).orElse(null);
     } else {
       return null;
     }
@@ -307,10 +307,9 @@ public final class BgpRoute {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpRoute)) {
+    if (!(o instanceof BgpRoute bgpRoute)) {
       return false;
     }
-    BgpRoute bgpRoute = (BgpRoute) o;
     return _localPreference == bgpRoute._localPreference
         && _metric == bgpRoute._metric
         && _tag == bgpRoute._tag

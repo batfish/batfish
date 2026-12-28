@@ -732,10 +732,9 @@ final class VpnConnection implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof VpnConnection)) {
+    if (!(o instanceof VpnConnection that)) {
       return false;
     }
-    VpnConnection that = (VpnConnection) o;
     return _staticRoutesOnly == that._staticRoutesOnly
         && Objects.equals(_customerGatewayId, that._customerGatewayId)
         && Objects.equals(_ipsecTunnels, that._ipsecTunnels)

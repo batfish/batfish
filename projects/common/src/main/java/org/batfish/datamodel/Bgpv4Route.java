@@ -222,10 +222,9 @@ public final class Bgpv4Route extends BgpRoute<Bgpv4Route.Builder, Bgpv4Route> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Bgpv4Route)) {
+    if (!(o instanceof Bgpv4Route other)) {
       return false;
     }
-    Bgpv4Route other = (Bgpv4Route) o;
     return (_hashCode == other._hashCode || _hashCode == 0 || other._hashCode == 0)
         && _network.equals(other._network)
         && _nextHop.equals(other._nextHop)

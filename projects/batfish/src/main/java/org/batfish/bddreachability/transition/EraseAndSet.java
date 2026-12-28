@@ -26,10 +26,9 @@ public final class EraseAndSet implements Transition {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EraseAndSet)) {
+    if (!(o instanceof EraseAndSet other)) {
       return false;
     }
-    EraseAndSet other = (EraseAndSet) o;
     return _eraseVars.equals(other._eraseVars) && _setValue.equals(other._setValue);
   }
 

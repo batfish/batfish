@@ -35,10 +35,9 @@ final class IpProtocolIpProtocolAstNode implements IpProtocolAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IpProtocolIpProtocolAstNode)) {
+    if (!(o instanceof IpProtocolIpProtocolAstNode that)) {
       return false;
     }
-    IpProtocolIpProtocolAstNode that = (IpProtocolIpProtocolAstNode) o;
     return Objects.equals(_ipProtocol, that._ipProtocol);
   }
 

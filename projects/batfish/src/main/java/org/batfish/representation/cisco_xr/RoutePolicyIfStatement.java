@@ -121,10 +121,9 @@ public final class RoutePolicyIfStatement extends RoutePolicyStatement {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoutePolicyIfStatement)) {
+    if (!(o instanceof RoutePolicyIfStatement that)) {
       return false;
     }
-    RoutePolicyIfStatement that = (RoutePolicyIfStatement) o;
     return Objects.equals(_elseBlock, that._elseBlock)
         && _elseIfBlocks.equals(that._elseIfBlocks)
         && Objects.equals(_guard, that._guard)

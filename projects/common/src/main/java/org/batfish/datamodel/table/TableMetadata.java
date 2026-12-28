@@ -93,11 +93,11 @@ public class TableMetadata {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof TableMetadata)) {
+    if (!(o instanceof TableMetadata tableMetadata)) {
       return false;
     }
-    return Objects.equals(_columnMetadata, ((TableMetadata) o)._columnMetadata)
-        && Objects.equals(_textDesc, ((TableMetadata) o)._textDesc);
+    return Objects.equals(_columnMetadata, tableMetadata._columnMetadata)
+        && Objects.equals(_textDesc, tableMetadata._textDesc);
   }
 
   @JsonProperty(PROP_COLUMN_METADATA)

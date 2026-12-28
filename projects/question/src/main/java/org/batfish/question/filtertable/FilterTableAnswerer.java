@@ -63,10 +63,9 @@ public class FilterTableAnswerer extends Answerer {
     FilterTableQuestion question = (FilterTableQuestion) _question;
     Question innerQuestion = question.getInnerQuestion();
     AnswerElement innerAnswer = _batfish.createAnswerer(innerQuestion).answer(snapshot);
-    if (!(innerAnswer instanceof TableAnswerElement)) {
+    if (!(innerAnswer instanceof TableAnswerElement innerTable)) {
       throw new IllegalArgumentException("The inner question does not produce table answers");
     }
-    TableAnswerElement innerTable = (TableAnswerElement) innerAnswer;
 
     TableAnswerElement answer =
         new TableAnswerElement(createMetadata(question, innerTable.getMetadata()));

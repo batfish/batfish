@@ -1296,10 +1296,9 @@ public class Client extends AbstractClient implements IClient {
   static ObjectNode loadQuestionFromText(String questionText, String questionSource) {
     try {
       JsonNode parsed = BatfishObjectMapper.mapper().readTree(questionText);
-      if (!(parsed instanceof ObjectNode)) {
+      if (!(parsed instanceof ObjectNode questionObj)) {
         throw new BatfishException("Failed to process question");
       }
-      ObjectNode questionObj = (ObjectNode) parsed;
       if (questionObj.hasNonNull(BfConsts.PROP_INSTANCE)) {
         JsonNode instanceDataObj = questionObj.get(BfConsts.PROP_INSTANCE);
         String instanceDataStr = instanceDataObj.toString();

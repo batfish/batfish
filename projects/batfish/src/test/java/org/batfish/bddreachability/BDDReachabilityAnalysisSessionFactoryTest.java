@@ -279,10 +279,9 @@ class BDDReachabilityAnalysisSessionFactoryTest {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof MockTransition)) {
+      if (!(o instanceof MockTransition that)) {
         return false;
       }
-      MockTransition that = (MockTransition) o;
       return Objects.equals(_id, that._id);
     }
 

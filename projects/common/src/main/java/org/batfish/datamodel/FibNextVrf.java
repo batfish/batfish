@@ -40,10 +40,10 @@ public class FibNextVrf implements FibAction {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof FibNextVrf)) {
+    if (!(obj instanceof FibNextVrf fibNextVrf)) {
       return false;
     }
-    return _nextVrf.equals(((FibNextVrf) obj)._nextVrf);
+    return _nextVrf.equals(fibNextVrf._nextVrf);
   }
 
   @Override

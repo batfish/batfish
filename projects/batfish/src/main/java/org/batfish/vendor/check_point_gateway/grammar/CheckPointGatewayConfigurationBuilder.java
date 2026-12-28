@@ -113,8 +113,7 @@ public class CheckPointGatewayConfigurationBuilder extends CheckPointGatewayPars
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
     _configuration.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(
@@ -689,10 +688,10 @@ public class CheckPointGatewayConfigurationBuilder extends CheckPointGatewayPars
   private static @Nonnull String toString(WordContext ctx) {
     return ctx.word_content().children.stream()
         .map(child -> {
-          if (child instanceof Double_quoted_stringContext) {
-            return toString(((Double_quoted_stringContext) child).text);
-          } else if (child instanceof Single_quoted_stringContext) {
-            return toString(((Single_quoted_stringContext) child).text);
+          if (child instanceof Double_quoted_stringContext double_quoted_stringContext) {
+            return toString(double_quoted_stringContext.text);
+          } else if (child instanceof Single_quoted_stringContext single_quoted_stringContext) {
+            return toString(single_quoted_stringContext.text);
           } else {
             assert child instanceof TerminalNode;
             int type = ((TerminalNode) child).getSymbol().getType();

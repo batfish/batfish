@@ -63,10 +63,9 @@ final class InterfaceLocationAstNode implements LocationAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InterfaceLocationAstNode)) {
+    if (!(o instanceof InterfaceLocationAstNode that)) {
       return false;
     }
-    InterfaceLocationAstNode that = (InterfaceLocationAstNode) o;
     return Objects.equals(_nodeAst, that._nodeAst)
         && Objects.equals(_interfaceAst, that._interfaceAst);
   }

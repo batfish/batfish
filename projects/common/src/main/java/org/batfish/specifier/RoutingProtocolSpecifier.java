@@ -269,10 +269,9 @@ public class RoutingProtocolSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RoutingProtocolSpecifier)) {
+    if (!(o instanceof RoutingProtocolSpecifier that)) {
       return false;
     }
-    RoutingProtocolSpecifier that = (RoutingProtocolSpecifier) o;
     return Objects.equals(_protocols, that._protocols) && _text.equals(that._text);
   }
 

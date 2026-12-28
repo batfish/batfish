@@ -119,10 +119,9 @@ public final class AnswerMetadataUtil {
       return null;
     }
     AnswerElement ae = answer.getAnswerElements().get(0);
-    if (!(ae instanceof TableAnswerElement)) {
+    if (!(ae instanceof TableAnswerElement table)) {
       return null;
     }
-    TableAnswerElement table = (TableAnswerElement) ae;
     int numRows = table.getRowsList().size();
     int numExcludedRows =
         table.getExcludedRows().stream().map(ExcludedRows::getRowsList).mapToInt(List::size).sum();

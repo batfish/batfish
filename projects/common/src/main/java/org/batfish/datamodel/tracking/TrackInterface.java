@@ -15,10 +15,10 @@ public class TrackInterface implements TrackMethod {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof TrackInterface)) {
+    if (!(obj instanceof TrackInterface trackInterface)) {
       return false;
     }
-    return _trackedInterface.equals(((TrackInterface) obj)._trackedInterface);
+    return _trackedInterface.equals(trackInterface._trackedInterface);
   }
 
   @JsonProperty(PROP_TRACKED_INTERFACE)

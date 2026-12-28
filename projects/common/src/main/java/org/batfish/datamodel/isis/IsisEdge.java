@@ -136,10 +136,9 @@ public final class IsisEdge implements Comparable<IsisEdge>, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IsisEdge)) {
+    if (!(o instanceof IsisEdge rhs)) {
       return false;
     }
-    IsisEdge rhs = (IsisEdge) o;
     return _circuitType == rhs._circuitType
         && _node1.equals(rhs._node1)
         && _node2.equals(rhs._node2);

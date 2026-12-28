@@ -52,10 +52,9 @@ final class TransitGatewayStaticRoutes implements AwsVpcEntity, Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof Attachment)) {
+      if (!(o instanceof Attachment that)) {
         return false;
       }
-      Attachment that = (Attachment) o;
       return Objects.equals(_attachmentId, that._attachmentId);
     }
 
@@ -103,10 +102,9 @@ final class TransitGatewayStaticRoutes implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TransitGatewayStaticRoutes)) {
+    if (!(o instanceof TransitGatewayStaticRoutes that)) {
       return false;
     }
-    TransitGatewayStaticRoutes that = (TransitGatewayStaticRoutes) o;
     return Objects.equals(_routeTableId, that._routeTableId)
         && Objects.equals(_routes, that._routes);
   }

@@ -29,10 +29,9 @@ final class NameFilterAstNode implements FilterAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameFilterAstNode)) {
+    if (!(o instanceof NameFilterAstNode that)) {
       return false;
     }
-    NameFilterAstNode that = (NameFilterAstNode) o;
     return Objects.equals(_name, that._name);
   }
 

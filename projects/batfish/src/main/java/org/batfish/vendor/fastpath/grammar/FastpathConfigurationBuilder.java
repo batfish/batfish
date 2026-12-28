@@ -867,8 +867,7 @@ public final class FastpathConfigurationBuilder extends FastpathParserBaseListen
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
     _c.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(

@@ -155,10 +155,9 @@ public final class RegexCommunityMember implements CommunityMember {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RegexCommunityMember)) {
+    if (!(o instanceof RegexCommunityMember rcm)) {
       return false;
     }
-    RegexCommunityMember rcm = (RegexCommunityMember) o;
     return _regex.equals(rcm._regex);
   }
 

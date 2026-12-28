@@ -72,10 +72,9 @@ final class NatGatewayAddress implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NatGatewayAddress)) {
+    if (!(o instanceof NatGatewayAddress that)) {
       return false;
     }
-    NatGatewayAddress that = (NatGatewayAddress) o;
     return Objects.equals(_allocationId, that._allocationId)
         && Objects.equals(_networkInterfaceId, that._networkInterfaceId)
         && Objects.equals(_privateIp, that._privateIp)

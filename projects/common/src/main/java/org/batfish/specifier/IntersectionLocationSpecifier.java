@@ -31,10 +31,9 @@ public final class IntersectionLocationSpecifier implements LocationSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IntersectionLocationSpecifier)) {
+    if (!(o instanceof IntersectionLocationSpecifier other)) {
       return false;
     }
-    IntersectionLocationSpecifier other = (IntersectionLocationSpecifier) o;
     return _locationSpecifier1.equals(other._locationSpecifier1)
         && _locationSpecifier2.equals(other._locationSpecifier2);
   }

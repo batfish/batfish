@@ -85,10 +85,9 @@ public final class HaGroup implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof HaGroup)) {
+    if (!(obj instanceof HaGroup rhs)) {
       return false;
     }
-    HaGroup rhs = (HaGroup) obj;
     return Objects.equals(_activeBonus, rhs._activeBonus)
         && _name.equals(rhs._name)
         && _pools.equals(rhs._pools)

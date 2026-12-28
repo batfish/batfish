@@ -67,10 +67,9 @@ public final class ConnectedRouteMetadata implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ConnectedRouteMetadata)) {
+    if (!(o instanceof ConnectedRouteMetadata that)) {
       return false;
     }
-    ConnectedRouteMetadata that = (ConnectedRouteMetadata) o;
     return Objects.equals(_admin, that._admin)
         && Objects.equals(_generateConnectedRoute, that._generateConnectedRoute)
         && Objects.equals(_generateLocalRoute, that._generateLocalRoute)

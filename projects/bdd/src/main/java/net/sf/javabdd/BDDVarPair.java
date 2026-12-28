@@ -42,10 +42,9 @@ public final class BDDVarPair implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BDDVarPair)) {
+    if (!(o instanceof BDDVarPair that)) {
       return false;
     }
-    BDDVarPair that = (BDDVarPair) o;
     return _oldVar == that._oldVar && _newVar == that._newVar;
   }
 

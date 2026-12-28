@@ -51,10 +51,9 @@ public final class MatchCommunities extends BooleanExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof MatchCommunities)) {
+    if (!(obj instanceof MatchCommunities rhs)) {
       return false;
     }
-    MatchCommunities rhs = (MatchCommunities) obj;
     return _communitySetExpr.equals(rhs._communitySetExpr)
         && _communitySetMatchExpr.equals(rhs._communitySetMatchExpr);
   }

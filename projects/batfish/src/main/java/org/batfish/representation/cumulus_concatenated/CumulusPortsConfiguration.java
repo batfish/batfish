@@ -38,10 +38,9 @@ public final class CumulusPortsConfiguration implements Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof PortSettings)) {
+      if (!(o instanceof PortSettings that)) {
         return false;
       }
-      PortSettings that = (PortSettings) o;
       return Objects.equals(_speed, that._speed) && Objects.equals(_disabled, that._disabled);
     }
 

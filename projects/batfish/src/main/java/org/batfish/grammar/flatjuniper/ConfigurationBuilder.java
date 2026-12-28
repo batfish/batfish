@@ -13034,8 +13034,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
     int line = getLine(token);
     _configuration.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(

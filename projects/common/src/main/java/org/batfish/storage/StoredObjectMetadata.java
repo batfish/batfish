@@ -46,10 +46,9 @@ public final class StoredObjectMetadata {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof StoredObjectMetadata)) {
+    if (!(o instanceof StoredObjectMetadata other)) {
       return false;
     }
-    StoredObjectMetadata other = (StoredObjectMetadata) o;
     return _key.equals(other._key) && _size == other._size;
   }
 

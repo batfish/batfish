@@ -75,10 +75,9 @@ public final class Mlag implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Mlag)) {
+    if (!(o instanceof Mlag mlag)) {
       return false;
     }
-    Mlag mlag = (Mlag) o;
     return _id.equals(mlag._id)
         && Objects.equals(_peerAddress, mlag._peerAddress)
         && Objects.equals(_peerInterface, mlag._peerInterface)

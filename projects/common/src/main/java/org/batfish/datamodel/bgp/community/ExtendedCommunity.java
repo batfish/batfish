@@ -372,10 +372,9 @@ public final class ExtendedCommunity extends Community {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ExtendedCommunity)) {
+    if (!(o instanceof ExtendedCommunity that)) {
       return false;
     }
-    ExtendedCommunity that = (ExtendedCommunity) o;
     return _type == that._type && _subType == that._subType && _value == that._value;
   }
 

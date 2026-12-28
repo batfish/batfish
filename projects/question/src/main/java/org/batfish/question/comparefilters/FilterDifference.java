@@ -27,10 +27,9 @@ public final class FilterDifference {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FilterDifference)) {
+    if (!(o instanceof FilterDifference that)) {
       return false;
     }
-    FilterDifference that = (FilterDifference) o;
     return Objects.equals(_hostname, that._hostname)
         && Objects.equals(_filterName, that._filterName)
         && Objects.equals(_index, that._index)

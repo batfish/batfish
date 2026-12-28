@@ -26,10 +26,9 @@ final class InterfaceWithNodeInterfaceAstNode implements InterfaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InterfaceWithNodeInterfaceAstNode)) {
+    if (!(o instanceof InterfaceWithNodeInterfaceAstNode that)) {
       return false;
     }
-    InterfaceWithNodeInterfaceAstNode that = (InterfaceWithNodeInterfaceAstNode) o;
     return Objects.equals(_nodeAstNode, that._nodeAstNode)
         && Objects.equals(_interfaceAstNode, that._interfaceAstNode);
   }

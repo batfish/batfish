@@ -117,10 +117,10 @@ final class FilterNoMatchMessages implements NoMatchMessages {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof FilterNoMatchMessages)) {
+    if (!(o instanceof FilterNoMatchMessages filterNoMatchMessages)) {
       return false;
     }
-    return Objects.equals(_ast, ((FilterNoMatchMessages) o)._ast);
+    return Objects.equals(_ast, filterNoMatchMessages._ast);
   }
 
   @Override

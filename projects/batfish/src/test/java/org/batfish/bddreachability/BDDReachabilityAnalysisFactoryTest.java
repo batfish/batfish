@@ -349,16 +349,16 @@ final class BDDReachabilityAnalysisFactoryTest {
       assertTrue(
           edges.stream()
               .noneMatch(edge ->
-                  edge.getPreState() instanceof PreOutEdgePostNat
+                  edge.getPreState() instanceof PreOutEdgePostNat preOutEdgePostNat
                       && edge.getPostState() instanceof PreInInterface
-                      && ((PreOutEdgePostNat) edge.getPreState()).getSrcNode().equals(node)),
+                      && preOutEdgePostNat.getSrcNode().equals(node)),
           "Edges at which a forbiddenTransitNode would become transited should be removed.");
       assertTrue(
           edges.stream()
               .anyMatch(edge ->
-                  edge.getPreState() instanceof PreOutEdgePostNat
+                  edge.getPreState() instanceof PreOutEdgePostNat preOutEdgePostNat
                       && edge.getPostState() instanceof PreInInterface
-                      && ((PreOutEdgePostNat) edge.getPreState()).getSrcNode().equals(otherNode)),
+                      && preOutEdgePostNat.getSrcNode().equals(otherNode)),
           "Edges at which a non-forbiddenTransitNodes become transited should not be removed.");
     }
   }
@@ -414,8 +414,8 @@ final class BDDReachabilityAnalysisFactoryTest {
           .forEach(edge -> {
             StateExpr preState = edge.getPreState();
             String hostname = null;
-            if (preState instanceof OriginateVrf) {
-              hostname = ((OriginateVrf) preState).getHostname();
+            if (preState instanceof OriginateVrf originateVrf) {
+              hostname = originateVrf.getHostname();
             } else {
               hostname = ((OriginateInterfaceLink) preState).getHostname();
             }

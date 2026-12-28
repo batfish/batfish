@@ -26,10 +26,9 @@ public final class DifferenceNodeSpecifier implements NodeSpecifier {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof DifferenceNodeSpecifier)) {
+    if (!(obj instanceof DifferenceNodeSpecifier rhs)) {
       return false;
     }
-    DifferenceNodeSpecifier rhs = (DifferenceNodeSpecifier) obj;
     return _nodeSpecifier1.equals(rhs._nodeSpecifier1)
         && _nodeSpecifier2.equals(rhs._nodeSpecifier2);
   }

@@ -32,10 +32,9 @@ public final class InterfaceLinkLocation implements Location {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InterfaceLinkLocation)) {
+    if (!(o instanceof InterfaceLinkLocation that)) {
       return false;
     }
-    InterfaceLinkLocation that = (InterfaceLinkLocation) o;
     return _interfaceName.equals(that._interfaceName) && _nodeName.equals(that._nodeName);
   }
 

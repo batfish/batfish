@@ -537,10 +537,9 @@ public final class JFactory extends BDDFactory implements Serializable {
 
     @Override
     public boolean equals(@Nullable Object o) {
-      if (!(o instanceof BDDImpl)) {
+      if (!(o instanceof BDDImpl that)) {
         return false;
       }
-      BDDImpl that = (BDDImpl) o;
       return _index == that._index;
     }
 

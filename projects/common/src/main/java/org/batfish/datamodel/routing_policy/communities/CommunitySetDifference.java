@@ -39,10 +39,9 @@ public final class CommunitySetDifference extends CommunitySetExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CommunitySetDifference)) {
+    if (!(obj instanceof CommunitySetDifference rhs)) {
       return false;
     }
-    CommunitySetDifference rhs = (CommunitySetDifference) obj;
     return _initial.equals(rhs._initial) && _removalCriterion.equals(rhs._removalCriterion);
   }
 

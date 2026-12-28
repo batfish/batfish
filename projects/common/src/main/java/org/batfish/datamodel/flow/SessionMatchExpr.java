@@ -107,10 +107,9 @@ public class SessionMatchExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof SessionMatchExpr)) {
+    if (!(o instanceof SessionMatchExpr rhs)) {
       return false;
     }
-    SessionMatchExpr rhs = (SessionMatchExpr) o;
     return Objects.equals(_ipProtocol, rhs._ipProtocol)
         && Objects.equals(_srcIp, rhs._srcIp)
         && Objects.equals(_dstIp, rhs._dstIp)

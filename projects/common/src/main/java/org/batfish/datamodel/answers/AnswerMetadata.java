@@ -63,10 +63,9 @@ public class AnswerMetadata {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof AnswerMetadata)) {
+    if (!(obj instanceof AnswerMetadata rhs)) {
       return false;
     }
-    AnswerMetadata rhs = (AnswerMetadata) obj;
     return Objects.equals(_metrics, rhs._metrics) && _status == rhs._status;
   }
 

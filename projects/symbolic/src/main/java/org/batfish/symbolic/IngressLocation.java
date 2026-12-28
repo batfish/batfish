@@ -75,10 +75,9 @@ public final class IngressLocation implements Comparable<IngressLocation> {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IngressLocation)) {
+    if (!(o instanceof IngressLocation other)) {
       return false;
     }
-    IngressLocation other = (IngressLocation) o;
     return _pointType == other._pointType
         && _node.equals(other._node)
         && _pointWithinNode.equals(other._pointWithinNode);

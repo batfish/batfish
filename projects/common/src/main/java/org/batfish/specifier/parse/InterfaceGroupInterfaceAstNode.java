@@ -35,10 +35,9 @@ final class InterfaceGroupInterfaceAstNode implements InterfaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof InterfaceGroupInterfaceAstNode)) {
+    if (!(o instanceof InterfaceGroupInterfaceAstNode that)) {
       return false;
     }
-    InterfaceGroupInterfaceAstNode that = (InterfaceGroupInterfaceAstNode) o;
     return Objects.equals(_interfaceGroup, that._interfaceGroup)
         && Objects.equals(_referenceBook, that._referenceBook);
   }

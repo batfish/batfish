@@ -193,10 +193,9 @@ public class HostConfiguration extends VendorConfiguration {
       if (acl != null) {
         for (AclLine l : acl.getLines()) {
           // Based on the below comment, no non-ExprAclLine line counts as simple
-          if (!(l instanceof ExprAclLine)) {
+          if (!(l instanceof ExprAclLine line)) {
             return false;
           }
-          ExprAclLine line = (ExprAclLine) l;
           if (line.getAction() == LineAction.DENY) {
             return false;
           }
@@ -207,8 +206,8 @@ public class HostConfiguration extends VendorConfiguration {
           AclLineMatchExpr matchCondition = line.getMatchCondition();
           if (!(matchCondition instanceof TrueExpr
               || matchCondition instanceof FalseExpr
-              || (matchCondition instanceof MatchHeaderSpace
-                  && ((MatchHeaderSpace) matchCondition).getHeaderspace().unrestricted()))) {
+              || (matchCondition instanceof MatchHeaderSpace matchHeaderSpace
+                  && matchHeaderSpace.getHeaderspace().unrestricted()))) {
             /* At least one line is complicated, so the whole ACL is complicated */
             return false;
           }

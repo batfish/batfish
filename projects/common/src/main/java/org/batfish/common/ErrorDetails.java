@@ -41,11 +41,10 @@ public class ErrorDetails implements Serializable {
       return true;
     }
 
-    if (!(o instanceof ErrorDetails)) {
+    if (!(o instanceof ErrorDetails other)) {
       return false;
     }
 
-    ErrorDetails other = (ErrorDetails) o;
     return Objects.equals(_message, other._message)
         && Objects.equals(_parseExceptionContext, other._parseExceptionContext);
   }
@@ -117,11 +116,10 @@ public class ErrorDetails implements Serializable {
         return true;
       }
 
-      if (!(o instanceof ParseExceptionContext)) {
+      if (!(o instanceof ParseExceptionContext other)) {
         return false;
       }
 
-      ParseExceptionContext other = (ParseExceptionContext) o;
       return Objects.equals(_lineContent, other._lineContent)
           && Objects.equals(_lineNumber, other._lineNumber)
           && Objects.equals(_parserContext, other._parserContext);

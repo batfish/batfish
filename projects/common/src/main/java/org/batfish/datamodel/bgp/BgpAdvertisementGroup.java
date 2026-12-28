@@ -382,10 +382,9 @@ public final class BgpAdvertisementGroup implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof BgpAdvertisementGroup)) {
+    if (!(obj instanceof BgpAdvertisementGroup rhs)) {
       return false;
     }
-    BgpAdvertisementGroup rhs = (BgpAdvertisementGroup) obj;
     return _asPath.equals(rhs._asPath)
         && _description.equals(rhs._description)
         && _extendedCommunities.equals(rhs._extendedCommunities)

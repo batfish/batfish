@@ -27,10 +27,9 @@ public final class NameRegexRoutingPolicySpecifier implements RoutingPolicySpeci
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameRegexRoutingPolicySpecifier)) {
+    if (!(o instanceof NameRegexRoutingPolicySpecifier that)) {
       return false;
     }
-    NameRegexRoutingPolicySpecifier that = (NameRegexRoutingPolicySpecifier) o;
     return Objects.equals(_pattern.pattern(), that._pattern.pattern());
   }
 

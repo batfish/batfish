@@ -58,10 +58,9 @@ final class LoadBalancerAttributes implements AwsVpcEntity, Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof Attribute)) {
+      if (!(o instanceof Attribute that)) {
         return false;
       }
-      Attribute that = (Attribute) o;
       return _key.equals(that._key) && _value.equals(that._value);
     }
 
@@ -121,10 +120,9 @@ final class LoadBalancerAttributes implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LoadBalancerAttributes)) {
+    if (!(o instanceof LoadBalancerAttributes that)) {
       return false;
     }
-    LoadBalancerAttributes that = (LoadBalancerAttributes) o;
     return _loadBalancerArn.equals(that._loadBalancerArn) && _attributes.equals(that._attributes);
   }
 

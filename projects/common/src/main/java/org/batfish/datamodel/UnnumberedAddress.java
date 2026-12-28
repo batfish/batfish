@@ -48,10 +48,9 @@ public final class UnnumberedAddress extends InterfaceAddress {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof UnnumberedAddress)) {
+    if (!(o instanceof UnnumberedAddress that)) {
       return false;
     }
-    UnnumberedAddress that = (UnnumberedAddress) o;
     return _sourceInterfaceName.equals(that._sourceInterfaceName) && _ip.equals(that._ip);
   }
 

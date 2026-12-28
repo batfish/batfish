@@ -130,10 +130,9 @@ public class EigrpInternalRoute extends EigrpRoute {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof EigrpInternalRoute)) {
+    if (!(obj instanceof EigrpInternalRoute rhs)) {
       return false;
     }
-    EigrpInternalRoute rhs = (EigrpInternalRoute) obj;
     return getAdministrativeCost() == rhs.getAdministrativeCost()
         // Skip #getMetric() since it is derived from EigrpMetric _metric
         && _network.equals(rhs._network)

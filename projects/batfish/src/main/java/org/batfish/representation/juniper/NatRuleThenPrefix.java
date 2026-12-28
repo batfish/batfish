@@ -41,10 +41,9 @@ public class NatRuleThenPrefix implements NatRuleThen, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NatRuleThenPrefix)) {
+    if (!(o instanceof NatRuleThenPrefix that)) {
       return false;
     }
-    NatRuleThenPrefix that = (NatRuleThenPrefix) o;
     return Objects.equals(_prefix, that._prefix) && _ipField == that._ipField;
   }
 

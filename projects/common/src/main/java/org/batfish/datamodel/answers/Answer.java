@@ -41,8 +41,8 @@ public class Answer {
     _status = answer._status;
     _summary.combine(answer.getSummary());
     for (AnswerElement answerElement : answer._answerElements) {
-      if (answerElement instanceof BatfishStackTrace) {
-        BatfishException e = ((BatfishStackTrace) answerElement).getException();
+      if (answerElement instanceof BatfishStackTrace batfishStackTrace) {
+        BatfishException e = batfishStackTrace.getException();
         throw new QuestionException("Exception answering question", e, this);
       }
     }

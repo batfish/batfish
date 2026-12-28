@@ -71,10 +71,9 @@ public class EigrpNeighborConfigId implements Serializable, Comparable<EigrpNeig
     if (this == o) {
       return true;
     }
-    if (!(o instanceof EigrpNeighborConfigId)) {
+    if (!(o instanceof EigrpNeighborConfigId rhs)) {
       return false;
     }
-    EigrpNeighborConfigId rhs = (EigrpNeighborConfigId) o;
     return _asn == rhs._asn
         && _hostname.equals(rhs._hostname)
         && _interfaceName.equals(rhs._interfaceName)

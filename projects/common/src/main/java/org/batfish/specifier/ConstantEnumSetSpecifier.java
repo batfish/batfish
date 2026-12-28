@@ -20,10 +20,10 @@ public final class ConstantEnumSetSpecifier<T> implements EnumSetSpecifier<T> {
 
   @Override
   public boolean equals(@Nullable Object obj) {
-    if (!(obj instanceof ConstantEnumSetSpecifier)) {
+    if (!(obj instanceof ConstantEnumSetSpecifier constantEnumSetSpecifier)) {
       return false;
     }
-    return _structureTypes.equals(((ConstantEnumSetSpecifier) obj)._structureTypes);
+    return _structureTypes.equals(constantEnumSetSpecifier._structureTypes);
   }
 
   @Override

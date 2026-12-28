@@ -45,10 +45,9 @@ public class TrueExpr extends AclLineMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof TrueExpr)) {
+    if (!(obj instanceof TrueExpr rhs)) {
       return false;
     }
-    TrueExpr rhs = (TrueExpr) obj;
     return Objects.equals(_traceElement, rhs._traceElement);
   }
 

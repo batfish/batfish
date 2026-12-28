@@ -112,10 +112,10 @@ public final class ParsedNodeSpecifier implements NodeSpecifier {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ParsedNodeSpecifier)) {
+    if (!(o instanceof ParsedNodeSpecifier parsedNodeSpecifier)) {
       return false;
     }
-    return Objects.equals(_ast, ((ParsedNodeSpecifier) o)._ast);
+    return Objects.equals(_ast, parsedNodeSpecifier._ast);
   }
 
   @Override

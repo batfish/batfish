@@ -1016,8 +1016,7 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
       String description = lpg.getDescription();
 
       BgpPeerConfig.Builder<?, ?> newNeighborBuilder;
-      if (lpg instanceof IpBgpPeerGroup) {
-        IpBgpPeerGroup ipg = (IpBgpPeerGroup) lpg;
+      if (lpg instanceof IpBgpPeerGroup ipg) {
         newNeighborBuilder =
             BgpActivePeerConfig.builder()
                 .setPeerAddress(ipg.getIp())
@@ -1025,8 +1024,7 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
                     Optional.ofNullable(lpg.getRemoteAs())
                         .map(LongSpace::of)
                         .orElse(LongSpace.EMPTY));
-      } else if (lpg instanceof DynamicIpBgpPeerGroup) {
-        DynamicIpBgpPeerGroup dpg = (DynamicIpBgpPeerGroup) lpg;
+      } else if (lpg instanceof DynamicIpBgpPeerGroup dpg) {
         LongSpace.Builder asns = LongSpace.builder().including(dpg.getRemoteAs());
         Optional.ofNullable(dpg.getAlternateAs()).ifPresent(asns::includingAll);
         newNeighborBuilder =

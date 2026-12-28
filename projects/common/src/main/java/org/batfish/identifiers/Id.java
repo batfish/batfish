@@ -20,10 +20,9 @@ public abstract class Id {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Id)) {
+    if (!(obj instanceof Id rhs)) {
       return false;
     }
-    Id rhs = (Id) obj;
     return getClass().equals(rhs.getClass()) && _id.equals(rhs._id);
   }
 

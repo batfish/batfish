@@ -29,10 +29,9 @@ final class TypeInterfaceAstNode implements InterfaceAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TypeInterfaceAstNode)) {
+    if (!(o instanceof TypeInterfaceAstNode that)) {
       return false;
     }
-    TypeInterfaceAstNode that = (TypeInterfaceAstNode) o;
     return Objects.equals(_interfaceType, that._interfaceType);
   }
 

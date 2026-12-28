@@ -201,16 +201,16 @@ public class ReferenceBook implements Comparable<ReferenceBook>, Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof ReferenceBook)) {
+    if (!(o instanceof ReferenceBook referenceBook)) {
       return false;
     }
-    return Objects.equals(_addressGroups, ((ReferenceBook) o)._addressGroups)
-        && Objects.equals(_filterGroups, ((ReferenceBook) o)._filterGroups)
-        && Objects.equals(_interfaceGroups, ((ReferenceBook) o)._interfaceGroups)
-        && Objects.equals(_name, ((ReferenceBook) o)._name)
-        && Objects.equals(_serviceEndpoints, ((ReferenceBook) o)._serviceEndpoints)
-        && Objects.equals(_serviceObjectGroups, ((ReferenceBook) o)._serviceObjectGroups)
-        && Objects.equals(_serviceObjects, ((ReferenceBook) o)._serviceObjects);
+    return Objects.equals(_addressGroups, referenceBook._addressGroups)
+        && Objects.equals(_filterGroups, referenceBook._filterGroups)
+        && Objects.equals(_interfaceGroups, referenceBook._interfaceGroups)
+        && Objects.equals(_name, referenceBook._name)
+        && Objects.equals(_serviceEndpoints, referenceBook._serviceEndpoints)
+        && Objects.equals(_serviceObjectGroups, referenceBook._serviceObjectGroups)
+        && Objects.equals(_serviceObjects, referenceBook._serviceObjects);
   }
 
   /** Return the {@link AddressGroup} with name {@code groupName} */

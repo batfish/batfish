@@ -144,10 +144,9 @@ public final class LoadBalancer implements AwsVpcEntity, Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof AvailabilityZone)) {
+      if (!(o instanceof AvailabilityZone that)) {
         return false;
       }
-      AvailabilityZone that = (AvailabilityZone) o;
       return _subnetId.equals(that._subnetId) && _zoneName.equals(that._zoneName);
     }
 
@@ -769,10 +768,9 @@ public final class LoadBalancer implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LoadBalancer)) {
+    if (!(o instanceof LoadBalancer that)) {
       return false;
     }
-    LoadBalancer that = (LoadBalancer) o;
     return _arn.equals(that._arn)
         && _availabilityZones.equals(that._availabilityZones)
         && Objects.equals(_dnsName, that._dnsName)

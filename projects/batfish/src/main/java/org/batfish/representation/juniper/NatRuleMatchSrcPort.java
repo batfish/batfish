@@ -26,10 +26,9 @@ public final class NatRuleMatchSrcPort implements NatRuleMatch {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NatRuleMatchSrcPort)) {
+    if (!(o instanceof NatRuleMatchSrcPort that)) {
       return false;
     }
-    NatRuleMatchSrcPort that = (NatRuleMatchSrcPort) o;
     return _from == that._from && _to == that._to;
   }
 

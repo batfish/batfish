@@ -118,10 +118,9 @@ public class AclRule implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof AclRule)) {
+    if (!(o instanceof AclRule aclRule)) {
       return false;
     }
-    AclRule aclRule = (AclRule) o;
     return Objects.equals(_ipProtocol, aclRule._ipProtocol)
         && Objects.equals(_dstIp, aclRule._dstIp)
         && Objects.equals(_srcIp, aclRule._srcIp)

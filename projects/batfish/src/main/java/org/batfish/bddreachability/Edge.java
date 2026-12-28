@@ -41,10 +41,9 @@ public final class Edge {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Edge)) {
+    if (!(o instanceof Edge edge)) {
       return false;
     }
-    Edge edge = (Edge) o;
     return _postState.equals(edge._postState)
         && _preState.equals(edge._preState)
         && _transition.equals(edge._transition);

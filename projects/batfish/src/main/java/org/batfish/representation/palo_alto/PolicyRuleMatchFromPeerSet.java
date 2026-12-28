@@ -23,10 +23,9 @@ public final class PolicyRuleMatchFromPeerSet implements PolicyRuleMatch {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PolicyRuleMatchFromPeerSet)) {
+    if (!(o instanceof PolicyRuleMatchFromPeerSet that)) {
       return false;
     }
-    PolicyRuleMatchFromPeerSet that = (PolicyRuleMatchFromPeerSet) o;
     return _fromPeers.equals(that._fromPeers);
   }
 

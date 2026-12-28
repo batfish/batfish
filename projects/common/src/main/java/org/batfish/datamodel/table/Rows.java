@@ -31,10 +31,10 @@ public class Rows implements Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof Rows)) {
+    if (!(o instanceof Rows rows)) {
       return false;
     }
-    return _data.equals(((Rows) o)._data);
+    return _data.equals(rows._data);
   }
 
   /**

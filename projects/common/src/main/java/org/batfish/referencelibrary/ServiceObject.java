@@ -44,12 +44,12 @@ public class ServiceObject implements Comparable<ServiceObject>, Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof ServiceObject)) {
+    if (!(o instanceof ServiceObject serviceObject)) {
       return false;
     }
-    return Objects.equals(_name, ((ServiceObject) o)._name)
-        && Objects.equals(_ipProtocol, ((ServiceObject) o)._ipProtocol)
-        && Objects.equals(_ports, ((ServiceObject) o)._ports);
+    return Objects.equals(_name, serviceObject._name)
+        && Objects.equals(_ipProtocol, serviceObject._ipProtocol)
+        && Objects.equals(_ports, serviceObject._ports);
   }
 
   @JsonProperty(PROP_IP_PROTOCOL)

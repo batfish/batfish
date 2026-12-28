@@ -94,10 +94,9 @@ public final class OspfProcessConfigurationQuestion extends Question {
     if (o == this) {
       return true;
     }
-    if (!(o instanceof OspfProcessConfigurationQuestion)) {
+    if (!(o instanceof OspfProcessConfigurationQuestion that)) {
       return false;
     }
-    OspfProcessConfigurationQuestion that = (OspfProcessConfigurationQuestion) o;
     return Objects.equals(_nodes, that._nodes)
         && Objects.equals(_nodeSpecifier, that._nodeSpecifier)
         && Objects.equals(_properties, that._properties)

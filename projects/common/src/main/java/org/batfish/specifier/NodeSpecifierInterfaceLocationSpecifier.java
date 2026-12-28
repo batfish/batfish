@@ -21,11 +21,12 @@ public class NodeSpecifierInterfaceLocationSpecifier implements LocationSpecifie
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof NodeSpecifierInterfaceLocationSpecifier)) {
+    if (!(o
+        instanceof
+        NodeSpecifierInterfaceLocationSpecifier nodeSpecifierInterfaceLocationSpecifier)) {
       return false;
     }
-    return Objects.equals(
-        _nodeSpecifier, ((NodeSpecifierInterfaceLocationSpecifier) o)._nodeSpecifier);
+    return Objects.equals(_nodeSpecifier, nodeSpecifierInterfaceLocationSpecifier._nodeSpecifier);
   }
 
   @Override

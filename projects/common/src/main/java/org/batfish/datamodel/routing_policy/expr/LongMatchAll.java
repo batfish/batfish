@@ -47,10 +47,10 @@ public final class LongMatchAll extends LongMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof LongMatchAll)) {
+    if (!(obj instanceof LongMatchAll longMatchAll)) {
       return false;
     }
-    return _exprs.equals(((LongMatchAll) obj)._exprs);
+    return _exprs.equals(longMatchAll._exprs);
   }
 
   @Override

@@ -66,10 +66,9 @@ public final class Layer3Vni implements Vni {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Layer3Vni)) {
+    if (!(o instanceof Layer3Vni layer3Vni)) {
       return false;
     }
-    Layer3Vni layer3Vni = (Layer3Vni) o;
     return _vni == layer3Vni._vni
         && _learnedNexthopVtepIps.equals(layer3Vni._learnedNexthopVtepIps)
         && Objects.equals(_sourceAddress, layer3Vni._sourceAddress)

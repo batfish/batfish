@@ -501,10 +501,9 @@ public final class Flow implements Comparable<Flow>, Serializable {
     if (o == this) {
       return true;
     }
-    if (!(o instanceof Flow)) {
+    if (!(o instanceof Flow other)) {
       return false;
     }
-    Flow other = (Flow) o;
     return _dscp == other._dscp
         && _dstIp.equals(other._dstIp)
         && Objects.equals(_dstPort, other._dstPort)

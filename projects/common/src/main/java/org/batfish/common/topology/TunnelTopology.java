@@ -46,10 +46,9 @@ public final class TunnelTopology {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TunnelTopology)) {
+    if (!(o instanceof TunnelTopology that)) {
       return false;
     }
-    TunnelTopology that = (TunnelTopology) o;
     return _graph.equals(that._graph);
   }
 

@@ -113,10 +113,10 @@ public final class TrackReachabilityUtils {
     }
     return finalReverseHop.getSteps().stream()
         .anyMatch(step -> {
-          if (!(step instanceof InboundStep)) {
+          if (!(step instanceof InboundStep inboundStep)) {
             return false;
           }
-          String inboundInterface = ((InboundStep) step).getDetail().getInterface();
+          String inboundInterface = inboundStep.getDetail().getInterface();
           return forwardSender
               .getAllInterfaces()
               .get(inboundInterface)

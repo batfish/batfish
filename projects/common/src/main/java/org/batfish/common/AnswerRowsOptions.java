@@ -70,10 +70,9 @@ public final class AnswerRowsOptions {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof AnswerRowsOptions)) {
+    if (!(obj instanceof AnswerRowsOptions rhs)) {
       return false;
     }
-    AnswerRowsOptions rhs = (AnswerRowsOptions) obj;
     return _columns.equals(rhs._columns)
         && _filters.equals(rhs._filters)
         && _maxRows == rhs._maxRows

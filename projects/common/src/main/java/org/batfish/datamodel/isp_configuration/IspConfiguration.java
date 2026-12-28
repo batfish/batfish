@@ -76,10 +76,9 @@ public class IspConfiguration {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspConfiguration)) {
+    if (!(o instanceof IspConfiguration that)) {
       return false;
     }
-    IspConfiguration that = (IspConfiguration) o;
     return Objects.equals(_borderInterfaces, that._borderInterfaces)
         && Objects.equals(_bgpPeersInfos, that._bgpPeersInfos)
         && Objects.equals(_filter, that._filter)

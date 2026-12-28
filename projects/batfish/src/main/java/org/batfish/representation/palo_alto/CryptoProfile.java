@@ -71,10 +71,9 @@ public final class CryptoProfile implements Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof CryptoProfile)) {
+    if (!(o instanceof CryptoProfile rhs)) {
       return false;
     }
-    CryptoProfile rhs = (CryptoProfile) o;
     return Objects.equals(_name, rhs._name)
         && Objects.equals(_type, rhs._type)
         && Objects.equals(_authAlgorithm, rhs._authAlgorithm)

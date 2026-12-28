@@ -43,10 +43,9 @@ public class IspAnnouncement {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspAnnouncement)) {
+    if (!(o instanceof IspAnnouncement that)) {
       return false;
     }
-    IspAnnouncement that = (IspAnnouncement) o;
     return Objects.equals(_prefix, that._prefix);
   }
 

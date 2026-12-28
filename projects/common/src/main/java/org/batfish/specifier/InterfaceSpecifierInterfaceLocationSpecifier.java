@@ -20,12 +20,14 @@ public class InterfaceSpecifierInterfaceLocationSpecifier implements LocationSpe
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof InterfaceSpecifierInterfaceLocationSpecifier)) {
+    if (!(o
+        instanceof
+        InterfaceSpecifierInterfaceLocationSpecifier
+            interfaceSpecifierInterfaceLocationSpecifier)) {
       return false;
     }
     return Objects.equals(
-        _interfaceSpecifier,
-        ((InterfaceSpecifierInterfaceLocationSpecifier) o)._interfaceSpecifier);
+        _interfaceSpecifier, interfaceSpecifierInterfaceLocationSpecifier._interfaceSpecifier);
   }
 
   @Override

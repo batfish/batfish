@@ -27,10 +27,10 @@ public final class HasCommunity extends CommunitySetMatchExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof HasCommunity)) {
+    if (!(obj instanceof HasCommunity hasCommunity)) {
       return false;
     }
-    return _expr.equals(((HasCommunity) obj)._expr);
+    return _expr.equals(hasCommunity._expr);
   }
 
   @Override

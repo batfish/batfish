@@ -63,10 +63,9 @@ public final class Ipv4UnicastAddressFamily extends AddressFamily {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Ipv4UnicastAddressFamily)) {
+    if (!(o instanceof Ipv4UnicastAddressFamily that)) {
       return false;
     }
-    Ipv4UnicastAddressFamily that = (Ipv4UnicastAddressFamily) o;
     return _addressFamilyCapabilities.equals(that._addressFamilyCapabilities)
         && Objects.equals(_exportPolicy, that._exportPolicy)
         && Objects.equals(_importPolicy, that._importPolicy)

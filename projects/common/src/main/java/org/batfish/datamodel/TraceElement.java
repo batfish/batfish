@@ -58,10 +58,9 @@ public final class TraceElement implements Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof TextFragment)) {
+      if (!(o instanceof TextFragment other)) {
         return false;
       }
-      TextFragment other = (TextFragment) o;
       return _text.equals(other._text);
     }
 
@@ -112,10 +111,9 @@ public final class TraceElement implements Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof LinkFragment)) {
+      if (!(o instanceof LinkFragment other)) {
         return false;
       }
-      LinkFragment other = (LinkFragment) o;
       return _text.equals(other._text) && _vendorStructureId.equals(other._vendorStructureId);
     }
 
@@ -190,10 +188,9 @@ public final class TraceElement implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof TraceElement)) {
+    if (!(o instanceof TraceElement other)) {
       return false;
     }
-    TraceElement other = (TraceElement) o;
     return _fragments.equals(other._fragments);
   }
 

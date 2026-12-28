@@ -159,12 +159,12 @@ public class Schema {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof Schema)) {
+    if (!(o instanceof Schema schema)) {
       return false;
     }
-    return Objects.equals(_baseType, ((Schema) o)._baseType)
-        && Objects.equals(_innerSchema, ((Schema) o)._innerSchema)
-        && Objects.equals(_type, ((Schema) o)._type);
+    return Objects.equals(_baseType, schema._baseType)
+        && Objects.equals(_innerSchema, schema._innerSchema)
+        && Objects.equals(_type, schema._type);
   }
 
   public Class<?> getBaseType() {

@@ -41,11 +41,11 @@ public final class IpSpaceAssignment {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof Entry)) {
+      if (!(o instanceof Entry entry)) {
         return false;
       }
-      return Objects.equals(_ipSpace, ((Entry) o)._ipSpace)
-          && Objects.equals(_locations, ((Entry) o)._locations);
+      return Objects.equals(_ipSpace, entry._ipSpace)
+          && Objects.equals(_locations, entry._locations);
     }
 
     @Override
@@ -113,10 +113,10 @@ public final class IpSpaceAssignment {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IpSpaceAssignment)) {
+    if (!(o instanceof IpSpaceAssignment ipSpaceAssignment)) {
       return false;
     }
-    return Objects.equals(_entries, ((IpSpaceAssignment) o)._entries);
+    return Objects.equals(_entries, ipSpaceAssignment._entries);
   }
 
   @Override

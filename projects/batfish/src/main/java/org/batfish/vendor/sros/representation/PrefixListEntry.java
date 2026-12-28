@@ -95,10 +95,9 @@ public final class PrefixListEntry implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PrefixListEntry)) {
+    if (!(o instanceof PrefixListEntry that)) {
       return false;
     }
-    PrefixListEntry that = (PrefixListEntry) o;
     return _prefix.equals(that._prefix)
         && _type == that._type
         && Objects.equals(_throughLength, that._throughLength)

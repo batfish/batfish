@@ -27,11 +27,11 @@ public class ServiceObjectGroupBean {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof ServiceObjectGroupBean)) {
+    if (!(o instanceof ServiceObjectGroupBean serviceObjectGroupBean)) {
       return false;
     }
-    return Objects.equals(name, ((ServiceObjectGroupBean) o).name)
-        && Objects.equals(services, ((ServiceObjectGroupBean) o).services);
+    return Objects.equals(name, serviceObjectGroupBean.name)
+        && Objects.equals(services, serviceObjectGroupBean.services);
   }
 
   @Override

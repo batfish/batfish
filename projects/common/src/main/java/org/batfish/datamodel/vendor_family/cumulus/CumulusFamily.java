@@ -84,10 +84,9 @@ public final class CumulusFamily implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CumulusFamily)) {
+    if (!(obj instanceof CumulusFamily rhs)) {
       return false;
     }
-    CumulusFamily rhs = (CumulusFamily) obj;
     return _bridge.equals(rhs._bridge) && _interfaceClagSettings.equals(rhs._interfaceClagSettings);
   }
 

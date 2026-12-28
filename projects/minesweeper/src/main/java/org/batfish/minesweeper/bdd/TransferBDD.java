@@ -265,24 +265,19 @@ public class TransferBDD {
     // use the correct route for reading the old value
     BDDRoute route = routeForReading(state, context);
     MutableBDDInteger x = attributeGetter.apply(route);
-    if (e instanceof LiteralLong) {
-      LiteralLong z = (LiteralLong) e;
+    if (e instanceof LiteralLong z) {
       p.debug("LiteralLong: %s", z.getValue());
       return MutableBDDInteger.makeFromValue(x.getFactory(), 32, z.getValue());
-    } else if (e instanceof IncrementMetric) {
-      IncrementMetric z = (IncrementMetric) e;
+    } else if (e instanceof IncrementMetric z) {
       p.debug("IncrementMetric: %s", z.getAddend());
       return x.addClipping(MutableBDDInteger.makeFromValue(x.getFactory(), 32, z.getAddend()));
-    } else if (e instanceof DecrementMetric) {
-      DecrementMetric z = (DecrementMetric) e;
+    } else if (e instanceof DecrementMetric z) {
       p.debug("DecrementMetric: %s", z.getSubtrahend());
       return x.subClipping(MutableBDDInteger.makeFromValue(x.getFactory(), 32, z.getSubtrahend()));
-    } else if (e instanceof IncrementLocalPreference) {
-      IncrementLocalPreference z = (IncrementLocalPreference) e;
+    } else if (e instanceof IncrementLocalPreference z) {
       p.debug("IncrementLocalPreference: %s", z.getAddend());
       return x.addClipping(MutableBDDInteger.makeFromValue(x.getFactory(), 32, z.getAddend()));
-    } else if (e instanceof DecrementLocalPreference) {
-      DecrementLocalPreference z = (DecrementLocalPreference) e;
+    } else if (e instanceof DecrementLocalPreference z) {
       p.debug("DecrementLocalPreference: %s", z.getSubtrahend());
       return x.subClipping(MutableBDDInteger.makeFromValue(x.getFactory(), 32, z.getSubtrahend()));
     } else {
@@ -360,17 +355,15 @@ public class TransferBDD {
       p.debug("MatchIpv4 Result: true");
       finalResults.add(result.setReturnValueBDD(_factory.one()).setReturnValueAccepted(true));
 
-    } else if (expr instanceof Not) {
+    } else if (expr instanceof Not n) {
       p.debug("mkNot");
-      Not n = (Not) expr;
       List<TransferResult> results = compute(n.getExpr(), state, context, retainAllPaths);
       for (TransferResult res : results) {
         TransferResult newRes = res.setReturnValueAccepted(!res.getReturnValue().getAccepted());
         finalResults.add(newRes);
       }
 
-    } else if (expr instanceof Conjunction) {
-      Conjunction conj = (Conjunction) expr;
+    } else if (expr instanceof Conjunction conj) {
       List<TransferResult> currResults = new ArrayList<>();
       // the default result is true
       currResults.add(result.setReturnValueBDD(_factory.one()).setReturnValueAccepted(true));
@@ -402,8 +395,7 @@ public class TransferBDD {
       }
       finalResults.addAll(currResults);
 
-    } else if (expr instanceof Disjunction) {
-      Disjunction disj = (Disjunction) expr;
+    } else if (expr instanceof Disjunction disj) {
       /*
       Disjunctions of as-path matches are handled specially when building as-path atomic
       predicates, for performance reasons. See BooleanExprAsPathCollector::visitDisjunction. We
@@ -412,8 +404,8 @@ public class TransferBDD {
       if (!disj.getDisjuncts().isEmpty()
           && disj.getDisjuncts().stream()
               .allMatch(d ->
-                  d instanceof MatchAsPath
-                      && ((MatchAsPath) d).getAsPathExpr().equals(InputAsPath.instance()))) {
+                  d instanceof MatchAsPath matchAsPath
+                      && matchAsPath.getAsPathExpr().equals(InputAsPath.instance()))) {
         checkForAsPathMatchAfterUpdate(currRoute);
         // collect all as-path regexes, produce a single regex that is their union, and then create
         // the corresponding BDD
@@ -467,11 +459,11 @@ public class TransferBDD {
         finalResults.addAll(currResults);
       }
 
-    } else if (expr instanceof ConjunctionChain) {
+    } else if (expr instanceof ConjunctionChain conjunctionChain) {
       p.debug("ConjunctionChain");
       finalResults.addAll(
           computeShortCircuitChain(
-              ((ConjunctionChain) expr).getSubroutines(),
+              conjunctionChain.getSubroutines(),
               // stop at a subroutine that returns false
               r -> !r.getFallthroughValue() && !r.getReturnValue().getAccepted(),
               true,
@@ -479,11 +471,11 @@ public class TransferBDD {
               context,
               retainAllPaths));
 
-    } else if (expr instanceof DisjunctionChain) {
+    } else if (expr instanceof DisjunctionChain disjunctionChain) {
       p.debug("DisjunctionChain");
       finalResults.addAll(
           computeShortCircuitChain(
-              ((DisjunctionChain) expr).getSubroutines(),
+              disjunctionChain.getSubroutines(),
               // stop at a subroutine that returns true or falls through
               r -> r.getFallthroughValue() || r.getReturnValue().getAccepted(),
               false,
@@ -491,9 +483,8 @@ public class TransferBDD {
               context,
               retainAllPaths));
 
-    } else if (expr instanceof FirstMatchChain) {
+    } else if (expr instanceof FirstMatchChain chain) {
       p.debug("FirstMatchChain");
-      FirstMatchChain chain = (FirstMatchChain) expr;
       TransferParam record = p;
       List<TransferResult> currResults = new ArrayList<>();
       currResults.add(result);
@@ -546,15 +537,13 @@ public class TransferBDD {
             "The last policy in the chain should not fall through to the next policy");
       }
 
-    } else if (expr instanceof MatchProtocol) {
-      MatchProtocol mp = (MatchProtocol) expr;
+    } else if (expr instanceof MatchProtocol mp) {
       Set<RoutingProtocol> rps = mp.getProtocols();
       BDD matchRPBDD = _originalRoute.anyElementOf(rps, _originalRoute.getProtocolHistory());
       finalResults.add(result.setReturnValueBDD(matchRPBDD).setReturnValueAccepted(true));
 
-    } else if (expr instanceof MatchPrefixSet) {
+    } else if (expr instanceof MatchPrefixSet m) {
       p.debug("MatchPrefixSet");
-      MatchPrefixSet m = (MatchPrefixSet) expr;
 
       // MatchPrefixSet::evaluate obtains the prefix to match (either the destination network or
       // next-hop IP) from the original route, so we do the same here
@@ -563,9 +552,8 @@ public class TransferBDD {
         finalResults.add(result.setReturnValueBDD(prefixSet).setReturnValueAccepted(true));
       }
 
-    } else if (expr instanceof CallExpr) {
+    } else if (expr instanceof CallExpr c) {
       p.debug("CallExpr");
-      CallExpr c = (CallExpr) expr;
       String name = c.getCalledPolicyName();
       RoutingPolicy pol = context.config().getRoutingPolicies().get(name);
 
@@ -596,16 +584,14 @@ public class TransferBDD {
                 .setReturnAssignedValue(oldReturnAssigned));
       }
 
-    } else if (expr instanceof WithEnvironmentExpr) {
+    } else if (expr instanceof WithEnvironmentExpr we) {
       p.debug("WithEnvironmentExpr");
       // TODO: this is not correct
-      WithEnvironmentExpr we = (WithEnvironmentExpr) expr;
       // TODO: postStatements() and preStatements()
       finalResults.addAll(compute(we.getExpr(), state, context, retainAllPaths));
 
-    } else if (expr instanceof MatchCommunities) {
+    } else if (expr instanceof MatchCommunities mc) {
       p.debug("MatchCommunities");
-      MatchCommunities mc = (MatchCommunities) expr;
       // we only handle the case where the expression being matched is just the input communities
       if (!mc.getCommunitySetExpr().equals(InputCommunities.instance())) {
         throw new UnsupportedOperationException(mc.toString());
@@ -617,13 +603,11 @@ public class TransferBDD {
         finalResults.add(result.setReturnValueBDD(mcPredicate).setReturnValueAccepted(true));
       }
 
-    } else if (expr instanceof MatchTag) {
-      MatchTag mt = (MatchTag) expr;
+    } else if (expr instanceof MatchTag mt) {
       BDD mtBDD = matchLongComparison(mt.getCmp(), mt.getTag(), currRoute.getTag());
       finalResults.add(result.setReturnValueBDD(mtBDD).setReturnValueAccepted(true));
 
-    } else if (expr instanceof MatchTag2) {
-      MatchTag2 mt = (MatchTag2) expr;
+    } else if (expr instanceof MatchTag2 mt) {
       // tag2 is tracked only as an atom over the literals that policies use, so only equality
       // against a literal is supported
       if (mt.getCmp() != IntComparator.EQ) {
@@ -632,35 +616,29 @@ public class TransferBDD {
       BDD mtBDD = currRoute.getTag2().value(literalLongValue(mt.getTag2()));
       finalResults.add(result.setReturnValueBDD(mtBDD).setReturnValueAccepted(true));
 
-    } else if (expr instanceof MatchColor) {
-      MatchColor mc = (MatchColor) expr;
+    } else if (expr instanceof MatchColor mc) {
       BDD mcBDD = currRoute.getColor().value(mc.getColor());
       finalResults.add(result.setReturnValueBDD(mcBDD).setReturnValueAccepted(true));
 
-    } else if (expr instanceof MatchColor2) {
-      MatchColor2 mc = (MatchColor2) expr;
+    } else if (expr instanceof MatchColor2 mc) {
       BDD mcBDD = currRoute.getColor2().value(mc.getColor2());
       finalResults.add(result.setReturnValueBDD(mcBDD).setReturnValueAccepted(true));
 
-    } else if (expr instanceof MatchMetric) {
-      MatchMetric mm = (MatchMetric) expr;
+    } else if (expr instanceof MatchMetric mm) {
       BDD mmBDD = matchLongComparison(mm.getComparator(), mm.getMetric(), currRoute.getMed());
       finalResults.add(result.setReturnValueBDD(mmBDD).setReturnValueAccepted(true));
 
-    } else if (expr instanceof MatchLocalPreference) {
-      MatchLocalPreference mlp = (MatchLocalPreference) expr;
+    } else if (expr instanceof MatchLocalPreference mlp) {
       BDD mlpBDD =
           matchLongComparison(mlp.getComparator(), mlp.getMetric(), currRoute.getLocalPref());
       finalResults.add(result.setReturnValueBDD(mlpBDD).setReturnValueAccepted(true));
 
-    } else if (expr instanceof MatchClusterListLength) {
-      MatchClusterListLength mcll = (MatchClusterListLength) expr;
+    } else if (expr instanceof MatchClusterListLength mcll) {
       BDD mcllBDD =
           matchIntComparison(mcll.getComparator(), mcll.getRhs(), currRoute.getClusterListLength());
       finalResults.add(result.setReturnValueBDD(mcllBDD).setReturnValueAccepted(true));
 
-    } else if (expr instanceof BooleanExprs.StaticBooleanExpr) {
-      BooleanExprs.StaticBooleanExpr b = (BooleanExprs.StaticBooleanExpr) expr;
+    } else if (expr instanceof BooleanExprs.StaticBooleanExpr b) {
       switch (b.getType()) {
         case CallExprContext:
           p.debug("CallExprContext");
@@ -688,18 +666,16 @@ public class TransferBDD {
           break;
       }
 
-    } else if (expr instanceof LegacyMatchAsPath) {
+    } else if (expr instanceof LegacyMatchAsPath legacyMatchAsPathNode) {
       p.debug("MatchAsPath");
       checkForAsPathMatchAfterUpdate(currRoute);
-      LegacyMatchAsPath legacyMatchAsPathNode = (LegacyMatchAsPath) expr;
       BDD asPathPredicate =
           matchAsPathSetExpr(p.indent(), legacyMatchAsPathNode.getExpr(), currRoute, context);
       finalResults.add(result.setReturnValueBDD(asPathPredicate).setReturnValueAccepted(true));
 
-    } else if (expr instanceof MatchAsPath
-        && ((MatchAsPath) expr).getAsPathExpr().equals(InputAsPath.instance())) {
+    } else if (expr instanceof MatchAsPath matchAsPath
+        && matchAsPath.getAsPathExpr().equals(InputAsPath.instance())) {
       checkForAsPathMatchAfterUpdate(currRoute);
-      MatchAsPath matchAsPath = (MatchAsPath) expr;
       BDD asPathPredicate =
           asPathRegexesToBDD(
               matchAsPath
@@ -709,21 +685,18 @@ public class TransferBDD {
               currRoute);
       finalResults.add(result.setReturnValueBDD(asPathPredicate).setReturnValueAccepted(true));
 
-    } else if (expr instanceof MatchSourceVrf) {
-      MatchSourceVrf msv = (MatchSourceVrf) expr;
+    } else if (expr instanceof MatchSourceVrf msv) {
       int index = _configAtomicPredicates.getSourceVrfs().indexOf(msv.getSourceVrf());
       BDD sourceVrfPred = _originalRoute.getSourceVrfs().value(index);
       finalResults.add(result.setReturnValueBDD(sourceVrfPred).setReturnValueAccepted(true));
 
-    } else if (expr instanceof TrackSucceeded) {
-      TrackSucceeded ts = (TrackSucceeded) expr;
+    } else if (expr instanceof TrackSucceeded ts) {
       BDD trackPred =
           itemToBDD(
               ts.getTrackName(), _configAtomicPredicates.getTracks(), _originalRoute.getTracks());
       finalResults.add(result.setReturnValueBDD(trackPred).setReturnValueAccepted(true));
 
-    } else if (expr instanceof MatchInterface) {
-      MatchInterface mi = (MatchInterface) expr;
+    } else if (expr instanceof MatchInterface mi) {
       if (currRoute.getNextHopSet()) {
         // we don't yet properly model the situation where a modified next-hop is later matched
         // upon, so we check for that situation here
@@ -738,8 +711,7 @@ public class TransferBDD {
               .reduce(_factory.zero(), BDD::or);
       finalResults.add(result.setReturnValueBDD(miPred).setReturnValueAccepted(true));
 
-    } else if (expr instanceof MatchPeerAddress) {
-      MatchPeerAddress mp = (MatchPeerAddress) expr;
+    } else if (expr instanceof MatchPeerAddress mp) {
       Set<Ip> ips = mp.getPeers();
       BDD matchPABDD =
           _originalRoute.anyElementOf(
@@ -793,8 +765,7 @@ public class TransferBDD {
     TransferParam curP = state.getTransferParam();
     TransferResult result = state.getTransferResult();
 
-    if (stmt instanceof StaticStatement) {
-      StaticStatement ss = (StaticStatement) stmt;
+    if (stmt instanceof StaticStatement ss) {
 
       switch (ss.getType()) {
         case ExitAccept:
@@ -883,9 +854,8 @@ public class TransferBDD {
           throw new UnsupportedOperationException(ss.getType().toString());
       }
 
-    } else if (stmt instanceof If) {
+    } else if (stmt instanceof If i) {
       curP.debug("If");
-      If i = (If) stmt;
       List<TransferResult> guardResults =
           compute(
               i.getGuard(), new TransferBDDState(curP.indent(), result), context, retainAllPaths);
@@ -927,17 +897,15 @@ public class TransferBDD {
 
       return ImmutableList.copyOf(retainAllPaths ? newStates : combineStates(newStates));
 
-    } else if (stmt instanceof SetAdministrativeCost) {
+    } else if (stmt instanceof SetAdministrativeCost sac) {
       curP.debug("SetAdministrativeCost");
-      SetAdministrativeCost sac = (SetAdministrativeCost) stmt;
       AdministrativeCostExpr ace = sac.getAdmin();
-      if (ace instanceof LiteralAdministrativeCost) {
-        long val = ((LiteralAdministrativeCost) ace).getValue();
+      if (ace instanceof LiteralAdministrativeCost literalAdministrativeCost) {
+        long val = literalAdministrativeCost.getValue();
         // Use 32 bits for BDD representation to support full uint32 range
         writeRouteAttribute(
             state, r -> r.setAdminDist(MutableBDDInteger.makeFromValue(this._factory, 32, val)));
-      } else if (ace instanceof IncrementAdministrativeCost) {
-        IncrementAdministrativeCost inc = (IncrementAdministrativeCost) ace;
+      } else if (ace instanceof IncrementAdministrativeCost inc) {
         long addend = inc.getAddend();
         writeRouteAttribute(
             state,
@@ -961,14 +929,13 @@ public class TransferBDD {
       }
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof SetDefaultPolicy) {
+    } else if (stmt instanceof SetDefaultPolicy sdp) {
       curP.debug("SetDefaultPolicy");
-      result = result.setDefaultPolicy(((SetDefaultPolicy) stmt).getDefaultPolicy());
+      result = result.setDefaultPolicy(sdp.getDefaultPolicy());
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof SetMetric) {
+    } else if (stmt instanceof SetMetric sm) {
       curP.debug("SetMetric");
-      SetMetric sm = (SetMetric) stmt;
       LongExpr ie = sm.getMetric();
       MutableBDDInteger med = applyLongExprModification(state, context, BDDRoute::getMed, ie);
       writeRouteAttribute(
@@ -978,11 +945,11 @@ public class TransferBDD {
           });
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof SetOrigin) {
+    } else if (stmt instanceof SetOrigin setOrigin) {
       curP.debug("SetOrigin");
-      OriginExpr oe = ((SetOrigin) stmt).getOriginType();
-      if (oe instanceof LiteralOrigin) {
-        OriginType ot = ((LiteralOrigin) oe).getOriginType();
+      OriginExpr oe = setOrigin.getOriginType();
+      if (oe instanceof LiteralOrigin literalOrigin) {
+        OriginType ot = literalOrigin.getOriginType();
         writeRouteAttribute(
             state,
             r -> {
@@ -995,9 +962,8 @@ public class TransferBDD {
         throw new UnsupportedOperationException(oe.toString());
       }
 
-    } else if (stmt instanceof SetOspfMetricType) {
+    } else if (stmt instanceof SetOspfMetricType somt) {
       curP.debug("SetOspfMetricType");
-      SetOspfMetricType somt = (SetOspfMetricType) stmt;
       OspfMetricType mt = somt.getMetricType();
       TransferParam finalCurP = curP;
       writeRouteAttribute(
@@ -1016,38 +982,36 @@ public class TransferBDD {
           });
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof SetLocalPreference) {
+    } else if (stmt instanceof SetLocalPreference slp) {
       curP.debug("SetLocalPreference");
-      SetLocalPreference slp = (SetLocalPreference) stmt;
       LongExpr ie = slp.getLocalPreference();
       MutableBDDInteger newValue =
           applyLongExprModification(state, context, BDDRoute::getLocalPref, ie);
       writeRouteAttribute(state, r -> r.setLocalPref(newValue));
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof SetTag) {
+    } else if (stmt instanceof SetTag st) {
       curP.debug("SetTag");
-      SetTag st = (SetTag) stmt;
       LongExpr ie = st.getTag();
       MutableBDDInteger newValue = applyLongExprModification(state, context, BDDRoute::getTag, ie);
       writeRouteAttribute(state, r -> r.setTag(newValue));
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof SetTag2) {
+    } else if (stmt instanceof SetTag2 st2) {
       curP.debug("SetTag2");
-      long tag2 = literalLongValue(((SetTag2) stmt).getTag2());
+      long tag2 = literalLongValue(st2.getTag2());
       writeRouteAttribute(state, r -> r.setTag2(withValue(r.getTag2(), tag2)));
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof SetColor) {
+    } else if (stmt instanceof SetColor sc) {
       curP.debug("SetColor");
-      long color = literalLongValue(((SetColor) stmt).getColor());
+      long color = literalLongValue(sc.getColor());
       writeRouteAttribute(state, r -> r.setColor(withValue(r.getColor(), color)));
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof SetColor2) {
+    } else if (stmt instanceof SetColor2 sc2) {
       curP.debug("SetColor2");
-      long color2 = literalLongValue(((SetColor2) stmt).getColor2());
+      long color2 = literalLongValue(sc2.getColor2());
       writeRouteAttribute(state, r -> r.setColor2(withValue(r.getColor2(), color2)));
       return ImmutableList.of(toTransferBDDState(curP, result));
 
@@ -1060,8 +1024,7 @@ public class TransferBDD {
             BDDTunnelEncapsulationAttribute current = r.getTunnelEncapsulationAttribute();
             BDDTunnelEncapsulationAttribute newValue =
                 BDDTunnelEncapsulationAttribute.copyOf(current);
-            if (stmt instanceof SetTunnelEncapsulationAttribute) {
-              SetTunnelEncapsulationAttribute st = (SetTunnelEncapsulationAttribute) stmt;
+            if (stmt instanceof SetTunnelEncapsulationAttribute st) {
               LiteralTunnelEncapsulationAttribute expr =
                   (LiteralTunnelEncapsulationAttribute) st.getTunnelEncapsulationAttributeExpr();
               newValue.setValue(Value.literal(expr.getTunnelEncapsulationAttribute()));
@@ -1073,14 +1036,12 @@ public class TransferBDD {
           });
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof SetWeight) {
+    } else if (stmt instanceof SetWeight sw) {
       curP.debug("SetWeight");
-      SetWeight sw = (SetWeight) stmt;
       IntExpr ie = sw.getWeight();
-      if (!(ie instanceof LiteralInt)) {
+      if (!(ie instanceof LiteralInt z)) {
         throw new UnsupportedOperationException(ie.toString());
       }
-      LiteralInt z = (LiteralInt) ie;
       writeRouteAttribute(
           state,
           r -> {
@@ -1091,9 +1052,8 @@ public class TransferBDD {
           });
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof SetCommunities) {
+    } else if (stmt instanceof SetCommunities sc) {
       curP.debug("SetCommunities");
-      SetCommunities sc = (SetCommunities) stmt;
       org.batfish.datamodel.routing_policy.communities.CommunitySetExpr setExpr =
           sc.getCommunitySetExpr();
       // SetCommunitiesVisitor requires a BDDRoute that maps each community atomic predicate BDD
@@ -1141,20 +1101,19 @@ public class TransferBDD {
               .collect(ImmutableList.toImmutableList());
       return retainAllPaths ? restoredResults : combineStates(restoredResults);
 
-    } else if (stmt instanceof SetNextHop) {
+    } else if (stmt instanceof SetNextHop snh) {
       curP.debug("SetNextHop");
-      writeRouteAttribute(state, r -> setNextHop(((SetNextHop) stmt).getExpr(), r));
+      writeRouteAttribute(state, r -> setNextHop(snh.getExpr(), r));
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof PrependAsPath) {
+    } else if (stmt instanceof PrependAsPath pap) {
       curP.debug("PrependAsPath");
-      PrependAsPath pap = (PrependAsPath) stmt;
       writeRouteAttribute(state, r -> prependASPath(pap.getExpr(), r));
       return ImmutableList.of(toTransferBDDState(curP, result));
 
-    } else if (stmt instanceof TraceableStatement) {
+    } else if (stmt instanceof TraceableStatement traceableStatement) {
       return compute(
-          ((TraceableStatement) stmt).getInnerStatements(),
+          traceableStatement.getInnerStatements(),
           ImmutableList.of(state),
           context,
           retainAllPaths);
@@ -1352,8 +1311,7 @@ public class TransferBDD {
   // Produce a BDD that is the symbolic representation of the given AsPathSetExpr predicate.
   private BDD matchAsPathSetExpr(TransferParam p, AsPathSetExpr e, BDDRoute other, Context context)
       throws UnsupportedOperationException {
-    if (e instanceof NamedAsPathSet) {
-      NamedAsPathSet namedAsPathSet = (NamedAsPathSet) e;
+    if (e instanceof NamedAsPathSet namedAsPathSet) {
       AsPathAccessList accessList =
           context.config().getAsPathAccessLists().get(namedAsPathSet.getName());
       p.debug("Named As Path Set: %s", namedAsPathSet.getName());
@@ -1449,8 +1407,7 @@ public class TransferBDD {
       throws UnsupportedOperationException {
     if (pe.equals(DestinationNetwork.instance())) {
       return TransferBDD::isRelevantForDestination;
-    } else if (pe instanceof IpPrefix) {
-      IpPrefix ipp = (IpPrefix) pe;
+    } else if (pe instanceof IpPrefix ipp) {
       if (ipp.getIp().equals(NextHopIp.instance())
           && ipp.getPrefixLength().equals(new LiteralInt(Prefix.MAX_PREFIX_LENGTH))) {
         return TransferBDD::isRelevantForNextHop;
@@ -1467,16 +1424,14 @@ public class TransferBDD {
     BiFunction<BDDRoute, PrefixRange, BDD> symbolicMatcher =
         prefixExprToSymbolicMatcher(m.getPrefix());
     PrefixSetExpr e = m.getPrefixSet();
-    if (e instanceof ExplicitPrefixSet) {
-      ExplicitPrefixSet x = (ExplicitPrefixSet) e;
+    if (e instanceof ExplicitPrefixSet x) {
       List<BDD> rangeBDDs =
           x.getPrefixSpace().getPrefixRanges().stream()
               .map(r -> symbolicMatcher.apply(other, r))
               .toList();
       return _factory.orAllAndFree(rangeBDDs);
 
-    } else if (e instanceof NamedPrefixSet) {
-      NamedPrefixSet x = (NamedPrefixSet) e;
+    } else if (e instanceof NamedPrefixSet x) {
       p.debug("Named: %s", x.getName());
       String name = x.getName();
       RouteFilterList fl = context.config().getRouteFilterLists().get(name);
@@ -1504,10 +1459,10 @@ public class TransferBDD {
   // integer equality constraint represented by the given IntComparator and IntExpr
   private BDD matchIntComparison(IntComparator comp, IntExpr expr, MutableBDDInteger bddInt)
       throws UnsupportedOperationException {
-    if (!(expr instanceof LiteralInt)) {
+    if (!(expr instanceof LiteralInt literalInt)) {
       throw new UnsupportedOperationException(expr.toString());
     }
-    int val = ((LiteralInt) expr).getValue();
+    int val = literalInt.getValue();
     return matchLongValueComparison(comp, val, bddInt);
   }
 
@@ -1515,10 +1470,10 @@ public class TransferBDD {
   // integer (in)equality constraint represented by the given IntComparator and LongExpr
   private BDD matchLongComparison(IntComparator comp, LongExpr expr, MutableBDDInteger bddInt)
       throws UnsupportedOperationException {
-    if (!(expr instanceof LiteralLong)) {
+    if (!(expr instanceof LiteralLong literalLong)) {
       throw new UnsupportedOperationException(expr.toString());
     }
-    long val = ((LiteralLong) expr).getValue();
+    long val = literalLong.getValue();
     return matchLongValueComparison(comp, val, bddInt);
   }
 
@@ -1534,9 +1489,9 @@ public class TransferBDD {
     route.setNextHopSet(true);
     if (expr instanceof DiscardNextHop) {
       route.setNextHopType(BDDRoute.NextHopType.DISCARDED);
-    } else if (expr instanceof IpNextHop && ((IpNextHop) expr).getIps().size() == 1) {
+    } else if (expr instanceof IpNextHop ipNextHop && ipNextHop.getIps().size() == 1) {
       route.setNextHopType(BDDRoute.NextHopType.IP);
-      List<Ip> ips = ((IpNextHop) expr).getIps();
+      List<Ip> ips = ipNextHop.getIps();
       Ip ip = ips.get(0);
       route.setNextHop(MutableBDDInteger.makeFromValue(_factory, 32, ip.asLong()));
     } else if (expr instanceof BgpPeerAddressNextHop) {
@@ -1551,16 +1506,15 @@ public class TransferBDD {
   private void prependASPath(AsPathListExpr expr, BDDRoute route)
       throws UnsupportedOperationException {
     // currently we only support prepending AS literals
-    if (!(expr instanceof LiteralAsList)) {
+    if (!(expr instanceof LiteralAsList asList)) {
       throw new UnsupportedOperationException(expr.toString());
     }
     List<Long> prependedASes = new ArrayList<>();
-    LiteralAsList asList = (LiteralAsList) expr;
     for (AsExpr ase : asList.getList()) {
-      if (!(ase instanceof ExplicitAs)) {
+      if (!(ase instanceof ExplicitAs explicitAs)) {
         throw new UnsupportedOperationException(ase.toString());
       }
-      prependedASes.add(((ExplicitAs) ase).getAs());
+      prependedASes.add(explicitAs.getAs());
     }
     prependedASes.addAll(route.getPrependedASes());
     route.setPrependedASes(prependedASes);
@@ -1651,10 +1605,10 @@ public class TransferBDD {
    * BDDLongAtom}).
    */
   private static long literalLongValue(LongExpr expr) throws UnsupportedOperationException {
-    if (!(expr instanceof LiteralLong)) {
+    if (!(expr instanceof LiteralLong literalLong)) {
       throw new UnsupportedOperationException(expr.toString());
     }
-    return ((LiteralLong) expr).getValue();
+    return literalLong.getValue();
   }
 
   /** Returns a copy of {@code current} that always has the given value. */

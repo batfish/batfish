@@ -50,10 +50,9 @@ public final class PsThenAigpAdjust extends PsThen {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof PsThenAigpAdjust)) {
+    if (!(o instanceof PsThenAigpAdjust that)) {
       return false;
     }
-    PsThenAigpAdjust that = (PsThenAigpAdjust) o;
     return _operator == that._operator && Objects.equals(_value, that._value);
   }
 

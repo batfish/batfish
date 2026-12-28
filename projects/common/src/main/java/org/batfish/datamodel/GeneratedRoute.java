@@ -404,10 +404,9 @@ public final class GeneratedRoute extends AbstractRoute
     if (this == o) {
       return true;
     }
-    if (!(o instanceof GeneratedRoute)) {
+    if (!(o instanceof GeneratedRoute that)) {
       return false;
     }
-    GeneratedRoute that = (GeneratedRoute) o;
     return (_hashCode == that._hashCode || _hashCode == 0 || that._hashCode == 0)
         && _network.equals(that._network)
         && getAdministrativeCost() == that.getAdministrativeCost()

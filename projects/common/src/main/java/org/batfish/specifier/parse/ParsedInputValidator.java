@@ -159,17 +159,17 @@ public final class ParsedInputValidator {
   }
 
   private List<String> noMatchMessages(AstNode astNode) {
-    if (astNode instanceof FilterAstNode) {
-      return new FilterNoMatchMessages((FilterAstNode) astNode)
+    if (astNode instanceof FilterAstNode filterAstNode) {
+      return new FilterNoMatchMessages(filterAstNode)
           .get(_completionMetadata, _nodeRolesData, _referenceLibrary);
-    } else if (astNode instanceof InterfaceAstNode) {
-      return new InterfaceNoMatchMessages((InterfaceAstNode) astNode)
+    } else if (astNode instanceof InterfaceAstNode interfaceAstNode) {
+      return new InterfaceNoMatchMessages(interfaceAstNode)
           .get(_completionMetadata, _nodeRolesData, _referenceLibrary);
-    } else if (astNode instanceof NodeAstNode) {
-      return new NodeNoMatchMessages((NodeAstNode) astNode)
+    } else if (astNode instanceof NodeAstNode nodeAstNode) {
+      return new NodeNoMatchMessages(nodeAstNode)
           .get(_completionMetadata, _nodeRolesData, _referenceLibrary);
-    } else if (astNode instanceof NameSetAstNode) {
-      return new NameSetNoMatchMessages((NameSetAstNode) astNode, _grammar)
+    } else if (astNode instanceof NameSetAstNode nameSetAstNode) {
+      return new NameSetNoMatchMessages(nameSetAstNode, _grammar)
           .get(_completionMetadata, _nodeRolesData, _referenceLibrary);
     }
     return ImmutableList.of();
@@ -177,8 +177,8 @@ public final class ParsedInputValidator {
 
   /** Only expand for nodes for now */
   private Set<String> expand(AstNode astNode) {
-    if (astNode instanceof NodeAstNode) {
-      return new ParsedNodeSpecifier((NodeAstNode) astNode).resolve(_specifierContext);
+    if (astNode instanceof NodeAstNode nodeAstNode) {
+      return new ParsedNodeSpecifier(nodeAstNode).resolve(_specifierContext);
     }
     return ImmutableSet.of();
   }

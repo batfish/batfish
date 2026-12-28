@@ -242,10 +242,9 @@ public final class CompletionMetadata implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof CompletionMetadata)) {
+    if (!(obj instanceof CompletionMetadata rhs)) {
       return false;
     }
-    CompletionMetadata rhs = (CompletionMetadata) obj;
     return _filterNames.equals(rhs._filterNames)
         && _interfaces.equals(rhs._interfaces)
         && _ips.equals(rhs._ips)

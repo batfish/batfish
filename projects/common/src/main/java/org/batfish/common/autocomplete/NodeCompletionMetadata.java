@@ -30,10 +30,9 @@ public final class NodeCompletionMetadata implements Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NodeCompletionMetadata)) {
+    if (!(o instanceof NodeCompletionMetadata that)) {
       return false;
     }
-    NodeCompletionMetadata that = (NodeCompletionMetadata) o;
     return Objects.equals(_humanName, that._humanName);
   }
 

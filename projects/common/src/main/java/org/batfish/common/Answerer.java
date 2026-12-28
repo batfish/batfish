@@ -52,10 +52,10 @@ public abstract class Answerer {
   public AnswerElement answerDiff(NetworkSnapshot snapshot, NetworkSnapshot reference) {
     AnswerElement baseAnswer = create(_question, _batfish).answer(snapshot);
     AnswerElement deltaAnswer = create(_question, _batfish).answer(reference);
-    if (baseAnswer instanceof TableAnswerElement) {
+    if (baseAnswer instanceof TableAnswerElement tableAnswerElement) {
       TableAnswerElement rawTable =
           TableDiff.diffTables(
-              (TableAnswerElement) baseAnswer,
+              tableAnswerElement,
               (TableAnswerElement) deltaAnswer,
               _question.getIncludeOneTableKeys());
       TableAnswerElement finalTable = new TableAnswerElement(rawTable.getMetadata());

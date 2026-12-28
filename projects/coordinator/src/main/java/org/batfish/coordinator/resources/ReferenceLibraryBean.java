@@ -25,10 +25,10 @@ public class ReferenceLibraryBean {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof ReferenceLibraryBean)) {
+    if (!(o instanceof ReferenceLibraryBean referenceLibraryBean)) {
       return false;
     }
-    return Objects.equals(books, ((ReferenceLibraryBean) o).books);
+    return Objects.equals(books, referenceLibraryBean.books);
   }
 
   @Override

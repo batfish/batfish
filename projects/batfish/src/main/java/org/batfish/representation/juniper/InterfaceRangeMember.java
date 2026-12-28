@@ -91,10 +91,9 @@ public class InterfaceRangeMember implements Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof InterfaceRangeMember)) {
+    if (!(o instanceof InterfaceRangeMember rhs)) {
       return false;
     }
-    InterfaceRangeMember rhs = (InterfaceRangeMember) o;
     return Objects.equals(_type, rhs._type)
         && Objects.equals(_fpc, rhs._fpc)
         && Objects.equals(_pic, rhs._pic)

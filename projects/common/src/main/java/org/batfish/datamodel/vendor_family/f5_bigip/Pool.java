@@ -87,10 +87,9 @@ public final class Pool implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Pool)) {
+    if (!(obj instanceof Pool rhs)) {
       return false;
     }
-    Pool rhs = (Pool) obj;
     return Objects.equals(_description, rhs._description)
         && _members.equals(rhs._members)
         && _monitors.equals(rhs._monitors)

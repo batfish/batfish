@@ -69,10 +69,9 @@ public final class ShiftIpAddressIntoSubnet implements TransformationStep, Seria
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ShiftIpAddressIntoSubnet)) {
+    if (!(o instanceof ShiftIpAddressIntoSubnet that)) {
       return false;
     }
-    ShiftIpAddressIntoSubnet that = (ShiftIpAddressIntoSubnet) o;
     return _type == that._type
         && _ipField == that._ipField
         && Objects.equals(_subnet, that._subnet);

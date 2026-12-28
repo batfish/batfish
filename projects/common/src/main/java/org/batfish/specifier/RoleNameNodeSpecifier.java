@@ -23,12 +23,12 @@ public final class RoleNameNodeSpecifier implements NodeSpecifier {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof RoleNameNodeSpecifier)) {
+    if (!(o instanceof RoleNameNodeSpecifier roleNameNodeSpecifier)) {
       return false;
     }
     // .pattern() based equality ignores options like Pattern.CASE_INSENSITIVE
-    return Objects.equals(_roleName, ((RoleNameNodeSpecifier) o)._roleName)
-        && Objects.equals(_roleDimension, ((RoleNameNodeSpecifier) o)._roleDimension);
+    return Objects.equals(_roleName, roleNameNodeSpecifier._roleName)
+        && Objects.equals(_roleDimension, roleNameNodeSpecifier._roleDimension);
   }
 
   @Override

@@ -25,10 +25,9 @@ public final class LiteralUint16Range implements Uint16RangeExpr {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof LiteralUint16Range)) {
+    if (!(o instanceof LiteralUint16Range that)) {
       return false;
     }
-    LiteralUint16Range that = (LiteralUint16Range) o;
     return _range.equals(that._range);
   }
 

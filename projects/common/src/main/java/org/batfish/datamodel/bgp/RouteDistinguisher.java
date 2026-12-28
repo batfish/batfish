@@ -125,10 +125,9 @@ public final class RouteDistinguisher implements Serializable, Comparable<RouteD
     if (this == o) {
       return true;
     }
-    if (!(o instanceof RouteDistinguisher)) {
+    if (!(o instanceof RouteDistinguisher that)) {
       return false;
     }
-    RouteDistinguisher that = (RouteDistinguisher) o;
     return _value == that._value && _type == that._type;
   }
 

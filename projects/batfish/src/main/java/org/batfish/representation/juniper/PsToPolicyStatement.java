@@ -17,8 +17,8 @@ public final class PsToPolicyStatement extends PsTo {
 
   @Override
   public boolean equals(Object o) {
-    return o instanceof PsToPolicyStatement
-        && _policyStatement.equals(((PsToPolicyStatement) o)._policyStatement);
+    return o instanceof PsToPolicyStatement psToPolicyStatement
+        && _policyStatement.equals(psToPolicyStatement._policyStatement);
   }
 
   @Override

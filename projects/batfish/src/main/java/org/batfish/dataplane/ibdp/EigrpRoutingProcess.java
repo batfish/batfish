@@ -555,16 +555,15 @@ final class EigrpRoutingProcess implements RoutingProcess<EigrpTopology, EigrpRo
     EigrpExternalRoute.Builder outputRouteBuilder =
         EigrpExternalRoute.builder().setEigrpMetricVersion(_process.getMetricVersion());
     // Set the metric to match the route metric by default for EIGRP into EIGRP
-    if (unannotatedPotentialRoute instanceof EigrpRoute) {
-      outputRouteBuilder.setEigrpMetric(((EigrpRoute) unannotatedPotentialRoute).getEigrpMetric());
+    if (unannotatedPotentialRoute instanceof EigrpRoute eigrpRoute) {
+      outputRouteBuilder.setEigrpMetric(eigrpRoute.getEigrpMetric());
     }
 
     if (!exportPolicy.process(potentialExportRoute, outputRouteBuilder, _process, Direction.OUT)) {
       return null;
     }
     outputRouteBuilder.setAdmin(_process.getExternalAdminCost());
-    if (unannotatedPotentialRoute instanceof EigrpExternalRoute) {
-      EigrpExternalRoute externalRoute = (EigrpExternalRoute) unannotatedPotentialRoute;
+    if (unannotatedPotentialRoute instanceof EigrpExternalRoute externalRoute) {
       outputRouteBuilder.setDestinationAsn(externalRoute.getDestinationAsn());
     } else {
       outputRouteBuilder.setDestinationAsn(_asn);

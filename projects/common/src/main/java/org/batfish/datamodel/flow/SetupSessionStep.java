@@ -67,8 +67,8 @@ public final class SetupSessionStep extends Step<SetupSessionStepDetail> {
     @Deprecated
     @JsonProperty(PROP_INCOMING_INTERFACES)
     private @Nonnull Set<String> getIncomingInterfaces() {
-      return _sessionScope instanceof IncomingSessionScope
-          ? ((IncomingSessionScope) _sessionScope).getIncomingInterfaces()
+      return _sessionScope instanceof IncomingSessionScope incomingSessionScope
+          ? incomingSessionScope.getIncomingInterfaces()
           : ImmutableSet.of();
     }
 

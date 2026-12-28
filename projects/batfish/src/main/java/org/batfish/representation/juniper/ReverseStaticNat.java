@@ -157,8 +157,7 @@ class ReverseStaticNat {
     checkArgument(
         (then instanceof NatRuleThenPrefix) || (then instanceof NatRuleThenPrefixName),
         "Not supported type of then in static nat: " + then);
-    if (then instanceof NatRuleThenPrefix) {
-      NatRuleThenPrefix thenPrefix = (NatRuleThenPrefix) then;
+    if (then instanceof NatRuleThenPrefix thenPrefix) {
       return new NatRuleMatchSrcAddr(thenPrefix.getPrefix());
     }
 

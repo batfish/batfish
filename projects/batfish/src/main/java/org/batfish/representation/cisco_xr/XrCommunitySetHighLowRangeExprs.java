@@ -42,10 +42,9 @@ public final class XrCommunitySetHighLowRangeExprs implements XrCommunitySetElem
     if (this == o) {
       return true;
     }
-    if (!(o instanceof XrCommunitySetHighLowRangeExprs)) {
+    if (!(o instanceof XrCommunitySetHighLowRangeExprs that)) {
       return false;
     }
-    XrCommunitySetHighLowRangeExprs that = (XrCommunitySetHighLowRangeExprs) o;
     return _highRangeExpr.equals(that._highRangeExpr) && _lowRangeExpr.equals(that._lowRangeExpr);
   }
 

@@ -498,9 +498,9 @@ final class BDDReachabilityAnalysisSessionFactory {
       // Not necessary to check InterfaceAccept states because all InterfaceAccept states have an
       // unconstrained edge to a VrfAccept state.
       // TODO: Replace with a visitor.
-      if (state instanceof VrfAccept) {
-        String hostname = ((VrfAccept) state).getHostname();
-        String vrf = ((VrfAccept) state).getVrf();
+      if (state instanceof VrfAccept vrfAccept) {
+        String hostname = vrfAccept.getHostname();
+        String vrf = vrfAccept.getVrf();
         Configuration c = configs.get(hostname);
         FirewallSessionVrfInfo firewallSessionVrfInfo =
             c.getVrfs().get(vrf).getFirewallSessionVrfInfo();

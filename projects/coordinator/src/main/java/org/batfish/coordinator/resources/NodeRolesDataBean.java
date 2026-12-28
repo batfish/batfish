@@ -36,15 +36,15 @@ public class NodeRolesDataBean {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof NodeRolesDataBean)) {
+    if (!(o instanceof NodeRolesDataBean nodeRolesDataBean)) {
       return false;
     }
     // ignore lastModifiedTime for equality checking
-    return Objects.equals(defaultDimension, ((NodeRolesDataBean) o).defaultDimension)
-        && Objects.equals(roleMappings, ((NodeRolesDataBean) o).roleMappings)
-        && Objects.equals(roleDimensionOrder, ((NodeRolesDataBean) o).roleDimensionOrder)
-        && Objects.equals(type, ((NodeRolesDataBean) o).type)
-        && Objects.equals(snapshot, ((NodeRolesDataBean) o).snapshot);
+    return Objects.equals(defaultDimension, nodeRolesDataBean.defaultDimension)
+        && Objects.equals(roleMappings, nodeRolesDataBean.roleMappings)
+        && Objects.equals(roleDimensionOrder, nodeRolesDataBean.roleDimensionOrder)
+        && Objects.equals(type, nodeRolesDataBean.type)
+        && Objects.equals(snapshot, nodeRolesDataBean.snapshot);
   }
 
   @Override

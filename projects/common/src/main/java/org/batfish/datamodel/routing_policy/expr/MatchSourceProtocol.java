@@ -52,8 +52,8 @@ public final class MatchSourceProtocol extends BooleanExpr {
   @Override
   public Result evaluate(Environment environment) {
     AbstractRoute route = environment.getOriginalRoute();
-    if (route instanceof HasReadableSourceProtocol) {
-      RoutingProtocol protocol = ((HasReadableSourceProtocol) route).getSrcProtocol();
+    if (route instanceof HasReadableSourceProtocol hasReadableSourceProtocol) {
+      RoutingProtocol protocol = hasReadableSourceProtocol.getSrcProtocol();
       return new Result(protocol != null && _protocols.contains(protocol));
     }
     // TODO: what to do here?

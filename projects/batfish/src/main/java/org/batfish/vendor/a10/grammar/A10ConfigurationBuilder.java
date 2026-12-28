@@ -182,8 +182,7 @@ public final class A10ConfigurationBuilder extends A10ParserBaseListener
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
     _c.setUnrecognized(true);
 
-    if (token instanceof UnrecognizedLineToken) {
-      UnrecognizedLineToken unrecToken = (UnrecognizedLineToken) token;
+    if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
           .add(
               new ParseWarning(
@@ -529,12 +528,11 @@ public final class A10ConfigurationBuilder extends A10ParserBaseListener
 
   @Override
   public void exitSid_ports_threshold(A10Parser.Sid_ports_thresholdContext ctx) {
-    if (!(_currentInterface instanceof TrunkInterface)) {
+    if (!(_currentInterface instanceof TrunkInterface trunkInterface)) {
       warn(ctx, "Ports-threshold can only be configured on trunk interfaces.");
       return;
     }
-    toInteger(ctx, ctx.ports_threshold())
-        .ifPresent(n -> ((TrunkInterface) _currentInterface).setPortsThreshold(n));
+    toInteger(ctx, ctx.ports_threshold()).ifPresent(n -> (trunkInterface).setPortsThreshold(n));
   }
 
   @Override
@@ -2763,10 +2761,11 @@ public final class A10ConfigurationBuilder extends A10ParserBaseListener
   private static @Nonnull String toString(WordContext ctx) {
     return ctx.word_content().children.stream()
         .map(child -> {
-          if (child instanceof A10Parser.Double_quoted_stringContext) {
-            return toString(((A10Parser.Double_quoted_stringContext) child).text);
-          } else if (child instanceof A10Parser.Single_quoted_stringContext) {
-            return toString(((A10Parser.Single_quoted_stringContext) child).text);
+          if (child instanceof A10Parser.Double_quoted_stringContext double_quoted_stringContext) {
+            return toString(double_quoted_stringContext.text);
+          } else if (child
+              instanceof A10Parser.Single_quoted_stringContext single_quoted_stringContext) {
+            return toString(single_quoted_stringContext.text);
           } else {
             assert child instanceof TerminalNode;
             int type = ((TerminalNode) child).getSymbol().getType();

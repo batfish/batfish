@@ -60,10 +60,9 @@ public final class NetworkAcl implements AwsVpcEntity, Serializable {
       if (this == o) {
         return true;
       }
-      if (!(o instanceof NetworkAclAssociation)) {
+      if (!(o instanceof NetworkAclAssociation that)) {
         return false;
       }
-      NetworkAclAssociation that = (NetworkAclAssociation) o;
       return Objects.equals(_subnetId, that._subnetId);
     }
 
@@ -231,10 +230,9 @@ public final class NetworkAcl implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NetworkAcl)) {
+    if (!(o instanceof NetworkAcl that)) {
       return false;
     }
-    NetworkAcl that = (NetworkAcl) o;
     return Objects.equals(_entries, that._entries)
         && Objects.equals(_networkAclAssociations, that._networkAclAssociations)
         && Objects.equals(_networkAclId, that._networkAclId)

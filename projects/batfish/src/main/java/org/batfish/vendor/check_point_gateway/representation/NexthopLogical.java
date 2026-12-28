@@ -18,10 +18,9 @@ public class NexthopLogical implements NexthopTarget {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NexthopLogical)) {
+    if (!(o instanceof NexthopLogical other)) {
       return false;
     }
-    NexthopLogical other = (NexthopLogical) o;
     return Objects.equals(_interface, other._interface);
   }
 

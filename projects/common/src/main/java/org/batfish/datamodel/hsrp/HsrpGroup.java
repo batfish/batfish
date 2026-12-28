@@ -232,10 +232,9 @@ public final class HsrpGroup implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof HsrpGroup)) {
+    if (!(obj instanceof HsrpGroup rhs)) {
       return false;
     }
-    HsrpGroup rhs = (HsrpGroup) obj;
     return Objects.equals(_authentication, rhs._authentication)
         && _helloTime == rhs._helloTime
         && _holdTime == rhs._holdTime

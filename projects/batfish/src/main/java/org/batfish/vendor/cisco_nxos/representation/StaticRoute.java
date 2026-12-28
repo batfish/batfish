@@ -181,10 +181,9 @@ public final class StaticRoute implements Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (!(o instanceof StaticRoute)) {
+    if (!(o instanceof StaticRoute sr)) {
       return false;
     }
-    StaticRoute sr = (StaticRoute) o;
     return _discard == sr._discard
         && _preference == sr._preference
         && _tag == sr._tag

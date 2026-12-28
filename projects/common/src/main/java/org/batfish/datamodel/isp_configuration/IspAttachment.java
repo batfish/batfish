@@ -69,10 +69,9 @@ public class IspAttachment {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspAttachment)) {
+    if (!(o instanceof IspAttachment that)) {
       return false;
     }
-    IspAttachment that = (IspAttachment) o;
     return Objects.equals(_hostname, that._hostname)
         && _interface.equals(that._interface)
         && Objects.equals(_vlanTag, that._vlanTag);

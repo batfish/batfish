@@ -64,10 +64,9 @@ public final class Layer2Edge {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Layer2Edge)) {
+    if (!(obj instanceof Layer2Edge rhs)) {
       return false;
     }
-    Layer2Edge rhs = (Layer2Edge) obj;
     return (_hashCode == rhs._hashCode || _hashCode == 0 || rhs._hashCode == 0)
         && _node1.equals(rhs._node1)
         && _node2.equals(rhs._node2);

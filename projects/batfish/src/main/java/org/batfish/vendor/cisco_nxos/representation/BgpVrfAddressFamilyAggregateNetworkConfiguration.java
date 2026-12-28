@@ -38,11 +38,9 @@ public class BgpVrfAddressFamilyAggregateNetworkConfiguration implements Seriali
     if (this == o) {
       return true;
     }
-    if (!(o instanceof BgpVrfAddressFamilyAggregateNetworkConfiguration)) {
+    if (!(o instanceof BgpVrfAddressFamilyAggregateNetworkConfiguration that)) {
       return false;
     }
-    BgpVrfAddressFamilyAggregateNetworkConfiguration that =
-        (BgpVrfAddressFamilyAggregateNetworkConfiguration) o;
     return Objects.equals(_advertiseMap, that._advertiseMap)
         && _asSet == that._asSet
         && Objects.equals(_attributeMap, that._attributeMap)

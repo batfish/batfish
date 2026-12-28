@@ -28,8 +28,8 @@ public class AsPathNameBooleanExprCollector extends RoutingPolicyCollector<Strin
   public Set<String> visitMatchLegacyAsPath(
       LegacyMatchAsPath legacyMatchAsPath, Tuple<Set<String>, Configuration> arg) {
     AsPathSetExpr expr = legacyMatchAsPath.getExpr();
-    if (expr instanceof NamedAsPathSet) {
-      return ImmutableSet.of(((NamedAsPathSet) expr).getName());
+    if (expr instanceof NamedAsPathSet namedAsPathSet) {
+      return ImmutableSet.of(namedAsPathSet.getName());
     }
     return ImmutableSet.of();
   }

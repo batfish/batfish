@@ -2118,8 +2118,7 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
 
   private static @Nonnull org.batfish.datamodel.tracking.TrackMethod toTrackMethod(
       @Nonnull Track track, @Nonnull Warnings w) {
-    if (track instanceof TrackInterface) {
-      TrackInterface trackInterface = (TrackInterface) track;
+    if (track instanceof TrackInterface trackInterface) {
       if (trackInterface.getMode() == Mode.LINE_PROTOCOL) {
         return interfaceActive(trackInterface.getInterface());
       }
@@ -2127,8 +2126,7 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
           "Interface track mode %s is not yet supported and will be treated as always"
               + " succeeding.",
           trackInterface.getMode());
-    } else if (track instanceof TrackIpRoute) {
-      TrackIpRoute trackIpRoute = (TrackIpRoute) track;
+    } else if (track instanceof TrackIpRoute trackIpRoute) {
       return route(
           trackIpRoute.getPrefix(),
           trackIpRoute.getHmm() ? ImmutableSet.of(RoutingProtocol.HMM) : ImmutableSet.of(),
@@ -2286,10 +2284,11 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
         InterfaceAddressWithAttributes addrWithAttr = iface.getAddress();
         if (addrWithAttr != null) {
           newIfaceBuilder.setAddress(addrWithAttr.getAddress());
-          if (addrWithAttr.getAddress() instanceof ConcreteInterfaceAddress) {
+          if (addrWithAttr.getAddress()
+              instanceof ConcreteInterfaceAddress concreteInterfaceAddress) {
             // convert any connected route metadata
             addressMetadata.put(
-                (ConcreteInterfaceAddress) addrWithAttr.getAddress(),
+                concreteInterfaceAddress,
                 ConnectedRouteMetadata.builder()
                     .setAdmin(addrWithAttr.getRoutePreference())
                     .setGenerateLocalRoute(true)
@@ -2415,10 +2414,10 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
     String processTag = iface.getEigrp();
     EigrpProcessConfiguration eigrpProcess = _eigrpProcesses.get(processTag);
     if (newIface.getAddress() != null
-        && newIface.getAddress() instanceof ConcreteInterfaceAddress) {
+        && newIface.getAddress() instanceof ConcreteInterfaceAddress concreteInterfaceAddress) {
       // Check if this iface is included in an EIGRP process via a network statement.
       // (Secondary addresses do not count for network statement inclusion.)
-      Ip ifaceIp = ((ConcreteInterfaceAddress) newIface.getAddress()).getIp();
+      Ip ifaceIp = concreteInterfaceAddress.getIp();
       for (Entry<String, EigrpProcessConfiguration> e : _eigrpProcesses.entrySet()) {
         EigrpProcessConfiguration process = e.getValue();
         if (eigrpProcess == process) {

@@ -54,10 +54,9 @@ public final class TransformationStep extends Step<TransformationStepDetail> {
       if (o == this) {
         return true;
       }
-      if (!(o instanceof TransformationStepDetail)) {
+      if (!(o instanceof TransformationStepDetail detail)) {
         return false;
       }
-      TransformationStepDetail detail = (TransformationStepDetail) o;
       return _type == detail._type && _flowDiffs.equals(detail._flowDiffs);
     }
 

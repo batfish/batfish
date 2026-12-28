@@ -111,10 +111,9 @@ public final class Disjunction extends BooleanExpr {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof Disjunction)) {
+    if (!(obj instanceof Disjunction other)) {
       return false;
     }
-    Disjunction other = (Disjunction) obj;
     return Objects.equals(_disjuncts, other._disjuncts);
   }
 

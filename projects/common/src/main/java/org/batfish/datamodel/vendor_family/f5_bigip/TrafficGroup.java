@@ -74,10 +74,9 @@ public final class TrafficGroup implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof TrafficGroup)) {
+    if (!(obj instanceof TrafficGroup rhs)) {
       return false;
     }
-    TrafficGroup rhs = (TrafficGroup) obj;
     return Objects.equals(_haGroup, rhs._haGroup)
         && Objects.equals(_mac, rhs._mac)
         && _name.equals(rhs._name)

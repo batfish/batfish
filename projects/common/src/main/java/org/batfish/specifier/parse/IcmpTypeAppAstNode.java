@@ -32,10 +32,9 @@ final class IcmpTypeAppAstNode implements AppAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IcmpTypeAppAstNode)) {
+    if (!(o instanceof IcmpTypeAppAstNode that)) {
       return false;
     }
-    IcmpTypeAppAstNode that = (IcmpTypeAppAstNode) o;
     return Objects.equals(_type, that._type);
   }
 

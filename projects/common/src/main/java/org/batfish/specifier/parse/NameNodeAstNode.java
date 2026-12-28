@@ -29,10 +29,9 @@ final class NameNodeAstNode implements NodeAstNode {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof NameNodeAstNode)) {
+    if (!(o instanceof NameNodeAstNode that)) {
       return false;
     }
-    NameNodeAstNode that = (NameNodeAstNode) o;
     return Objects.equals(_name, that._name);
   }
 

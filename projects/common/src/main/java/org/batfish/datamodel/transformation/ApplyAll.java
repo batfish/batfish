@@ -46,10 +46,10 @@ public class ApplyAll implements TransformationStep, Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof ApplyAll)) {
+    if (!(obj instanceof ApplyAll applyAll)) {
       return false;
     }
-    return _steps.equals(((ApplyAll) obj)._steps);
+    return _steps.equals(applyAll._steps);
   }
 
   @Override

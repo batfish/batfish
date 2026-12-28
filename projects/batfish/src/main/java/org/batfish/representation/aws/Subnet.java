@@ -537,15 +537,14 @@ public class Subnet implements AwsVpcEntity, Serializable {
       ConvertedConfiguration awsConfiguration,
       Warnings warnings) {
     List<Prefix> networks;
-    if (route instanceof RouteV4) {
-      networks = ImmutableList.of(((RouteV4) route).getDestinationCidrBlock());
-    } else if (route instanceof RoutePrefixListId) {
-      PrefixList prefixList =
-          region.getPrefixLists().get(((RoutePrefixListId) route).getPrefixListId());
+    if (route instanceof RouteV4 routeV4) {
+      networks = ImmutableList.of(routeV4.getDestinationCidrBlock());
+    } else if (route instanceof RoutePrefixListId routePrefixListId) {
+      PrefixList prefixList = region.getPrefixLists().get(routePrefixListId.getPrefixListId());
       if (prefixList == null) {
         warnings.redFlagf(
             "Prefix list %s mentioned in route %s not found in region %s",
-            ((RoutePrefixListId) route).getPrefixListId(), route, region.getName());
+            routePrefixListId.getPrefixListId(), route, region.getName());
         return;
       }
       networks = ImmutableList.copyOf(prefixList.getCidrs());
@@ -667,10 +666,9 @@ public class Subnet implements AwsVpcEntity, Serializable {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof Subnet)) {
+    if (!(o instanceof Subnet subnet)) {
       return false;
     }
-    Subnet subnet = (Subnet) o;
     return _lastGeneratedIp == subnet._lastGeneratedIp
         && Objects.equals(_cidrBlock, subnet._cidrBlock)
         && Objects.equals(_ownerId, subnet._ownerId)

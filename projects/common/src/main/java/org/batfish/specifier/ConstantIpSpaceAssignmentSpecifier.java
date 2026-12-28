@@ -21,10 +21,9 @@ public final class ConstantIpSpaceAssignmentSpecifier implements IpSpaceAssignme
     if (this == o) {
       return true;
     }
-    if (!(o instanceof ConstantIpSpaceAssignmentSpecifier)) {
+    if (!(o instanceof ConstantIpSpaceAssignmentSpecifier that)) {
       return false;
     }
-    ConstantIpSpaceAssignmentSpecifier that = (ConstantIpSpaceAssignmentSpecifier) o;
     return Objects.equals(_ipSpace, that._ipSpace);
   }
 

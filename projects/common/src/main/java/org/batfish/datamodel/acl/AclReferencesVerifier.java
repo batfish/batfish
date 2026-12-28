@@ -126,11 +126,9 @@ public final class AclReferencesVerifier {
       if (!_visited.add(stmt)) {
         return;
       }
-      if (stmt instanceof org.batfish.datamodel.packet_policy.ApplyFilter) {
-        _set.add(((org.batfish.datamodel.packet_policy.ApplyFilter) stmt).getFilter());
-      } else if (stmt instanceof org.batfish.datamodel.packet_policy.If) {
-        org.batfish.datamodel.packet_policy.If ifStmt =
-            (org.batfish.datamodel.packet_policy.If) stmt;
+      if (stmt instanceof org.batfish.datamodel.packet_policy.ApplyFilter applyFilter) {
+        _set.add(applyFilter.getFilter());
+      } else if (stmt instanceof org.batfish.datamodel.packet_policy.If ifStmt) {
         visit(ifStmt.getMatchCondition());
         ifStmt.getTrueStatements().forEach(this::visit);
       }
@@ -146,12 +144,11 @@ public final class AclReferencesVerifier {
         // No references
         return;
       }
-      if (expr instanceof org.batfish.datamodel.packet_policy.Conjunction) {
-        ((org.batfish.datamodel.packet_policy.Conjunction) expr)
-            .getConjuncts()
-            .forEach(this::visit);
-      } else if (expr instanceof org.batfish.datamodel.packet_policy.PacketMatchExpr) {
-        visit(((org.batfish.datamodel.packet_policy.PacketMatchExpr) expr).getExpr());
+      if (expr instanceof org.batfish.datamodel.packet_policy.Conjunction conjunction) {
+        conjunction.getConjuncts().forEach(this::visit);
+      } else if (expr
+          instanceof org.batfish.datamodel.packet_policy.PacketMatchExpr packetMatchExpr) {
+        visit(packetMatchExpr.getExpr());
       }
     }
 

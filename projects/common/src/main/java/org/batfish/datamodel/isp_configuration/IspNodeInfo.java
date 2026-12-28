@@ -76,10 +76,9 @@ public class IspNodeInfo {
     if (this == o) {
       return true;
     }
-    if (!(o instanceof IspNodeInfo)) {
+    if (!(o instanceof IspNodeInfo that)) {
       return false;
     }
-    IspNodeInfo that = (IspNodeInfo) o;
     return _asn == that._asn
         && _name.equals(that._name)
         && _role == that._role

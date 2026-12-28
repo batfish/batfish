@@ -50,10 +50,9 @@ public final class HaGroupTrunk implements Serializable {
     if (this == obj) {
       return true;
     }
-    if (!(obj instanceof HaGroupTrunk)) {
+    if (!(obj instanceof HaGroupTrunk rhs)) {
       return false;
     }
-    HaGroupTrunk rhs = (HaGroupTrunk) obj;
     return _name.equals(rhs._name) && Objects.equals(_weight, rhs._weight);
   }
 
