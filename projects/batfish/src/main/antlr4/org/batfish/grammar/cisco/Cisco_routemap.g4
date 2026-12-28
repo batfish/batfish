@@ -12,6 +12,12 @@ as_expr
    | AUTO
 ;
 
+ip_policy_list_stanza
+:
+   IP POLICY_LIST name = variable action = access_list_action NEWLINE
+   match_rm_stanza*
+;
+
 continue_rm_stanza
 :
    CONTINUE dec? NEWLINE
@@ -168,6 +174,11 @@ match_tag_rm_stanza
    (
       tag_list += dec
    )+ NEWLINE
+;
+
+no_ip_policy_list_stanza
+:
+   NO IP POLICY_LIST name = variable null_rest_of_line
 ;
 
 no_route_map_stanza

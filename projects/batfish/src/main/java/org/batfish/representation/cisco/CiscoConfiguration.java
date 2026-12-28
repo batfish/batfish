@@ -498,6 +498,12 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
   private final Map<String, ProtocolObjectGroup> _protocolObjectGroups;
 
+  /**
+   * IOS {@code ip policy-list}s. Each has the action and match lines of a route-map clause, and no
+   * sequence number or set lines.
+   */
+  private final Map<String, RouteMapClause> _ipPolicyLists;
+
   private final Map<String, RouteMap> _routeMaps;
 
   private final Map<String, ServiceObject> _serviceObjects;
@@ -575,6 +581,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
     _prefix6Lists = new TreeMap<>();
     _portObjectGroups = new TreeMap<>();
     _protocolObjectGroups = new TreeMap<>();
+    _ipPolicyLists = new TreeMap<>();
     _routeMaps = new TreeMap<>();
     _securityZonePairs = new TreeMap<>();
     _securityZones = new TreeMap<>();
@@ -645,6 +652,14 @@ public final class CiscoConfiguration extends VendorConfiguration {
         .filter(line -> line instanceof RouteMapMatchIpv6AccessListLine)
         .anyMatch(
             line -> ((RouteMapMatchIpv6AccessListLine) line).getListNames().contains(eaListName));
+  }
+
+  public Map<String, RouteMapClause> getIpPolicyLists() {
+    return _ipPolicyLists;
+  }
+
+  static String computeIpPolicyListPolicyName(String name) {
+    return String.format("~POLICY_LIST~%s~", name);
   }
 
   public Map<String, IpAsPathAccessList> getAsPathAccessLists() {
@@ -2415,6 +2430,52 @@ public final class CiscoConfiguration extends VendorConfiguration {
     return newProcess;
   }
 
+  private Conjunction toMatchExpr(Configuration c, List<RouteMapMatchLine> matchLines) {
+    Conjunction conj = new Conjunction();
+    // match ipv4s must be disjoined with match ipv6
+    Disjunction matchIpOrPrefix = new Disjunction();
+    for (RouteMapMatchLine rmMatch : matchLines) {
+      BooleanExpr matchExpr = rmMatch.toBooleanExpr(c, this, _w);
+      if (rmMatch instanceof RouteMapMatchIpAccessListLine
+          || rmMatch instanceof RouteMapMatchIpPrefixListLine
+          || rmMatch instanceof RouteMapMatchIpv6AccessListLine
+          || rmMatch instanceof RouteMapMatchIpv6PrefixListLine) {
+        matchIpOrPrefix.getDisjuncts().add(matchExpr);
+      } else {
+        conj.getConjuncts().add(matchExpr);
+      }
+    }
+    if (!matchIpOrPrefix.getDisjuncts().isEmpty()) {
+      conj.getConjuncts().add(matchIpOrPrefix);
+    }
+    return conj;
+  }
+
+  /** Returns an expression matching the routes that the clause's deny policy lists reject. */
+  private Optional<BooleanExpr> toPolicyListRejectExpr(RouteMapClause clause) {
+    List<BooleanExpr> rejected =
+        clause.getMatchList().stream()
+            .filter(RouteMapMatchPolicyListLine.class::isInstance)
+            .map(RouteMapMatchPolicyListLine.class::cast)
+            .flatMap(line -> line.matchesAny(this, LineAction.DENY).getDisjuncts().stream())
+            .collect(ImmutableList.toImmutableList());
+    return rejected.isEmpty() ? Optional.empty() : Optional.of(new Disjunction(rejected));
+  }
+
+  /** Returns a policy that returns true for routes that match the policy list. */
+  private RoutingPolicy toIpPolicyListPolicy(
+      Configuration c, String name, RouteMapClause policyList) {
+    RoutingPolicy output = new RoutingPolicy(computeIpPolicyListPolicyName(name), c);
+    output
+        .getStatements()
+        .add(
+            new If(
+                toMatchExpr(c, policyList.getMatchList()),
+                ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
+                ImmutableList.of(Statements.ReturnFalse.toStaticStatement())));
+    return output;
+  }
+
   @VisibleForTesting
   RoutingPolicy toRoutingPolicy(Configuration c, RouteMap map) {
     boolean hasContinue =
@@ -2431,23 +2492,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
       int clauseNumber = e.getKey();
       RouteMapClause rmClause = e.getValue();
       String clausePolicyName = getRouteMapClausePolicyName(map, clauseNumber);
-      Conjunction conj = new Conjunction();
-      // match ipv4s must be disjoined with match ipv6
-      Disjunction matchIpOrPrefix = new Disjunction();
-      for (RouteMapMatchLine rmMatch : rmClause.getMatchList()) {
-        BooleanExpr matchExpr = rmMatch.toBooleanExpr(c, this, _w);
-        if (rmMatch instanceof RouteMapMatchIpAccessListLine
-            || rmMatch instanceof RouteMapMatchIpPrefixListLine
-            || rmMatch instanceof RouteMapMatchIpv6AccessListLine
-            || rmMatch instanceof RouteMapMatchIpv6PrefixListLine) {
-          matchIpOrPrefix.getDisjuncts().add(matchExpr);
-        } else {
-          conj.getConjuncts().add(matchExpr);
-        }
-      }
-      if (!matchIpOrPrefix.getDisjuncts().isEmpty()) {
-        conj.getConjuncts().add(matchIpOrPrefix);
-      }
+      Conjunction conj = toMatchExpr(c, rmClause.getMatchList());
       If ifExpr = new If();
       clauses.put(clauseNumber, ifExpr);
       ifExpr.setComment(clausePolicyName);
@@ -2471,7 +2516,19 @@ public final class CiscoConfiguration extends VendorConfiguration {
       ifExpr.setTrueStatements(
           ImmutableList.of(
               makeClauseTraceable(matchStatements, clauseNumber, map.getName(), _filename)));
-      followingClause = ifExpr;
+      Optional<BooleanExpr> rejected = toPolicyListRejectExpr(rmClause);
+      if (rejected.isPresent()) {
+        Statement reject =
+            makeClauseTraceable(
+                ImmutableList.of(Statements.ReturnFalse.toStaticStatement()),
+                clauseNumber,
+                map.getName(),
+                _filename);
+        followingClause =
+            new If(rejected.get(), ImmutableList.of(reject), ImmutableList.of(ifExpr));
+      } else {
+        followingClause = ifExpr;
+      }
     }
     statements.add(followingClause);
     return output;
@@ -2489,26 +2546,17 @@ public final class CiscoConfiguration extends VendorConfiguration {
       int clauseNumber = e.getKey();
       RouteMapClause rmClause = e.getValue();
       String clausePolicyName = getRouteMapClausePolicyName(map, clauseNumber);
-      Conjunction conj = new Conjunction();
-      // match ipv4s must be disjoined with match ipv6
-      Disjunction matchIpOrPrefix = new Disjunction();
-      for (RouteMapMatchLine rmMatch : rmClause.getMatchList()) {
-        BooleanExpr matchExpr = rmMatch.toBooleanExpr(c, this, _w);
-        if (rmMatch instanceof RouteMapMatchIpAccessListLine
-            || rmMatch instanceof RouteMapMatchIpPrefixListLine
-            || rmMatch instanceof RouteMapMatchIpv6AccessListLine
-            || rmMatch instanceof RouteMapMatchIpv6PrefixListLine) {
-          matchIpOrPrefix.getDisjuncts().add(matchExpr);
-        } else {
-          conj.getConjuncts().add(matchExpr);
-        }
-      }
-      if (!matchIpOrPrefix.getDisjuncts().isEmpty()) {
-        conj.getConjuncts().add(matchIpOrPrefix);
-      }
+      Conjunction conj = toMatchExpr(c, rmClause.getMatchList());
       RoutingPolicy clausePolicy = new RoutingPolicy(clausePolicyName, c);
       c.getRoutingPolicies().put(clausePolicyName, clausePolicy);
       If ifStatement = new If();
+      toPolicyListRejectExpr(rmClause)
+          .ifPresent(rejected ->
+              clausePolicy
+                  .getStatements()
+                  .add(
+                      new If(
+                          rejected, ImmutableList.of(Statements.ExitReject.toStaticStatement()))));
       clausePolicy.getStatements().add(ifStatement);
       clauses.put(clauseNumber, clausePolicy);
       ifStatement.setComment(clausePolicyName);
@@ -2838,6 +2886,11 @@ public final class CiscoConfiguration extends VendorConfiguration {
                 toIpAccessList(serviceObject, _serviceObjects, _serviceObjectGroups)));
 
     // TODO: convert route maps that are used for PBR to PacketPolicies
+
+    _ipPolicyLists.forEach((name, policyList) -> {
+      RoutingPolicy policy = toIpPolicyListPolicy(c, name, policyList);
+      c.getRoutingPolicies().put(policy.getName(), policy);
+    });
 
     for (RouteMap map : _routeMaps.values()) {
       // convert route maps to RoutingPolicy objects
@@ -3349,6 +3402,9 @@ public final class CiscoConfiguration extends VendorConfiguration {
         CiscoStructureUsage.OSPF6_DISTRIBUTE_LIST_PREFIX_LIST_IN,
         CiscoStructureUsage.OSPF6_DISTRIBUTE_LIST_PREFIX_LIST_OUT,
         CiscoStructureUsage.ROUTE_MAP_MATCH_IPV6_PREFIX_LIST);
+
+    markConcreteStructure(
+        CiscoStructureType.IP_POLICY_LIST, CiscoStructureUsage.ROUTE_MAP_MATCH_POLICY_LIST);
 
     // mark references to route-maps
     markConcreteStructure(CiscoStructureType.ROUTE_MAP);
