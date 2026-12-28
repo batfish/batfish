@@ -20,6 +20,7 @@ tokens {
    BANNER_DELIMITER_IOS,
    BANNER_BODY,
    COMMUNITY_LIST_NUM_EXPANDED,
+   COMMUNITY_LIST_REGEX,
    COMMUNITY_LIST_NUM_STANDARD,
    COMMUNITY_SET_REGEX,
    CONFIG_SAVE,
@@ -1049,8 +1050,7 @@ COMMUNITY_LIST
       _enableIpv6Address = false;
       _enableCommunityListNum = true;
       _enableDec = false;
-   }
-
+   } -> pushMode ( M_CommunityList )
 ;
 
 COMMUNITY_MAP
@@ -7787,6 +7787,165 @@ M_Description_NEWLINE
 M_Description_NON_NEWLINE
 :
    F_NonNewline+ -> type ( RAW_TEXT )
+;
+
+mode M_CommunityList;
+
+M_CommunityList_EXPANDED
+:
+   'expanded' -> type ( EXPANDED ) , mode ( M_CommunityListName )
+;
+
+M_CommunityList_EXTENDED
+:
+   'extended' -> type ( EXTENDED ) , mode ( M_CommunityListName )
+;
+
+M_CommunityList_STANDARD
+:
+   'standard' -> type ( STANDARD ) , popMode
+;
+
+M_CommunityList_NUM
+:
+   F_Digit+
+   {
+      int val = Integer.parseInt(getText());
+      _enableCommunityListNum = false;
+      _enableDec = true;
+      if (1 <= val && val <= 99) {
+         _type = COMMUNITY_LIST_NUM_STANDARD;
+         popMode();
+      } else if (100 <= val && val <= 500) {
+         _type = COMMUNITY_LIST_NUM_EXPANDED;
+         mode(M_CommunityListExpanded);
+      } else {
+         _type = DEC;
+         popMode();
+      }
+   }
+;
+
+// A standard list named without the "standard" keyword
+M_CommunityList_VARIABLE
+:
+   F_NonWhitespace+
+   {
+      _enableCommunityListNum = false;
+      _enableDec = true;
+   }
+   -> type ( VARIABLE ) , popMode
+;
+
+M_CommunityList_NEWLINE
+:
+   F_Newline
+   {
+      _enableCommunityListNum = false;
+      _enableDec = true;
+      _enableIpv6Address = true;
+   }
+   -> type ( NEWLINE ) , popMode
+;
+
+M_CommunityList_WS
+:
+   F_Whitespace+ -> channel ( HIDDEN )
+;
+
+mode M_CommunityListName;
+
+M_CommunityListName_VARIABLE
+:
+   F_NonWhitespace+ -> type ( VARIABLE ) , mode ( M_CommunityListExpanded )
+;
+
+M_CommunityListName_NEWLINE
+:
+   F_Newline
+   {
+      _enableCommunityListNum = false;
+      _enableDec = true;
+      _enableIpv6Address = true;
+   }
+   -> type ( NEWLINE ) , popMode
+;
+
+M_CommunityListName_WS
+:
+   F_Whitespace+ -> channel ( HIDDEN )
+;
+
+mode M_CommunityListExpanded;
+
+M_CommunityListExpanded_DENY
+:
+   'deny' -> type ( DENY ) , mode ( M_CommunityListRegex )
+;
+
+M_CommunityListExpanded_PERMIT
+:
+   'permit' -> type ( PERMIT ) , mode ( M_CommunityListRegex )
+;
+
+M_CommunityListExpanded_SEQ
+:
+   'seq' -> type ( SEQ )
+;
+
+M_CommunityListExpanded_DEC
+:
+   F_Digit+ -> type ( DEC )
+;
+
+M_CommunityListExpanded_WORD
+:
+   F_NonWhitespace+ -> type ( VARIABLE )
+;
+
+M_CommunityListExpanded_NEWLINE
+:
+   F_Newline
+   {
+      _enableCommunityListNum = false;
+      _enableDec = true;
+      _enableIpv6Address = true;
+   }
+   -> type ( NEWLINE ) , popMode
+;
+
+M_CommunityListExpanded_WS
+:
+   F_Whitespace+ -> channel ( HIDDEN )
+;
+
+mode M_CommunityListRegex;
+
+M_CommunityListRegex_DOUBLE_QUOTE
+:
+   '"' -> type ( DOUBLE_QUOTE )
+;
+
+// Spaces inside the regex are significant; leading and trailing ones are not part of it.
+M_CommunityListRegex_REGEX
+:
+   ~[" \t\r\n] ( ~["\r\n]* ~[" \t\r\n] )? -> type ( COMMUNITY_LIST_REGEX )
+;
+
+M_CommunityListRegex_NEWLINE
+:
+   F_Newline
+   {
+      _enableCommunityListNum = false;
+      _enableDec = true;
+      _enableIpv6Address = true;
+   }
+   -> type ( NEWLINE ) , popMode
+;
+
+M_CommunityListRegex_WS
+:
+   F_Whitespace+ -> channel ( HIDDEN )
 ;
 
 mode M_DoubleQuote;

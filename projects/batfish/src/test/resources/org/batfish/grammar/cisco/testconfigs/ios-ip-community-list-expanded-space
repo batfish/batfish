@@ -1,0 +1,10 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-ip-community-list-expanded-space
+!
+ip community-list 100 permit ^[0-1]:[1]+ [0-1]:[1-2]+$
+ip community-list expanded cl_quoted permit "_1:1 2:2_"
+ip community-list expanded cl_seq seq 10 permit 1:1 2:2   
+ip community-list 1 permit 3:3
+ip community-list cl_implicit permit 4:4
+!
