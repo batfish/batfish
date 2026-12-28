@@ -39,6 +39,7 @@ public class Vrf extends ComparableStructure<String> {
   public static class Builder {
 
     private @Nullable String _name;
+    private @Nullable String _controlPlaneFilter;
     private @Nullable Supplier<String> _nameGenerator;
     private @Nullable Configuration _owner;
     private @Nullable String _resolutionPolicy;
@@ -61,7 +62,13 @@ public class Vrf extends ComparableStructure<String> {
       vrf.setVrfLeakConfig(_vrfLeakConfig);
       vrf.setRouteDistinguisher(_routeDistinguisher);
       vrf.setResolutionPolicy(_resolutionPolicy);
+      vrf.setControlPlaneFilter(_controlPlaneFilter);
       return vrf;
+    }
+
+    public Builder setControlPlaneFilter(@Nullable String controlPlaneFilter) {
+      _controlPlaneFilter = controlPlaneFilter;
+      return this;
     }
 
     public Builder setEigrpProcesses(@Nonnull Map<Long, EigrpProcess> eigrpProcesses) {
@@ -96,6 +103,7 @@ public class Vrf extends ComparableStructure<String> {
   }
 
   private static final String PROP_BGP_PROCESS = "bgpProcess";
+  private static final String PROP_CONTROL_PLANE_FILTER = "controlPlaneFilter";
   private static final String PROP_DESCRIPTION = "description";
   private static final String PROP_HAS_ORIGINATING_SESSIONS = "hasOriginatingSessions";
   private static final String PROP_FIREWALL_SESSION_VRF_INFO = "firewallSessionVrfInfo";
@@ -122,6 +130,7 @@ public class Vrf extends ComparableStructure<String> {
 
   private SortedMap<RoutingProtocol, RibGroup> _appliedRibGroups;
   private BgpProcess _bgpProcess;
+  private @Nullable String _controlPlaneFilter;
   private String _description;
   private FirewallSessionVrfInfo _firewallSessionVrfInfo;
   private @Nullable String _fibExportPolicy;
@@ -410,6 +419,22 @@ public class Vrf extends ComparableStructure<String> {
   @JsonProperty(PROP_RESOLUTION_POLICY)
   public void setResolutionPolicy(@Nullable String resolutionPolicy) {
     _resolutionPolicy = resolutionPolicy;
+  }
+
+  /**
+   * Name of an {@link IpAccessList} applied to packets received on any interface that this VRF
+   * accepts, i.e., packets destined to the device itself. It applies after the incoming filters of
+   * the ingress interface. Transit traffic and traffic originated by the device are not filtered,
+   * nor are packets matched by a firewall session.
+   */
+  @JsonProperty(PROP_CONTROL_PLANE_FILTER)
+  public @Nullable String getControlPlaneFilter() {
+    return _controlPlaneFilter;
+  }
+
+  @JsonProperty(PROP_CONTROL_PLANE_FILTER)
+  public void setControlPlaneFilter(@Nullable String controlPlaneFilter) {
+    _controlPlaneFilter = controlPlaneFilter;
   }
 
   @JsonProperty(PROP_RIP_PROCESS)

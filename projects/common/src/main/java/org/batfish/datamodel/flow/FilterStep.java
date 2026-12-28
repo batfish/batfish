@@ -26,11 +26,14 @@ public class FilterStep extends Step<FilterStepDetail> {
     /** post-transformation ingress filter */
     POST_TRANSFORMATION_INGRESS_FILTER,
     /** pre-transformation egress filter */
-    PRE_TRANSFORMATION_EGRESS_FILTER;
+    PRE_TRANSFORMATION_EGRESS_FILTER,
+    /** VRF filter on packets destined to the device */
+    CONTROL_PLANE_FILTER;
 
     public FlowDisposition deniedDisposition() {
       return switch (this) {
-        case INGRESS_FILTER, POST_TRANSFORMATION_INGRESS_FILTER -> FlowDisposition.DENIED_IN;
+        case INGRESS_FILTER, POST_TRANSFORMATION_INGRESS_FILTER, CONTROL_PLANE_FILTER ->
+            FlowDisposition.DENIED_IN;
         case EGRESS_FILTER, EGRESS_ORIGINAL_FLOW_FILTER, PRE_TRANSFORMATION_EGRESS_FILTER ->
             FlowDisposition.DENIED_OUT;
       };

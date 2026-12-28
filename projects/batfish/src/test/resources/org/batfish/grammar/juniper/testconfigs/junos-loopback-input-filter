@@ -1,0 +1,24 @@
+#
+set system host-name junos-loopback-input-filter
+#
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.0.1/24
+set interfaces ge-0/0/1 unit 0 family inet address 10.0.1.1/24
+set interfaces ge-0/0/2 unit 0 family inet address 10.0.2.1/24
+set interfaces ge-0/0/3 unit 0 family inet address 10.0.3.1/24
+set interfaces lo0 unit 0 family inet address 1.1.1.1/32
+set interfaces lo0 unit 0 family inet filter input LO0-IN
+set interfaces lo0 unit 1 family inet address 1.1.1.2/32
+set interfaces lo0 unit 1 family inet filter input LO1-IN
+#
+set routing-instances VR1 instance-type virtual-router
+set routing-instances VR1 interface ge-0/0/2.0
+set routing-instances VR1 interface lo0.1
+set routing-instances VR2 instance-type virtual-router
+set routing-instances VR2 interface ge-0/0/3.0
+#
+set firewall family inet filter LO0-IN term DENY from source-address 2.2.2.2/32
+set firewall family inet filter LO0-IN term DENY then reject
+set firewall family inet filter LO0-IN term DEFAULT then accept
+set firewall family inet filter LO1-IN term DENY from source-address 3.3.3.3/32
+set firewall family inet filter LO1-IN term DENY then discard
+set firewall family inet filter LO1-IN term DEFAULT then accept

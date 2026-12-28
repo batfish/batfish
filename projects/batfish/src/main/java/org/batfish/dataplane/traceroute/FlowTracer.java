@@ -9,6 +9,7 @@ import static java.util.Comparator.nullsFirst;
 import static org.batfish.datamodel.FlowDiff.flowDiffs;
 import static org.batfish.datamodel.FlowDiff.returnFlowDiffs;
 import static org.batfish.datamodel.acl.SourcesReferencedByIpAccessLists.SOURCE_ORIGINATING_FROM_DEVICE;
+import static org.batfish.datamodel.flow.FilterStep.FilterType.CONTROL_PLANE_FILTER;
 import static org.batfish.datamodel.flow.FilterStep.FilterType.EGRESS_FILTER;
 import static org.batfish.datamodel.flow.FilterStep.FilterType.EGRESS_ORIGINAL_FLOW_FILTER;
 import static org.batfish.datamodel.flow.FilterStep.FilterType.INGRESS_FILTER;
@@ -577,7 +578,7 @@ class FlowTracer {
 
     // Accept if the flow is destined for this vrf on this host.
     if (_tracerouteContext.vrfAcceptsIp(currentNodeName, _vrfName, dstIp)) {
-      buildAcceptTrace();
+      acceptAtCurrentVrf();
       return;
     }
 
@@ -635,7 +636,7 @@ class FlowTracer {
 
         // Accept if the flow is destined for this vrf on this host.
         if (isAcceptedAtCurrentVrf(dstIp)) {
-          buildAcceptTrace();
+          acceptAtCurrentVrf();
           return null;
         }
 
@@ -653,7 +654,7 @@ class FlowTracer {
 
         // Accept if the flow is destined for this vrf on this host.
         if (isAcceptedAtCurrentVrf(result.getFinalFlow().getDstIp())) {
-          buildAcceptTrace();
+          acceptAtCurrentVrf();
           return null;
         }
 
@@ -705,6 +706,22 @@ class FlowTracer {
   /** Check if the packet to {@code dstIp} should be accepted in current VRF. No effect on state. */
   private boolean isAcceptedAtCurrentVrf(Ip dstIp) {
     return _tracerouteContext.vrfAcceptsIp(_currentNode.getName(), _vrfName, dstIp);
+  }
+
+  /**
+   * Accept the flow, destined to the device, in the current VRF, unless it was received on an
+   * interface and the VRF's control plane filter denies it.
+   */
+  private void acceptAtCurrentVrf() {
+    if (_ingressInterface != null) {
+      String filterName = _currentConfig.getVrfs().get(_vrfName).getControlPlaneFilter();
+      if (filterName != null
+          && applyFilter(_currentConfig.getIpAccessLists().get(filterName), CONTROL_PLANE_FILTER)
+              == DENIED) {
+        return;
+      }
+    }
+    buildAcceptTrace();
   }
 
   /** Apply the input {@link Transformation} to the current flow in the current context. */
@@ -1530,7 +1547,7 @@ class FlowTracer {
             FlowTracer forkedTracer = forkTracerSameNode(nextVrf);
             // Accept if the flow is destined for next vrf.
             if (forkedTracer.isAcceptedAtCurrentVrf(dstIp)) {
-              forkedTracer.buildAcceptTrace();
+              forkedTracer.acceptAtCurrentVrf();
             } else {
               forkedTracer.fibLookup(
                   dstIp,
