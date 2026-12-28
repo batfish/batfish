@@ -174,9 +174,11 @@ ro_distance_distance
 ro_distance_ospf
 :
   OSPF
-  (EXTERNAL ext = dec)?
-  (INTER_AREA inter = dec)?
-  (INTRA_AREA intra = dec)?
+  (
+    EXTERNAL ext = dec
+    | INTER_AREA inter = dec
+    | INTRA_AREA intra = dec
+  )+
   NEWLINE
 ;
 

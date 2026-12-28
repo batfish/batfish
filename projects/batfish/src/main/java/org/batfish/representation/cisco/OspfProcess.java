@@ -47,6 +47,16 @@ public class OspfProcess implements Serializable {
 
   private Long _defaultMetric;
 
+  /** Administrative distance for all OSPF routes, from {@code distance}. */
+  private @Nullable Integer _distance;
+
+  /** Per-type administrative distances, from {@code distance ospf}. These override _distance. */
+  private @Nullable Integer _distanceExternal;
+
+  private @Nullable Integer _distanceInterArea;
+
+  private @Nullable Integer _distanceIntraArea;
+
   private @Nullable DistributeList _inboundGlobalDistributeList;
 
   private @Nonnull Map<String, DistributeList> _inboundIInterfaceDistributeLists;
@@ -268,6 +278,38 @@ public class OspfProcess implements Serializable {
 
   public void setDefaultMetric(Long metric) {
     _defaultMetric = metric;
+  }
+
+  public @Nullable Integer getDistance() {
+    return _distance;
+  }
+
+  public void setDistance(@Nullable Integer distance) {
+    _distance = distance;
+  }
+
+  public @Nullable Integer getDistanceExternal() {
+    return _distanceExternal;
+  }
+
+  public void setDistanceExternal(@Nullable Integer distanceExternal) {
+    _distanceExternal = distanceExternal;
+  }
+
+  public @Nullable Integer getDistanceInterArea() {
+    return _distanceInterArea;
+  }
+
+  public void setDistanceInterArea(@Nullable Integer distanceInterArea) {
+    _distanceInterArea = distanceInterArea;
+  }
+
+  public @Nullable Integer getDistanceIntraArea() {
+    return _distanceIntraArea;
+  }
+
+  public void setDistanceIntraArea(@Nullable Integer distanceIntraArea) {
+    _distanceIntraArea = distanceIntraArea;
   }
 
   public void setInboundGlobalDistributeList(@Nullable DistributeList inboundGlobalDistributeList) {

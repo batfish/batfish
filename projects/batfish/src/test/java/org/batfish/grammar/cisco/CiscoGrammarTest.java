@@ -3761,6 +3761,36 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testIosOspfDistance() throws IOException {
+    Configuration c = parseConfig("ios-ospf-distance");
+    Map<String, org.batfish.datamodel.ospf.OspfProcess> processes =
+        c.getDefaultVrf().getOspfProcesses();
+
+    assertThat(processes.get("1").getAdminCosts(), equalTo(ospfAdminCosts(108L, 108L, 108L)));
+    assertThat(processes.get("2").getAdminCosts(), equalTo(ospfAdminCosts(111L, 112L, 113L)));
+    assertThat(processes.get("3").getAdminCosts(), equalTo(ospfAdminCosts(121L, 122L, 123L)));
+    // The per-type distance takes precedence over the distance for all routes
+    assertThat(processes.get("4").getAdminCosts(), equalTo(ospfAdminCosts(130L, 130L, 133L)));
+    assertThat(processes.get("5").getAdminCosts(), equalTo(ospfAdminCosts(110L, 110L, 110L)));
+  }
+
+  private static Map<RoutingProtocol, Long> ospfAdminCosts(
+      long intraArea, long interArea, long external) {
+    return ImmutableMap.of(
+        RoutingProtocol.OSPF,
+        intraArea,
+        RoutingProtocol.OSPF_IA,
+        interArea,
+        RoutingProtocol.OSPF_E1,
+        external,
+        RoutingProtocol.OSPF_E2,
+        external,
+        // Internal summary discard routes are unaffected by the distance command
+        RoutingProtocol.OSPF_IS,
+        110L);
+  }
+
+  @Test
   void testIosOspfStubSettings() throws IOException {
     Configuration c = parseConfig("ios-ospf-stub-settings");
 

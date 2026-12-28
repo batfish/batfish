@@ -1,0 +1,24 @@
+!
+hostname ios-ospf-distance
+! https://github.com/batfish/batfish/issues/6065
+!
+router ospf 1
+ router-id 1.1.1.1
+ distance 108
+!
+router ospf 2
+ router-id 2.2.2.2
+ distance ospf intra-area 111 inter-area 112 external 113
+!
+router ospf 3
+ router-id 3.3.3.3
+ distance ospf external 123 inter-area 122 intra-area 121
+!
+router ospf 4
+ router-id 4.4.4.4
+ distance ospf external 133
+ distance 130
+!
+router ospf 5
+ router-id 5.5.5.5
+!

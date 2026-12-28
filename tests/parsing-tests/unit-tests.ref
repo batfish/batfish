@@ -70972,18 +70972,6 @@
             },
             {
               "Comment" : "This feature is not currently supported",
-              "Line" : 51,
-              "Parser_Context" : "[ro_distance_distance ro_distance ro_inner s_router_ospf stanza cisco_configuration]",
-              "Text" : "110"
-            },
-            {
-              "Comment" : "This feature is not currently supported",
-              "Line" : 52,
-              "Parser_Context" : "[ro_distance_ospf ro_distance ro_inner s_router_ospf stanza cisco_configuration]",
-              "Text" : "ospf external 77 inter-area 78 intra-area 79"
-            },
-            {
-              "Comment" : "This feature is not currently supported",
               "Line" : 53,
               "Parser_Context" : "[ro_distribute_list ro_inner s_router_ospf stanza cisco_configuration]",
               "Text" : "distribute-list aclin in"
