@@ -882,8 +882,36 @@ public class Conversions {
     }
   }
 
-  static org.batfish.datamodel.StaticRoute toStaticRoute(
-      Configuration c, Prefix prefix, StaticRoute staticRoute, long tag) {
+  /**
+   * Returns the name of the interface in VRF {@code vrfName} whose connected subnet contains {@code
+   * ip}, preferring active interfaces and then longer prefixes.
+   */
+  private static Optional<String> connectedInterface(Configuration c, String vrfName, Ip ip) {
+    Optional<String> best = Optional.empty();
+    boolean bestActive = false;
+    int bestLength = -1;
+    for (org.batfish.datamodel.Interface iface :
+        ImmutableSortedMap.copyOf(c.getAllInterfaces(vrfName)).values()) {
+      for (ConcreteInterfaceAddress address : iface.getAllConcreteAddresses()) {
+        if (!address.getPrefix().containsIp(ip)) {
+          continue;
+        }
+        boolean active = iface.getActive();
+        int length = address.getNetworkBits();
+        if (best.isEmpty()
+            || (active && !bestActive)
+            || (active == bestActive && length > bestLength)) {
+          best = Optional.of(iface.getName());
+          bestActive = active;
+          bestLength = length;
+        }
+      }
+    }
+    return best;
+  }
+
+  static Optional<org.batfish.datamodel.StaticRoute> toStaticRoute(
+      Configuration c, Prefix prefix, StaticRoute staticRoute, long tag, Warnings w) {
     NextHop nh = staticRoute.getNextHop();
     org.batfish.datamodel.route.nh.NextHop viNh;
     if (nh.getNullRouted()) {
@@ -894,17 +922,30 @@ public class Conversions {
       } else {
         viNh = NextHopInterface.of(nh.getNextHopInterface(), nh.getNextHopIp());
       }
+    } else if (nh.getEgressVrf() != null) {
+      assert nh.getNextHopIp() != null;
+      // The VI model cannot resolve a next hop IP in another VRF, so name the egress interface.
+      Optional<String> iface = connectedInterface(c, nh.getEgressVrf(), nh.getNextHopIp());
+      if (iface.isEmpty()) {
+        w.redFlagf(
+            "Ignoring static route for %s: next hop %s is not on a connected subnet of egress VRF"
+                + " %s, and recursive resolution in another VRF is not supported",
+            prefix, nh.getNextHopIp(), nh.getEgressVrf());
+        return Optional.empty();
+      }
+      viNh = NextHopInterface.of(iface.get(), nh.getNextHopIp());
     } else {
       assert nh.getNextHopIp() != null;
       viNh = NextHopIp.of(nh.getNextHopIp());
     }
-    return org.batfish.datamodel.StaticRoute.builder()
-        .setNetwork(prefix)
-        .setNextHop(viNh)
-        .setAdministrativeCost(
-            firstNonNull(staticRoute.getDistance(), DEFAULT_STATIC_ROUTE_DISTANCE))
-        .setTag(tag)
-        .build();
+    return Optional.of(
+        org.batfish.datamodel.StaticRoute.builder()
+            .setNetwork(prefix)
+            .setNextHop(viNh)
+            .setAdministrativeCost(
+                firstNonNull(staticRoute.getDistance(), DEFAULT_STATIC_ROUTE_DISTANCE))
+            .setTag(tag)
+            .build());
   }
 
   private static ExprAclLine.Builder toIpAccessListLine(ExtendedAccessListLine line) {

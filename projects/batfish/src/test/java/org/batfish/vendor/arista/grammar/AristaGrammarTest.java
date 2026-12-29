@@ -1460,6 +1460,57 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testStaticRouteEgressVrfExtraction() {
+    AristaConfiguration c = parseVendorConfig("static_route_egress_vrf");
+    Map<Prefix, StaticRouteManager> statics = c.getVrfs().get("A").getStaticRoutes();
+    assertThat(
+        statics,
+        hasKeys(
+            Prefix.parse("10.9.0.0/24"),
+            Prefix.parse("10.9.1.0/24"),
+            Prefix.parse("10.9.3.0/24"),
+            Prefix.parse("10.9.4.0/24")));
+    assertThat(
+        statics.get(Prefix.parse("10.9.0.0/24")).getVariants(),
+        contains(
+            new StaticRoute(new NextHop(null, Ip.parse("10.0.2.2"), false, "B"), null, false)));
+    assertThat(
+        statics.get(Prefix.parse("10.9.3.0/24")).getVariants(),
+        contains(new StaticRoute(new NextHop(null, Ip.parse("10.0.1.2"), false), null, false)));
+  }
+
+  @Test
+  void testStaticRouteEgressVrfConversion() {
+    Configuration c = parseConfig("static_route_egress_vrf");
+    org.batfish.datamodel.StaticRoute.Builder route =
+        org.batfish.datamodel.StaticRoute.builder().setAdmin(1).setTag(0);
+    assertThat(
+        c.getVrfs().get("A").getStaticRoutes(),
+        containsInAnyOrder(
+            route
+                .setNetwork(Prefix.parse("10.9.0.0/24"))
+                .setNextHop(NextHopInterface.of("Ethernet2", Ip.parse("10.0.2.2")))
+                .build(),
+            route
+                .setNetwork(Prefix.parse("10.9.3.0/24"))
+                .setNextHop(NextHopIp.of(Ip.parse("10.0.1.2")))
+                .build(),
+            route
+                .setNetwork(Prefix.parse("10.9.4.0/24"))
+                .setNextHop(NextHopInterface.of("Ethernet2", Ip.parse("10.0.2.2")))
+                .build()));
+    assertThat(
+        c.getDefaultVrf().getStaticRoutes(),
+        contains(
+            route
+                .setNetwork(Prefix.parse("10.9.5.0/24"))
+                .setNextHop(NextHopInterface.of("Ethernet2", Ip.parse("10.0.2.2")))
+                .build()));
+    // The default VRF has no subnet containing the next hop.
+    assertThat(c.getVrfs().get("B").getStaticRoutes(), empty());
+  }
+
+  @Test
   void testStaticRouteConversion() throws IOException {
     Configuration c = parseConfig("static_route");
     assertThat(c.getVrfs(), hasKeys(DEFAULT_VRF_NAME, "VRF"));

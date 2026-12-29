@@ -2661,9 +2661,8 @@ public final class AristaConfiguration extends VendorConfiguration {
       vrf.getStaticRoutes()
           .forEach((prefix, srm) -> {
             for (StaticRoute staticRoute : srm.getVariants()) {
-              newVrf
-                  .getStaticRoutes()
-                  .add(Conversions.toStaticRoute(c, prefix, staticRoute, srm.getTag()));
+              Conversions.toStaticRoute(c, prefix, staticRoute, srm.getTag(), _w)
+                  .ifPresent(newVrf.getStaticRoutes()::add);
             }
           });
 

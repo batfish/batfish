@@ -1,0 +1,36 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname static_route_egress_vrf
+!
+vrf instance A
+!
+vrf instance B
+!
+interface Ethernet1
+   no switchport
+   vrf A
+   ip address 10.0.1.1/24
+!
+interface Ethernet2
+   no switchport
+   vrf B
+   ip address 10.0.2.1/24
+!
+interface Ethernet3
+   no switchport
+   vrf B
+   ip address 10.0.0.1/16
+!
+ip route vrf A 10.9.0.0/24 egress-vrf B 10.0.2.2
+! next hop not on a connected subnet of the egress VRF
+ip route vrf A 10.9.1.0/24 egress-vrf B 192.168.0.1
+! undefined egress VRF
+ip route vrf A 10.9.2.0/24 egress-vrf C 10.0.2.2
+! egress VRF is the route's own VRF
+ip route vrf A 10.9.3.0/24 egress-vrf A 10.0.1.2
+ip route vrf A 10.9.4.0/24 egress-vrf B Ethernet2 10.0.2.2
+ip route 10.9.5.0/24 egress-vrf B 10.0.2.2
+ip route vrf B 10.9.6.0/24 egress-vrf default 10.0.2.2
+ip route vrf A 10.9.7.0/24 egress-vrf B 10.0.2.2
+no ip route vrf A 10.9.7.0/24 egress-vrf B 10.0.2.2
+!
