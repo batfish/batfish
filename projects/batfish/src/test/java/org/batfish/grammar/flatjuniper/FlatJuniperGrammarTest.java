@@ -262,6 +262,7 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
 import org.batfish.common.Warning;
 import org.batfish.common.Warnings;
@@ -2512,6 +2513,45 @@ final class FlatJuniperGrammarTest {
     assertThat(
         policyExpressionValues(exportPolicy, staticRoute("10.60.3.0/24"), 2),
         equalTo("F F F F T F F F T Fx Fx Fx Txy Fxy Txy"));
+  }
+
+  /**
+   * Negation in policy expressions. On vJunos-router, {@code ( ! P )} is true when P rejects, and
+   * false when P accepts or when P falls through and the default BGP policy accepts. A negated
+   * policy keeps its route changes.
+   */
+  @Test
+  void testPolicyExpressionNegation() {
+    Configuration c = parseConfig("junos-policy-expression-negation");
+    RoutingPolicy importPolicy =
+        c.getRoutingPolicies().get(generatedBgpPeerImportPolicyName("default", "10.0.12.0/32"));
+    RoutingPolicy exportPolicy =
+        c.getRoutingPolicies().get(generatedBgpPeerExportPolicyName("default", "10.0.23.1/32"));
+    // P1 accepts x.x.1.0/24, rejects x.x.2.0/24, and falls through for x.x.3.0/24.
+    // 1: (!P1), 2: (!P1 || T), 3: (T && !P1), 4: (!(P1 || F)), 5: (!X), 6: (!P1) without spaces,
+    // 7: (!N), where N is `then next policy`
+    Map<String, List<Long>> expected =
+        ImmutableMap.of(
+            "10.40.1.0/24", ImmutableList.of(110L, 121L, 130L, 140L, 150L, 160L, 170L),
+            "10.40.2.0/24", ImmutableList.of(111L, 121L, 131L, 141L, 151L, 161L, 170L),
+            "10.40.3.0/24", ImmutableList.of(110L, 121L, 130L, 140L, 150L, 160L, 170L));
+    expected.forEach((prefix, markers) -> {
+      Bgpv4Route route = bgpRoute(prefix);
+      Bgpv4Route.Builder out = route.toBuilder();
+      assertTrue(importPolicy.process(route, out, Direction.IN));
+      // 65002:351 is added by X, the operand of expression 5.
+      assertThat(
+          out.build().getCommunities().getCommunities(),
+          equalTo(
+              Stream.concat(markers.stream(), Stream.of(351L))
+                  .map(value -> StandardCommunity.of(65002, value.intValue()))
+                  .collect(ImmutableSet.toImmutableSet())));
+    });
+
+    // AUTO-P1 rejects what P1 rejects.
+    assertTrue(routingPolicyPermitsRoute(exportPolicy, bgpRoute("10.40.1.0/24")));
+    assertFalse(routingPolicyPermitsRoute(exportPolicy, bgpRoute("10.40.2.0/24")));
+    assertTrue(routingPolicyPermitsRoute(exportPolicy, bgpRoute("10.40.3.0/24")));
   }
 
   @Test

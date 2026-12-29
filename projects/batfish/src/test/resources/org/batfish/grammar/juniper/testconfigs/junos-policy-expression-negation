@@ -1,0 +1,92 @@
+#
+set system host-name junos-policy-expression-negation
+#
+# From batfish/lab-validation snapshot junos_policy_expression_negation (dut).
+# IMP-6, IMP-7, and N are not in the lab.
+#
+set interfaces ge-0/0/0 description "link to sender"
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.12.1/31
+set interfaces ge-0/0/1 description "link to receiver"
+set interfaces ge-0/0/1 unit 0 family inet address 10.0.23.0/31
+set interfaces lo0 unit 0 family inet address 2.2.2.2/32
+set policy-options policy-statement AUTO-P1 term P1 from policy ( ! P1 )
+set policy-options policy-statement AUTO-P1 term P1 then reject
+set policy-options policy-statement AUTO-P1 then next policy
+set policy-options policy-statement F then reject
+set policy-options policy-statement IMP-1 term YES from policy ( ! P1 )
+set policy-options policy-statement IMP-1 term YES then community add IMP-1-TRUE
+set policy-options policy-statement IMP-1 term YES then next policy
+set policy-options policy-statement IMP-1 term NO then community add IMP-1-FALSE
+set policy-options policy-statement IMP-1 term NO then next policy
+set policy-options policy-statement IMP-2 term YES from policy ( ! P1 || T )
+set policy-options policy-statement IMP-2 term YES then community add IMP-2-TRUE
+set policy-options policy-statement IMP-2 term YES then next policy
+set policy-options policy-statement IMP-2 term NO then community add IMP-2-FALSE
+set policy-options policy-statement IMP-2 term NO then next policy
+set policy-options policy-statement IMP-3 term YES from policy ( T && ! P1 )
+set policy-options policy-statement IMP-3 term YES then community add IMP-3-TRUE
+set policy-options policy-statement IMP-3 term YES then next policy
+set policy-options policy-statement IMP-3 term NO then community add IMP-3-FALSE
+set policy-options policy-statement IMP-3 term NO then next policy
+set policy-options policy-statement IMP-4 term YES from policy ( ! ( P1 || F ))
+set policy-options policy-statement IMP-4 term YES then community add IMP-4-TRUE
+set policy-options policy-statement IMP-4 term YES then next policy
+set policy-options policy-statement IMP-4 term NO then community add IMP-4-FALSE
+set policy-options policy-statement IMP-4 term NO then next policy
+set policy-options policy-statement IMP-5 term YES from policy ( ! X )
+set policy-options policy-statement IMP-5 term YES then community add IMP-5-TRUE
+set policy-options policy-statement IMP-5 term YES then next policy
+set policy-options policy-statement IMP-5 term NO then community add IMP-5-FALSE
+set policy-options policy-statement IMP-5 term NO then next policy
+set policy-options policy-statement IMP-6 term YES from policy (!P1)
+set policy-options policy-statement IMP-6 term YES then community add IMP-6-TRUE
+set policy-options policy-statement IMP-6 term YES then next policy
+set policy-options policy-statement IMP-6 term NO then community add IMP-6-FALSE
+set policy-options policy-statement IMP-6 term NO then next policy
+set policy-options policy-statement IMP-7 term YES from policy ( ! N )
+set policy-options policy-statement IMP-7 term YES then community add IMP-7-TRUE
+set policy-options policy-statement IMP-7 term YES then next policy
+set policy-options policy-statement IMP-7 term NO then community add IMP-7-FALSE
+set policy-options policy-statement IMP-7 term NO then next policy
+set policy-options policy-statement N then next policy
+set policy-options community IMP-6-FALSE members 65002:160
+set policy-options community IMP-6-TRUE members 65002:161
+set policy-options community IMP-7-FALSE members 65002:170
+set policy-options community IMP-7-TRUE members 65002:171
+set policy-options policy-statement IMP-FINAL then accept
+set policy-options policy-statement P1 term ACC from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement P1 term ACC then accept
+set policy-options policy-statement P1 term REJ from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement P1 term REJ then reject
+set policy-options policy-statement T then accept
+set policy-options policy-statement X term MARK then community add X-RAN
+set policy-options policy-statement X term ACC from route-filter 10.40.1.0/24 exact
+set policy-options policy-statement X term ACC then accept
+set policy-options policy-statement X term REJ from route-filter 10.40.2.0/24 exact
+set policy-options policy-statement X term REJ then reject
+set policy-options community IMP-1-FALSE members 65002:110
+set policy-options community IMP-1-TRUE members 65002:111
+set policy-options community IMP-2-FALSE members 65002:120
+set policy-options community IMP-2-TRUE members 65002:121
+set policy-options community IMP-3-FALSE members 65002:130
+set policy-options community IMP-3-TRUE members 65002:131
+set policy-options community IMP-4-FALSE members 65002:140
+set policy-options community IMP-4-TRUE members 65002:141
+set policy-options community IMP-5-FALSE members 65002:150
+set policy-options community IMP-5-TRUE members 65002:151
+set policy-options community X-RAN members 65002:351
+set routing-options router-id 2.2.2.2
+set routing-options autonomous-system 65002
+set protocols bgp group FROM-SENDER type external
+set protocols bgp group FROM-SENDER peer-as 65001
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-1
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-2
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-3
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-4
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-5
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-6
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-7
+set protocols bgp group FROM-SENDER neighbor 10.0.12.0 import IMP-FINAL
+set protocols bgp group TO-RECEIVER type external
+set protocols bgp group TO-RECEIVER peer-as 65003
+set protocols bgp group TO-RECEIVER neighbor 10.0.23.1 export AUTO-P1

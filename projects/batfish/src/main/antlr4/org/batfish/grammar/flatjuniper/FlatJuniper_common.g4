@@ -568,6 +568,11 @@ pe_disjunction
   )+ CLOSE_PAREN
 ;
 
+pe_negation
+:
+  BANG policy_expression
+;
+
 pe_nested
 :
   OPEN_PAREN policy_expression CLOSE_PAREN
@@ -577,6 +582,7 @@ policy_expression
 :
   pe_conjunction
   | pe_disjunction
+  | pe_negation
   | pe_nested
   | junos_name
 ;
