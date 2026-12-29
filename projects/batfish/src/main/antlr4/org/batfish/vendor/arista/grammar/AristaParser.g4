@@ -1104,7 +1104,24 @@ no_ip_route
   NEWLINE
 ;
 
-no_ip_routing: ROUTING (VRF name = variable)? NEWLINE;
+no_ip_routing
+:
+  ROUTING
+  (
+    no_ip_routing_ipv4
+    | no_ip_routing_ipv6
+  )
+;
+
+no_ip_routing_ipv4
+:
+  (VRF name = variable)? NEWLINE
+;
+
+no_ip_routing_ipv6
+:
+  IPV6 INTERFACES (VRF name = variable)? NEWLINE
+;
 
 ip_sla_null
 :
@@ -2548,7 +2565,21 @@ s_ip_probe
 
 s_ip_routing
 :
-  ROUTING (VRF name = vrf_name)? NEWLINE
+  ROUTING
+  (
+    s_ip_routing_ipv4
+    | s_ip_routing_ipv6
+  )
+;
+
+s_ip_routing_ipv4
+:
+  (VRF name = vrf_name)? NEWLINE
+;
+
+s_ip_routing_ipv6
+:
+  IPV6 INTERFACES (VRF name = vrf_name)? NEWLINE
 ;
 
 s_ip_sla
