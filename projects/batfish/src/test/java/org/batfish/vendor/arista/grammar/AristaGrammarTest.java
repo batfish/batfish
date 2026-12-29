@@ -366,6 +366,20 @@ class AristaGrammarTest {
     return batfish.loadConfigurations(batfish.getSnapshot());
   }
 
+  @Test
+  void testRfc5549Parsing() {
+    AristaConfiguration config = parseVendorConfig("arista_rfc5549");
+    assertThat(
+        config.getWarnings().getParseWarnings(),
+        contains(
+            allOf(
+                hasComment("This feature is not currently supported"),
+                hasText("next-hop address-family ipv6 originate")),
+            allOf(
+                hasComment("This feature is not currently supported"),
+                hasText("next-hop address-family ipv6"))));
+  }
+
   /** Tests out-of-order lines, remarks, auto-numbering first and later lines. */
   @Test
   void testBgpImportLocalPrefExtraction() {

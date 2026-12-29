@@ -455,6 +455,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafipv6ud_neighborCon
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafnc_activateContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafnc_additional_pathsContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafnc_default_originateContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafnc_next_hopContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafnc_next_hop_unchangedContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafnc_prefix_listContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafnc_route_mapContext;
@@ -2538,6 +2539,11 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
     AristaBgpDefaultOriginate defaultOriginate =
         AristaBgpDefaultOriginate.enabled(always, routeMap);
     _currentAristaBgpNeighborAddressFamily.setDefaultOriginate(defaultOriginate);
+  }
+
+  @Override
+  public void exitEos_rbafnc_next_hop(Eos_rbafnc_next_hopContext ctx) {
+    todo(ctx);
   }
 
   @Override
