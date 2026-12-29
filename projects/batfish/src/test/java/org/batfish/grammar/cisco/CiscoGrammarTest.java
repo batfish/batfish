@@ -4295,6 +4295,49 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testIosZoneInspectSession() throws IOException {
+    Configuration c = parseConfig("ios-zone-inspect-session");
+    Set<String> outside = ImmutableSet.of("GigabitEthernet2", "GigabitEthernet3");
+    Set<String> inside = ImmutableSet.of("GigabitEthernet1");
+
+    // Return traffic of sessions inspected on the way into OUTSIDE skips the zone policy, but not
+    // the inbound ACL of the interface it arrives on.
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet2").getFirewallSessionInterfaceInfo(),
+        equalTo(
+            new FirewallSessionInterfaceInfo(
+                Action.POST_NAT_FIB_LOOKUP, outside, inside, "OUTSIDE-IN", null)));
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet3").getFirewallSessionInterfaceInfo(),
+        equalTo(
+            new FirewallSessionInterfaceInfo(
+                Action.POST_NAT_FIB_LOOKUP, outside, inside, null, null)));
+    // No zone-pair with an inspect policy into these zones.
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet1").getFirewallSessionInterfaceInfo(),
+        nullValue());
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet4").getFirewallSessionInterfaceInfo(),
+        nullValue());
+  }
+
+  @Test
+  void testIosZoneInspectSessionWithNat() throws IOException {
+    Configuration c = parseConfig("ios-zone-inspect-session-nat");
+
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet2").getFirewallSessionInterfaceInfo(),
+        equalTo(
+            new FirewallSessionInterfaceInfo(
+                Action.POST_NAT_FIB_LOOKUP,
+                ImmutableSet.of("GigabitEthernet2"),
+                ImmutableSet.of(
+                    "GigabitEthernet1", "GigabitEthernet3", SOURCE_ORIGINATING_FROM_DEVICE),
+                null,
+                null)));
+  }
+
+  @Test
   void testIosZoneSecurity() throws IOException {
     String hostname = "ios-zone-security";
     String filename = "configs/" + hostname;

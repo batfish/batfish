@@ -57,6 +57,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedMap;
 import com.google.common.collect.ImmutableSortedSet;
 import com.google.common.collect.Iterables;
+import com.google.common.collect.Sets;
 import com.google.common.collect.Streams;
 import com.google.common.primitives.Ints;
 import java.util.ArrayList;
@@ -3113,6 +3114,9 @@ public final class CiscoConfiguration extends VendorConfiguration {
       }
     }
 
+    // Runs after NAT, whose session info it extends.
+    createZoneInspectSessions(c);
+
     /*
      * Second pass over the interfaces to set dependency pointers correctly for:
      * - portchannels
@@ -3892,6 +3896,66 @@ public final class CiscoConfiguration extends VendorConfiguration {
                     "Allow traffic from zone '%s' to '%s' permitted by service-policy: %s",
                     srcZoneName, dstZoneName, inspectPolicyMapName))
             .build());
+  }
+
+  /**
+   * Lets the return traffic of inspected sessions into the source zone. A session is set up when a
+   * flow from a zone with an inspect policy toward zone Z exits an interface in Z, and matches
+   * return traffic entering any interface in Z.
+   */
+  private void createZoneInspectSessions(Configuration c) {
+    _securityZonePairs.forEach((dstZoneName, zonePairsBySrcZoneName) -> {
+      Zone dstZone = c.getZones().get(dstZoneName);
+      if (dstZone == null || dstZone.getInterfaces().isEmpty()) {
+        return;
+      }
+      // TODO: a session is also set up for flows matching a "pass" class of an inspect policy,
+      // since sessions can only be restricted by source interface.
+      Set<String> sources =
+          zonePairsBySrcZoneName.entrySet().stream()
+              .filter(e -> hasInspectClass(e.getValue()))
+              .map(e -> c.getZones().get(e.getKey()))
+              .filter(Objects::nonNull)
+              .flatMap(srcZone -> srcZone.getInterfaces().stream())
+              .collect(ImmutableSet.toImmutableSet());
+      if (sources.isEmpty()) {
+        return;
+      }
+      dstZone.getInterfaces().stream()
+          .map(c.getAllInterfaces()::get)
+          .forEach(iface -> addZoneInspectSession(iface, dstZone.getInterfaces(), sources));
+    });
+  }
+
+  private boolean hasInspectClass(SecurityZonePair zonePair) {
+    String policyMapName = zonePair.getInspectPolicyMap();
+    if (policyMapName == null) {
+      return false;
+    }
+    InspectPolicyMap policyMap = _inspectPolicyMaps.get(policyMapName);
+    return policyMap != null
+        && policyMap.getInspectClasses().values().stream()
+            .anyMatch(clazz -> clazz.getAction() == PolicyMapClassAction.INSPECT);
+  }
+
+  private static void addZoneInspectSession(
+      org.batfish.datamodel.Interface iface, Set<String> zoneInterfaces, Set<String> sources) {
+    // The zone policy does not apply to return traffic, but the interface's inbound ACL does.
+    IpAccessList incomingFilter = iface.getIncomingFilter();
+    String incomingAclName = incomingFilter == null ? null : incomingFilter.getName();
+    Action action = Action.POST_NAT_FIB_LOOKUP;
+    Set<String> sessionInterfaces = zoneInterfaces;
+    Set<String> allSources = sources;
+    FirewallSessionInterfaceInfo natInfo = iface.getFirewallSessionInterfaceInfo();
+    if (natInfo != null) {
+      action = natInfo.getAction();
+      sessionInterfaces = Sets.union(natInfo.getSessionInterfaces(), zoneInterfaces);
+      // NAT session info always restricts its sources.
+      allSources = Sets.union(natInfo.getSources(), sources);
+    }
+    iface.setFirewallSessionInterfaceInfo(
+        new FirewallSessionInterfaceInfo(
+            action, sessionInterfaces, allSources, incomingAclName, null));
   }
 
   public static String computeZoneOutgoingAclName(@Nonnull String zoneName) {
