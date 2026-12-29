@@ -694,6 +694,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Ip_nat_pool_rangeContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_prefixContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_prefix_list_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_prefix_list_tailContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Ip_route_egress_vrfContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_route_nexthopContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_ssh_versionContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ipap_access_listContext;
@@ -4075,12 +4076,27 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
     _no = ctx.NO() != null;
   }
 
-  private @Nonnull Optional<NextHop> toNextHop(Ip_route_nexthopContext ctx) {
+  /**
+   * Returns the next hop of a static route in {@code vrf}, or {@link Optional#empty()} after
+   * warning if it cannot be used.
+   */
+  private @Nonnull Optional<NextHop> toNextHop(
+      Ip_route_nexthopContext ctx, @Nullable Ip_route_egress_vrfContext egress, Vrf vrf) {
+    String egressVrf = null;
+    if (egress != null) {
+      String name = toString(egress.name);
+      if (!_configuration.getVrfs().containsKey(name)) {
+        warn(egress, "VRF " + name + " is not yet defined");
+        return Optional.empty();
+      }
+      // The route's own VRF is the same as no egress VRF.
+      egressVrf = name.equals(vrf.getName()) ? null : name;
+    }
     if (ctx.null0 != null) {
       return Optional.of(new NextHop(null, null, true));
     } else if (ctx.nexthopint == null) {
       assert ctx.nexthopip != null; // guaranteed by grammar.
-      return Optional.of(new NextHop(null, toIp(ctx.nexthopip), false));
+      return Optional.of(new NextHop(null, toIp(ctx.nexthopip), false, egressVrf));
     } else {
       String nextHopInterface;
       try {
@@ -4122,7 +4138,7 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
         return;
       }
     }
-    Optional<NextHop> maybeNextHop = toNextHop(ctx.nh);
+    Optional<NextHop> maybeNextHop = toNextHop(ctx.nh, ctx.egress, vrf);
     if (!maybeNextHop.isPresent()) {
       // Already warned.
       return;
@@ -4169,7 +4185,7 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
       return;
     }
 
-    Optional<NextHop> maybeNextHop = toNextHop(ctx.nh);
+    Optional<NextHop> maybeNextHop = toNextHop(ctx.nh, ctx.egress, vrf);
     if (!maybeNextHop.isPresent()) {
       // already warned.
       return;
