@@ -13,6 +13,11 @@ import org.batfish.datamodel.Ip;
 public final class StaticRoute implements Serializable {
   public static final class NextHop implements Serializable {
     public NextHop(@Nullable String nhint, @Nullable Ip nhip, boolean null0) {
+      this(nhint, nhip, null0, null);
+    }
+
+    public NextHop(
+        @Nullable String nhint, @Nullable Ip nhip, boolean null0, @Nullable String egressVrf) {
       checkArgument(null0 || nhint != null || nhip != null, "Static route must have some next hop");
       checkArgument(
           null0 ^ (nhint != null || nhip != null),
@@ -20,6 +25,7 @@ public final class StaticRoute implements Serializable {
       _nextHopInterface = nhint;
       _nextHopIp = nhip;
       _nullRouted = null0;
+      _egressVrf = egressVrf;
     }
 
     public @Nullable String getNextHopInterface() {
@@ -28,6 +34,11 @@ public final class StaticRoute implements Serializable {
 
     public @Nullable Ip getNextHopIp() {
       return _nextHopIp;
+    }
+
+    /** The VRF in which to resolve the next hop, if not the route's own VRF. */
+    public @Nullable String getEgressVrf() {
+      return _egressVrf;
     }
 
     public boolean getNullRouted() {
@@ -46,17 +57,19 @@ public final class StaticRoute implements Serializable {
       NextHop nextHop = (NextHop) o;
       return _nullRouted == nextHop._nullRouted
           && Objects.equals(_nextHopInterface, nextHop._nextHopInterface)
-          && Objects.equals(_nextHopIp, nextHop._nextHopIp);
+          && Objects.equals(_nextHopIp, nextHop._nextHopIp)
+          && Objects.equals(_egressVrf, nextHop._egressVrf);
     }
 
     @Override
     public int hashCode() {
-      return Objects.hash(_nextHopInterface, _nextHopIp, _nullRouted);
+      return Objects.hash(_nextHopInterface, _nextHopIp, _nullRouted, _egressVrf);
     }
 
     private final @Nullable String _nextHopInterface;
     private final @Nullable Ip _nextHopIp;
     private final boolean _nullRouted;
+    private final @Nullable String _egressVrf;
   }
 
   public StaticRoute(NextHop nextHop, @Nullable Integer distance, boolean track) {
