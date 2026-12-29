@@ -3057,6 +3057,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   private JuniperConfiguration _configuration;
 
   private int _conjunctionPolicyIndex;
+  private int _negationPolicyIndex;
 
   private AddressBook _currentAddressBook;
 
@@ -3313,6 +3314,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
     _termRouteFilters = new HashMap<>();
     _w = warnings;
     _conjunctionPolicyIndex = 0;
+    _negationPolicyIndex = 0;
     _disjunctionPolicyIndex = 0;
     _tokenInputs = tokenInputs;
     _silentSyntax = silentSyntax;
@@ -12979,6 +12981,11 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
       _disjunctionPolicyIndex++;
       return toPolicyExpressionStatement(
           name, Operator.OR, expr.pe_disjunction().policy_expression(), usage);
+    } else if (expr.pe_negation() != null) {
+      String name = "~NEGATION_POLICY_" + _negationPolicyIndex + "~";
+      _negationPolicyIndex++;
+      return toPolicyExpressionStatement(
+          name, Operator.NOT, ImmutableList.of(expr.pe_negation().policy_expression()), usage);
     } else {
       throw new BatfishException("Invalid policy expression");
     }

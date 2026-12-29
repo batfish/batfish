@@ -9,15 +9,19 @@ import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.ConjunctionChain;
 import org.batfish.datamodel.routing_policy.expr.DisjunctionChain;
+import org.batfish.datamodel.routing_policy.expr.FirstMatchChain;
+import org.batfish.datamodel.routing_policy.expr.Not;
 
 /**
- * A policy expression, {@code (A && B)} or {@code (A || B)}, whose operands are policy-statement
- * names. An operand may itself name the synthetic policy statement of a nested expression.
+ * A policy expression, {@code (A && B)}, {@code (A || B)}, or {@code ! A}, whose operands are
+ * policy-statement names. An operand may itself name the synthetic policy statement of a nested
+ * expression.
  */
 public final class PsFromPolicyExpression extends PsFrom {
 
   public enum Operator {
     AND,
+    NOT,
     OR
   }
 
@@ -47,8 +51,12 @@ public final class PsFromPolicyExpression extends PsFrom {
               ? jc.toPolicyCall(operand)
               : BooleanExprs.FALSE);
     }
-    return _operator == Operator.AND
-        ? new ConjunctionChain(operands.build())
-        : new DisjunctionChain(operands.build());
+    return switch (_operator) {
+      case AND -> new ConjunctionChain(operands.build());
+      // NOT has one operand. An operand that falls through takes the default policy's result,
+      // which FirstMatchChain supplies, before it is negated.
+      case NOT -> new Not(new FirstMatchChain(operands.build()));
+      case OR -> new DisjunctionChain(operands.build());
+    };
   }
 }
