@@ -4,10 +4,47 @@ import static org.batfish.representation.juniper.RegexCommunityMember.getUninten
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 class RegexCommunityMemberTest {
+
+  private static boolean matches(String junosRegex, String community) {
+    return Pattern.compile(new RegexCommunityMember(junosRegex).getJavaRegex())
+        .matcher(community)
+        .find();
+  }
+
+  /** Device results are from vJunos-router 25.4R1.12. */
+  @Test
+  void testLeadingStarMatchesWholeValue() {
+    assertTrue(matches("*:100", "65001:100"));
+    assertTrue(matches("*:100", "1:100"));
+    assertFalse(matches("*:100", "65001:1001"));
+    assertTrue(matches("*:10", "65001:10"));
+    assertFalse(matches("*:10", "65001:100"));
+    assertFalse(matches("*:10", "1:100"));
+    assertTrue(matches("*:*", "65001:100"));
+    assertTrue(matches("*:100$", "65001:100"));
+    assertFalse(matches("*:100$", "65001:1001"));
+    assertTrue(matches("*:100|200", "1:200"));
+    assertFalse(matches("*:100|200", "1:2000"));
+    // Written as .*, the regex is searched for anywhere
+    assertTrue(matches(".*:100", "65001:1001"));
+  }
+
+  @Test
+  void testStarAfterColon() {
+    assertTrue(matches("65001:*", "65001:100"));
+    assertTrue(matches("^65001:*$", "65001:100"));
+    assertTrue(matches("target:*:100", "target:65001:100"));
+    // Followed by something else, * repeats the colon
+    assertFalse(matches("65001:*0", "65001:100"));
+    assertFalse(matches("65001:*0", "65001:10"));
+  }
 
   @Test
   void testIsRiskyCommunityRegex() {
@@ -18,6 +55,7 @@ class RegexCommunityMemberTest {
     assertThat(getUnintendedCommunityMatches("*:*"), empty());
     assertThat(getUnintendedCommunityMatches("12345:*"), empty());
     assertThat(getUnintendedCommunityMatches("*:12345"), empty());
+    assertThat(getUnintendedCommunityMatches("*:100$"), empty());
     assertThat(getUnintendedCommunityMatches("[0-9]*:[0-9]*"), empty());
     assertThat(getUnintendedCommunityMatches("[0-9]+:[0-9]+"), empty());
     assertThat(getUnintendedCommunityMatches("[0-9]{5}:[0-9]{5}"), empty());
