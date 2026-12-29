@@ -313,6 +313,20 @@ final class FrrConversionsTest {
   }
 
   @Test
+  void testToAsPathAccessList_underscore() {
+    BgpAsPathAccessList asPathAccessList = new BgpAsPathAccessList("name");
+    asPathAccessList.getLines().put(5L, new BgpAsPathAccessListLine(LineAction.PERMIT, "_11111_"));
+    AsPathAccessList viList = SerializationUtils.clone(toAsPathAccessList(asPathAccessList));
+
+    assertTrue(viList.permits(AsPath.ofSingletonAsSets(11111L)));
+    assertTrue(viList.permits(AsPath.ofSingletonAsSets(11111L, 7L)));
+    assertTrue(viList.permits(AsPath.ofSingletonAsSets(7L, 11111L)));
+    assertTrue(viList.permits(AsPath.of(AsSet.of(7L, 11111L))));
+    assertFalse(viList.permits(AsPath.ofSingletonAsSets(111117L)));
+    assertFalse(viList.permits(AsPath.ofSingletonAsSets(7L)));
+  }
+
+  @Test
   void testGetAcceptStatements() {
     BgpNeighbor bgpNeighbor = new BgpIpNeighbor("10.0.0.1", Ip.parse("10.0.0.1"));
 
