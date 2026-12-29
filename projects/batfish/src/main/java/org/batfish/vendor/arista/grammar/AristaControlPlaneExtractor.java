@@ -504,6 +504,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibl_rangeContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbibtrans_listen_portContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbid_neighborContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbidn_export_localprefContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbidn_import_localprefContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbin_peer_groupContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinc_additional_pathsContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinc_allowas_inContext;
@@ -513,6 +514,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinc_dont_capability_
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinc_ebgp_multihopContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinc_enforce_first_asContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinc_export_localprefContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinc_import_localprefContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinc_local_asContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinc_maximum_accepted_routesContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinc_maximum_routesContext;
@@ -550,6 +552,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinon_descriptionCont
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinon_ebgp_multihopContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinon_enforce_first_asContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinon_export_localprefContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinon_import_localprefContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinon_local_asContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinon_next_hop_peerContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbinon_next_hop_selfContext;
@@ -2825,6 +2828,11 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   }
 
   @Override
+  public void exitEos_rbidn_import_localpref(Eos_rbidn_import_localprefContext ctx) {
+    _currentAristaBgpNeighbor.setImportLocalPref(null);
+  }
+
+  @Override
   public void exitEos_rbi_default_metric(Eos_rbi_default_metricContext ctx) {
     _currentAristaBgpVrf.setDefaultMetric(toLong(ctx.metric));
   }
@@ -3004,6 +3012,11 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   public void exitEos_rbinc_export_localpref(Eos_rbinc_export_localprefContext ctx) {
     long localpref = toLong(ctx.value);
     _currentAristaBgpNeighbor.setExportLocalPref(localpref);
+  }
+
+  @Override
+  public void exitEos_rbinc_import_localpref(Eos_rbinc_import_localprefContext ctx) {
+    _currentAristaBgpNeighbor.setImportLocalPref(toLong(ctx.value));
   }
 
   @Override
@@ -3298,6 +3311,11 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   public void exitEos_rbinon_export_localpref(Eos_rbinon_export_localprefContext ctx) {
     // No means "set it to the default value" ; default means clear it and inherit as appropriate
     _currentAristaBgpNeighbor.setExportLocalPref(AristaBgpNeighbor.SYSTEM_DEFAULT_LOCALPREF);
+  }
+
+  @Override
+  public void exitEos_rbinon_import_localpref(Eos_rbinon_import_localprefContext ctx) {
+    _currentAristaBgpNeighbor.setImportLocalPref(AristaBgpNeighbor.NO_IMPORT_LOCALPREF);
   }
 
   @Override

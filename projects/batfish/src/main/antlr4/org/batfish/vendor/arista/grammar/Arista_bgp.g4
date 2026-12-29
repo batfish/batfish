@@ -1621,6 +1621,7 @@ eos_rbid_neighbor
   NEIGHBOR nid = eos_neighbor_id
   (
     eos_rbidn_export_localpref
+    | eos_rbidn_import_localpref
     | eos_rbidn_monitoring
   )
 ;
@@ -1628,6 +1629,11 @@ eos_rbid_neighbor
 eos_rbidn_export_localpref
 :
   EXPORT_LOCALPREF NEWLINE
+;
+
+eos_rbidn_import_localpref
+:
+  IMPORT_LOCALPREF NEWLINE
 ;
 
 eos_rbidn_monitoring
@@ -1760,7 +1766,7 @@ eos_rbi_neighbor_common
     | eos_rbinc_graceful_restart
     | eos_rbinc_graceful_restart_helper
     | eos_rbinc_idle_restart_timer
-//    | eos_rbinc_import_localpref
+    | eos_rbinc_import_localpref
 //    | eos_rbinc_link_bandwidth
     | eos_rbinc_local_as
     | eos_rbinc_maximum_accepted_routes
@@ -1862,6 +1868,11 @@ eos_rbinc_graceful_restart_helper
 eos_rbinc_idle_restart_timer
 :
   IDLE_RESTART_TIMER time = dec NEWLINE
+;
+
+eos_rbinc_import_localpref
+:
+  IMPORT_LOCALPREF value = bgp_local_pref NEWLINE
 ;
 
 eos_rbinc_local_as
