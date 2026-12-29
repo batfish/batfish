@@ -9250,8 +9250,9 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
             .put(
                 toChassisPicId(ctx.fpc, picContext.pic),
                 (double) toBandwidth(tunnelServicesContext.bandwidth()));
+      } else {
+        todo(tunnelServicesContext);
       }
-      todo(tunnelServicesContext);
       return;
     }
     Ricfp_portContext portContext = picContext.ricfp_port();
