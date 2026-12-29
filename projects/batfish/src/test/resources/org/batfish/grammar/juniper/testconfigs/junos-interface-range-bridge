@@ -1,0 +1,9 @@
+#
+set system host-name junos-interface-range-bridge
+set interfaces interface-range ACCESS member ge-0/0/0
+set interfaces interface-range ACCESS unit 0 family bridge interface-mode access
+set interfaces interface-range ACCESS unit 0 family bridge vlan-id 10
+set interfaces interface-range OVERRIDE member ge-0/0/1
+set interfaces interface-range OVERRIDE unit 0 family bridge interface-mode access
+set interfaces interface-range OVERRIDE unit 0 family bridge vlan-id 10
+set interfaces ge-0/0/1 unit 0 family bridge vlan-id 20
