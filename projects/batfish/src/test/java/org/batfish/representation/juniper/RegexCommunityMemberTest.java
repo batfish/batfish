@@ -4,10 +4,59 @@ import static org.batfish.representation.juniper.RegexCommunityMember.getUninten
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 class RegexCommunityMemberTest {
+
+  private static void assertMatches(String junosRegex, String community) {
+    assertMatch(junosRegex, community, true);
+  }
+
+  private static void assertNoMatch(String junosRegex, String community) {
+    assertMatch(junosRegex, community, false);
+  }
+
+  private static void assertMatch(String junosRegex, String community, boolean expected) {
+    String javaRegex = new RegexCommunityMember(junosRegex).getJavaRegex();
+    assertEquals(
+        expected,
+        Pattern.compile(javaRegex).matcher(community).find(),
+        () ->
+            String.format(
+                "Junos regex %s (Java regex %s) should%s match %s",
+                junosRegex, javaRegex, expected ? "" : " not", community));
+  }
+
+  /** Device results are from vJunos-router 25.4R1.12. */
+  @Test
+  void testLeadingStarMatchesWholeValue() {
+    assertMatches("*:100", "65001:100");
+    assertMatches("*:100", "1:100");
+    assertNoMatch("*:100", "65001:1001");
+    assertMatches("*:10", "65001:10");
+    assertNoMatch("*:10", "65001:100");
+    assertNoMatch("*:10", "1:100");
+    assertMatches("*:*", "65001:100");
+    assertMatches("*:100$", "65001:100");
+    assertNoMatch("*:100$", "65001:1001");
+    assertMatches("*:100|200", "1:200");
+    assertNoMatch("*:100|200", "1:2000");
+    // Written as .*, the regex is searched for anywhere
+    assertMatches(".*:100", "65001:1001");
+  }
+
+  @Test
+  void testStarAfterColon() {
+    assertMatches("65001:*", "65001:100");
+    assertMatches("^65001:*$", "65001:100");
+    assertMatches("target:*:100", "target:65001:100");
+    // Followed by something else, * repeats the colon
+    assertNoMatch("65001:*0", "65001:100");
+    assertNoMatch("65001:*0", "65001:10");
+  }
 
   @Test
   void testIsRiskyCommunityRegex() {
@@ -18,6 +67,8 @@ class RegexCommunityMemberTest {
     assertThat(getUnintendedCommunityMatches("*:*"), empty());
     assertThat(getUnintendedCommunityMatches("12345:*"), empty());
     assertThat(getUnintendedCommunityMatches("*:12345"), empty());
+    assertThat(getUnintendedCommunityMatches("*:100"), empty());
+    assertThat(getUnintendedCommunityMatches("*:100$"), empty());
     assertThat(getUnintendedCommunityMatches("[0-9]*:[0-9]*"), empty());
     assertThat(getUnintendedCommunityMatches("[0-9]+:[0-9]+"), empty());
     assertThat(getUnintendedCommunityMatches("[0-9]{5}:[0-9]{5}"), empty());
