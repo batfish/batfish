@@ -1,0 +1,15 @@
+#
+set system host-name junos-interface-range-apply-groups
+set groups ACCESS interfaces <*> unit 0 family bridge interface-mode access
+set groups ACCESS interfaces <*> unit 0 family bridge vlan-id 20
+set groups PHYSICAL interfaces <*> native-vlan-id 5
+set groups PHYSICAL interfaces <*> unit 0 family ethernet-switching interface-mode trunk
+set groups PHYSICAL interfaces <*> unit 0 family ethernet-switching vlan members USERS
+set groups TYPE interfaces <xe-*> description not-for-a-range
+set interfaces interface-range R1 member ge-0/0/1
+set interfaces interface-range R1 apply-groups ACCESS
+set interfaces interface-range R1 apply-groups TYPE
+set interfaces interface-range R2 member ge-0/0/2
+set interfaces interface-range R2 apply-groups PHYSICAL
+set interfaces ge-0/0/3 description untouched
+set vlans USERS vlan-id 100

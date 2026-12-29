@@ -573,6 +573,9 @@ public class Interface implements Serializable {
    * physical only
    */
   public void inheritUnsetPhysicalFields(Interface bestower) {
+    if (!bestower._active) {
+      _active = false;
+    }
     if (_agg8023adInterface == null) {
       _agg8023adInterface = bestower._agg8023adInterface;
     }
@@ -584,6 +587,9 @@ public class Interface implements Serializable {
     }
     if (_mtu == null) {
       _mtu = bestower._mtu;
+    }
+    if (_nativeVlan == null) {
+      _nativeVlan = bestower._nativeVlan;
     }
     if (_redundantParentInterface == null) {
       _redundantParentInterface = bestower._redundantParentInterface;
@@ -609,6 +615,16 @@ public class Interface implements Serializable {
       }
       if (_ethernetSwitching.getVlanMembers().isEmpty()) {
         _ethernetSwitching.getVlanMembers().addAll(bestower._ethernetSwitching.getVlanMembers());
+      }
+    }
+    if (bestower._bridgeSwitching != null) {
+      initBridgeSwitching();
+      if (_bridgeSwitching.getSwitchportMode() == null
+          && bestower._bridgeSwitching.getSwitchportMode() != null) {
+        _bridgeSwitching.setSwitchportMode(bestower._bridgeSwitching.getSwitchportMode());
+      }
+      if (_bridgeSwitching.getVlanMembers().isEmpty()) {
+        _bridgeSwitching.getVlanMembers().addAll(bestower._bridgeSwitching.getVlanMembers());
       }
     }
   }

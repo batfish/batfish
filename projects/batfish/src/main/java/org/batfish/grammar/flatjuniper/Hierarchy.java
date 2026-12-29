@@ -308,7 +308,25 @@ final class Hierarchy {
     if (exceptGroups.contains(group)) {
       return null;
     }
-    return groupTree.findFirstMatchPathNode(inheritorNodePath);
+    HierarchyNode match = groupTree.findFirstMatchPathNode(inheritorNodePath);
+    if (match == null && isAppliedInInterfaceRange(inheritorNodePath, group)) {
+      // In a group applied inside "interfaces interface-range NAME", "interfaces <*>" matches the
+      // range, which is one level deeper in this tree than an interface.
+      HierarchyPath asInterface = new HierarchyPath();
+      asInterface._nodes.addAll(inheritorNodePath._nodes);
+      asInterface._nodes.remove(1);
+      return groupTree.findFirstMatchPathNode(asInterface);
+    }
+    return match;
+  }
+
+  /** Whether {@code group} is applied at or below an interface range on {@code path}. */
+  private static boolean isAppliedInInterfaceRange(HierarchyPath path, String group) {
+    List<HierarchyChildNode> nodes = path._nodes;
+    return nodes.size() > 2
+        && nodes.get(0)._unquotedText.equals("interfaces")
+        && nodes.get(1)._unquotedText.equals("interface-range")
+        && nodes.subList(2, nodes.size()).stream().anyMatch(node -> node.hasAppliedGroup(group));
   }
 
   private boolean isClusterGroup(String group) {
@@ -575,6 +593,10 @@ final class Hierarchy {
         _children = null;
         _literalChildren = null;
         _wildcardChildren = null;
+      }
+
+      boolean hasAppliedGroup(String groupName) {
+        return _appliedGroups != null && _appliedGroups.contains(groupName);
       }
 
       void addGroup(String groupName) {

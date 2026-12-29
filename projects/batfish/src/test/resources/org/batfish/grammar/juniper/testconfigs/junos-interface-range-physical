@@ -1,0 +1,13 @@
+#
+set system host-name junos-interface-range-physical
+set interfaces interface-range R member ge-0/0/0
+set interfaces interface-range R member ge-0/0/1
+set interfaces interface-range R native-vlan-id 5
+set interfaces interface-range R unit 0 family ethernet-switching interface-mode trunk
+set interfaces interface-range R unit 0 family ethernet-switching vlan members USERS
+set interfaces interface-range DOWN member ge-0/0/2
+set interfaces interface-range DOWN disable
+set interfaces ge-0/0/1 native-vlan-id 6
+set vlans USERS vlan-id 100
+set vlans NATIVE vlan-id 5
+set vlans OTHER vlan-id 6

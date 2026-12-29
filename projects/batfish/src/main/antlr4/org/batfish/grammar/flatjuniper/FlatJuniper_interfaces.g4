@@ -1157,6 +1157,7 @@ int_interface_range
    INTERFACE_RANGE irange = junos_name
    (
        i_common_physical
+       | i_native_vlan_id
        | intir_member
        | intir_member_range
        | intir_unit
@@ -1219,7 +1220,8 @@ intiru_family
 :
    FAMILY
    (
-      if_ethernet_switching
+      if_bridge
+      | if_ethernet_switching
       | intiruf_inet
    )
 ;
