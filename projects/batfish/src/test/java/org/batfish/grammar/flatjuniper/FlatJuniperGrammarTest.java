@@ -8330,6 +8330,21 @@ final class FlatJuniperGrammarTest {
   }
 
   @Test
+  void testRouteFilterActionsInTwoTerms() {
+    Configuration c = parseConfig("route-filter-actions-two-terms");
+    RoutingPolicy p = c.getRoutingPolicies().get("P");
+
+    ConnectedRoute routeA = new ConnectedRoute(Prefix.parse("10.10.1.0/24"), "ge-0/0/0.0");
+    Bgpv4Route.Builder builderA = Bgpv4Route.testBuilder().setNetwork(routeA.getNetwork());
+    assertFalse(p.process(routeA, builderA, Direction.IN));
+
+    ConnectedRoute routeB = new ConnectedRoute(Prefix.parse("10.10.2.0/24"), "ge-0/0/0.0");
+    Bgpv4Route.Builder builderB = Bgpv4Route.testBuilder().setNetwork(routeB.getNetwork());
+    assertTrue(p.process(routeB, builderB, Direction.IN));
+    assertThat(builderB.getLocalPreference(), equalTo(200L));
+  }
+
+  @Test
   void testRouteFilterThenNextHop() {
     // route-filter "<prefix> <match-type> next-hop self": match type precedes next-hop, so "self"
     // must lex as the keyword (not an interface name). Should not crash.

@@ -1,0 +1,10 @@
+#
+# Two terms of one policy, each with a route-filter that has an action.
+#
+set system host-name route-filter-actions-two-terms
+
+set policy-options policy-statement P term A from route-filter 10.10.1.0/24 exact reject
+set policy-options policy-statement P term A then accept
+set policy-options policy-statement P term B from route-filter 10.10.2.0/24 exact local-preference 200
+set policy-options policy-statement P term B then accept
+set policy-options policy-statement P term LAST then accept
