@@ -140,8 +140,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.apache.commons.lang3.SerializationUtils;
@@ -365,6 +367,63 @@ class AristaGrammarTest {
   }
 
   /** Tests out-of-order lines, remarks, auto-numbering first and later lines. */
+  @Test
+  void testBgpImportLocalPrefExtraction() {
+    AristaConfiguration config = parseVendorConfig("arista_bgp_import_localpref");
+    AristaBgpVrf vrf = config.getAristaBgp().getDefaultVrf();
+    assertThat(config.getAristaBgp().getPeerGroup("PG").getImportLocalPref(), equalTo(150L));
+    assertThat(vrf.getV4neighbors().get(Ip.parse("10.0.0.2")).getImportLocalPref(), equalTo(200L));
+    assertThat(
+        vrf.getV4neighbors().get(Ip.parse("10.0.0.3")).getImportLocalPref(),
+        equalTo(AristaBgpNeighbor.NO_IMPORT_LOCALPREF));
+    assertThat(vrf.getV4neighbors().get(Ip.parse("10.0.0.4")).getImportLocalPref(), nullValue());
+  }
+
+  @Test
+  void testBgpImportLocalPrefConversion() throws IOException {
+    String hostname = "arista_bgp_import_localpref";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    Map<Ip, BgpActivePeerConfig> peers = c.getDefaultVrf().getBgpProcess().getActiveNeighbors();
+    Function<String, RoutingPolicy> ipv4Import =
+        ip ->
+            c.getRoutingPolicies()
+                .get(peers.get(Ip.parse(ip)).getIpv4UnicastAddressFamily().getImportPolicy());
+    Function<String, RoutingPolicy> evpnImport =
+        ip ->
+            c.getRoutingPolicies()
+                .get(peers.get(Ip.parse(ip)).getEvpnAddressFamily().getImportPolicy());
+    Prefix inPrefixList = Prefix.parse("192.0.2.0/24");
+    Prefix other = Prefix.parse("198.51.100.0/24");
+    Prefix inSecondClause = Prefix.parse("203.0.113.0/24");
+
+    // Inherited from the peer group
+    assertThat(importedLocalPref(ipv4Import.apply("10.0.0.1"), other), equalTo(150L));
+    assertThat(importedLocalPref(evpnImport.apply("10.0.0.1"), other), equalTo(150L));
+    // The route-map's set wins, and the route-map still filters
+    for (Function<String, RoutingPolicy> policy : ImmutableList.of(ipv4Import, evpnImport)) {
+      assertThat(importedLocalPref(policy.apply("10.0.0.2"), inPrefixList), equalTo(300L));
+      assertThat(importedLocalPref(policy.apply("10.0.0.2"), inSecondClause), equalTo(200L));
+      assertThat(importedLocalPref(policy.apply("10.0.0.2"), other), nullValue());
+    }
+    // Negated: the peer group's value does not apply
+    assertThat(
+        peers.get(Ip.parse("10.0.0.3")).getIpv4UnicastAddressFamily().getImportPolicy(),
+        nullValue());
+    // Defaulted: back to the peer group's value
+    assertThat(importedLocalPref(ipv4Import.apply("10.0.0.4"), other), equalTo(150L));
+    // With an inbound prefix list
+    assertThat(importedLocalPref(ipv4Import.apply("10.0.0.5"), inPrefixList), equalTo(4294967295L));
+    assertThat(importedLocalPref(ipv4Import.apply("10.0.0.5"), other), nullValue());
+  }
+
+  /** Returns the local preference of an imported route, or null if the policy rejects it. */
+  private static @Nullable Long importedLocalPref(RoutingPolicy policy, Prefix prefix) {
+    Bgpv4Route route = Bgpv4Route.testBuilder().setNetwork(prefix).setLocalPreference(100).build();
+    Bgpv4Route.Builder output = route.toBuilder();
+    return policy.process(route, output, Direction.IN) ? output.getLocalPreference() : null;
+  }
+
   @Test
   void testStandardAccessList() {
     AristaConfiguration c = parseVendorConfig("standard-access-list");

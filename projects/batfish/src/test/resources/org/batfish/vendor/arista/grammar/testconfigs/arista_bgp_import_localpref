@@ -1,0 +1,37 @@
+!RANCID-CONTENT-TYPE: arista
+hostname arista_bgp_import_localpref
+!
+ip prefix-list PL seq 10 permit 192.0.2.0/24
+!
+route-map RM permit 10
+   match ip address prefix-list PL
+   set local-preference 300
+!
+route-map RM permit 20
+   match ip address prefix-list DENIED
+!
+ip prefix-list DENIED seq 10 permit 203.0.113.0/24
+!
+router bgp 65000
+   router-id 10.0.0.100
+   neighbor PG peer group
+   neighbor PG remote-as 65001
+   neighbor PG import-localpref 150
+   neighbor 10.0.0.1 peer group PG
+   neighbor 10.0.0.2 peer group PG
+   neighbor 10.0.0.2 import-localpref 200
+   neighbor 10.0.0.2 route-map RM in
+   neighbor 10.0.0.3 peer group PG
+   no neighbor 10.0.0.3 import-localpref
+   neighbor 10.0.0.4 peer group PG
+   neighbor 10.0.0.4 import-localpref 200
+   default neighbor 10.0.0.4 import-localpref
+   neighbor 10.0.0.5 remote-as 65001
+   neighbor 10.0.0.5 import-localpref 4294967295
+   neighbor 10.0.0.5 prefix-list PL in
+   !
+   address-family evpn
+      neighbor 10.0.0.1 activate
+      neighbor 10.0.0.2 activate
+      neighbor 10.0.0.2 route-map RM in
+!

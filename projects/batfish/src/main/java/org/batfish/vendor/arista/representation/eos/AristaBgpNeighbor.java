@@ -8,6 +8,12 @@ import javax.annotation.Nullable;
 public abstract class AristaBgpNeighbor implements Serializable {
   public static final long SYSTEM_DEFAULT_LOCALPREF = 100;
 
+  /**
+   * Value of {@link #getImportLocalPref()} after {@code no neighbor ... import-localpref}: received
+   * routes keep their local preference, and no value is inherited from the peer group.
+   */
+  public static final long NO_IMPORT_LOCALPREF = -1;
+
   public enum RemovePrivateAsMode {
     NONE,
     BASIC,
@@ -23,6 +29,7 @@ public abstract class AristaBgpNeighbor implements Serializable {
   private @Nullable Integer _ebgpMultihop;
   private @Nullable Boolean _enforceFirstAs;
   private @Nullable Long _exportLocalPref;
+  private @Nullable Long _importLocalPref;
   private @Nullable Long _localAs;
   private @Nullable Boolean _nextHopPeer;
   private @Nullable Boolean _nextHopSelf;
@@ -92,6 +99,15 @@ public abstract class AristaBgpNeighbor implements Serializable {
 
   public void setEnforceFirstAs(@Nullable Boolean enforceFirstAs) {
     _enforceFirstAs = enforceFirstAs;
+  }
+
+  /** Local preference assigned to received routes, or {@link #NO_IMPORT_LOCALPREF}. */
+  public @Nullable Long getImportLocalPref() {
+    return _importLocalPref;
+  }
+
+  public void setImportLocalPref(@Nullable Long importLocalPref) {
+    _importLocalPref = importLocalPref;
   }
 
   public @Nullable Long getExportLocalPref() {
@@ -228,6 +244,9 @@ public abstract class AristaBgpNeighbor implements Serializable {
     }
     if (_exportLocalPref == null) {
       _exportLocalPref = other._exportLocalPref;
+    }
+    if (_importLocalPref == null) {
+      _importLocalPref = other._importLocalPref;
     }
     if (_localAs == null) {
       _localAs = other._localAs;

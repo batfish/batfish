@@ -3,6 +3,7 @@ package org.batfish.vendor.arista.representation;
 import static com.google.common.base.MoreObjects.firstNonNull;
 import static org.batfish.datamodel.Names.generatedBgpCommonExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerEvpnExportPolicyName;
+import static org.batfish.datamodel.Names.generatedBgpPeerEvpnImportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerImportPolicyName;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.ALWAYS;
@@ -534,6 +535,7 @@ final class AristaConversions {
       String inboundMap = naf4.getRouteMapIn();
       String inboundPrefixList = naf4.getPrefixListIn();
       String policy = null;
+      BooleanExpr prefixListFilter = null;
       if (inboundMap != null
           && inboundPrefixList != null
           && c.getRoutingPolicies().containsKey(inboundMap)
@@ -547,18 +549,15 @@ final class AristaConversions {
         policy = vsConfig.toNeighborRoutingPolicy(c, inboundMap, importSession);
       } else if (inboundPrefixList != null
           && c.getRouteFilterLists().containsKey(inboundPrefixList)) {
+        prefixListFilter =
+            new MatchPrefixSet(
+                DestinationNetwork.instance(), new NamedPrefixSet(inboundPrefixList));
+      }
+      Long importLocalPref = getImportLocalPref(neighbor);
+      if (prefixListFilter != null || importLocalPref != null) {
+        BooleanExpr filter = policy != null ? new CallExpr(policy) : prefixListFilter;
         policy = generatedBgpPeerImportPolicyName(vrf.getName(), peerStrRepr);
-        RoutingPolicy.builder()
-            .setOwner(c)
-            .setName(policy)
-            .setStatements(
-                ImmutableList.of(
-                    new If(
-                        new MatchPrefixSet(
-                            DestinationNetwork.instance(), new NamedPrefixSet(inboundPrefixList)),
-                        ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
-                        ImmutableList.of(Statements.ReturnFalse.toStaticStatement()))))
-            .build();
+        generatePeerImportPolicy(policy, importLocalPref, filter, c);
       }
       ipv4FamilyBuilder
           .setImportPolicy(policy)
@@ -817,16 +816,54 @@ final class AristaConversions {
           .build();
       evpnFamilyBuilder.setExportPolicy(policyName);
       String importPolicyName = nEvpn.getRouteMapIn();
+      String evpnImportPolicy = null;
       if (importPolicyName != null && c.getRoutingPolicies().get(importPolicyName) != null) {
-        evpnFamilyBuilder.setImportPolicy(
-            vsConfig.toNeighborRoutingPolicy(c, importPolicyName, importSession));
+        evpnImportPolicy = vsConfig.toNeighborRoutingPolicy(c, importPolicyName, importSession);
       }
+      Long importLocalPref = getImportLocalPref(neighbor);
+      if (importLocalPref != null) {
+        BooleanExpr filter = evpnImportPolicy != null ? new CallExpr(evpnImportPolicy) : null;
+        evpnImportPolicy = generatedBgpPeerEvpnImportPolicyName(vrf.getName(), peerStrRepr);
+        generatePeerImportPolicy(evpnImportPolicy, importLocalPref, filter, c);
+      }
+      evpnFamilyBuilder.setImportPolicy(evpnImportPolicy);
       evpnFamilyBuilder.setRouteReflectorClient(
           firstNonNull(neighbor.getRouteReflectorClient(), Boolean.FALSE));
       newNeighborBuilder.setEvpnAddressFamily(evpnFamilyBuilder.build());
     }
 
     return newNeighborBuilder.build();
+  }
+
+  /** Returns the local preference to assign to routes received from this neighbor, if any. */
+  private static @Nullable Long getImportLocalPref(AristaBgpNeighbor neighbor) {
+    Long localPref = neighbor.getImportLocalPref();
+    return localPref == null || localPref == AristaBgpNeighbor.NO_IMPORT_LOCALPREF
+        ? null
+        : localPref;
+  }
+
+  /**
+   * Generates a neighbor's import policy, which accepts routes matching {@code filter} (all routes
+   * if null). The local preference is set before the filter runs, so that a route-map's {@code set
+   * local-preference} overrides it.
+   */
+  private static void generatePeerImportPolicy(
+      String name, @Nullable Long localPref, @Nullable BooleanExpr filter, Configuration c) {
+    RoutingPolicy.Builder policy = RoutingPolicy.builder().setOwner(c).setName(name);
+    if (localPref != null) {
+      policy.addStatement(new SetLocalPreference(new LiteralLong(localPref)));
+    }
+    if (filter == null) {
+      policy.addStatement(Statements.ReturnTrue.toStaticStatement());
+    } else {
+      policy.addStatement(
+          new If(
+              filter,
+              ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
+              ImmutableList.of(Statements.ReturnFalse.toStaticStatement())));
+    }
+    policy.build();
   }
 
   static @Nonnull Optional<Ip> getSourceInterfaceIp(
