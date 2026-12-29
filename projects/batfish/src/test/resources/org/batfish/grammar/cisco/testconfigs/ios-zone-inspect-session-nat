@@ -1,0 +1,28 @@
+!
+hostname ios-zone-inspect-session-nat
+!
+class-map type inspect match-any CM-TCP
+ match protocol tcp
+!
+policy-map type inspect PM-INSPECT
+ class type inspect CM-TCP
+  inspect
+!
+zone security DMZ
+zone security OUTSIDE
+zone-pair security ZP-DMZ-OUT source DMZ destination OUTSIDE
+ service-policy type inspect PM-INSPECT
+!
+interface GigabitEthernet1
+ ip address 10.0.1.1 255.255.255.0
+ ip nat inside
+!
+interface GigabitEthernet2
+ ip address 10.0.2.1 255.255.255.0
+ ip nat outside
+ zone-member security OUTSIDE
+!
+interface GigabitEthernet3
+ ip address 10.0.3.1 255.255.255.0
+ zone-member security DMZ
+!

@@ -1,0 +1,46 @@
+!
+hostname ios-zone-inspect-session
+!
+class-map type inspect match-any CM-TCP
+ match protocol tcp
+!
+policy-map type inspect PM-INSPECT
+ class type inspect CM-TCP
+  inspect
+ class class-default
+  drop
+!
+policy-map type inspect PM-PASS
+ class type inspect CM-TCP
+  pass
+ class class-default
+  drop
+!
+zone security INSIDE
+zone security OUTSIDE
+zone security PASSONLY
+zone-pair security ZP-IN-OUT source INSIDE destination OUTSIDE
+ service-policy type inspect PM-INSPECT
+zone-pair security ZP-PASS-OUT source PASSONLY destination OUTSIDE
+ service-policy type inspect PM-PASS
+!
+interface GigabitEthernet1
+ ip address 10.0.1.1 255.255.255.0
+ zone-member security INSIDE
+!
+interface GigabitEthernet2
+ ip address 10.0.2.1 255.255.255.0
+ zone-member security OUTSIDE
+ ip access-group OUTSIDE-IN in
+!
+interface GigabitEthernet3
+ ip address 10.0.3.1 255.255.255.0
+ zone-member security OUTSIDE
+!
+interface GigabitEthernet4
+ ip address 10.0.4.1 255.255.255.0
+ zone-member security PASSONLY
+!
+ip access-list extended OUTSIDE-IN
+ permit ip any any
+!
