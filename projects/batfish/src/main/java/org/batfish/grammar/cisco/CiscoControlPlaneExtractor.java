@@ -765,6 +765,7 @@ import org.batfish.grammar.cisco.CiscoParser.Match_ip_prefix_list_rm_stanzaConte
 import org.batfish.grammar.cisco.CiscoParser.Match_ip_route_source_rm_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Match_ipv6_access_list_rm_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Match_ipv6_prefix_list_rm_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Match_metric_rm_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Match_policy_list_rm_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Match_semanticsContext;
 import org.batfish.grammar.cisco.CiscoParser.Match_source_protocol_rm_stanzaContext;
@@ -1231,6 +1232,7 @@ import org.batfish.representation.cisco.RouteMapMatchIpAccessListLine;
 import org.batfish.representation.cisco.RouteMapMatchIpPrefixListLine;
 import org.batfish.representation.cisco.RouteMapMatchIpv6AccessListLine;
 import org.batfish.representation.cisco.RouteMapMatchIpv6PrefixListLine;
+import org.batfish.representation.cisco.RouteMapMatchMetricLine;
 import org.batfish.representation.cisco.RouteMapMatchPolicyListLine;
 import org.batfish.representation.cisco.RouteMapMatchSourceProtocolLine;
 import org.batfish.representation.cisco.RouteMapMatchTagLine;
@@ -7317,6 +7319,17 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitNo_ip_policy_list_stanza(No_ip_policy_list_stanzaContext ctx) {
     _configuration.getIpPolicyLists().remove(ctx.name.getText());
+  }
+
+  @Override
+  public void exitMatch_metric_rm_stanza(Match_metric_rm_stanzaContext ctx) {
+    if (ctx.EXTERNAL() != null) {
+      // TODO: EIGRP external routes do not carry the external protocol metric.
+      todo(ctx);
+      return;
+    }
+    long deviation = ctx.deviation == null ? 0 : toLong(ctx.deviation);
+    _currentRouteMapClause.addMatchLine(new RouteMapMatchMetricLine(toLong(ctx.metric), deviation));
   }
 
   @Override
