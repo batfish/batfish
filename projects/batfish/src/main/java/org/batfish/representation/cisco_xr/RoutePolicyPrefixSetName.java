@@ -21,9 +21,10 @@ public class RoutePolicyPrefixSetName extends RoutePolicyPrefixSet {
   @Override
   public @Nullable PrefixSetExpr toPrefixSetExpr(
       CiscoXrConfiguration cc, Configuration c, Warnings w) {
-    if (!cc.getPrefixLists().containsKey(_name)) {
+    String name = cc.resolvePrefixSetName(_name);
+    if (!cc.getPrefixLists().containsKey(name)) {
       return null;
     }
-    return new NamedPrefixSet(_name);
+    return new NamedPrefixSet(name);
   }
 }

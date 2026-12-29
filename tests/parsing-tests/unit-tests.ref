@@ -70744,12 +70744,6 @@
           "Parse warnings" : [
             {
               "Comment" : "This feature is not currently supported",
-              "Line" : 12,
-              "Parser_Context" : "[route_policy_bgp_tail bgp_tail address_family_rb_stanza neighbor_group_rb_stanza router_bgp_stanza_tail router_bgp_stanza stanza cisco_xr_configuration]",
-              "Text" : "route-policy cust_v4_in(ama-coe-v4, ama-coe-as-path, ama-coe-no-auth, ama-coe-need-auth, 65517, ama-coe-isp-authorized) in"
-            },
-            {
-              "Comment" : "This feature is not currently supported",
               "Line" : 15,
               "Parser_Context" : "[default_originate_bgp_tail bgp_tail address_family_rb_stanza neighbor_group_rb_stanza router_bgp_stanza_tail router_bgp_stanza stanza cisco_xr_configuration]",
               "Text" : "default-originate route-policy DEFAULT_ORIGINATE"
@@ -85632,13 +85626,6 @@
               ]
             }
           },
-          "prefix-set" : {
-            "$cust_v4_pfx" : {
-              "route-policy prefix-set" : [
-                6
-              ]
-            }
-          },
           "route-policy" : {
             "bgp_standard" : {
               "route-policy apply (statement)" : [
@@ -88265,13 +88252,6 @@
             "blackhole-all" : {
               "route-policy community matches-any" : [
                 14
-              ]
-            }
-          },
-          "prefix-set" : {
-            "$cust_v4_pfx" : {
-              "route-policy prefix-set" : [
-                6
               ]
             }
           },

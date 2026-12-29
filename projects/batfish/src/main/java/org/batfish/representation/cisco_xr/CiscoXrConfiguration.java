@@ -430,6 +430,21 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
 
   private final Map<String, RoutePolicy> _routePolicies;
 
+  /** Calls of route-policies with arguments from BGP neighbor configuration. */
+  private final List<RoutePolicyCall> _bgpRoutePolicyCalls;
+
+  /*
+   * State used while converting parameterized route-policies. For each converted instance of a
+   * policy, the names of the prefix-sets its parameters resolved to.
+   */
+  private transient Map<String, Set<String>> _routePolicyInstancePrefixSets;
+
+  /** Parameter values of the instance being converted. */
+  private transient Map<String, String> _routePolicyArguments;
+
+  /** Prefix-sets resolved from parameters of the instance being converted. */
+  private transient Set<String> _routePolicyPrefixSets;
+
   private SnmpServer _snmpServer;
 
   private String _snmpSourceInterface;
@@ -477,6 +492,7 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
     _prefix6Lists = new TreeMap<>();
     _rdSets = new HashMap<>();
     _routePolicies = new TreeMap<>();
+    _bgpRoutePolicyCalls = new ArrayList<>();
     _tacacsServers = new TreeSet<>();
     _trackingGroups = new TreeMap<>();
     _vrfs = new TreeMap<>();
@@ -659,6 +675,84 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
 
   public Map<String, RoutePolicy> getRoutePolicies() {
     return _routePolicies;
+  }
+
+  public void addBgpRoutePolicyCall(RoutePolicyCall call) {
+    _bgpRoutePolicyCalls.add(call);
+  }
+
+  /**
+   * Returns the name of the {@link RoutingPolicy} that implements the given call, or {@code null}
+   * if the called route-policy is not defined. A call with arguments gets its own copy of the
+   * policy, with the arguments bound to the parameters; it is converted here if needed.
+   *
+   * <p>Only parameters that name a prefix-set are bound.
+   */
+  @Nullable
+  String toCalledPolicyName(Configuration c, RoutePolicyCall call) {
+    RoutePolicy policy = _routePolicies.get(call.getName());
+    if (call.getArguments().isEmpty()) {
+      return c.getRoutingPolicies().containsKey(call.getName()) ? call.getName() : null;
+    } else if (policy == null) {
+      return null;
+    }
+    // An argument may itself be a parameter of the calling policy.
+    List<String> arguments =
+        call.getArguments().stream()
+            .map(a -> _routePolicyArguments.getOrDefault(a, a))
+            .collect(ImmutableList.toImmutableList());
+    if (arguments.stream().anyMatch(a -> a.startsWith("$"))) {
+      // Converting a parameterized caller on its own, so there is no value to bind.
+      return call.getName();
+    }
+    String instanceName = RoutePolicyCall.instanceName(call.getName(), arguments);
+    Set<String> prefixSets = _routePolicyInstancePrefixSets.get(instanceName);
+    if (prefixSets == null) {
+      prefixSets = new TreeSet<>();
+      _routePolicyInstancePrefixSets.put(instanceName, prefixSets);
+      Map<String, String> callerArguments = _routePolicyArguments;
+      Set<String> callerPrefixSets = _routePolicyPrefixSets;
+      Map<String, String> bindings = new HashMap<>();
+      List<String> parameters = policy.getParameters();
+      for (int i = 0; i < Math.min(parameters.size(), arguments.size()); ++i) {
+        bindings.put(parameters.get(i), arguments.get(i));
+      }
+      _routePolicyArguments = bindings;
+      _routePolicyPrefixSets = prefixSets;
+      c.getRoutingPolicies().put(instanceName, toRoutingPolicy(c, policy, instanceName));
+      _routePolicyArguments = callerArguments;
+      _routePolicyPrefixSets = callerPrefixSets;
+      if (!prefixSets.containsAll(arguments)) {
+        _w.redFlagf(
+            "Unsupported: route-policy %s uses parameters other than as prefix-sets", instanceName);
+      }
+    }
+    for (int i = 0; i < arguments.size(); ++i) {
+      if (!prefixSets.contains(arguments.get(i))) {
+        continue;
+      }
+      _routePolicyPrefixSets.add(arguments.get(i));
+      String written = call.getArguments().get(i);
+      if (!written.startsWith("$")) {
+        referenceStructure(
+            CiscoXrStructureType.PREFIX_SET,
+            written,
+            CiscoXrStructureUsage.ROUTE_POLICY_PREFIX_SET,
+            call.getLine());
+      }
+    }
+    return instanceName;
+  }
+
+  /** Returns the prefix-set named by {@code name}, which may be a route-policy parameter. */
+  @Nonnull
+  String resolvePrefixSetName(String name) {
+    String value = _routePolicyArguments.get(name);
+    if (value == null) {
+      return name;
+    }
+    _routePolicyPrefixSets.add(value);
+    return value;
   }
 
   public SnmpServer getSnmpServer() {
@@ -1935,8 +2029,7 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
     return newProcess;
   }
 
-  private RoutingPolicy toRoutingPolicy(Configuration c, RoutePolicy routePolicy) {
-    String name = routePolicy.getName();
+  private RoutingPolicy toRoutingPolicy(Configuration c, RoutePolicy routePolicy, String name) {
     RoutingPolicy rp = new RoutingPolicy(name, c);
     List<Statement> statements = rp.getStatements();
     for (RoutePolicyStatement routePolicyStatement : routePolicy.getStatements()) {
@@ -2097,10 +2190,14 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
                         name, CiscoXrStructureType.NETWORK_OBJECT_GROUP.getDescription(), null)));
 
     // convert RoutePolicy to RoutingPolicy
+    _routePolicyInstancePrefixSets = new HashMap<>();
+    _routePolicyArguments = ImmutableMap.of();
+    _routePolicyPrefixSets = new TreeSet<>();
     for (RoutePolicy routePolicy : _routePolicies.values()) {
-      RoutingPolicy routingPolicy = toRoutingPolicy(c, routePolicy);
+      RoutingPolicy routingPolicy = toRoutingPolicy(c, routePolicy, routePolicy.getName());
       c.getRoutingPolicies().put(routingPolicy.getName(), routingPolicy);
     }
+    _bgpRoutePolicyCalls.forEach(call -> toCalledPolicyName(c, call));
 
     // convert interfaces
     _interfaces.forEach((ifaceName, iface) -> {

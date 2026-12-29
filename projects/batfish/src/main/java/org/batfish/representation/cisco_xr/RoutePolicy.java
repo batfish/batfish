@@ -12,11 +12,21 @@ public final class RoutePolicy implements Serializable {
 
   public RoutePolicy(String name) {
     _name = name;
+    _parameters = ImmutableList.of();
     _statements = ImmutableList.of();
   }
 
   public @Nonnull String getName() {
     return _name;
+  }
+
+  /** Names of the parameters, including the leading {@code $}. */
+  public @Nonnull List<String> getParameters() {
+    return _parameters;
+  }
+
+  public void setParameters(List<String> parameters) {
+    _parameters = ImmutableList.copyOf(parameters);
   }
 
   public @Nonnull List<RoutePolicyStatement> getStatements() {
@@ -32,5 +42,6 @@ public final class RoutePolicy implements Serializable {
   }
 
   private final @Nonnull String _name;
+  private @Nonnull List<String> _parameters;
   private @Nonnull List<RoutePolicyStatement> _statements;
 }

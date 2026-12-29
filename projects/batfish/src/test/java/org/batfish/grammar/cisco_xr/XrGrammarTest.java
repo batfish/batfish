@@ -175,6 +175,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Range;
+import com.google.common.collect.Sets;
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
@@ -226,6 +227,7 @@ import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
+import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
@@ -1972,6 +1974,73 @@ final class XrGrammarTest {
     assertThat(ccae, not(hasUndefinedReference(filename, PREFIX_SET, "pre_ipv4")));
     assertThat(ccae, not(hasUndefinedReference(filename, PREFIX_SET, "pre_ipv6")));
     assertThat(ccae, hasUndefinedReference(filename, PREFIX_SET, "pre_undef"));
+  }
+
+  @Test
+  void testRoutePolicyParameters() throws IOException {
+    String hostname = "route-policy-parameters";
+    Configuration c = parseConfig(hostname);
+    Map<Ip, BgpActivePeerConfig> peers = c.getDefaultVrf().getBgpProcess().getActiveNeighbors();
+    Prefix a = Prefix.parse("10.0.0.0/8");
+    Prefix b = Prefix.parse("198.51.100.0/24");
+    Prefix other = Prefix.parse("203.0.113.0/24");
+
+    // Each call of a parameterized policy binds its own arguments.
+    Ip peer1 = Ip.parse("172.16.1.1");
+    assertPeerPolicy(c, peers.get(peer1), true, ImmutableSet.of(a, b), ImmutableSet.of(other));
+    assertPeerPolicy(c, peers.get(peer1), false, ImmutableSet.of(a), ImmutableSet.of(b, other));
+
+    // Parameters are passed on through apply, as a statement and as a condition.
+    Ip peer2 = Ip.parse("172.16.2.1");
+    assertPeerPolicy(c, peers.get(peer2), true, ImmutableSet.of(a), ImmutableSet.of(b, other));
+    assertPeerPolicy(c, peers.get(peer2), false, ImmutableSet.of(a, b), ImmutableSet.of(other));
+
+    // Literal argument to apply, and an argument naming an undefined prefix-set.
+    Ip peer3 = Ip.parse("172.16.3.1");
+    assertPeerPolicy(c, peers.get(peer3), true, ImmutableSet.of(b), ImmutableSet.of(a, other));
+    assertPeerPolicy(c, peers.get(peer3), false, ImmutableSet.of(), ImmutableSet.of(a, b, other));
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    String filename = "configs/" + hostname;
+    assertThat(ccae, hasNumReferrers(filename, PREFIX_SET, "PS_A", 1));
+    assertThat(ccae, hasNumReferrers(filename, PREFIX_SET, "PS_B", 3));
+    assertThat(ccae, hasNumReferrers(filename, PREFIX_SET, "PS_C", 2));
+    assertThat(ccae, hasUndefinedReference(filename, PREFIX_SET, "PS_UNDEFINED"));
+    assertThat(ccae, not(hasUndefinedReference(filename, PREFIX_SET, "$PFX")));
+    assertThat(ccae, hasUndefinedReference(filename, ROUTE_POLICY, "UNDEFINED_POLICY"));
+    // Parameters of other types are not bound.
+    assertThat(
+        ccae,
+        hasRedFlagWarning(
+            hostname,
+            containsString("route-policy SET_LP(200) uses parameters other than as prefix-sets")));
+  }
+
+  private static void assertPeerPolicy(
+      Configuration c,
+      BgpActivePeerConfig peer,
+      boolean in,
+      Set<Prefix> permitted,
+      Set<Prefix> denied) {
+    Ipv4UnicastAddressFamily af = peer.getIpv4UnicastAddressFamily();
+    RoutingPolicy policy =
+        c.getRoutingPolicies().get(in ? af.getImportPolicy() : af.getExportPolicy());
+    Direction direction = in ? Direction.IN : Direction.OUT;
+    for (Prefix prefix : Sets.union(permitted, denied)) {
+      Bgpv4Route route =
+          Bgpv4Route.testBuilder()
+              .setNetwork(prefix)
+              .setProtocol(RoutingProtocol.BGP)
+              .setOriginatorIp(Ip.ZERO)
+              .setOriginType(OriginType.IGP)
+              .build();
+      assertThat(
+          prefix.toString(),
+          policy.process(route, route.toBuilder(), direction),
+          equalTo(permitted.contains(prefix)));
+    }
   }
 
   @Test
