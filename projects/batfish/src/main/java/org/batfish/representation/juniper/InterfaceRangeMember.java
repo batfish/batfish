@@ -13,11 +13,13 @@ import javax.annotation.Nonnull;
 /**
  * Represents a member of a Juniper Interface range.
  *
- * <p>We currently do not support '*' as a component in the member (e.g., ge-0/0/*) because we don't
- * know offhand the maximum value of the fpc, pic, or port. In the future, we can allow the max to
- * be supplied by the user or infer from what we see in the configs.
+ * <p>Junos expands '*' as a component (e.g., ge-0/0/*) over every position of the platform, whose
+ * size Batfish does not know. Such a member does not name interfaces by itself; it only {@link
+ * #matches matches} interfaces known from elsewhere in the configuration.
  */
 public class InterfaceRangeMember implements Serializable {
+
+  private static final String WILDCARD = "*";
 
   private static final Pattern SOLO_PATTERN = Pattern.compile("[0-9]+");
 
@@ -26,12 +28,15 @@ public class InterfaceRangeMember implements Serializable {
   private static final Pattern LIST_PATTERN = Pattern.compile("\\[[0-9,]+]");
 
   private static final String COMPONENT_REGEX =
-      String.format("%s|%s|%s", SOLO_PATTERN, RANGE_PATTERN, LIST_PATTERN);
+      String.format("\\*|%s|%s|%s", SOLO_PATTERN, RANGE_PATTERN, LIST_PATTERN);
 
   private static final Pattern MEMBER_ID_PATTERN =
       Pattern.compile(
           String.format(
               "^([a-z][a-z])-(%s)/(%s)/(%s)$", COMPONENT_REGEX, COMPONENT_REGEX, COMPONENT_REGEX));
+
+  private static final Pattern INTERFACE_ID_PATTERN =
+      Pattern.compile("^([a-z][a-z])-([0-9]+)/([0-9]+)/([0-9]+)$");
 
   private final @Nonnull String _type;
   private final @Nonnull String _fpc;
@@ -46,12 +51,8 @@ public class InterfaceRangeMember implements Serializable {
       _pic = matcher.group(3);
       _port = matcher.group(4);
     } else {
-      StringBuilder message =
-          new StringBuilder(String.format("Unexpected member id pattern in '%s'", memberId));
-      if (memberId.contains("*")) {
-        message.append(" Use of '*' as fpc or pic or port is not currently supported.");
-      }
-      throw new IllegalArgumentException(message.toString());
+      throw new IllegalArgumentException(
+          String.format("Unexpected member id pattern in '%s'", memberId));
     }
   }
 
@@ -77,8 +78,31 @@ public class InterfaceRangeMember implements Serializable {
     return retList;
   }
 
+  private boolean hasWildcard() {
+    return _fpc.equals(WILDCARD) || _pic.equals(WILDCARD) || _port.equals(WILDCARD);
+  }
+
+  /** Returns whether this member includes the interface with the given name. */
+  boolean matches(String interfaceId) {
+    Matcher matcher = INTERFACE_ID_PATTERN.matcher(interfaceId);
+    return matcher.matches()
+        && _type.equals(matcher.group(1))
+        && componentMatches(_fpc, matcher.group(2))
+        && componentMatches(_pic, matcher.group(3))
+        && componentMatches(_port, matcher.group(4));
+  }
+
+  private static boolean componentMatches(String component, String value) {
+    return component.equals(WILDCARD)
+        || expandComponent(component).contains(Integer.parseInt(value));
+  }
+
+  /** Returns the interfaces this member names. A member with '*' names none. */
   List<String> getAllMembers() {
     List<String> retList = new LinkedList<>();
+    if (hasWildcard()) {
+      return retList;
+    }
     for (Integer fpc : InterfaceRangeMember.expandComponent(_fpc)) {
       for (Integer pic : InterfaceRangeMember.expandComponent(_pic)) {
         for (Integer port : InterfaceRangeMember.expandComponent(_port)) {

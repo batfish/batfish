@@ -97,6 +97,7 @@ import static org.batfish.datamodel.matchers.InterfaceMatchers.hasOspfEnabled;
 import static org.batfish.datamodel.matchers.InterfaceMatchers.hasOspfNetworkType;
 import static org.batfish.datamodel.matchers.InterfaceMatchers.hasSwitchPortMode;
 import static org.batfish.datamodel.matchers.InterfaceMatchers.hasVlan;
+import static org.batfish.datamodel.matchers.InterfaceMatchers.hasVrfName;
 import static org.batfish.datamodel.matchers.InterfaceMatchers.hasZoneName;
 import static org.batfish.datamodel.matchers.InterfaceMatchers.isActive;
 import static org.batfish.datamodel.matchers.InterfaceMatchers.isOspfPassive;
@@ -5325,6 +5326,38 @@ final class FlatJuniperGrammarTest {
     // all interfaces should show up; no need to test their specific settings here
     Configuration c = parseConfig("interface-range");
     assertThat(c.getAllInterfaces(), hasKeys("xe-0/0/0", "xe-0/0/1", "xe-8/1/2", "reth0"));
+  }
+
+  @Test
+  void testInterfaceRangeWildcard() {
+    Configuration c = parseConfig("junos-interface-range-wildcard");
+
+    // '*' does not add interfaces that nothing else names.
+    assertThat(
+        c.getAllInterfaces(),
+        hasKeys(
+            "ge-0/0/0",
+            "ge-0/0/0.0",
+            "ge-0/0/2",
+            "ge-0/0/4",
+            "ge-0/1/0",
+            "ge-0/1/0.0",
+            "ge-5/0/0",
+            "ge-5/0/0.0",
+            "lo0",
+            "lo0.0"));
+    for (String name : ImmutableList.of("ge-0/0/0", "ge-0/0/4", "ge-5/0/0")) {
+      assertThat(c, hasInterface(name, hasDescription("from-range")));
+      assertThat(c, hasInterface(name, hasMtu(2000)));
+    }
+    // The interface's own description wins; the range's MTU still applies.
+    assertThat(c, hasInterface("ge-0/0/2", hasDescription("own")));
+    assertThat(c, hasInterface("ge-0/0/2", hasMtu(2000)));
+    // PIC 1 does not match.
+    assertThat(c.getAllInterfaces().get("ge-0/1/0").getDescription(), nullValue());
+    // A range's unit settings do not move the unit out of its routing instance.
+    assertThat(c, hasInterface("ge-0/1/0.0", hasDescription("unit-from-range")));
+    assertThat(c, hasInterface("ge-0/1/0.0", hasVrfName("V")));
   }
 
   @Test

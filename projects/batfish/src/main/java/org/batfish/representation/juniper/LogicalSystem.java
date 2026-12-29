@@ -255,11 +255,14 @@ public class LogicalSystem implements Serializable {
   }
 
   private void expandInterfaceRange(InterfaceRange interfaceRange) {
-    for (String interfaceName : interfaceRange.getAllMembers()) {
-      Interface iface = _interfaces.computeIfAbsent(interfaceName, Interface::new);
+    for (String interfaceName : interfaceRange.getMatchingMembers(_interfaces.keySet())) {
+      Interface iface = _interfaces.get(interfaceName);
       iface.inheritUnsetPhysicalFields(interfaceRange);
       iface.setDefined(interfaceRange.isDefined());
-      iface.setRoutingInstance(interfaceRange.getRoutingInstance());
+      // A member or unit that the configuration names may already be in a routing instance.
+      if (iface.getRoutingInstance() == null) {
+        iface.setRoutingInstance(interfaceRange.getRoutingInstance());
+      }
       iface.setParent(interfaceRange.getParent());
       for (Interface rangeUnit : interfaceRange.getUnits().values()) {
         String unitName =
@@ -267,7 +270,9 @@ public class LogicalSystem implements Serializable {
         Interface unit = iface.getUnits().computeIfAbsent(unitName, Interface::new);
         unit.inheritUnsetUnitFields(rangeUnit);
         unit.setDefined(rangeUnit.isDefined());
-        unit.setRoutingInstance(rangeUnit.getRoutingInstance());
+        if (unit.getRoutingInstance() == null) {
+          unit.setRoutingInstance(rangeUnit.getRoutingInstance());
+        }
         unit.setParent(iface);
       }
     }
@@ -275,6 +280,12 @@ public class LogicalSystem implements Serializable {
 
   /** Inserts members of interface ranges into the interfaces */
   public void expandInterfaceRanges() {
+    // First create every interface that a range names, so that a '*' member of any range covers it.
+    for (InterfaceRange interfaceRange : _interfaceRanges.values()) {
+      for (String interfaceName : interfaceRange.getAllMembers()) {
+        _interfaces.computeIfAbsent(interfaceName, Interface::new);
+      }
+    }
     for (InterfaceRange interfaceRange : _interfaceRanges.values()) {
       expandInterfaceRange(interfaceRange);
     }
