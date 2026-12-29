@@ -1,0 +1,20 @@
+#
+set system host-name junos-interface-range-wildcard
+#
+set interfaces interface-range ALL member ge-*/0/*
+set interfaces interface-range ALL description from-range
+set interfaces interface-range ALL mtu 2000
+set interfaces interface-range NONE member xe-*/0/*
+set interfaces interface-range NONE description no-such-type
+# A name listed by a range that sorts after ALL
+set interfaces interface-range ZLIST member ge-0/0/4
+set interfaces ge-0/0/0 unit 0 family inet address 10.1.0.1/24
+set interfaces ge-0/0/2 description own
+set interfaces ge-5/0/0 unit 0 family inet address 10.5.0.1/24
+set interfaces ge-0/1/0 unit 0 family inet address 10.6.0.1/24
+set interfaces lo0 unit 0 family inet address 10.7.0.1/32
+# A range's unit settings leave a member unit in its routing instance
+set interfaces interface-range PIC1 member ge-0/1/*
+set interfaces interface-range PIC1 unit 0 description unit-from-range
+set routing-instances V instance-type virtual-router
+set routing-instances V interface ge-0/1/0.0

@@ -1,6 +1,7 @@
 package org.batfish.representation.juniper;
 
 import java.io.Serializable;
+import java.util.Collection;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
@@ -27,10 +28,21 @@ public class InterfaceRange extends Interface implements Serializable {
     _memberRanges = new LinkedList<>();
   }
 
+  /** Returns the interfaces that the members of this range name, excluding '*' members. */
   public Set<String> getAllMembers() {
     Set<String> retSet = new TreeSet<>();
     _memberRanges.forEach(r -> retSet.addAll(r.getAllMembers()));
     _members.forEach(m -> retSet.addAll(m.getAllMembers()));
+    return retSet;
+  }
+
+  /** Returns those of the given interfaces that any member of this range includes. */
+  Set<String> getMatchingMembers(Collection<String> interfaceNames) {
+    Set<String> retSet = getAllMembers();
+    retSet.retainAll(interfaceNames);
+    interfaceNames.stream()
+        .filter(name -> _members.stream().anyMatch(m -> m.matches(name)))
+        .forEach(retSet::add);
     return retSet;
   }
 
