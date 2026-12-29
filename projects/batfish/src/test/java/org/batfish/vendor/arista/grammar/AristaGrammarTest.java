@@ -4124,6 +4124,15 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testLocalProxyArp() {
+    Configuration c =
+        parseVendorConfig("arista_local_proxy_arp").toVendorIndependentConfigurations().get(0);
+
+    assertThat(c.getAllInterfaces().get("Ethernet1/1").getLocalProxyArp(), equalTo(true));
+    assertThat(c.getAllInterfaces().get("Ethernet1/2").getLocalProxyArp(), equalTo(false));
+  }
+
+  @Test
   void testParseLoggingShowRunAll() {
     Configuration c = parseConfig("arista_logging_show_run_all");
     assertThat(

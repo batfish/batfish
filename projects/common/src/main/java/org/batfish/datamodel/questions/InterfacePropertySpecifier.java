@@ -59,6 +59,7 @@ public class InterfacePropertySpecifier extends PropertySpecifier {
   public static final String INACTIVE_REASON = "Inactive_Reason";
   public static final String INCOMING_FILTER_NAME = "Incoming_Filter_Name";
   public static final String INTERFACE_TYPE = "Interface_Type";
+  public static final String LOCAL_PROXY_ARP = "Local_Proxy_ARP";
   public static final String MLAG_ID = "MLAG_ID";
   public static final String MTU = "MTU";
   public static final String NATIVE_VLAN = "Native_VLAN";
@@ -210,6 +211,12 @@ public class InterfacePropertySpecifier extends PropertySpecifier {
               INTERFACE_TYPE,
               new PropertyDescriptor<>(
                   Interface::getInterfaceType, Schema.STRING, "Interface type"))
+          .put(
+              LOCAL_PROXY_ARP,
+              new PropertyDescriptor<>(
+                  Interface::getLocalProxyArp,
+                  Schema.BOOLEAN,
+                  "Whether local proxy ARP is enabled"))
           .put(
               MLAG_ID,
               new PropertyDescriptor<>(

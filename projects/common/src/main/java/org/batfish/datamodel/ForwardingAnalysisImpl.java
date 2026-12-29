@@ -438,9 +438,10 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
    * 1) PERMIT IPs belonging to the interface.<br>
    * 2) PERMIT any statically configured arp IPs.<br>
    * 3) (Proxy-ARP) PERMIT any other owned IPs of the VRF of the interface.<br>
-   * 4) (Proxy-ARP) DENY any IP for which there is a longest-prefix match entry in the FIB that goes
+   * 4) (Local proxy-ARP) PERMIT any IP routed out this interface.<br>
+   * 5) (Proxy-ARP) DENY any IP for which there is a longest-prefix match entry in the FIB that goes
    * through the interface.<br>
-   * 5) (Proxy-ARP) PERMIT any other IP routable via the VRF of the interface.
+   * 6) (Proxy-ARP) PERMIT any other IP routable via the VRF of the interface.
    */
   @VisibleForTesting
   static @Nonnull Map<String, Map<String, IpSpace>> computeArpReplies(
@@ -610,6 +611,11 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
 
     /* Accept IPs configured statically */
     interfaceArpReplies.thenPermitting(iface.getAdditionalArpIps());
+
+    if (iface.getLocalProxyArp()) {
+      /* Accept IPs routed through this interface. */
+      interfaceArpReplies.thenPermitting(ipsRoutedThroughInterface);
+    }
 
     if (iface.getProxyArp()) {
       /* Accept all vrf-owned IPs */

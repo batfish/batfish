@@ -571,6 +571,8 @@ class ForwardingAnalysisImplTest {
         ConcreteInterfaceAddress.create(P2.getFirstHostIp(), P2.getPrefixLength());
     Interface iNoProxyArp = _ib.setAddresses(primary, secondary).build();
     Interface iProxyArp = _ib.setProxyArp(true).build();
+    Interface iLocalProxyArp = _ib.setProxyArp(false).setLocalProxyArp(true).build();
+    Interface iBothProxyArp = _ib.setProxyArp(true).setLocalProxyArp(true).build();
     IpSpace routableIpsForThisVrf = UniverseIpSpace.INSTANCE;
     IpSpace ipsRoutedThroughInterface =
         IpWildcardSetIpSpace.builder()
@@ -595,6 +597,20 @@ class ForwardingAnalysisImplTest {
             ipsRoutedThroughInterface,
             interfaceOwnedIps,
             ownedIpsByVrf.get(iProxyArp.getVrfName()));
+    IpSpace localProxyArpResult =
+        computeInterfaceArpReplies(
+            iLocalProxyArp,
+            routableIpsForThisVrf,
+            ipsRoutedThroughInterface,
+            interfaceOwnedIps,
+            ownedIpsByVrf.get(iLocalProxyArp.getVrfName()));
+    IpSpace bothProxyArpResult =
+        computeInterfaceArpReplies(
+            iBothProxyArp,
+            routableIpsForThisVrf,
+            ipsRoutedThroughInterface,
+            interfaceOwnedIps,
+            ownedIpsByVrf.get(iBothProxyArp.getVrfName()));
 
     /* No proxy-ARP */
     /* Accept IPs belonging to interface */
@@ -614,6 +630,15 @@ class ForwardingAnalysisImplTest {
     assertThat(proxyArpResult, not(containsIp(P2.getLastHostIp())));
     /* Accept all other routable IPs */
     assertThat(proxyArpResult, containsIp(P3.getFirstHostIp()));
+
+    /* Local proxy-ARP accepts only IPs routed through this interface. */
+    assertThat(localProxyArpResult, containsIp(P1.getLastHostIp()));
+    assertThat(localProxyArpResult, containsIp(P2.getLastHostIp()));
+    assertThat(localProxyArpResult, not(containsIp(P3.getFirstHostIp())));
+
+    /* When both features are enabled, each covers its own route direction. */
+    assertThat(bothProxyArpResult, containsIp(P1.getLastHostIp()));
+    assertThat(bothProxyArpResult, containsIp(P3.getFirstHostIp()));
   }
 
   @Test
