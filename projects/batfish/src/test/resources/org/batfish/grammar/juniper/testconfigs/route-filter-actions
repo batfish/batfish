@@ -1,0 +1,87 @@
+#
+# Several route-filter and prefix-list-filter statements in one term, some with actions.
+#
+set system host-name route-filter-actions
+
+set policy-options prefix-list PL6 10.6.0.0/16
+set policy-options prefix-list PL7 10.7.1.0/24
+set policy-options prefix-list PL11 10.11.1.0/24
+
+set policy-options policy-statement CASE1 term T from route-filter 10.1.0.0/16 orlonger reject
+set policy-options policy-statement CASE1 term T from route-filter 10.1.1.0/24 orlonger
+set policy-options policy-statement CASE1 term T then local-preference 110
+set policy-options policy-statement CASE1 term T then accept
+set policy-options policy-statement CASE1 term LAST then metric 999
+set policy-options policy-statement CASE1 term LAST then accept
+
+set policy-options policy-statement CASE2 term T from route-filter 10.2.0.0/16 orlonger
+set policy-options policy-statement CASE2 term T from route-filter 10.2.1.0/24 orlonger reject
+set policy-options policy-statement CASE2 term T then local-preference 120
+set policy-options policy-statement CASE2 term T then accept
+set policy-options policy-statement CASE2 term LAST then metric 999
+set policy-options policy-statement CASE2 term LAST then accept
+
+set policy-options policy-statement CASE3 term T from protocol static
+set policy-options policy-statement CASE3 term T from route-filter 10.3.0.0/16 orlonger reject
+set policy-options policy-statement CASE3 term T then local-preference 130
+set policy-options policy-statement CASE3 term T then accept
+set policy-options policy-statement CASE3 term LAST then metric 999
+set policy-options policy-statement CASE3 term LAST then accept
+
+set policy-options policy-statement CASE4 term T from route-filter 10.4.0.0/16 orlonger accept
+set policy-options policy-statement CASE4 term T then local-preference 140
+set policy-options policy-statement CASE4 term T then accept
+set policy-options policy-statement CASE4 term LAST then metric 999
+set policy-options policy-statement CASE4 term LAST then accept
+
+set policy-options policy-statement CASE5 term T from route-filter 10.5.0.0/16 orlonger local-preference 150
+set policy-options policy-statement CASE5 term T then metric 50
+set policy-options policy-statement CASE5 term T then accept
+set policy-options policy-statement CASE5 term LAST then metric 999
+set policy-options policy-statement CASE5 term LAST then accept
+
+set policy-options policy-statement CASE6 term T from route-filter 10.6.1.0/24 orlonger
+set policy-options policy-statement CASE6 term T from prefix-list-filter PL6 orlonger reject
+set policy-options policy-statement CASE6 term T then local-preference 160
+set policy-options policy-statement CASE6 term T then accept
+set policy-options policy-statement CASE6 term LAST then metric 999
+set policy-options policy-statement CASE6 term LAST then accept
+
+set policy-options policy-statement CASE7 term T from route-filter 10.7.0.0/16 orlonger reject
+set policy-options policy-statement CASE7 term T from prefix-list-filter PL7 orlonger
+set policy-options policy-statement CASE7 term T then local-preference 170
+set policy-options policy-statement CASE7 term T then accept
+set policy-options policy-statement CASE7 term LAST then metric 999
+set policy-options policy-statement CASE7 term LAST then accept
+
+set policy-options policy-statement CASE8 term T from route-filter 10.8.0.0/16 orlonger
+set policy-options policy-statement CASE8 term T from route-filter 10.8.1.0/24 exact
+set policy-options policy-statement CASE8 term T then local-preference 180
+set policy-options policy-statement CASE8 term T then accept
+set policy-options policy-statement CASE8 term LAST then metric 999
+set policy-options policy-statement CASE8 term LAST then accept
+
+set policy-options policy-statement EXACT term T from prefix-list-filter PL11 exact local-preference 210
+set policy-options policy-statement EXACT term T from route-filter 10.11.0.0/16 orlonger reject
+set policy-options policy-statement EXACT term T then accept
+set policy-options policy-statement EXACT term LAST then metric 999
+set policy-options policy-statement EXACT term LAST then accept
+
+set policy-options policy-statement REPEATED term T from prefix-list-filter PL11 orlonger
+set policy-options policy-statement REPEATED term T from prefix-list-filter PL11 orlonger reject
+set policy-options policy-statement REPEATED term T then accept
+set policy-options policy-statement REPEATED term LAST then metric 999
+set policy-options policy-statement REPEATED term LAST then accept
+
+set policy-options policy-statement SAME-PREFIX term T from route-filter 10.12.0.0/16 exact local-preference 220
+set policy-options policy-statement SAME-PREFIX term T from route-filter 10.12.0.0/16 longer reject
+set policy-options policy-statement SAME-PREFIX term T then accept
+set policy-options policy-statement SAME-PREFIX term LAST then metric 999
+set policy-options policy-statement SAME-PREFIX term LAST then accept
+
+set policy-options policy-statement TWO-TERMS term A from route-filter 10.10.1.0/24 exact reject
+set policy-options policy-statement TWO-TERMS term A then accept
+set policy-options policy-statement TWO-TERMS term B from route-filter 10.10.2.0/24 exact local-preference 200
+set policy-options policy-statement TWO-TERMS term B then accept
+set policy-options policy-statement TWO-TERMS term LAST then metric 999
+set policy-options policy-statement TWO-TERMS term LAST then accept

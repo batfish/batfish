@@ -258,6 +258,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.SortedSet;
@@ -8359,14 +8360,72 @@ final class FlatJuniperGrammarTest {
                     LineAction.PERMIT, Prefix.parse("1.2.0.0/16"), SubRange.singleton(16)),
                 new RouteFilterLine(
                     LineAction.PERMIT, Prefix.parse("1.2.0.0/16"), new SubRange(17, 32)),
+                // No fallback to the shorter address-mask filter.
+                new RouteFilterLine(
+                    LineAction.DENY, Prefix.parse("1.2.0.0/16"), new SubRange(16, 32)),
                 new RouteFilterLine(
                     LineAction.PERMIT, Prefix.parse("1.7.0.0/16"), SubRange.singleton(16)),
                 new RouteFilterLine(
                     LineAction.PERMIT, Prefix.parse("1.7.0.0/17"), SubRange.singleton(17)),
                 new RouteFilterLine(
+                    LineAction.DENY, Prefix.parse("1.7.0.0/16"), new SubRange(16, 32)),
+                new RouteFilterLine(
                     LineAction.PERMIT,
                     IpWildcard.parse("1.0.0.0:0.255.0.255"),
                     SubRange.singleton(16)))));
+  }
+
+  /** The result of a policy that accepts a route: its local-preference and metric. */
+  private static Optional<List<Long>> acceptedAttributes(
+      Configuration c, String policy, String prefix) {
+    ConnectedRoute route = new ConnectedRoute(Prefix.parse(prefix), "ge-0/0/0.0");
+    Bgpv4Route.Builder builder =
+        Bgpv4Route.testBuilder().setNetwork(route.getNetwork()).setLocalPreference(100);
+    if (!c.getRoutingPolicies().get(policy).process(route, builder, Direction.IN)) {
+      return Optional.empty();
+    }
+    return Optional.of(ImmutableList.of(builder.getLocalPreference(), builder.getMetric()));
+  }
+
+  private static Optional<List<Long>> accepted(long localPreference, long metric) {
+    return Optional.of(ImmutableList.of(localPreference, metric));
+  }
+
+  @Test
+  void testRouteFilterActions() {
+    Configuration c = parseConfig("route-filter-actions");
+
+    // The longest filter without an action wins over a shorter filter's reject.
+    assertThat(acceptedAttributes(c, "CASE1", "10.1.1.0/24"), equalTo(accepted(110, 0)));
+    assertThat(acceptedAttributes(c, "CASE1", "10.1.2.0/24"), equalTo(Optional.empty()));
+    assertThat(acceptedAttributes(c, "CASE2", "10.2.1.0/24"), equalTo(Optional.empty()));
+    assertThat(acceptedAttributes(c, "CASE2", "10.2.2.0/24"), equalTo(accepted(120, 0)));
+    // A filter's action needs the term's other conditions to match.
+    assertThat(acceptedAttributes(c, "CASE3", "10.3.1.0/24"), equalTo(accepted(100, 999)));
+    // accept replaces the term's then; a modifier runs before it.
+    assertThat(acceptedAttributes(c, "CASE4", "10.4.1.0/24"), equalTo(accepted(100, 0)));
+    assertThat(acceptedAttributes(c, "CASE5", "10.5.1.0/24"), equalTo(accepted(150, 50)));
+    // route-filter and prefix-list-filter share one longest-match lookup.
+    assertThat(acceptedAttributes(c, "CASE6", "10.6.1.0/24"), equalTo(accepted(160, 0)));
+    assertThat(acceptedAttributes(c, "CASE6", "10.6.2.0/24"), equalTo(Optional.empty()));
+    assertThat(acceptedAttributes(c, "CASE7", "10.7.1.0/24"), equalTo(accepted(170, 0)));
+    assertThat(acceptedAttributes(c, "CASE7", "10.7.2.0/24"), equalTo(Optional.empty()));
+    // No fallback to a shorter filter when the longest one's match type fails.
+    assertThat(acceptedAttributes(c, "CASE8", "10.8.1.0/24"), equalTo(accepted(180, 0)));
+    assertThat(acceptedAttributes(c, "CASE8", "10.8.1.128/25"), equalTo(accepted(100, 999)));
+    assertThat(acceptedAttributes(c, "CASE8", "10.8.2.0/24"), equalTo(accepted(180, 0)));
+
+    assertThat(acceptedAttributes(c, "EXACT", "10.11.1.0/24"), equalTo(accepted(210, 0)));
+    assertThat(acceptedAttributes(c, "EXACT", "10.11.1.0/25"), equalTo(accepted(100, 999)));
+    assertThat(acceptedAttributes(c, "EXACT", "10.11.2.0/24"), equalTo(Optional.empty()));
+    // A repeated statement adds its action to the first.
+    assertThat(acceptedAttributes(c, "REPEATED", "10.11.1.0/24"), equalTo(Optional.empty()));
+    // Filters on one prefix are tried until a match type matches.
+    assertThat(acceptedAttributes(c, "SAME-PREFIX", "10.12.0.0/16"), equalTo(accepted(220, 0)));
+    assertThat(acceptedAttributes(c, "SAME-PREFIX", "10.12.1.0/24"), equalTo(Optional.empty()));
+
+    assertThat(acceptedAttributes(c, "TWO-TERMS", "10.10.1.0/24"), equalTo(Optional.empty()));
+    assertThat(acceptedAttributes(c, "TWO-TERMS", "10.10.2.0/24"), equalTo(accepted(200, 0)));
   }
 
   @Test
