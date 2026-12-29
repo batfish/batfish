@@ -2,6 +2,7 @@ package org.batfish.vendor.cisco_nxos.grammar;
 
 import static org.batfish.datamodel.MultipathEquivalentAsPathMatchMode.EXACT_PATH;
 import static org.batfish.datamodel.MultipathEquivalentAsPathMatchMode.PATH_LENGTH;
+import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.ALWAYS;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.EXCEPT_FIRST;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasAdministrativeCost;
@@ -40,6 +41,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
@@ -61,13 +63,21 @@ import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.BgpProcess;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Configuration;
+import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.DataPlane;
+import org.batfish.datamodel.EigrpInternalRoute;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.OriginType;
+import org.batfish.datamodel.OspfIntraAreaRoute;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.RipInternalRoute;
+import org.batfish.datamodel.StaticRoute;
 import org.batfish.datamodel.Vrf;
+import org.batfish.datamodel.eigrp.ClassicMetric;
+import org.batfish.datamodel.eigrp.EigrpMetricValues;
 import org.batfish.datamodel.matchers.ConfigurationMatchers;
+import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.routing_policy.Environment;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
 import org.batfish.main.Batfish;
@@ -242,6 +252,47 @@ class NxosBgpTest {
       Bgpv4Route.Builder outputRoute = route.toBuilder();
       assertTrue(importPolicy3.process(route, outputRoute, Environment.Direction.IN));
       assertThat(outputRoute.build(), hasTag(65100L));
+    }
+  }
+
+  @Test
+  void testRedistributeUndefinedRouteMap() throws IOException {
+    Configuration c = parseConfig("nxos_bgp_redist_undefined_route_map");
+    RoutingPolicy defined =
+        c.getRoutingPolicies().get(generatedBgpRedistributionPolicyName("defined"));
+    RoutingPolicy undefined =
+        c.getRoutingPolicies().get(generatedBgpRedistributionPolicyName("undefined"));
+    Prefix prefix = Prefix.parse("10.0.0.0/24");
+    List<AbstractRoute> routes =
+        ImmutableList.of(
+            new ConnectedRoute(prefix, "Ethernet1/1"),
+            StaticRoute.testBuilder().setNetwork(prefix).build(),
+            RipInternalRoute.builder()
+                .setNetwork(prefix)
+                .setNextHop(NextHopDiscard.instance())
+                .build(),
+            OspfIntraAreaRoute.builder()
+                .setNetwork(prefix)
+                .setNextHop(NextHopDiscard.instance())
+                .setArea(0L)
+                .build(),
+            EigrpInternalRoute.testBuilder()
+                .setNetwork(prefix)
+                .setEigrpMetric(
+                    ClassicMetric.builder()
+                        .setValues(
+                            EigrpMetricValues.builder().setBandwidth(1E8).setDelay(1D).build())
+                        .build())
+                .setProcessAsn(1L)
+                .build());
+
+    for (AbstractRoute route : routes) {
+      assertTrue(
+          defined.process(route, Bgpv4Route.testBuilder(), Environment.Direction.OUT),
+          route.toString());
+      assertFalse(
+          undefined.process(route, Bgpv4Route.testBuilder(), Environment.Direction.OUT),
+          route.toString());
     }
   }
 

@@ -111810,6 +111810,10 @@
                           ]
                         }
                       }
+                    },
+                    {
+                      "class" : "org.batfish.datamodel.routing_policy.expr.BooleanExprs$StaticBooleanExpr",
+                      "type" : "False"
                     }
                   ]
                 },
