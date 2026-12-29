@@ -1,0 +1,15 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_aaa_group_server
+!
+aaa group server tacacs+ TAC
+   server 10.0.0.10 vrf TACVRF
+   server 10.0.0.11
+   server 10.0.0.12 vrf TACVRF
+!
+aaa group server tacacs+ EMPTY
+!
+aaa group server radius RAD
+   server 10.0.0.20 vrf TACVRF auth-port 1812 acct-port 1813
+   server radius.example.com
+!

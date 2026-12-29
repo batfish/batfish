@@ -758,7 +758,7 @@ aaa_group
       | RADIUS
       | TACACS_PLUS
    ) name = variable NEWLINE
-   aaa_group_server
+   aaa_group_server*
 ;
 
 aaa_group_server
