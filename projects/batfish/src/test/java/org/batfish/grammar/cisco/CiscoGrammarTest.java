@@ -4165,6 +4165,33 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testIosRouteMapMatchMetric() throws IOException {
+    String hostname = "ios-route-map-match-metric";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Map<String, RoutingPolicy> policies =
+        batfish.loadConfigurations(batfish.getSnapshot()).get(hostname).getRoutingPolicies();
+
+    assertFalse(permitsMetric(policies.get("EXACT"), 499));
+    assertTrue(permitsMetric(policies.get("EXACT"), 500));
+    assertFalse(permitsMetric(policies.get("EXACT"), 501));
+
+    assertFalse(permitsMetric(policies.get("DEVIATION"), 255999));
+    assertTrue(permitsMetric(policies.get("DEVIATION"), 256000));
+    assertTrue(permitsMetric(policies.get("DEVIATION"), 260000));
+    assertFalse(permitsMetric(policies.get("DEVIATION"), 260001));
+  }
+
+  private static boolean permitsMetric(RoutingPolicy policy, long metric) {
+    StaticRoute route =
+        StaticRoute.testBuilder()
+            .setNetwork(Prefix.ZERO)
+            .setAdministrativeCost(1)
+            .setMetric(metric)
+            .build();
+    return policy.process(route, route.toBuilder(), Direction.OUT);
+  }
+
+  @Test
   void testIosRouteMapSetWeight() throws IOException {
     // Config contains a route-map SET_WEIGHT with one line, "set weight 20"
     String hostname = "ios-route-map-set-weight";

@@ -1,0 +1,13 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-route-map-match-metric
+!
+route-map EXACT permit 10
+ match metric 500
+!
+route-map DEVIATION permit 10
+ match metric 258000 +- 2000
+!
+route-map EXTERNAL permit 10
+ match metric external 500
+!

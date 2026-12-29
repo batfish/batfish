@@ -289,6 +289,14 @@ final class CiscoIosNatUtil {
     }
 
     @Override
+    public Optional<AclLineMatchExpr> visitRouteMapMatchMetricLine(RouteMapMatchMetricLine line) {
+      _w.redFlagf(
+          "Ignoring NAT rule with route-map %s %d: match metric not supported in this context",
+          _rmName, _seqNum);
+      return Optional.empty();
+    }
+
+    @Override
     public Optional<AclLineMatchExpr> visitRouteMapMatchTagLine(RouteMapMatchTagLine line) {
       // TODO What happens here?
       _w.redFlagf(

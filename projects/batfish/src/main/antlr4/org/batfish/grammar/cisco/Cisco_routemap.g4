@@ -117,6 +117,11 @@ match_length_rm_stanza
    LENGTH null_rest_of_line
 ;
 
+match_metric_rm_stanza
+:
+   METRIC EXTERNAL? metric = uint32 (PLUS DASH deviation = uint32)? NEWLINE
+;
+
 match_policy_list_rm_stanza
 :
    POLICY_LIST
@@ -161,6 +166,7 @@ match_rm_stanza
       | match_ipv6_access_list_rm_stanza
       | match_ipv6_prefix_list_rm_stanza
       | match_length_rm_stanza
+      | match_metric_rm_stanza
       | match_policy_list_rm_stanza
       | match_route_type_rm_stanza
       | match_source_protocol_rm_stanza
