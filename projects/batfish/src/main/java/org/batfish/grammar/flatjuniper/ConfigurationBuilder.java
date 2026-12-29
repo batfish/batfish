@@ -650,7 +650,9 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Isi_levelContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Isi_passiveContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Isi_point_to_pointContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Isib_minimum_intervalContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Isib_minimum_receive_intervalContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Isib_multiplierContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Isibt_minimum_intervalContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Isil_disableContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Isil_flood_reflectorContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Isil_hello_authentication_keyContext;
@@ -7638,6 +7640,27 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitIsib_minimum_interval(Isib_minimum_intervalContext ctx) {
     _currentIsisInterfaceSettings.setBfdLivenessDetectionMinimumInterval(toInt(ctx.dec()));
+  }
+
+  @Override
+  public void exitIsib_minimum_receive_interval(Isib_minimum_receive_intervalContext ctx) {
+    toIntegerInSpace(
+            ctx,
+            ctx.interval,
+            BFD_LIVENESS_DETECTION_INTERVAL_RANGE,
+            "BFD minimum-receive-interval")
+        .ifPresent(_currentIsisInterfaceSettings::setBfdLivenessDetectionMinimumReceiveInterval);
+  }
+
+  @Override
+  public void exitIsibt_minimum_interval(Isibt_minimum_intervalContext ctx) {
+    toIntegerInSpace(
+            ctx,
+            ctx.interval,
+            BFD_LIVENESS_DETECTION_INTERVAL_RANGE,
+            "BFD transmit-interval minimum-interval")
+        .ifPresent(
+            _currentIsisInterfaceSettings::setBfdLivenessDetectionTransmitIntervalMinimumInterval);
   }
 
   @Override

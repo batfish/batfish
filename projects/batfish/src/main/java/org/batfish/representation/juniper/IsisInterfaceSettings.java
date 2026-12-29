@@ -5,7 +5,9 @@ import java.io.Serializable;
 public class IsisInterfaceSettings implements Serializable {
 
   private Integer _bfdLivenessDetectionMinimumInterval;
+  private Integer _bfdLivenessDetectionMinimumReceiveInterval;
   private Integer _bfdLivenessDetectionMultiplier;
+  private Integer _bfdLivenessDetectionTransmitIntervalMinimumInterval;
   // Enabled by default
   private boolean _enabled = true;
   private final IsisInterfaceLevelSettings _level1Settings;
@@ -22,8 +24,16 @@ public class IsisInterfaceSettings implements Serializable {
     return _bfdLivenessDetectionMinimumInterval;
   }
 
+  public Integer getBfdLivenessDetectionMinimumReceiveInterval() {
+    return _bfdLivenessDetectionMinimumReceiveInterval;
+  }
+
   public Integer getBfdLivenessDetectionMultiplier() {
     return _bfdLivenessDetectionMultiplier;
+  }
+
+  public Integer getBfdLivenessDetectionTransmitIntervalMinimumInterval() {
+    return _bfdLivenessDetectionTransmitIntervalMinimumInterval;
   }
 
   public boolean getEnabled() {
@@ -50,8 +60,19 @@ public class IsisInterfaceSettings implements Serializable {
     _bfdLivenessDetectionMinimumInterval = bfdLivenessDetectionMinimumInterval;
   }
 
+  public void setBfdLivenessDetectionMinimumReceiveInterval(
+      int bfdLivenessDetectionMinimumReceiveInterval) {
+    _bfdLivenessDetectionMinimumReceiveInterval = bfdLivenessDetectionMinimumReceiveInterval;
+  }
+
   public void setBfdLivenessDetectionMultiplier(int bfdLivenessDetectionMultiplier) {
     _bfdLivenessDetectionMultiplier = bfdLivenessDetectionMultiplier;
+  }
+
+  public void setBfdLivenessDetectionTransmitIntervalMinimumInterval(
+      int bfdLivenessDetectionTransmitIntervalMinimumInterval) {
+    _bfdLivenessDetectionTransmitIntervalMinimumInterval =
+        bfdLivenessDetectionTransmitIntervalMinimumInterval;
   }
 
   public void setEnabled(boolean enabled) {
