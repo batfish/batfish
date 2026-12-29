@@ -22,11 +22,18 @@ public final class RegexCommunityMember implements CommunityMember {
           .build(RegexCommunityMember::getUnintendedCommunityMatchesImpl);
 
   /**
-   * In Junos regexes, you can use {@code *} as a shortcut for {@code .*}, if it's alone. That is,
-   * {@code *:5$} is the same as {@code .*:5$} or {@code [0-9]*:5$}.
+   * Converts a Junos community regex to a Java regex to be searched for in the community string.
    *
-   * <p>Handle this by converting standalone {@code *} literals to {@code .*} for use in Java
-   * regexes.
+   * <p>A standalone {@code *} stands for any value in Junos:
+   *
+   * <ul>
+   *   <li>Before the colon, the rest of the regex must match the whole of the rest of the
+   *       community: {@code *:10} matches 65001:10 but not 65001:100. This is unlike {@code .*:10}.
+   *   <li>After the colon, {@code 65001:*} matches any value.
+   * </ul>
+   *
+   * <p>A {@code *} followed by anything else after a colon, as in {@code 65001:*0}, is a POSIX
+   * repetition of the colon.
    *
    * <p>TODO: this likely needs more work for regexes over extended communities or malformed
    * regexes.
@@ -36,11 +43,21 @@ public final class RegexCommunityMember implements CommunityMember {
    * documentation</a>}
    */
   private static String communityRegexToJavaRegex(String regex) {
-    String out = regex;
-    out = out.replace(":*", ":.*");
-    out = out.replaceFirst("^\\*", ".*");
-    return out;
+    String out = STANDALONE_STAR_AFTER_COLON.matcher(regex).replaceAll(":.*");
+    if (out.startsWith("*:")) {
+      String value = out.substring("*:".length());
+      if (value.endsWith("$")) {
+        value = value.substring(0, value.length() - 1);
+      }
+      if (value.contains("|")) {
+        value = "(" + value + ")";
+      }
+      return "^[0-9]*:" + value + "$";
+    }
+    return out.replaceFirst("^\\*", ".*");
   }
+
+  private static final Pattern STANDALONE_STAR_AFTER_COLON = Pattern.compile(":\\*(?=$|[$|):])");
 
   /**
    * Returns a list of {@link Community} literals that may be unintended matches for the given
