@@ -457,6 +457,7 @@ import org.batfish.grammar.cisco_asa.AsaParser.Asa_banner_headerContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Asa_configurationContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Asa_nat_ifacesContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Asa_nat_optional_argsContext;
+import org.batfish.grammar.cisco_asa.AsaParser.Asa_object_nat_serviceContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Asa_twice_nat_destinationContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Asa_twice_nat_dynamicContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Asa_twice_nat_staticContext;
@@ -1013,6 +1014,7 @@ import org.batfish.representation.cisco_asa.AccessListAddressSpecifier;
 import org.batfish.representation.cisco_asa.AccessListServiceSpecifier;
 import org.batfish.representation.cisco_asa.AsaConfiguration;
 import org.batfish.representation.cisco_asa.AsaNat;
+import org.batfish.representation.cisco_asa.AsaNatService;
 import org.batfish.representation.cisco_asa.AsaPredefinedServiceObject;
 import org.batfish.representation.cisco_asa.AsaStructureType;
 import org.batfish.representation.cisco_asa.AsaStructureUsage;
@@ -2977,14 +2979,6 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
               ctx.getStart().getLine());
     }
 
-    // Optional service object specifiers
-    if (ctx.asa_object_nat_service() != null) {
-      // Specifies static port translation for static NAT
-      _currentAsaNat = null;
-      todo(ctx);
-      return;
-    }
-
     // Options are not handled
     if (!ctx.asa_nat_optional_args().isEmpty()) {
       _currentAsaNat = null;
@@ -2992,7 +2986,19 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
       return;
     }
 
+    // Static NAT with port translation
+    if (ctx.asa_object_nat_service() != null) {
+      _currentAsaNat.setService(toAsaNatService(ctx.asa_object_nat_service()));
+    }
+
     _currentAsaNat.setMappedSource(mappedSource);
+  }
+
+  private AsaNatService toAsaNatService(Asa_object_nat_serviceContext ctx) {
+    IpProtocol protocol =
+        ctx.TCP() != null ? IpProtocol.TCP : ctx.UDP() != null ? IpProtocol.UDP : IpProtocol.SCTP;
+    return new AsaNatService(
+        protocol, getPortNumber(ctx.real_port), getPortNumber(ctx.mapped_port));
   }
 
   @Override

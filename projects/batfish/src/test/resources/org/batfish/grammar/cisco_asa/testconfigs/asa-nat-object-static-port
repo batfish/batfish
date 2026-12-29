@@ -1,0 +1,27 @@
+! This is an ASA device.
+ASA Version 9.9
+!
+hostname asa-nat-object-static-port
+!
+interface GigabitEthernet0/0
+ nameif inside
+ security-level 100
+ ip address 10.1.1.1 255.255.255.0
+!
+interface GigabitEthernet0/1
+ nameif outside
+ security-level 0
+ ip address 203.0.113.1 255.255.255.0
+!
+object network web
+ host 10.1.1.10
+object network dns
+ host 10.1.1.20
+object network dns-mapped
+ host 203.0.113.20
+!
+object network web
+ nat (inside,outside) static 203.0.113.10 service tcp 8080 www
+object network dns
+ nat (inside,outside) static dns-mapped service udp domain 5353
+!

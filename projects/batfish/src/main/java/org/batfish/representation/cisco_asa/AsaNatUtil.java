@@ -3,13 +3,19 @@ package org.batfish.representation.cisco_asa;
 import static com.google.common.base.Preconditions.checkArgument;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.and;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchDst;
+import static org.batfish.datamodel.acl.AclLineMatchExprs.matchDstPort;
+import static org.batfish.datamodel.acl.AclLineMatchExprs.matchIpProtocol;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrc;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrcInterface;
+import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrcPort;
+import static org.batfish.datamodel.transformation.TransformationStep.assignDestinationPort;
 import static org.batfish.datamodel.transformation.TransformationStep.assignSourceIp;
+import static org.batfish.datamodel.transformation.TransformationStep.assignSourcePort;
 import static org.batfish.representation.cisco_asa.AsaNat.ANY_INTERFACE;
 
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -125,6 +131,10 @@ final class AsaNatUtil {
     if (nat.getDynamic()) {
       return false;
     }
+    AsaNatService service = nat.getService();
+    if (service != null && service.getRealPort() != service.getMappedPort()) {
+      return false;
+    }
     Prefix realPrefix =
         getNetworkObjectPrefix(
             (NetworkObjectAddressSpecifier) nat.getRealSource(), networkObjects, w);
@@ -210,7 +220,7 @@ final class AsaNatUtil {
 
     Transformation.Builder secondBuilder =
         staticTransformation(
-            matchDestination, shiftDestination, ANY_INTERFACE, networkObjects, field, w);
+            matchDestination, shiftDestination, ANY_INTERFACE, networkObjects, field, null, w);
     if (secondBuilder == null) {
       return Optional.empty();
     }
@@ -235,6 +245,7 @@ final class AsaNatUtil {
       String insideInterface,
       Map<String, NetworkObject> networkObjects,
       IpField field,
+      @Nullable AsaNatService service,
       Warnings w) {
 
     boolean anyMatch = matchAddress.toIpSpace().equals(IpWildcard.ANY.toIpSpace());
@@ -308,11 +319,30 @@ final class AsaNatUtil {
         return null;
       }
     }
-    AclLineMatchExpr matchExpr = matchField(matchPrefix, field);
-    if (!insideInterface.equals(ANY_INTERFACE)) {
-      matchExpr = and(matchExpr, matchSrcInterface(insideInterface));
+    List<AclLineMatchExpr> conjuncts = new ArrayList<>();
+    List<TransformationStep> steps = new ArrayList<>();
+    conjuncts.add(matchField(matchPrefix, field));
+    steps.add(shiftIp(field, shiftPrefix));
+    if (service != null) {
+      // The port of the translated host is the source port inside-to-outside, and the destination
+      // port in reverse.
+      conjuncts.add(matchIpProtocol(service.getProtocol()));
+      switch (field) {
+        case SOURCE -> {
+          conjuncts.add(matchSrcPort(service.getRealPort()));
+          steps.add(assignSourcePort(service.getMappedPort()));
+        }
+        case DESTINATION -> {
+          conjuncts.add(matchDstPort(service.getMappedPort()));
+          steps.add(assignDestinationPort(service.getRealPort()));
+        }
+      }
     }
-    return Transformation.when(matchExpr).apply(shiftIp(field, shiftPrefix));
+    if (!insideInterface.equals(ANY_INTERFACE)) {
+      conjuncts.add(matchSrcInterface(insideInterface));
+    }
+    AclLineMatchExpr matchExpr = conjuncts.size() == 1 ? conjuncts.get(0) : and(conjuncts);
+    return Transformation.when(matchExpr).apply(steps);
   }
 
   /**
