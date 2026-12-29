@@ -206,19 +206,6 @@ route_map_stanza
 ;
 
 
-set_as_path_prepend_rm_stanza
-:
-   AS_PATH PREPEND LAST_AS?
-   (
-      as_list += as_expr
-   )+ NEWLINE
-;
-
-set_as_path_tag_rm_stanza
-:
-   AS_PATH TAG NEWLINE
-;
-
 set_extcommunity_rm_stanza
 :
    EXTCOMMUNITY
@@ -331,11 +318,10 @@ rm_set
   SET
   (
     // EOS up here
-    rms_community
+    rms_as_path
+    | rms_community
     | rms_distance
     // Legacy below
-    | set_as_path_prepend_rm_stanza
-    | set_as_path_tag_rm_stanza
     | set_extcommunity_rm_stanza
     | set_interface_rm_stanza
     | set_ip_default_nexthop_stanza
@@ -355,6 +341,46 @@ rm_set
     | set_weight_rm_stanza
   )
 ;
+
+rms_as_path
+:
+  AS_PATH
+  (
+    rmsap_match
+    | rmsap_prepend
+    | rmsap_tag
+  )
+;
+
+rmsap_match
+:
+  MATCH rmsapm_all
+;
+
+rmsapm_all
+:
+  ALL rmsapma_replacement
+;
+
+rmsapma_replacement
+:
+  REPLACEMENT
+  (
+    rmsapmar_list
+    | rmsapmar_none
+  )
+;
+
+rmsapmar_list: as_list += as_expr+ NEWLINE;
+
+rmsapmar_none: NONE NEWLINE;
+
+rmsap_prepend
+:
+  PREPEND LAST_AS? as_list += as_expr+ NEWLINE
+;
+
+rmsap_tag: TAG NEWLINE;
 
 rms_community
 :
