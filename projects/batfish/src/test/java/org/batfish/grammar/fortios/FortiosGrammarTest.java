@@ -1557,6 +1557,78 @@ final class FortiosGrammarTest {
   }
 
   @Test
+  void testInterfaceUnset() {
+    FortiosConfiguration vc = parseVendorConfig("iface_unset");
+    Map<String, Interface> ifaces = vc.getInterfaces();
+
+    Interface unset = ifaces.get("all_unset");
+    assertNull(unset.getVdom());
+    assertNull(unset.getIp());
+    assertNull(unset.getAlias());
+    assertNull(unset.getDescription());
+    assertNull(unset.getInterface());
+    assertNull(unset.getMtuOverride());
+    assertNull(unset.getMtu());
+    assertNull(unset.getSecondaryIp());
+    assertNull(unset.getSpeed());
+    assertThat(unset.getStatus(), equalTo(Status.UNKNOWN));
+    assertNull(unset.getVlanid());
+    assertNull(unset.getVrf());
+    assertThat(unset.getType(), equalTo(Type.PHYSICAL));
+
+    // Unsetting an unmodeled attribute does not affect the rest of the edit block.
+    Interface port2 = ifaces.get("port2");
+    assertThat(port2.getIp(), equalTo(ConcreteInterfaceAddress.parse("10.0.1.1/24")));
+    assertThat(port2.getAlias(), equalTo("after_unset"));
+  }
+
+  @Test
+  void testInterfaceMemberOperations() throws IOException {
+    String hostname = "iface_unset";
+    FortiosConfiguration vc = parseVendorConfig(hostname);
+    Map<String, Interface> ifaces = vc.getInterfaces();
+
+    assertThat(ifaces.get("appended").getMembers(), containsInAnyOrder("port3", "port4", "port5"));
+    assertThat(ifaces.get("unselected").getMembers(), contains("port6"));
+    assertThat(ifaces.get("cleared").getMembers(), empty());
+    assertThat(ifaces.get("unset_member").getMembers(), empty());
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Warnings warnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    assertThat(
+        warnings,
+        hasParseWarnings(contains(hasComment("Interface port3 is not a member of bad_unselect"))));
+  }
+
+  @Test
+  void testInterfaceUnsetUnrecognized() throws IOException {
+    String hostname = "iface_unset_unrecognized";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    batfish.getSettings().setDisableUnrecognized(false);
+    FortiosConfiguration vc =
+        (FortiosConfiguration)
+            batfish.loadVendorConfigurations(batfish.getSnapshot()).get(hostname);
+    Warnings warnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    assertThat(
+        warnings,
+        hasParseWarnings(
+            contains(
+                allOf(hasComment("This syntax is unrecognized"), hasText("unset src-check")))));
+    assertThat(vc.getInterfaces().keySet(), containsInAnyOrder("port1", "port2"));
+    assertThat(vc.getInterfaces().get("port1").getAlias(), equalTo("after_unset"));
+  }
+
+  @Test
   void testInterfaceWarnings() throws IOException {
     String hostname = "iface_warn";
     FortiosConfiguration vc = parseVendorConfig(hostname);

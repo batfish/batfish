@@ -55,6 +55,11 @@ final class AnnotateTest {
     assertValidPair("annotate-hierarchical-before", "annotate-hierarchical-after");
   }
 
+  @Test
+  void testFortios() throws IOException {
+    assertValidPair("annotate-fortios-before", "annotate-fortios-after");
+  }
+
   /**
    * Nokia SR-OS is not flattened, so annotation inserts {@code #}-prefixed comments in-place above
    * the offending source line. Here an out-of-range autonomous-system produces a line-stamped

@@ -8,7 +8,16 @@ cs_interface: INTERFACE newline csi_edit*;
 
 csi_edit: EDIT interface_name newline csie* NEXT newline;
 
-csie: csie_config | csie_set;
+csie
+:
+    csie_append
+    | csie_clear
+    | csie_config
+    | csie_select
+    | csie_set
+    | csie_unselect
+    | csie_unset
+;
 
 csie_config: CONFIG (csiec_secondaryip | csiec_ignored);
 
@@ -30,6 +39,16 @@ csiecsipe_set_ip: IP ip = ip_address_with_mask_or_prefix newline;
 
 csie_set: SET csi_set_singletons;
 
+csie_unset: UNSET csi_unset_singletons;
+
+csie_select: SELECT csi_select_singletons;
+
+csie_unselect: UNSELECT csi_unselect_singletons;
+
+csie_append: APPEND csi_append_singletons;
+
+csie_clear: CLEAR csi_clear_singletons;
+
 csi_set_singletons:
     csi_set_alias
     | csi_set_description
@@ -47,6 +66,32 @@ csi_set_singletons:
     | csi_set_vrf
     | csi_set_null
 ;
+
+csi_unset_singletons:
+    csi_unset_alias
+    | csi_unset_description
+    | csi_unset_interface
+    | csi_unset_ip
+    | csi_unset_member
+    | csi_unset_mtu
+    | csi_unset_mtu_override
+    | csi_unset_secondary_ip
+    | csi_unset_speed
+    | csi_unset_status
+    | csi_unset_type
+    | csi_unset_vdom
+    | csi_unset_vlanid
+    | csi_unset_vrf
+    | csi_unset_null
+;
+
+csi_select_singletons: csi_set_member | csi_select_null;
+
+csi_unselect_singletons: csi_unselect_member | csi_unselect_null;
+
+csi_append_singletons: csi_append_member | csi_append_null;
+
+csi_clear_singletons: csi_clear_member | csi_clear_null;
 
 csi_set_alias: ALIAS alias = interface_alias newline;
 
@@ -76,7 +121,54 @@ csi_set_vlanid: VLANID vlanid newline;
 
 csi_set_vrf: VRF value = vrf newline;
 
-csi_set_null: SNMP_INDEX null_rest_of_line;
+csi_set_null: csi_null_attribute null_rest_of_line;
+
+// Attributes that are not modeled.
+csi_null_attribute: ALLOWACCESS | SNMP_INDEX;
+
+csi_unset_alias: ALIAS newline;
+
+csi_unset_description: DESCRIPTION newline;
+
+csi_unset_interface: INTERFACE newline;
+
+csi_unset_ip: IP newline;
+
+csi_unset_member: MEMBER newline;
+
+csi_unset_mtu: MTU newline;
+
+csi_unset_mtu_override: MTU_OVERRIDE newline;
+
+csi_unset_secondary_ip: SECONDARY_IP newline;
+
+csi_unset_speed: SPEED newline;
+
+csi_unset_status: STATUS newline;
+
+csi_unset_type: TYPE newline;
+
+csi_unset_vdom: VDOM newline;
+
+csi_unset_vlanid: VLANID newline;
+
+csi_unset_vrf: VRF newline;
+
+csi_unset_null: csi_null_attribute null_rest_of_line;
+
+csi_select_null: csi_null_attribute null_rest_of_line;
+
+csi_unselect_member: MEMBER members = interface_names newline;
+
+csi_unselect_null: csi_null_attribute null_rest_of_line;
+
+csi_append_member: MEMBER members = interface_names newline;
+
+csi_append_null: csi_null_attribute null_rest_of_line;
+
+csi_clear_member: MEMBER newline;
+
+csi_clear_null: csi_null_attribute null_rest_of_line;
 
 // 68-65535
 mtu: uint16;

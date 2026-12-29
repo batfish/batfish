@@ -164,19 +164,19 @@ public final class Interface implements InterfaceOrZone, Serializable {
     return _vrf == null ? DEFAULT_VRF : _vrf;
   }
 
-  public void setAlias(String alias) {
+  public void setAlias(@Nullable String alias) {
     _alias = alias;
   }
 
-  public void setVdom(String vdom) {
+  public void setVdom(@Nullable String vdom) {
     _vdom = vdom;
   }
 
-  public void setIp(ConcreteInterfaceAddress ip) {
+  public void setIp(@Nullable ConcreteInterfaceAddress ip) {
     _ip = ip;
   }
 
-  public void setType(Type type) {
+  public void setType(@Nullable Type type) {
     _type = type;
   }
 
@@ -184,35 +184,35 @@ public final class Interface implements InterfaceOrZone, Serializable {
     _status = status;
   }
 
-  public void setMtuOverride(boolean mtuOverride) {
+  public void setMtuOverride(@Nullable Boolean mtuOverride) {
     _mtuOverride = mtuOverride;
   }
 
-  public void setMtu(int mtu) {
+  public void setMtu(@Nullable Integer mtu) {
     _mtu = mtu;
   }
 
-  public void setDescription(String description) {
+  public void setDescription(@Nullable String description) {
     _description = description;
   }
 
-  public void setInterface(String iface) {
+  public void setInterface(@Nullable String iface) {
     _interface = iface;
   }
 
-  public void setSecondaryIp(Boolean secondaryIp) {
+  public void setSecondaryIp(@Nullable Boolean secondaryIp) {
     _secondaryIp = secondaryIp;
   }
 
-  public void setSpeed(Speed speed) {
+  public void setSpeed(@Nullable Speed speed) {
     _speed = speed;
   }
 
-  public void setVlanid(int vlanid) {
+  public void setVlanid(@Nullable Integer vlanid) {
     _vlanid = vlanid;
   }
 
-  public void setVrf(int vrf) {
+  public void setVrf(@Nullable Integer vrf) {
     _vrf = vrf;
   }
 
