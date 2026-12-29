@@ -1,0 +1,28 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_bgp_redist_undefined_route_map
+feature bgp
+feature eigrp
+feature ospf
+feature rip
+!
+route-map DEFINED permit 10
+!
+vrf context defined
+vrf context undefined
+!
+router bgp 1
+  vrf defined
+    address-family ipv4 unicast
+      redistribute direct route-map DEFINED
+      redistribute eigrp 1 route-map DEFINED
+      redistribute ospf 1 route-map DEFINED
+      redistribute rip 1 route-map DEFINED
+      redistribute static route-map DEFINED
+  vrf undefined
+    address-family ipv4 unicast
+      redistribute direct route-map UNDEFINED
+      redistribute eigrp 1 route-map UNDEFINED
+      redistribute ospf 1 route-map UNDEFINED
+      redistribute rip 1 route-map UNDEFINED
+      redistribute static route-map UNDEFINED

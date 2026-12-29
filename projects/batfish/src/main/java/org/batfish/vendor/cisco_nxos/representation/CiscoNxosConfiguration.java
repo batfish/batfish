@@ -821,15 +821,14 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
     for (RedistributionPolicy ripPolicy : ripPolicies) {
       /* TODO: how do we match on source tag (aka RIP process id)? */
       String routeMap = ripPolicy.getRouteMap();
-      org.batfish.vendor.cisco_nxos.representation.RouteMap map = _routeMaps.get(routeMap);
       List<BooleanExpr> conditions =
           Stream.of(
                   new MatchProtocol(RoutingProtocol.RIP),
                   redistributeDefaultRoute,
-                  map == null ? null : new CallExpr(routeMap))
+                  redistributionRouteMapCondition(routeMap))
               .filter(Objects::nonNull)
               .collect(ImmutableList.toImmutableList());
-      BooleanExpr rip = conditions.size() == 1 ? conditions.get(0) : new Conjunction(conditions);
+      BooleanExpr rip = new Conjunction(conditions);
       rip.setComment("Redistribute RIP routes into BGP");
       redistributionPolicy.addStatement(
           new If(rip, ImmutableList.of(Statements.ExitAccept.toStaticStatement())));
@@ -840,16 +839,14 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
         ipv4af == null ? null : ipv4af.getRedistributionPolicy(RoutingProtocolInstance.staticc());
     if (staticPolicy != null) {
       String routeMap = staticPolicy.getRouteMap();
-      RouteMap map = _routeMaps.get(routeMap);
       List<BooleanExpr> conditions =
           Stream.of(
                   new MatchProtocol(RoutingProtocol.STATIC),
                   redistributeDefaultRoute,
-                  map == null ? null : new CallExpr(routeMap))
+                  redistributionRouteMapCondition(routeMap))
               .filter(Objects::nonNull)
               .collect(ImmutableList.toImmutableList());
-      BooleanExpr staticRedist =
-          conditions.size() == 1 ? conditions.get(0) : new Conjunction(conditions);
+      BooleanExpr staticRedist = new Conjunction(conditions);
       staticRedist.setComment("Redistribute static routes into BGP");
       redistributionPolicy.addStatement(
           new If(staticRedist, ImmutableList.of(Statements.ExitAccept.toStaticStatement())));
@@ -860,16 +857,14 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
         ipv4af == null ? null : ipv4af.getRedistributionPolicy(RoutingProtocolInstance.direct());
     if (connectedPolicy != null) {
       String routeMap = connectedPolicy.getRouteMap();
-      RouteMap map = _routeMaps.get(routeMap);
       List<BooleanExpr> conditions =
           Stream.of(
                   new MatchProtocol(RoutingProtocol.CONNECTED),
                   redistributeDefaultRoute,
-                  map == null ? null : new CallExpr(routeMap))
+                  redistributionRouteMapCondition(routeMap))
               .filter(Objects::nonNull)
               .collect(ImmutableList.toImmutableList());
-      BooleanExpr connected =
-          conditions.size() == 1 ? conditions.get(0) : new Conjunction(conditions);
+      BooleanExpr connected = new Conjunction(conditions);
       connected.setComment("Redistribute connected routes into BGP");
       redistributionPolicy.addStatement(
           new If(connected, ImmutableList.of(Statements.ExitAccept.toStaticStatement())));
@@ -883,15 +878,14 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
     for (RedistributionPolicy ospfPolicy : ospfPolicies) {
       /* TODO: how do we match on source tag (aka OSPF process tag)? */
       String routeMap = ospfPolicy.getRouteMap();
-      RouteMap map = _routeMaps.get(routeMap);
       List<BooleanExpr> conditions =
           Stream.of(
                   new MatchProtocol(RoutingProtocol.OSPF),
                   redistributeDefaultRoute,
-                  map == null ? null : new CallExpr(routeMap))
+                  redistributionRouteMapCondition(routeMap))
               .filter(Objects::nonNull)
               .collect(ImmutableList.toImmutableList());
-      BooleanExpr ospf = conditions.size() == 1 ? conditions.get(0) : new Conjunction(conditions);
+      BooleanExpr ospf = new Conjunction(conditions);
       ospf.setComment("Redistribute OSPF routes into BGP");
       redistributionPolicy.addStatement(
           new If(ospf, ImmutableList.of(Statements.ExitAccept.toStaticStatement())));
@@ -905,15 +899,14 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
     for (RedistributionPolicy eigrpPolicy : eigrpPolicies) {
       /* TODO: how do we match on source tag (aka EIGRP process tag)? */
       String routeMap = eigrpPolicy.getRouteMap();
-      RouteMap map = _routeMaps.get(routeMap);
       List<BooleanExpr> conditions =
           Stream.of(
                   new MatchProtocol(RoutingProtocol.EIGRP, RoutingProtocol.EIGRP_EX),
                   redistributeDefaultRoute,
-                  map == null ? null : new CallExpr(routeMap))
+                  redistributionRouteMapCondition(routeMap))
               .filter(Objects::nonNull)
               .collect(ImmutableList.toImmutableList());
-      BooleanExpr eigrp = conditions.size() == 1 ? conditions.get(0) : new Conjunction(conditions);
+      BooleanExpr eigrp = new Conjunction(conditions);
       eigrp.setComment("Redistribute EIGRP routes into BGP");
       redistributionPolicy.addStatement(
           new If(eigrp, ImmutableList.of(Statements.ExitAccept.toStaticStatement())));
@@ -922,6 +915,14 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
     // Finalize 'redistribute' policy and attach to process
     redistributionPolicy.addStatement(Statements.ExitReject.toStaticStatement()).build();
     newBgpProcess.setRedistributionPolicy(redistPolicyName);
+  }
+
+  /**
+   * Returns the condition a route must meet to be redistributed into BGP through the given
+   * route-map. NX-OS redistributes nothing through an undefined route-map.
+   */
+  private @Nonnull BooleanExpr redistributionRouteMapCondition(String routeMap) {
+    return _routeMaps.containsKey(routeMap) ? new CallExpr(routeMap) : BooleanExprs.FALSE;
   }
 
   private static @Nullable ConcreteInterfaceAddress findFirstConcreteAddress(Interface iface) {
