@@ -292,39 +292,37 @@ final class Conversions {
     ImmutableList.Builder<Statement> statements = ImmutableList.builder();
     statements.add(new SetNextHop(DiscardNextHop.INSTANCE));
     bgpVr.getRedistRules().entrySet().stream()
-        .filter(
-            e ->
-                e.getKey().getPrefix() != null
-                    && !Boolean.FALSE.equals(e.getValue().getEnable())
-                    && e.getValue().getAddressFamilyIdentifier() == AddressFamilyIdentifier.IPV4
-                    && (e.getValue().getRouteTableType() == RouteTableType.UNICAST
-                        || e.getValue().getRouteTableType() == RouteTableType.BOTH))
+        .filter(e ->
+            e.getKey().getPrefix() != null
+                && !Boolean.FALSE.equals(e.getValue().getEnable())
+                && e.getValue().getAddressFamilyIdentifier() == AddressFamilyIdentifier.IPV4
+                && (e.getValue().getRouteTableType() == RouteTableType.UNICAST
+                    || e.getValue().getRouteTableType() == RouteTableType.BOTH))
         .sorted(Comparator.comparing(e -> e.getKey().getPrefix()))
-        .forEach(
-            e -> {
-              Prefix prefix = e.getKey().getPrefix();
-              RedistRule rule = e.getValue();
-              ImmutableList.Builder<Statement> trueStatements = ImmutableList.builder();
-              if (rule.getOrigin() != null) {
-                trueStatements.add(new SetOrigin(new LiteralOrigin(rule.getOrigin(), null)));
-              }
-              trueStatements.add(Statements.ExitAccept.toStaticStatement());
-              statements.add(
-                  new If(
-                      new Conjunction(
-                          ImmutableList.of(
-                              new Not(
-                                  new MatchProtocol(
-                                      RoutingProtocol.BGP,
-                                      RoutingProtocol.IBGP,
-                                      RoutingProtocol.AGGREGATE)),
-                              new MatchPrefixSet(
-                                  DestinationNetwork.instance(),
-                                  new ExplicitPrefixSet(
-                                      new PrefixSpace(PrefixRange.fromPrefix(prefix)))))),
-                      trueStatements.build(),
-                      ImmutableList.of()));
-            });
+        .forEach(e -> {
+          Prefix prefix = e.getKey().getPrefix();
+          RedistRule rule = e.getValue();
+          ImmutableList.Builder<Statement> trueStatements = ImmutableList.builder();
+          if (rule.getOrigin() != null) {
+            trueStatements.add(new SetOrigin(new LiteralOrigin(rule.getOrigin(), null)));
+          }
+          trueStatements.add(Statements.ExitAccept.toStaticStatement());
+          statements.add(
+              new If(
+                  new Conjunction(
+                      ImmutableList.of(
+                          new Not(
+                              new MatchProtocol(
+                                  RoutingProtocol.BGP,
+                                  RoutingProtocol.IBGP,
+                                  RoutingProtocol.AGGREGATE)),
+                          new MatchPrefixSet(
+                              DestinationNetwork.instance(),
+                              new ExplicitPrefixSet(
+                                  new PrefixSpace(PrefixRange.fromPrefix(prefix)))))),
+                  trueStatements.build(),
+                  ImmutableList.of()));
+        });
     statements.add(Statements.ExitReject.toStaticStatement());
     return RoutingPolicy.builder()
         .setOwner(c)

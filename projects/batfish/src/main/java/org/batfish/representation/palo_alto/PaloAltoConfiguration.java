@@ -2778,7 +2778,8 @@ public class PaloAltoConfiguration extends VendorConfiguration {
               : pg.getIpv4AddressFamilyProfile();
       if (addressFamilyProfile != null) {
         _w.redFlagf(
-            "Logical-router '%s' vrf '%s' BGP peer '%s': address-family profile '%s' is not applied",
+            "Logical-router '%s' vrf '%s' BGP peer '%s': address-family profile '%s' is not"
+                + " applied",
             vr.getLogicalRouterName(),
             vr.getLogicalRouterVrfName(),
             peer.getName(),
@@ -2833,14 +2834,12 @@ public class PaloAltoConfiguration extends VendorConfiguration {
       if (alwaysAdvertiseNetworkRoute) {
         List<Prefix> advertisePrefixes =
             bgp.getRedistRules().entrySet().stream()
-                .filter(
-                    e ->
-                        e.getKey().getPrefix() != null
-                            && !Boolean.FALSE.equals(e.getValue().getEnable())
-                            && e.getValue().getAddressFamilyIdentifier()
-                                == AddressFamilyIdentifier.IPV4
-                            && (e.getValue().getRouteTableType() == RouteTableType.UNICAST
-                                || e.getValue().getRouteTableType() == RouteTableType.BOTH))
+                .filter(e ->
+                    e.getKey().getPrefix() != null
+                        && !Boolean.FALSE.equals(e.getValue().getEnable())
+                        && e.getValue().getAddressFamilyIdentifier() == AddressFamilyIdentifier.IPV4
+                        && (e.getValue().getRouteTableType() == RouteTableType.UNICAST
+                            || e.getValue().getRouteTableType() == RouteTableType.BOTH))
                 .map(e -> e.getKey().getPrefix())
                 .sorted()
                 .collect(ImmutableList.toImmutableList());

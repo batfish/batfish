@@ -6149,18 +6149,18 @@ final class PaloAltoGrammarTest {
   void testLogicalRouterAdminDistanceDefaultsAndRange() {
     String lrText =
         String.join(
-            "\n",
-            "set deviceconfig system hostname lr-ad",
-            "set deviceconfig setting advance-routing yes",
-            "set network logical-router LR1 vrf default bgp enable yes",
-            "set network logical-router LR1 vrf default bgp router-id 10.0.0.1",
-            "set network logical-router LR1 vrf default bgp local-as 65001",
-            "set network logical-router LR2 vrf default admin-dists bgp-external 1",
-            "set network logical-router LR2 vrf default admin-dists bgp-local 255",
-            "set network logical-router LR2 vrf default admin-dists static 0",
-            "set network logical-router LR2 vrf default bgp enable yes",
-            "set network logical-router LR2 vrf default bgp router-id 10.0.0.2",
-            "set network logical-router LR2 vrf default bgp local-as 65002")
+                "\n",
+                "set deviceconfig system hostname lr-ad",
+                "set deviceconfig setting advance-routing yes",
+                "set network logical-router LR1 vrf default bgp enable yes",
+                "set network logical-router LR1 vrf default bgp router-id 10.0.0.1",
+                "set network logical-router LR1 vrf default bgp local-as 65001",
+                "set network logical-router LR2 vrf default admin-dists bgp-external 1",
+                "set network logical-router LR2 vrf default admin-dists bgp-local 255",
+                "set network logical-router LR2 vrf default admin-dists static 0",
+                "set network logical-router LR2 vrf default bgp enable yes",
+                "set network logical-router LR2 vrf default bgp router-id 10.0.0.2",
+                "set network logical-router LR2 vrf default bgp local-as 65002")
             + "\n";
     PaloAltoConfiguration lrVc = parsePaloAltoConfigText(lrText, "lr-ad");
     assertThat(
@@ -6177,13 +6177,13 @@ final class PaloAltoGrammarTest {
 
     String vrText =
         String.join(
-            "\n",
-            "set deviceconfig system hostname vr-ad",
-            "set network virtual-router VR1 protocol bgp enable yes",
-            "set network virtual-router VR1 protocol bgp router-id 10.0.0.1",
-            "set network virtual-router VR1 protocol bgp local-as 65001",
-            "set network virtual-router VR2 admin-dists ebgp 1",
-            "set network virtual-router VR2 admin-dists ibgp 255")
+                "\n",
+                "set deviceconfig system hostname vr-ad",
+                "set network virtual-router VR1 protocol bgp enable yes",
+                "set network virtual-router VR1 protocol bgp router-id 10.0.0.1",
+                "set network virtual-router VR1 protocol bgp local-as 65001",
+                "set network virtual-router VR2 admin-dists ebgp 1",
+                "set network virtual-router VR2 admin-dists ibgp 255")
             + "\n";
     PaloAltoConfiguration vrVc = parsePaloAltoConfigText(vrText, "vr-ad");
     assertThat(
