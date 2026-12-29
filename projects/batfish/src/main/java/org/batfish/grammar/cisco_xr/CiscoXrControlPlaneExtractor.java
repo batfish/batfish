@@ -769,6 +769,7 @@ import org.batfish.grammar.cisco_xr.CiscoXrParser.Route_distinguisherContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Route_nexthopContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Route_policy_bgp_tailContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Route_policy_nameContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.Route_policy_params_listContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Route_policy_stanzaContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Route_prefixContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Route_propertiesContext;
@@ -1018,6 +1019,7 @@ import org.batfish.representation.cisco_xr.RoutePolicyBooleanRibHasRoute;
 import org.batfish.representation.cisco_xr.RoutePolicyBooleanRouteTypeIs;
 import org.batfish.representation.cisco_xr.RoutePolicyBooleanTagIs;
 import org.batfish.representation.cisco_xr.RoutePolicyBooleanValidationStateIs;
+import org.batfish.representation.cisco_xr.RoutePolicyCall;
 import org.batfish.representation.cisco_xr.RoutePolicyComment;
 import org.batfish.representation.cisco_xr.RoutePolicyDispositionStatement;
 import org.batfish.representation.cisco_xr.RoutePolicyDispositionType;
@@ -2506,6 +2508,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     String name = toString(ctx.name);
     // always replace entire policy
     RoutePolicy currentRoutePolicy = new RoutePolicy(name);
+    currentRoutePolicy.setParameters(toParameters(ctx.varlist));
     _configuration.getRoutePolicies().put(name, currentRoutePolicy);
     _configuration.defineStructure(ROUTE_POLICY, name, ctx);
     assert _elseIfs.isEmpty();
@@ -5964,19 +5967,33 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
   @Override
   public void exitRoute_policy_bgp_tail(Route_policy_bgp_tailContext ctx) {
     String name = toString(ctx.name);
+    RoutePolicyCall call = toRoutePolicyCall(ctx.name, ctx.route_policy_params_list());
+    if (!call.getArguments().isEmpty()) {
+      _configuration.addBgpRoutePolicyCall(call);
+    }
     CiscoXrStructureUsage usage;
     if (ctx.IN() != null) {
-      _currentPeerGroup.setInboundRouteMap(name);
+      _currentPeerGroup.setInboundRouteMap(call.getInstanceName());
       usage = BGP_NEIGHBOR_ROUTE_POLICY_IN;
     } else {
-      _currentPeerGroup.setOutboundRouteMap(name);
+      _currentPeerGroup.setOutboundRouteMap(call.getInstanceName());
       usage = BGP_NEIGHBOR_ROUTE_POLICY_OUT;
     }
     _configuration.referenceStructure(ROUTE_POLICY, name, usage, ctx.name.getStart().getLine());
+  }
 
-    if (ctx.route_policy_params_list() != null && !ctx.route_policy_params_list().isEmpty()) {
-      todo(ctx);
+  private @Nonnull List<String> toParameters(@Nullable Route_policy_params_listContext ctx) {
+    if (ctx == null) {
+      return ImmutableList.of();
     }
+    return ctx.params_list.stream()
+        .map(RuleContext::getText)
+        .collect(ImmutableList.toImmutableList());
+  }
+
+  private @Nonnull RoutePolicyCall toRoutePolicyCall(
+      Route_policy_nameContext name, @Nullable Route_policy_params_listContext arguments) {
+    return new RoutePolicyCall(toString(name), toParameters(arguments), name.getStart().getLine());
   }
 
   @Override
@@ -8070,7 +8087,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     String name = toString(ctx.name);
     _configuration.referenceStructure(
         ROUTE_POLICY, name, ROUTE_POLICY_APPLY_EXPR, ctx.name.getStart().getLine());
-    return new RoutePolicyBooleanApply(name);
+    return new RoutePolicyBooleanApply(toRoutePolicyCall(ctx.name, ctx.varlist));
   }
 
   @Override
@@ -8407,8 +8424,11 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     if (ctx.name != null) {
       // named
       String name = ctx.name.getText();
-      _configuration.referenceStructure(
-          PREFIX_SET, name, ROUTE_POLICY_PREFIX_SET, ctx.name.getStart().getLine());
+      // A parameter is referenced where the policy is called with a prefix-set.
+      if (!name.startsWith("$")) {
+        _configuration.referenceStructure(
+            PREFIX_SET, name, ROUTE_POLICY_PREFIX_SET, ctx.name.getStart().getLine());
+      }
       return new RoutePolicyPrefixSetName(name);
     } else {
       // inline
@@ -8467,7 +8487,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     String name = toString(ctx.name);
     _configuration.referenceStructure(
         ROUTE_POLICY, name, ROUTE_POLICY_APPLY_STATEMENT, ctx.name.getStart().getLine());
-    addStatement(new RoutePolicyApplyStatement(name));
+    addStatement(new RoutePolicyApplyStatement(toRoutePolicyCall(ctx.name, ctx.varlist)));
   }
 
   @Override

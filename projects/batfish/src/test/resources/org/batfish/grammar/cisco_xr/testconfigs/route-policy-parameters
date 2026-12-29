@@ -1,0 +1,80 @@
+!! IOS XR Configuration 6.0.1
+hostname route-policy-parameters
+!
+prefix-set PS_A
+  10.0.0.0/8,
+  198.51.100.0/24
+end-set
+!
+prefix-set PS_B
+  10.0.0.0/8
+end-set
+!
+prefix-set PS_C
+  198.51.100.0/24
+end-set
+!
+route-policy PASS
+  pass
+end-policy
+!
+route-policy MATCH($PFX)
+  if destination in $PFX then
+    pass
+  endif
+end-policy
+!
+route-policy APPLY_STATEMENT($A)
+  apply MATCH($A)
+end-policy
+!
+route-policy APPLY_EXPR($B, $C)
+  if apply MATCH($B) or apply MATCH($C) then
+    pass
+  endif
+end-policy
+!
+route-policy APPLY_LITERAL
+  apply MATCH(PS_C)
+end-policy
+!
+route-policy SET_LP($LP)
+  set local-preference $LP
+  pass
+end-policy
+!
+router bgp 65000
+ address-family ipv4 unicast
+ !
+ neighbor-group NG
+  remote-as 65001
+  address-family ipv4 unicast
+   route-policy MATCH(PS_A) in
+   route-policy MATCH(PS_B) out
+  !
+ !
+ neighbor 172.16.1.1
+  use neighbor-group NG
+ !
+ neighbor 172.16.2.1
+  remote-as 65002
+  address-family ipv4 unicast
+   route-policy APPLY_STATEMENT(PS_B) in
+   route-policy APPLY_EXPR(PS_B, PS_C) out
+  !
+ !
+ neighbor 172.16.3.1
+  remote-as 65003
+  address-family ipv4 unicast
+   route-policy APPLY_LITERAL in
+   route-policy MATCH(PS_UNDEFINED) out
+  !
+ !
+ neighbor 172.16.4.1
+  remote-as 65004
+  address-family ipv4 unicast
+   route-policy SET_LP(200) in
+   route-policy UNDEFINED_POLICY(PS_A) out
+  !
+ !
+!

@@ -8,22 +8,23 @@ import org.batfish.datamodel.routing_policy.expr.CallExpr;
 
 public class RoutePolicyBooleanApply extends RoutePolicyBoolean {
 
-  private String _name;
+  private final RoutePolicyCall _call;
 
-  public RoutePolicyBooleanApply(String name) {
-    _name = name;
+  public RoutePolicyBooleanApply(RoutePolicyCall call) {
+    _call = call;
   }
 
   public String getName() {
-    return _name;
+    return _call.getName();
   }
 
   @Override
   public BooleanExpr toBooleanExpr(CiscoXrConfiguration cc, Configuration c, Warnings w) {
-    if (!c.getRoutingPolicies().containsKey(_name)) {
+    String policyName = cc.toCalledPolicyName(c, _call);
+    if (policyName == null) {
       // Already warned on undefined reference, treat as false
       return BooleanExprs.FALSE;
     }
-    return new CallExpr(_name);
+    return new CallExpr(policyName);
   }
 }
