@@ -3953,6 +3953,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
     // Process interface ranges before system-level interface assignments.
     _masterLogicalSystem.expandInterfaceRanges();
     applyChassisPortSpeeds();
+    applyTunnelServicesBandwidths();
     applyManagementInstance();
 
     for (String riName : _masterLogicalSystem.getRoutingInstances().keySet()) {
@@ -4909,6 +4910,23 @@ public final class JuniperConfiguration extends VendorConfiguration {
         unit.setBandwidth(bandwidth);
       }
     }
+  }
+
+  /**
+   * Applies the {@code tunnel-services bandwidth} of a PIC to its logical tunnel interfaces and
+   * units. A {@code bandwidth} configured on an interface or unit is kept.
+   */
+  private void applyTunnelServicesBandwidths() {
+    _masterLogicalSystem
+        .getChassisPicTunnelServiceBandwidths()
+        .forEach((picId, bandwidth) -> {
+          String prefix = "lt-" + picId + "/";
+          _masterLogicalSystem.getInterfaces().values().stream()
+              .filter(iface -> iface.getName().startsWith(prefix))
+              .flatMap(iface -> Stream.concat(Stream.of(iface), iface.getUnits().values().stream()))
+              .filter(i -> i.getBandwidth() == Interface.getDefaultBandwidthByName(i.getName()))
+              .forEach(i -> i.setBandwidth(bandwidth));
+        });
   }
 
   /** Converts a filter input-list or output-list into a {@link FirewallFilter}. */

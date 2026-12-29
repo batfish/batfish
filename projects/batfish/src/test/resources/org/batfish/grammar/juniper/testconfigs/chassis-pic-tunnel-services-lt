@@ -1,0 +1,12 @@
+set system host-name chassis-pic-tunnel-services-lt
+set chassis fpc 0 pic 0 tunnel-services bandwidth 1g
+set chassis fpc 0 pic 1 tunnel-services
+set interfaces lt-0/0/10 unit 0 encapsulation ethernet
+set interfaces lt-0/0/10 unit 0 peer-unit 1
+set interfaces lt-0/0/10 unit 0 family inet address 10.0.0.0/31
+set interfaces lt-0/0/10 unit 1 encapsulation ethernet
+set interfaces lt-0/0/10 unit 1 peer-unit 0
+set interfaces lt-0/0/10 unit 1 bandwidth 500m
+set interfaces lt-0/0/10 unit 1 family inet address 10.0.0.1/31
+set interfaces lt-0/1/10 unit 0 encapsulation ethernet
+set interfaces lt-0/1/10 unit 0 family inet address 10.0.1.0/31
