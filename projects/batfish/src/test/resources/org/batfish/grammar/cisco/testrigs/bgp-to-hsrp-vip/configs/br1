@@ -1,0 +1,21 @@
+!
+hostname br1
+!
+interface Loopback0
+ ip address 10.255.0.2 255.255.255.255
+!
+interface GigabitEthernet2
+ ip address 10.0.1.2 255.255.255.0
+ standby version 2
+ standby 1 ip 10.0.1.254
+ standby 1 priority 110
+!
+interface GigabitEthernet3
+ ip address 10.0.2.2 255.255.255.0
+ standby 2 priority 90
+!
+router bgp 65002
+ neighbor 10.0.1.1 remote-as 65001
+ neighbor 10.0.2.1 remote-as 65003
+ network 10.255.0.2 mask 255.255.255.255
+!

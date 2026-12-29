@@ -1007,14 +1007,23 @@ public final class CiscoConfiguration extends VendorConfiguration {
         for (org.batfish.datamodel.Interface iface : c.getAllInterfaces(vrfName).values()) {
           for (ConcreteInterfaceAddress interfaceAddress : iface.getAllConcreteAddresses()) {
             if (interfaceAddress.getPrefix().containsIp(neighborAddress)) {
-              Ip ifaceAddress = interfaceAddress.getIp();
-              updateSource = ifaceAddress;
+              /*
+               * IOS also accepts a session addressed to an HSRP virtual IP on this subnet, and then
+               * uses that IP as its local address. Which address a session uses depends on the
+               * neighbor, so leave it unset for topology computation to determine.
+               */
+              updateSource = hasHsrpVirtualIp(iface) ? null : interfaceAddress.getIp();
             }
           }
         }
       }
     }
     return updateSource;
+  }
+
+  private static boolean hasHsrpVirtualIp(org.batfish.datamodel.Interface iface) {
+    return iface.getHsrpGroups().values().stream()
+        .anyMatch(group -> !group.getVirtualAddresses().isEmpty());
   }
 
   public ConfigurationFormat getVendor() {

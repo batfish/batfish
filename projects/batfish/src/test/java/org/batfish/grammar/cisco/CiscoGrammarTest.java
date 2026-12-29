@@ -1408,6 +1408,74 @@ final class CiscoGrammarTest {
     assertThat(r2Routes, hasItem(isBgpv4RouteThat(hasPrefix(Prefix.parse("7.7.7.7/32")))));
   }
 
+  /**
+   * A neighbor without update-source on a subnet with an HSRP virtual IP accepts a session
+   * addressed to the virtual IP.
+   */
+  @Test
+  void testIosBgpPeeringWithHsrpVirtualIp() throws IOException {
+    Batfish batfish =
+        BatfishTestUtils.getBatfishFromTestrigText(
+            TestrigText.builder()
+                .setConfigurationFiles(
+                    TESTRIGS_PREFIX + "bgp-to-hsrp-vip", ImmutableList.of("br1", "br2", "lan"))
+                .build(),
+            _folder);
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+
+    Map<Ip, BgpActivePeerConfig> br1Peers =
+        batfish
+            .loadConfigurations(snapshot)
+            .get("br1")
+            .getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors();
+    assertThat(br1Peers.get(Ip.parse("10.0.1.1")).getLocalIp(), nullValue());
+    // The HSRP group on the subnet of this neighbor has no virtual IP.
+    assertThat(br1Peers.get(Ip.parse("10.0.2.1")).getLocalIp(), equalTo(Ip.parse("10.0.2.2")));
+
+    batfish.computeDataPlane(snapshot);
+    DataPlane dp = batfish.loadDataPlane(snapshot);
+    assertThat(
+        dp.getRibs().get("lan", DEFAULT_VRF_NAME).getRoutes(),
+        hasItem(
+            isBgpv4RouteThat(
+                allOf(
+                    hasPrefix(Prefix.parse("10.255.0.2/32")),
+                    hasNextHopIp(equalTo(Ip.parse("10.0.1.254")))))));
+    assertThat(
+        dp.getRibs().get("lan", DEFAULT_VRF_NAME).getRoutes(),
+        not(hasItem(hasPrefix(Prefix.parse("10.255.0.3/32")))));
+    assertThat(
+        dp.getRibs().get("br1", DEFAULT_VRF_NAME).getRoutes(),
+        hasItem(isBgpv4RouteThat(hasPrefix(Prefix.parse("10.255.0.1/32")))));
+    assertThat(
+        dp.getRibs().get("br2", DEFAULT_VRF_NAME).getRoutes(),
+        not(hasItem(hasPrefix(Prefix.parse("10.255.0.1/32")))));
+  }
+
+  /** The owner of an HSRP virtual IP still accepts a session addressed to its interface IP. */
+  @Test
+  void testIosBgpPeeringWithHsrpInterfaceIp() throws IOException {
+    Batfish batfish =
+        BatfishTestUtils.getBatfishFromTestrigText(
+            TestrigText.builder()
+                .setConfigurationFiles(
+                    TESTRIGS_PREFIX + "bgp-to-hsrp-vip", ImmutableList.of("br1", "lan_to_br1"))
+                .build(),
+            _folder);
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+    batfish.computeDataPlane(snapshot);
+    DataPlane dp = batfish.loadDataPlane(snapshot);
+    assertThat(
+        dp.getRibs().get("lan", DEFAULT_VRF_NAME).getRoutes(),
+        hasItem(
+            isBgpv4RouteThat(
+                allOf(
+                    hasPrefix(Prefix.parse("10.255.0.2/32")),
+                    hasNextHopIp(equalTo(Ip.parse("10.0.1.2")))))));
+  }
+
   @Test
   void testIosEigrpFilterList() throws IOException {
     String testrigName = "eigrp-distribute-list-wildcard";
