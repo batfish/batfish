@@ -150,7 +150,6 @@ import org.batfish.datamodel.dataplane.rib.RibId;
 import org.batfish.datamodel.isis.IsisInterfaceMode;
 import org.batfish.datamodel.isis.IsisLevel;
 import org.batfish.datamodel.isis.IsisProcess;
-import org.batfish.datamodel.ospf.OspfAreaSummary;
 import org.batfish.datamodel.ospf.OspfMetricType;
 import org.batfish.datamodel.ospf.OspfNetworkType;
 import org.batfish.datamodel.ospf.OspfProcess;
@@ -1680,19 +1679,13 @@ public final class JuniperConfiguration extends VendorConfiguration {
     // Add summary filters for each area summary
     ImmutableList.Builder<org.batfish.datamodel.RouteFilterLine> summaryLines =
         ImmutableList.builder();
-    for (Entry<Prefix, OspfAreaSummary> e2 : area.getSummaries().entrySet()) {
-      Prefix prefix = e2.getKey();
-      OspfAreaSummary summary = e2.getValue();
-      int prefixLength = prefix.getPrefixLength();
-      int filterMinPrefixLength =
-          summary.isAdvertised()
-              ? Math.min(Prefix.MAX_PREFIX_LENGTH, prefixLength + 1)
-              : prefixLength;
+    for (Prefix prefix : area.getSummaries().keySet()) {
+      // The range suppresses every route within it, including one for the range's own prefix.
       summaryLines.add(
           new org.batfish.datamodel.RouteFilterLine(
               LineAction.DENY,
               IpWildcard.create(prefix),
-              new SubRange(filterMinPrefixLength, Prefix.MAX_PREFIX_LENGTH)));
+              new SubRange(prefix.getPrefixLength(), Prefix.MAX_PREFIX_LENGTH)));
     }
     summaryLines.add(
         new org.batfish.datamodel.RouteFilterLine(
