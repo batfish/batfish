@@ -1560,8 +1560,8 @@ import org.batfish.representation.juniper.PsFromPolicyExpression;
 import org.batfish.representation.juniper.PsFromPolicyExpression.Operator;
 import org.batfish.representation.juniper.PsFromPolicyStatement;
 import org.batfish.representation.juniper.PsFromPrefixList;
-import org.batfish.representation.juniper.PsFromPrefixListFilterLonger;
-import org.batfish.representation.juniper.PsFromPrefixListFilterOrLonger;
+import org.batfish.representation.juniper.PsFromPrefixListFilter;
+import org.batfish.representation.juniper.PsFromPrefixListFilter.MatchType;
 import org.batfish.representation.juniper.PsFromProtocol;
 import org.batfish.representation.juniper.PsFromRouteFilter;
 import org.batfish.representation.juniper.PsFromRouteType;
@@ -1570,7 +1570,6 @@ import org.batfish.representation.juniper.PsFromTag;
 import org.batfish.representation.juniper.PsFromTag2;
 import org.batfish.representation.juniper.PsFromUnsupported;
 import org.batfish.representation.juniper.PsFromValidationDatabase;
-import org.batfish.representation.juniper.PsFroms;
 import org.batfish.representation.juniper.PsProtocol;
 import org.batfish.representation.juniper.PsTerm;
 import org.batfish.representation.juniper.PsThen;
@@ -3218,6 +3217,8 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   private Route4FilterLine _currentRouteFilterLine;
 
+  private PsFromPrefixListFilter _currentPrefixListFilter;
+
   private Prefix _currentRouteFilterPrefix;
 
   private RoutingInstance _currentRoutingInstance;
@@ -4382,7 +4383,9 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void enterPopsfrf_then(Popsfrf_thenContext ctx) {
-    if (_currentRouteFilterPrefix != null) { // ipv4
+    if (_currentPrefixListFilter != null) {
+      _currentPsThens = _currentPrefixListFilter.getThens();
+    } else if (_currentRouteFilterPrefix != null) { // ipv4
       Route4FilterLine line = _currentRouteFilterLine;
       _currentPsThens = line.getThens();
     } else if (_currentRoute6FilterPrefix != null) { // ipv6
@@ -8360,18 +8363,25 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   }
 
   @Override
-  public void exitPopsf_prefix_list_filter(Popsf_prefix_list_filterContext ctx) {
-    String name = toString(ctx.name);
-    PsFroms currentFroms = _currentPsTerm.getFroms();
+  public void enterPopsf_prefix_list_filter(Popsf_prefix_list_filterContext ctx) {
+    MatchType matchType;
     if (ctx.popsfpl_exact() != null) {
-      currentFroms.addFromPrefixList(new PsFromPrefixList(name));
+      matchType = MatchType.EXACT;
     } else if (ctx.popsfpl_longer() != null) {
-      currentFroms.addFromPrefixListFilterLonger(new PsFromPrefixListFilterLonger(name));
+      matchType = MatchType.LONGER;
     } else if (ctx.popsfpl_orlonger() != null) {
-      currentFroms.addFromPrefixListFilterOrLonger(new PsFromPrefixListFilterOrLonger(name));
+      matchType = MatchType.ORLONGER;
     } else {
       throw new BatfishException("Invalid prefix-list-filter length specification");
     }
+    _currentPrefixListFilter =
+        _currentPsTerm.getFroms().getOrAddFromPrefixListFilter(toString(ctx.name), matchType);
+  }
+
+  @Override
+  public void exitPopsf_prefix_list_filter(Popsf_prefix_list_filterContext ctx) {
+    String name = toString(ctx.name);
+    _currentPrefixListFilter = null;
     _configuration.referenceStructure(
         PREFIX_LIST, name, POLICY_STATEMENT_PREFIX_LIST_FILTER, getLine(ctx.name.start));
   }

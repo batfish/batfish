@@ -2,9 +2,12 @@ package org.batfish.representation.juniper;
 
 import com.google.common.annotations.VisibleForTesting;
 import java.io.Serializable;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -32,8 +35,7 @@ public final class PsFroms implements Serializable {
   private final Set<PsFromPolicyStatement> _fromPolicyStatements;
   private final Set<PsFromPolicyExpression> _fromPolicyExpressions;
   private final Set<PsFromPrefixList> _fromPrefixLists;
-  private final Set<PsFromPrefixListFilterLonger> _fromPrefixListFilterLongers;
-  private final Set<PsFromPrefixListFilterOrLonger> _fromPrefixListFilterOrLongers;
+  private final Map<String, PsFromPrefixListFilter> _fromPrefixListFilters;
   private final Set<PsFromProtocol> _fromProtocols;
   private final Set<PsFromRouteFilter> _fromRouteFilters;
   private PsFromExternal _fromExternal;
@@ -56,8 +58,7 @@ public final class PsFroms implements Serializable {
     _fromPolicyStatements = new LinkedHashSet<>();
     _fromPolicyExpressions = new LinkedHashSet<>();
     _fromPrefixLists = new LinkedHashSet<>();
-    _fromPrefixListFilterLongers = new LinkedHashSet<>();
-    _fromPrefixListFilterOrLongers = new LinkedHashSet<>();
+    _fromPrefixListFilters = new LinkedHashMap<>();
     _fromProtocols = new LinkedHashSet<>();
     _fromRouteFilters = new LinkedHashSet<>();
     _fromTags = new LinkedHashSet<>();
@@ -119,16 +120,12 @@ public final class PsFroms implements Serializable {
     _fromPrefixLists.add(fromPrefixList);
   }
 
-  public void addFromPrefixListFilterLonger(
-      @Nonnull PsFromPrefixListFilterLonger fromPrefixListFilterLonger) {
+  /** Returns the statement for this list and match type, adding it if this is its first line. */
+  public @Nonnull PsFromPrefixListFilter getOrAddFromPrefixListFilter(
+      @Nonnull String prefixList, @Nonnull PsFromPrefixListFilter.MatchType matchType) {
     _atLeastOneFrom = true;
-    _fromPrefixListFilterLongers.add(fromPrefixListFilterLonger);
-  }
-
-  public void addFromPrefixListFilterOrLonger(
-      @Nonnull PsFromPrefixListFilterOrLonger fromPrefixListFilterOrLonger) {
-    _atLeastOneFrom = true;
-    _fromPrefixListFilterOrLongers.add(fromPrefixListFilterOrLonger);
+    return _fromPrefixListFilters.computeIfAbsent(
+        matchType + " " + prefixList, k -> new PsFromPrefixListFilter(prefixList, matchType));
   }
 
   public void addFromProtocol(@Nonnull PsFromProtocol fromProtocol) {
@@ -253,14 +250,9 @@ public final class PsFroms implements Serializable {
     return _fromPrefixLists;
   }
 
-  @Nonnull
-  Set<PsFromPrefixListFilterLonger> getFromPrefixListFilterLongers() {
-    return _fromPrefixListFilterLongers;
-  }
-
-  @Nonnull
-  Set<PsFromPrefixListFilterOrLonger> getFromPrefixListFilterOrLongers() {
-    return _fromPrefixListFilterOrLongers;
+  @VisibleForTesting
+  public @Nonnull Collection<PsFromPrefixListFilter> getFromPrefixListFilters() {
+    return _fromPrefixListFilters.values();
   }
 
   public @Nonnull Set<PsFromProtocol> getFromProtocols() {

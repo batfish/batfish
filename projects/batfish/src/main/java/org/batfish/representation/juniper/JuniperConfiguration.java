@@ -3389,45 +3389,21 @@ public final class JuniperConfiguration extends VendorConfiguration {
         ifStatement.setComment(term.getName());
         PsFroms froms = term.getFroms();
 
-        for (PsFromRouteFilter fromRouteFilter : froms.getFromRouteFilters()) {
-          int actionLineCounter = 0;
-          String routeFilterName = fromRouteFilter.getRouteFilterName();
-          RouteFilter rf = _masterLogicalSystem.getRouteFilters().get(routeFilterName);
-          if (!rf.getIpv4()) {
-            continue;
-          }
-          for (RouteFilterLine line : rf.getLines()) {
-            if (!(line instanceof Route4FilterLine route4FilterLine)) {
-              continue;
-            }
-            if (!line.getThens().isEmpty()) {
-              String lineListName = routeFilterName + "_ACTION_LINE_" + actionLineCounter;
-              RouteFilterList lineSpecificList =
-                  new RouteFilterList(lineListName, route4FilterLine.toRouteFilterLines());
-              actionLineCounter++;
-              _c.getRouteFilterLists().put(lineListName, lineSpecificList);
-              If lineSpecificIfStatement = new If();
-              String lineSpecificClauseName = routeFilterName + "_ACTION_LINE_" + actionLineCounter;
-              lineSpecificIfStatement.setComment(lineSpecificClauseName);
-              MatchPrefixSet mrf =
-                  new MatchPrefixSet(
-                      DestinationNetwork.instance(), new NamedPrefixSet(lineListName));
-              lineSpecificIfStatement.setGuard(mrf);
-              lineSpecificIfStatement
-                  .getTrueStatements()
-                  .addAll(toStatements(line.getThens().getAllThens()));
-              statements.add(lineSpecificIfStatement);
-            }
-          }
-        }
         if (froms.getFromInstance() != null) {
           _vrfReferencesInPolicies
               .computeIfAbsent(name, n -> new ArrayList<>())
               .add(froms.getFromInstance().getRoutingInstanceName());
         }
-        ifStatement.setGuard(toGuard(froms));
+        List<LongestMatchFilter.Entry> filterEntries = toFilterEntries(froms);
+        String filterName = toFilterListName(name, term.getName(), froms, filterEntries);
+        ifStatement.setGuard(toGuard(froms, filterName));
         ifStatement.setTrueStatements(
-            ImmutableList.of(toTraceableStatement(thens, term.getName(), ps.getName(), _filename)));
+            ImmutableList.of(
+                toTraceableStatement(
+                    applyFilterActions(filterName, filterEntries, thens),
+                    term.getName(),
+                    ps.getName(),
+                    _filename)));
         statements.add(ifStatement);
       } else {
         statements.add(toTraceableStatement(thens, term.getName(), ps.getName(), _filename));
@@ -3454,7 +3430,93 @@ public final class JuniperConfiguration extends VendorConfiguration {
     return new CallExpr(policyName);
   }
 
-  private BooleanExpr toGuard(PsFroms froms) {
+  /** The term's route-filter and prefix-list-filter statements, as one longest-match lookup. */
+  private @Nonnull List<LongestMatchFilter.Entry> toFilterEntries(PsFroms froms) {
+    ImmutableList.Builder<LongestMatchFilter.Entry> entries = ImmutableList.builder();
+    for (PsFromRouteFilter from : froms.getFromRouteFilters()) {
+      RouteFilter rf = _masterLogicalSystem.getRouteFilters().get(from.getRouteFilterName());
+      if (rf.getIpv4()) {
+        entries.addAll(rf.toEntries());
+      }
+    }
+    for (PsFromPrefixListFilter from : froms.getFromPrefixListFilters()) {
+      entries.addAll(from.toEntries(this, _w));
+    }
+    return entries.build();
+  }
+
+  /**
+   * Returns the name of the {@link RouteFilterList} that matches the term's filter lookup, creating
+   * it if needed, or {@code null} if the term has nothing to look up.
+   */
+  private @Nullable String toFilterListName(
+      String policyName,
+      String termName,
+      PsFroms froms,
+      List<LongestMatchFilter.Entry> filterEntries) {
+    if (filterEntries.isEmpty()) {
+      return null;
+    }
+    if (froms.getFromPrefixListFilters().isEmpty()) {
+      // The term's route filter has already been converted.
+      return Iterables.getOnlyElement(froms.getFromRouteFilters()).getRouteFilterName();
+    }
+    String listName = String.format("~%s:%s~FILTERS~", policyName, termName);
+    _c.getRouteFilterLists()
+        .put(
+            listName,
+            new RouteFilterList(
+                listName, LongestMatchFilter.toRouteFilterLines(filterEntries, entry -> true)));
+    return listName;
+  }
+
+  /**
+   * Returns the statements of a term that matched. The actions of the filter chosen by the lookup
+   * replace the term's {@code then} if they include flow control, and run before it otherwise.
+   */
+  private @Nonnull List<Statement> applyFilterActions(
+      @Nullable String filterName,
+      List<LongestMatchFilter.Entry> filterEntries,
+      List<Statement> termStatements) {
+    // Entries of one statement share its PsThens, which is compared by identity.
+    Set<PsThens> actions =
+        filterEntries.stream()
+            .map(LongestMatchFilter.Entry::thens)
+            .filter(thens -> !thens.isEmpty())
+            .collect(ImmutableSet.toImmutableSet());
+    List<Statement> statements = termStatements;
+    int i = actions.size();
+    for (PsThens thens : ImmutableList.copyOf(actions).reverse()) {
+      String listName = String.format("%s~ACTION~%d~", filterName, i--);
+      _c.getRouteFilterLists()
+          .put(
+              listName,
+              new RouteFilterList(
+                  listName,
+                  LongestMatchFilter.toRouteFilterLines(
+                      filterEntries, entry -> entry.thens() == thens)));
+      List<Statement> trueStatements = new ArrayList<>(toStatements(thens.getAllThens()));
+      if (thens.getAllThens().stream().noneMatch(JuniperConfiguration::isFlowControlThen)) {
+        trueStatements.addAll(termStatements);
+      }
+      statements =
+          ImmutableList.of(
+              new If(
+                  new MatchPrefixSet(DestinationNetwork.instance(), new NamedPrefixSet(listName)),
+                  trueStatements,
+                  statements));
+    }
+    return statements;
+  }
+
+  private static boolean isFlowControlThen(PsThen then) {
+    return then instanceof PsThenAccept
+        || then instanceof PsThenReject
+        || then instanceof PsThenNextTerm
+        || then instanceof PsThenNextPolicy;
+  }
+
+  private BooleanExpr toGuard(PsFroms froms, @Nullable String filterName) {
     if (froms.getFromUnsupported() != null) {
       // Unsupported line will evaluate to BooleanExprs.FALSE. Don't bother continuing
       return froms.getFromUnsupported().toBooleanExpr(this, _c, _w);
@@ -3517,19 +3579,15 @@ public final class JuniperConfiguration extends VendorConfiguration {
       subroutines.add(from.toBooleanExpr(this, _c, _w));
     }
     if (!froms.getFromPrefixLists().isEmpty()
-        || !froms.getFromPrefixListFilterLongers().isEmpty()
-        || !froms.getFromPrefixListFilterOrLongers().isEmpty()
+        || !froms.getFromPrefixListFilters().isEmpty()
         || !froms.getFromRouteFilters().isEmpty()) {
-      // TODO check behavior for some edge cases: https://github.com/batfish/batfish/issues/2972
       Disjunction prefixListDisjunction = new Disjunction();
       prefixListDisjunction.getDisjuncts().addAll(toBooleanExprs(froms.getFromPrefixLists()));
-      prefixListDisjunction
-          .getDisjuncts()
-          .addAll(toBooleanExprs(froms.getFromPrefixListFilterLongers()));
-      prefixListDisjunction
-          .getDisjuncts()
-          .addAll(toBooleanExprs(froms.getFromPrefixListFilterOrLongers()));
-      prefixListDisjunction.getDisjuncts().addAll(toBooleanExprs(froms.getFromRouteFilters()));
+      if (filterName != null) {
+        prefixListDisjunction
+            .getDisjuncts()
+            .add(new MatchPrefixSet(DestinationNetwork.instance(), new NamedPrefixSet(filterName)));
+      }
       conj.getConjuncts().add(prefixListDisjunction);
     }
     if (!froms.getFromProtocols().isEmpty()) {

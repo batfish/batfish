@@ -413,7 +413,7 @@ popsf_prefix_list_filter
       popsfpl_exact
       | popsfpl_longer
       | popsfpl_orlonger
-   )
+   ) then = popsfrf_then?
 ;
 
 popsf_protocol
