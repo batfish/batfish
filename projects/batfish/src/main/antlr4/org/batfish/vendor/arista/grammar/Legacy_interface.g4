@@ -671,7 +671,12 @@ if_ipv6_enable
 
 if_ipv6_address_null
 :
-   ADDRESS null_rest_of_line
+   // not `ipv6 address virtual source-nat`, which is a global command
+   ADDRESS
+   (
+     VIRTUAL ~(SOURCE_NAT | NEWLINE)
+     | ~(VIRTUAL | NEWLINE)
+   ) null_rest_of_line
 ;
 if_ipv6_attached_routes_null
 :

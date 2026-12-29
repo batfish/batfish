@@ -184,6 +184,7 @@ import org.batfish.datamodel.Interface.Dependency;
 import org.batfish.datamodel.Interface.DependencyType;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.LineAction;
@@ -550,6 +551,31 @@ class AristaGrammarTest {
                 hasComment(
                     "Invalid wildcard mask (expecting the inverse of a subnet mask): 0.0.1.0"),
                 hasText("network 10.0.0.0 0.0.1.0 area 0.0.0.123"))));
+  }
+
+  @Test
+  void testIpAddressVirtualSourceNatExtraction() {
+    AristaConfiguration c = parseVendorConfig("arista_ip_address_virtual_source_nat");
+    // EOS accepts an undefined VRF; Batfish warns and does not create it. No other warnings.
+    assertThat(
+        c.getWarnings().getParseWarnings(), contains(hasComment("Undefined VRF: UNDEFINED")));
+    assertThat(c.getVrfs(), not(hasKey("UNDEFINED")));
+    // `vrf default` and no `vrf` both mean the default VRF.
+    assertThat(
+        c.getVrfs().get(DEFAULT_VRF_NAME).getIpAddressVirtualSourceNat(),
+        equalTo(Ip.parse("10.255.0.1")));
+    assertThat(
+        c.getVrfs().get(DEFAULT_VRF_NAME).getIpv6AddressVirtualSourceNat(),
+        equalTo(Ip6.parse("2001:db8::2")));
+    assertThat(
+        c.getVrfs().get("BLUE").getIpAddressVirtualSourceNat(), equalTo(Ip.parse("10.255.1.1")));
+    assertThat(
+        c.getVrfs().get("BLUE").getIpv6AddressVirtualSourceNat(),
+        equalTo(Ip6.parse("2001:db8::1")));
+    assertThat(c.getVrfs().get("RED").getIpAddressVirtualSourceNat(), nullValue());
+    // The IPv6 line right after an interface is not read as that interface's `ipv6 address`.
+    assertThat(
+        c.getVrfs().get("RED").getIpv6AddressVirtualSourceNat(), equalTo(Ip6.parse("2001:db8::3")));
   }
 
   @Test

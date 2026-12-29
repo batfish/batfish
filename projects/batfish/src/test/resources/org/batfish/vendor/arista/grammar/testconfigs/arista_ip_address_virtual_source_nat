@@ -1,0 +1,31 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_ip_address_virtual_source_nat
+!
+vrf instance BLUE
+!
+vrf instance RED
+!
+ip routing
+ip routing vrf BLUE
+ip routing vrf RED
+ipv6 unicast-routing vrf BLUE
+!
+! EOS prints these lines right after the last interface.
+interface Management0
+   ip address 192.0.2.2/24
+   ipv6 address 2001:db8:ffff::2/64
+!
+ip address virtual source-nat vrf BLUE address 10.255.1.1
+ip address virtual source-nat vrf UNDEFINED address 10.255.2.1
+ip address virtual source-nat vrf default address 10.255.0.1
+ipv6 address virtual source-nat vrf BLUE address 2001:db8::1
+ipv6 address virtual source-nat address 2001:db8::2
+!
+! With no IPv4 line in between, the IPv6 line must still end the interface.
+interface Vlan10
+   vrf RED
+   ipv6 address virtual 2001:db8:10::1/64
+!
+ipv6 address virtual source-nat vrf RED address 2001:db8::3
+!

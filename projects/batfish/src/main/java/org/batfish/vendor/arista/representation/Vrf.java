@@ -6,12 +6,16 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 
 public final class Vrf implements Serializable {
   private @Nullable String _description;
+  private @Nullable Ip _ipAddressVirtualSourceNat;
+  private @Nullable Ip6 _ipv6AddressVirtualSourceNat;
   private @Nullable IsisProcess _isisProcess;
   private final @Nonnull Map<String, LoggingHost> _loggingHosts;
   private @Nullable String _loggingSourceInterface;
@@ -35,6 +39,30 @@ public final class Vrf implements Serializable {
 
   public @Nullable String getDescription() {
     return _description;
+  }
+
+  /**
+   * Source IPv4 address for traffic this device originates in this VRF, from {@code ip address
+   * virtual source-nat vrf <vrf> address <ip>}.
+   */
+  public @Nullable Ip getIpAddressVirtualSourceNat() {
+    return _ipAddressVirtualSourceNat;
+  }
+
+  public void setIpAddressVirtualSourceNat(@Nullable Ip ipAddressVirtualSourceNat) {
+    _ipAddressVirtualSourceNat = ipAddressVirtualSourceNat;
+  }
+
+  /**
+   * Source IPv6 address for traffic this device originates in this VRF, from {@code ipv6 address
+   * virtual source-nat vrf <vrf> address <ip6>}.
+   */
+  public @Nullable Ip6 getIpv6AddressVirtualSourceNat() {
+    return _ipv6AddressVirtualSourceNat;
+  }
+
+  public void setIpv6AddressVirtualSourceNat(@Nullable Ip6 ipv6AddressVirtualSourceNat) {
+    _ipv6AddressVirtualSourceNat = ipv6AddressVirtualSourceNat;
   }
 
   public @Nullable IsisProcess getIsisProcess() {
