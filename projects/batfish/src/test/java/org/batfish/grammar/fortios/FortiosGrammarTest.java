@@ -1557,6 +1557,33 @@ final class FortiosGrammarTest {
   }
 
   @Test
+  void testInterfaceUnset() throws IOException {
+    String hostname = "iface_unset";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    batfish.getSettings().setDisableUnrecognized(false);
+    FortiosConfiguration vc =
+        (FortiosConfiguration)
+            batfish.loadVendorConfigurations(batfish.getSnapshot()).get(hostname);
+    Warnings warnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    assertThat(
+        warnings,
+        hasParseWarnings(
+            contains(
+                allOf(hasComment("This syntax is unrecognized"), hasText("unset allowaccess")))));
+
+    Map<String, Interface> ifaces = vc.getInterfaces();
+    assertThat(ifaces.keySet(), containsInAnyOrder("port1", "port2", "port3"));
+    Interface port2 = ifaces.get("port2");
+    assertThat(port2.getIp(), equalTo(ConcreteInterfaceAddress.parse("10.0.1.1/24")));
+    assertThat(port2.getAlias(), equalTo("after_unset"));
+  }
+
+  @Test
   void testInterfaceWarnings() throws IOException {
     String hostname = "iface_warn";
     FortiosConfiguration vc = parseVendorConfig(hostname);

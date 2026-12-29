@@ -8,7 +8,12 @@ cs_interface: INTERFACE newline csi_edit*;
 
 csi_edit: EDIT interface_name newline csie* NEXT newline;
 
-csie: csie_config | csie_set;
+csie
+:
+    csie_config
+    | csie_set
+    | (UNSET | SELECT | UNSELECT | APPEND | CLEAR) unimplemented
+;
 
 csie_config: CONFIG (csiec_secondaryip | csiec_ignored);
 
