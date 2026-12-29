@@ -1,0 +1,15 @@
+config system global
+    set hostname "iface_unset_unrecognized"
+end
+config system interface
+    edit "port1"
+        set vdom "root"
+        set type physical
+        unset src-check
+        set alias "after_unset"
+    next
+    edit "port2"
+        set vdom "root"
+        set type physical
+    next
+end

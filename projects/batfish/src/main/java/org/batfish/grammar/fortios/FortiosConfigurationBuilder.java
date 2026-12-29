@@ -153,6 +153,8 @@ import org.batfish.grammar.fortios.FortiosParser.Crs_set_sdwanContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_statusContext;
 import org.batfish.grammar.fortios.FortiosParser.Cs_replacemsgContext;
 import org.batfish.grammar.fortios.FortiosParser.Csg_hostnameContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_append_memberContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_clear_memberContext;
 import org.batfish.grammar.fortios.FortiosParser.Csi_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Csi_set_aliasContext;
 import org.batfish.grammar.fortios.FortiosParser.Csi_set_descriptionContext;
@@ -168,6 +170,21 @@ import org.batfish.grammar.fortios.FortiosParser.Csi_set_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.Csi_set_vdomContext;
 import org.batfish.grammar.fortios.FortiosParser.Csi_set_vlanidContext;
 import org.batfish.grammar.fortios.FortiosParser.Csi_set_vrfContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unselect_memberContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_aliasContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_descriptionContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_interfaceContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_ipContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_memberContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_mtuContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_mtu_overrideContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_secondary_ipContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_speedContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_statusContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_typeContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_vdomContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_vlanidContext;
+import org.batfish.grammar.fortios.FortiosParser.Csi_unset_vrfContext;
 import org.batfish.grammar.fortios.FortiosParser.Csiecsip_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Csiecsipe_set_ipContext;
 import org.batfish.grammar.fortios.FortiosParser.Csr_set_bufferContext;
@@ -912,12 +929,17 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
 
   @Override
   public void exitCsi_set_type(Csi_set_typeContext ctx) {
-    Interface prev = _c.getInterfaces().get(_currentInterface.getName());
-    if (prev != null) {
-      warn(ctx, "The type of an interface cannot be changed");
-      return;
+    if (canChangeInterfaceType(ctx)) {
+      _currentInterface.setType(toInterfaceType(ctx.type));
     }
-    _currentInterface.setType(toInterfaceType(ctx.type));
+  }
+
+  private boolean canChangeInterfaceType(ParserRuleContext ctx) {
+    if (_c.getInterfaces().containsKey(_currentInterface.getName())) {
+      warn(ctx, "The type of an interface cannot be changed");
+      return false;
+    }
+    return true;
   }
 
   @Override
@@ -979,6 +1001,99 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
           members.clear();
           members.addAll(newMembers);
         });
+  }
+
+  @Override
+  public void exitCsi_append_member(Csi_append_memberContext ctx) {
+    toInterfaceMembers(ctx.members).ifPresent(_currentInterface.getMembers()::addAll);
+  }
+
+  @Override
+  public void exitCsi_unselect_member(Csi_unselect_memberContext ctx) {
+    for (String name : getNewInterfacesName(ctx.members)) {
+      if (!_currentInterface.getMembers().remove(name)) {
+        warn(
+            ctx,
+            String.format("Interface %s is not a member of %s", name, _currentInterface.getName()));
+      }
+    }
+  }
+
+  @Override
+  public void exitCsi_clear_member(Csi_clear_memberContext ctx) {
+    _currentInterface.getMembers().clear();
+  }
+
+  @Override
+  public void exitCsi_unset_alias(Csi_unset_aliasContext ctx) {
+    _currentInterface.setAlias(null);
+  }
+
+  @Override
+  public void exitCsi_unset_description(Csi_unset_descriptionContext ctx) {
+    _currentInterface.setDescription(null);
+  }
+
+  @Override
+  public void exitCsi_unset_interface(Csi_unset_interfaceContext ctx) {
+    _currentInterface.setInterface(null);
+  }
+
+  @Override
+  public void exitCsi_unset_ip(Csi_unset_ipContext ctx) {
+    _currentInterface.setIp(null);
+  }
+
+  @Override
+  public void exitCsi_unset_member(Csi_unset_memberContext ctx) {
+    _currentInterface.getMembers().clear();
+  }
+
+  @Override
+  public void exitCsi_unset_mtu(Csi_unset_mtuContext ctx) {
+    _currentInterface.setMtu(null);
+  }
+
+  @Override
+  public void exitCsi_unset_mtu_override(Csi_unset_mtu_overrideContext ctx) {
+    _currentInterface.setMtuOverride(null);
+  }
+
+  @Override
+  public void exitCsi_unset_secondary_ip(Csi_unset_secondary_ipContext ctx) {
+    _currentInterface.setSecondaryIp(null);
+  }
+
+  @Override
+  public void exitCsi_unset_speed(Csi_unset_speedContext ctx) {
+    _currentInterface.setSpeed(null);
+  }
+
+  @Override
+  public void exitCsi_unset_status(Csi_unset_statusContext ctx) {
+    _currentInterface.setStatus(Interface.Status.UNKNOWN);
+  }
+
+  @Override
+  public void exitCsi_unset_type(Csi_unset_typeContext ctx) {
+    if (canChangeInterfaceType(ctx)) {
+      _currentInterface.setType(null);
+    }
+  }
+
+  @Override
+  public void exitCsi_unset_vdom(Csi_unset_vdomContext ctx) {
+    _currentInterface.setVdom(null);
+  }
+
+  @Override
+  public void exitCsi_unset_vlanid(Csi_unset_vlanidContext ctx) {
+    _currentInterface.setVlanid(null);
+  }
+
+  @Override
+  public void exitCsi_unset_vrf(Csi_unset_vrfContext ctx) {
+    _currentInterface.setVrf(null);
   }
 
   @Override

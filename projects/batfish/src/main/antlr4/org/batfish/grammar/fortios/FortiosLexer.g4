@@ -59,6 +59,7 @@ ALERTMAIL: 'alertmail' {
 };
 ALIAS: 'alias' -> pushMode(M_Str);
 ALLOW: 'allow';
+ALLOWACCESS: 'allowaccess' -> pushMode(M_Str);
 ALLOW_ROUTING: 'allow-routing';
 ANY: 'any';
 API_USER: 'api-user' {

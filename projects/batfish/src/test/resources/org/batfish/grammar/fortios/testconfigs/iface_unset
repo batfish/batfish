@@ -1,0 +1,102 @@
+config system global
+    set hostname "iface_unset"
+end
+config system interface
+    edit "port1"
+        set vdom "root"
+        set type physical
+    next
+    edit "port2"
+        set vdom "root"
+        set type physical
+        set ip 10.0.1.1 255.255.255.0
+        unset allowaccess
+        set alias "after_unset"
+    next
+    edit "port3"
+        set vdom "root"
+        set type physical
+    next
+    edit "port4"
+        set vdom "root"
+        set type physical
+    next
+    edit "port5"
+        set vdom "root"
+        set type physical
+    next
+    edit "port6"
+        set vdom "root"
+        set type physical
+    next
+    edit "port7"
+        set vdom "root"
+        set type physical
+    next
+    edit "port8"
+        set vdom "root"
+        set type physical
+    next
+    edit "port9"
+        set vdom "root"
+        set type physical
+    next
+    edit "all_unset"
+        set vdom "root"
+        set type physical
+        set ip 10.0.0.1 255.255.255.0
+        set alias "an_alias"
+        set description "a_description"
+        set interface "port2"
+        set mtu-override enable
+        set mtu 1234
+        set secondary-IP enable
+        set speed 100full
+        set status down
+        set vlanid 100
+        set vrf 5
+        unset vdom
+        unset type
+        unset ip
+        unset alias
+        unset description
+        unset interface
+        unset mtu-override
+        unset mtu
+        unset secondary-IP
+        unset speed
+        unset status
+        unset vlanid
+        unset vrf
+        set type physical
+    next
+    edit "appended"
+        set vdom "root"
+        set type aggregate
+        set member "port3"
+        append member "port4" "port5"
+    next
+    edit "unselected"
+        set vdom "root"
+        set type redundant
+        select member "port6" "port7"
+        unselect member "port7"
+    next
+    edit "cleared"
+        set vdom "root"
+        set type aggregate
+        set member "port8"
+        clear member
+    next
+    edit "unset_member"
+        set vdom "root"
+        set type aggregate
+        set member "port9"
+        unset member
+    next
+    edit "bad_unselect"
+        set vdom "root"
+        set type aggregate
+        unselect member "port3"
+    next
+end

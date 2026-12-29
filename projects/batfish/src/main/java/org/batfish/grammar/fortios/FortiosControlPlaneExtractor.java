@@ -1,5 +1,6 @@
 package org.batfish.grammar.fortios;
 
+import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.antlr.v4.runtime.ParserRuleContext;
@@ -8,6 +9,7 @@ import org.batfish.common.NetworkSnapshot;
 import org.batfish.common.Warnings;
 import org.batfish.grammar.BatfishParseTreeWalker;
 import org.batfish.grammar.ControlPlaneExtractor;
+import org.batfish.grammar.ImplementedRules;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
 import org.batfish.representation.fortios.FortiosConfiguration;
 import org.batfish.vendor.VendorConfiguration;
@@ -36,6 +38,11 @@ public final class FortiosControlPlaneExtractor implements ControlPlaneExtractor
   @Override
   public @Nullable VendorConfiguration getVendorConfiguration() {
     return _configuration;
+  }
+
+  @Override
+  public Set<String> implementedRuleNames() {
+    return ImplementedRules.getImplementedRules(FortiosConfigurationBuilder.class);
   }
 
   @Override

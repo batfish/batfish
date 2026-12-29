@@ -1,0 +1,19 @@
+config system global
+    set hostname "annotate_fortios"
+end
+config system interface
+    edit "port1"
+        set vdom "root"
+        set type physical
+# SILENTLY IGNORED: allowaccess
+        unset allowaccess
+# SILENTLY IGNORED: allowaccess ping
+        select allowaccess ping
+# SILENTLY IGNORED: allowaccess ping
+        unselect allowaccess ping
+# SILENTLY IGNORED: allowaccess ssh
+        append allowaccess ssh
+# SILENTLY IGNORED: allowaccess
+        clear allowaccess
+    next
+end
