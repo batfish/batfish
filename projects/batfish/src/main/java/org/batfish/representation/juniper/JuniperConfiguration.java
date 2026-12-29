@@ -3401,7 +3401,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
               continue;
             }
             if (!line.getThens().isEmpty()) {
-              String lineListName = name + "_ACTION_LINE_" + actionLineCounter;
+              String lineListName = routeFilterName + "_ACTION_LINE_" + actionLineCounter;
               RouteFilterList lineSpecificList =
                   new RouteFilterList(lineListName, route4FilterLine.toRouteFilterLines());
               actionLineCounter++;
