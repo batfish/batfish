@@ -727,6 +727,12 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testAaaGroupServerParsing() {
+    // Don't crash, and recognize every server line.
+    parseConfig("arista_aaa_group_server");
+  }
+
+  @Test
   void testBgpNeighborPrefixListIpv6AddressFamily() throws IOException {
     String hostname = "arista_bgp_neighbor_prefix_list_ipv6_af";
     AristaConfiguration vc = parseVendorConfig(hostname);
