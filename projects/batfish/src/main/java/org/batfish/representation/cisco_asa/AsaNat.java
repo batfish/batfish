@@ -75,6 +75,11 @@ public final class AsaNat implements Comparable<AsaNat>, Serializable {
    */
   private @Nullable AccessListAddressSpecifier _realDestination;
 
+  /**
+   * Port translation of a static object NAT. Value is null if this NAT does not translate ports.
+   */
+  private @Nullable AsaNatService _service;
+
   /** Whether this NAT includes a destination NAT */
   private boolean _twice;
 
@@ -169,6 +174,14 @@ public final class AsaNat implements Comparable<AsaNat>, Serializable {
     _section = section;
   }
 
+  public @Nullable AsaNatService getService() {
+    return _service;
+  }
+
+  public void setService(@Nullable AsaNatService service) {
+    _service = service;
+  }
+
   public boolean getTwice() {
     return _twice;
   }
@@ -230,6 +243,7 @@ public final class AsaNat implements Comparable<AsaNat>, Serializable {
         && Objects.equals(_realSource, other._realSource)
         && Objects.equals(_realSourceObject, other._realSourceObject)
         && Objects.equals(_section, other._section)
+        && Objects.equals(_service, other._service)
         && _twice == other._twice;
   }
 
@@ -247,6 +261,7 @@ public final class AsaNat implements Comparable<AsaNat>, Serializable {
         _realSource,
         _realSourceObject,
         _section.ordinal(),
+        _service,
         _twice);
   }
 
@@ -352,7 +367,13 @@ public final class AsaNat implements Comparable<AsaNat>, Serializable {
         _dynamic
             ? dynamicTransformation(matchSrc, assignOrShiftSrc, insideInterface, networkObjects, w)
             : staticTransformation(
-                matchSrc, assignOrShiftSrc, insideInterface, networkObjects, firstField, w);
+                matchSrc,
+                assignOrShiftSrc,
+                insideInterface,
+                networkObjects,
+                firstField,
+                _service,
+                w);
     if (firstTransformationBuilder == null) {
       return Optional.empty();
     }

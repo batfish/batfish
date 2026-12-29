@@ -11,8 +11,11 @@ import static org.batfish.datamodel.BgpRoute.DEFAULT_LOCAL_WEIGHT;
 import static org.batfish.datamodel.Configuration.DEFAULT_VRF_NAME;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.and;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchDst;
+import static org.batfish.datamodel.acl.AclLineMatchExprs.matchDstPort;
+import static org.batfish.datamodel.acl.AclLineMatchExprs.matchIpProtocol;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrc;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrcInterface;
+import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrcPort;
 import static org.batfish.datamodel.acl.TraceElements.matchedByAclLine;
 import static org.batfish.datamodel.matchers.AaaAuthenticationLoginListMatchers.hasMethod;
 import static org.batfish.datamodel.matchers.AaaAuthenticationLoginMatchers.hasListForKey;
@@ -59,7 +62,9 @@ import static org.batfish.datamodel.matchers.VrfMatchers.hasStaticRoutes;
 import static org.batfish.datamodel.matchers.ZoneMatchers.hasMemberInterfaces;
 import static org.batfish.datamodel.routing_policy.Common.SUMMARY_ONLY_SUPPRESSION_POLICY_NAME;
 import static org.batfish.datamodel.transformation.Transformation.when;
+import static org.batfish.datamodel.transformation.TransformationStep.assignDestinationPort;
 import static org.batfish.datamodel.transformation.TransformationStep.assignSourceIp;
+import static org.batfish.datamodel.transformation.TransformationStep.assignSourcePort;
 import static org.batfish.datamodel.transformation.TransformationStep.shiftDestinationIp;
 import static org.batfish.datamodel.transformation.TransformationStep.shiftSourceIp;
 import static org.batfish.datamodel.vendor_family.VendorFamilyMatchers.hasCisco;
@@ -2499,6 +2504,44 @@ final class CiscoAsaGrammarTest {
 
     nat = config.getAllInterfaces().get("other").getOutgoingTransformation();
     assertThat(nat, equalTo(natOut3.setOrElse(natOut4.build()).build()));
+  }
+
+  @Test
+  void testAsaObjectNatStaticPort() throws IOException {
+    // Static object NAT with port translation: "service <protocol> <real port> <mapped port>"
+    Configuration config = parseConfig("asa-nat-object-static-port");
+
+    Prefix realWeb = Prefix.parse("10.1.1.10/32");
+    Prefix realDns = Prefix.parse("10.1.1.20/32");
+    Prefix mappedWeb = Prefix.parse("203.0.113.10/32");
+    Prefix mappedDns = Prefix.parse("203.0.113.20/32");
+
+    Transformation.Builder inWeb =
+        when(and(matchDst(mappedWeb), matchIpProtocol(IpProtocol.TCP), matchDstPort(80)))
+            .apply(shiftDestinationIp(realWeb), assignDestinationPort(8080));
+    Transformation.Builder inDns =
+        when(and(matchDst(mappedDns), matchIpProtocol(IpProtocol.UDP), matchDstPort(5353)))
+            .apply(shiftDestinationIp(realDns), assignDestinationPort(53));
+    Transformation.Builder outWeb =
+        when(and(
+                matchSrc(realWeb),
+                matchIpProtocol(IpProtocol.TCP),
+                matchSrcPort(8080),
+                matchSrcInterface("inside")))
+            .apply(shiftSourceIp(mappedWeb), assignSourcePort(80));
+    Transformation.Builder outDns =
+        when(and(
+                matchSrc(realDns),
+                matchIpProtocol(IpProtocol.UDP),
+                matchSrcPort(53),
+                matchSrcInterface("inside")))
+            .apply(shiftSourceIp(mappedDns), assignSourcePort(5353));
+
+    Interface outside = config.getAllInterfaces().get("outside");
+    assertThat(
+        outside.getIncomingTransformation(), equalTo(inWeb.setOrElse(inDns.build()).build()));
+    assertThat(
+        outside.getOutgoingTransformation(), equalTo(outWeb.setOrElse(outDns.build()).build()));
   }
 
   @Test

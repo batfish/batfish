@@ -70705,12 +70705,6 @@
               "Line" : 22,
               "Parser_Context" : "[onn_static on_nat o_network s_object stanza asa_configuration]",
               "Text" : "static source-mapped no-proxy-arp route-lookup"
-            },
-            {
-              "Comment" : "This feature is not currently supported",
-              "Line" : 23,
-              "Parser_Context" : "[onn_static on_nat o_network s_object stanza asa_configuration]",
-              "Text" : "static source-mapped service sctp ftp bgp"
             }
           ],
           "Red flags" : [
@@ -72397,7 +72391,7 @@
         "asa_acl" : "WARNINGS",
         "asa_banner" : "PASSED",
         "asa_interface" : "PASSED",
-        "asa_nat" : "PASSED",
+        "asa_nat" : "WARNINGS",
         "asa_object_groups" : "PASSED",
         "asa_ospf" : "PASSED",
         "asa_ssh" : "PASSED",
@@ -88354,6 +88348,14 @@
             {
               "tag" : "MISCELLANEOUS",
               "text" : "Creating empty IP spaces for missing names: [drawbridge_hosts]"
+            }
+          ]
+        },
+        "asa_nat" : {
+          "Red flags" : [
+            {
+              "tag" : "MISCELLANEOUS",
+              "text" : "Invalid reference for object NAT source-real."
             }
           ]
         },

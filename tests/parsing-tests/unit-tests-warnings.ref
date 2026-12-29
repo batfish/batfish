@@ -176,13 +176,6 @@
         "Comment" : "This feature is not currently supported"
       },
       {
-        "Filename" : "configs/asa_nat",
-        "Line" : 23,
-        "Text" : "static source-mapped service sctp ftp bgp",
-        "Parser_Context" : "[onn_static on_nat o_network s_object stanza asa_configuration]",
-        "Comment" : "This feature is not currently supported"
-      },
-      {
         "Filename" : "configs/bgp_default_originate_policy",
         "Line" : 15,
         "Text" : "default-originate route-policy DEFAULT_ORIGINATE",
