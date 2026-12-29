@@ -155,6 +155,44 @@ final class AsaNatUtil {
     throw new BatfishException("Unexpected NetworkObject type");
   }
 
+  /**
+   * Returns the mapped addresses of a static object NAT for which the ASA answers ARP, or null if
+   * they cannot be determined or the NAT is an identity NAT. An identity NAT's mapped addresses are
+   * its real ones, which belong to the real hosts.
+   */
+  static @Nullable Prefix getProxyArpPrefix(AsaNat nat, Map<String, NetworkObject> networkObjects) {
+    checkArgument(nat.getSection() == Section.OBJECT, "Only supports object NATs.");
+    if (nat.getDynamic()) {
+      return null;
+    }
+    Prefix real = getPrefix(nat.getRealSource(), networkObjects);
+    if (real == null) {
+      return null;
+    }
+    Prefix mapped =
+        nat.getMappedSource() instanceof WildcardAddressSpecifier wildcard
+            // An inline IP takes its prefix length from the real object
+            ? getEqualLengthPrefix(wildcard, real)
+            : getPrefix(nat.getMappedSource(), networkObjects);
+    return real.equals(mapped) ? null : mapped;
+  }
+
+  /** Returns the prefix of a host or subnet network object, or null for anything else. */
+  private static @Nullable Prefix getPrefix(
+      @Nullable AccessListAddressSpecifier specifier, Map<String, NetworkObject> networkObjects) {
+    if (!(specifier instanceof NetworkObjectAddressSpecifier objectSpecifier)) {
+      return null;
+    }
+    NetworkObject object = networkObjects.get(objectSpecifier.getName());
+    if (object instanceof HostNetworkObject host) {
+      return host.getPrefix();
+    }
+    if (object instanceof SubnetNetworkObject subnet) {
+      return subnet.getPrefix();
+    }
+    return null;
+  }
+
   private static AclLineMatchExpr matchField(Prefix prefix, IpField field) {
     return switch (field) {
       case DESTINATION -> matchDst(prefix);

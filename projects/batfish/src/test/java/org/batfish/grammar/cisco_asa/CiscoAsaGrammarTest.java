@@ -161,6 +161,7 @@ import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.IpProtocol;
+import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.Line;
@@ -2878,6 +2879,37 @@ final class CiscoAsaGrammarTest {
         ccae, not(hasUndefinedReference(filename, NETWORK_OBJECT_GROUP, "source-real-group")));
     assertThat(ccae, hasUndefinedReference(filename, NETWORK_OBJECT, "undef-source-mapped"));
     assertThat(ccae, hasUndefinedReference(filename, NETWORK_OBJECT, "undef-source-real"));
+  }
+
+  @Test
+  void testAsaNatStaticProxyArp() throws IOException {
+    Configuration c = parseConfig("asa-nat-static-proxy-arp");
+    IpSpace outside = c.getAllInterfaces().get("outside").getAdditionalArpIps();
+    IpSpace inside = c.getAllInterfaces().get("inside").getAdditionalArpIps();
+
+    // Inline mapped address, mapped network object, mapped subnet, and mapped interface "any"
+    for (String ip : new String[] {"203.0.113.5", "203.0.113.6", "203.0.113.7", "203.0.113.15"}) {
+      assertThat(outside, containsIp(Ip.parse(ip)));
+      assertThat(inside, not(containsIp(Ip.parse(ip))));
+    }
+    // Outside the mapped subnet
+    assertThat(outside, not(containsIp(Ip.parse("203.0.113.16"))));
+    // Identity NAT: the real host owns the address
+    assertThat(inside, not(containsIp(Ip.parse("10.1.2.34"))));
+    // Mapped address not on the interface's subnet
+    assertThat(outside, not(containsIp(Ip.parse("198.51.100.5"))));
+    // no-proxy-arp
+    assertThat(outside, not(containsIp(Ip.parse("203.0.113.20"))));
+    // Dynamic NAT
+    assertThat(outside, not(containsIp(Ip.parse("203.0.113.100"))));
+    // Static NAT with a range or an object group, which conversion does not support
+    for (String ip : new String[] {"203.0.113.30", "203.0.113.40", "203.0.113.50"}) {
+      assertThat(outside, not(containsIp(Ip.parse(ip))));
+    }
+    // A mapped subnet wider than the interface's is answered for only within the interface's
+    IpSpace dmz = c.getAllInterfaces().get("dmz").getAdditionalArpIps();
+    assertThat(dmz, containsIp(Ip.parse("192.0.2.14")));
+    assertThat(dmz, not(containsIp(Ip.parse("192.0.2.16"))));
   }
 
   @Test

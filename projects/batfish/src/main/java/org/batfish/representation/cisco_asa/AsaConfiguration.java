@@ -87,6 +87,7 @@ import javax.annotation.Nullable;
 import org.batfish.common.BatfishException;
 import org.batfish.common.VendorConversionException;
 import org.batfish.common.util.CollectionUtil;
+import org.batfish.datamodel.AclIpSpace;
 import org.batfish.datamodel.AclLine;
 import org.batfish.datamodel.AsPathAccessList;
 import org.batfish.datamodel.BgpActivePeerConfig;
@@ -97,6 +98,7 @@ import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.DeviceModel;
+import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.ExprAclLine;
 import org.batfish.datamodel.FirewallSessionInterfaceInfo;
 import org.batfish.datamodel.FirewallSessionInterfaceInfo.Action;
@@ -111,6 +113,7 @@ import org.batfish.datamodel.InterfaceAddress;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpAccessList;
+import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceMetadata;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.IpsecPeerConfig;
@@ -1919,6 +1922,8 @@ public final class AsaConfiguration extends VendorConfiguration {
                     || nat.getOutsideInterface().equals(ifaceName))
             .collect(Collectors.toCollection(TreeSet::new));
 
+    newIface.setAdditionalArpIps(computeNatProxyArpIps(newIface, objectNats));
+
     newIface.setIncomingTransformation(
         objectNats.stream()
             .map(nat -> nat.toIncomingTransformation(_networkObjects, _w))
@@ -1932,6 +1937,31 @@ public final class AsaConfiguration extends VendorConfiguration {
             .collect(
                 Collectors.collectingAndThen(
                     Collectors.toList(), AsaNatUtil::toTransformationChain)));
+  }
+
+  /**
+   * The ASA uses proxy ARP to answer for static NAT mapped addresses on the mapped interface's
+   * subnet. NATs with {@code no-proxy-arp} are not extracted, so are not in {@code objectNats}.
+   * Mapped addresses outside the subnet are routed to the ASA rather than resolved by ARP.
+   */
+  private @Nonnull IpSpace computeNatProxyArpIps(
+      org.batfish.datamodel.Interface newIface, SortedSet<AsaNat> objectNats) {
+    ImmutableList.Builder<IpSpace> ips = ImmutableList.builder();
+    for (AsaNat nat : objectNats) {
+      Prefix mapped = AsaNatUtil.getProxyArpPrefix(nat, _networkObjects);
+      if (mapped == null) {
+        continue;
+      }
+      for (ConcreteInterfaceAddress address : newIface.getAllConcreteAddresses()) {
+        Prefix subnet = address.getPrefix();
+        if (subnet.containsPrefix(mapped)) {
+          ips.add(mapped.toIpSpace());
+        } else if (mapped.containsPrefix(subnet)) {
+          ips.add(subnet.toIpSpace());
+        }
+      }
+    }
+    return firstNonNull(AclIpSpace.union(ips.build()), EmptyIpSpace.INSTANCE);
   }
 
   private void applyZoneFilter(

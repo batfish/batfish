@@ -1,0 +1,78 @@
+! This is an ASA device.
+ASA Version 9.5(2)
+!
+hostname asa-nat-static-proxy-arp
+!
+interface GigabitEthernet0/0
+ nameif outside
+ security-level 0
+ ip address 203.0.113.2 255.255.255.0
+!
+interface GigabitEthernet0/1
+ nameif inside
+ security-level 100
+ ip address 10.1.2.1 255.255.255.0
+!
+interface GigabitEthernet0/2
+ nameif dmz
+ security-level 50
+ ip address 192.0.2.1 255.255.255.240
+!
+object network inline-mapped
+ host 10.1.2.31
+object network object-mapped
+ host 10.1.2.32
+object network mapped-host
+ host 203.0.113.6
+object network subnet-mapped
+ subnet 10.1.3.0 255.255.255.248
+object network any-interface
+ host 10.1.2.33
+object network identity
+ host 10.1.2.34
+object network off-subnet
+ host 10.1.2.35
+object network no-proxy-arp
+ host 10.1.2.36
+object network dynamic-source
+ host 10.1.2.37
+object network dynamic-pool
+ range 203.0.113.100 203.0.113.101
+object network real-range
+ range 10.1.2.38 10.1.2.39
+object network range-mapped
+ host 10.1.2.40
+object network mapped-range
+ range 203.0.113.30 203.0.113.31
+object network group-mapped
+ host 10.1.2.41
+object-group network mapped-group
+ network-object host 203.0.113.40
+object network wide-subnet
+ subnet 10.1.4.0 255.255.255.0
+!
+object network inline-mapped
+ nat (inside,outside) static 203.0.113.5
+object network object-mapped
+ nat (inside,outside) static mapped-host
+object network subnet-mapped
+ nat (inside,outside) static 203.0.113.8
+object network any-interface
+ nat (inside,any) static 203.0.113.7
+object network identity
+ nat (inside,any) static 10.1.2.34
+object network off-subnet
+ nat (inside,outside) static 198.51.100.5
+object network no-proxy-arp
+ nat (inside,outside) static 203.0.113.20 no-proxy-arp
+object network dynamic-source
+ nat (inside,outside) dynamic dynamic-pool
+object network real-range
+ nat (inside,outside) static 203.0.113.50
+object network range-mapped
+ nat (inside,outside) static mapped-range
+object network group-mapped
+ nat (inside,outside) static mapped-group
+object network wide-subnet
+ nat (inside,dmz) static 192.0.2.0
+!
