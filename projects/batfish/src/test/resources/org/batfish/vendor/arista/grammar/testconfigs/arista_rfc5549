@@ -1,0 +1,22 @@
+! RANCID-CONTENT-TYPE: arista
+!
+hostname arista_rfc5549
+!
+ip routing
+ip routing vrf TENANT4
+no ip routing vrf OTHER4
+ip routing ipv6 interfaces
+ip routing ipv6 interfaces vrf TENANT
+no ip routing ipv6 interfaces vrf OTHER
+!
+router bgp 65001
+   no bgp default ipv4-unicast
+   neighbor 2001:db8:12::2 remote-as 65002
+   neighbor PG peer group
+   !
+   address-family ipv4
+      neighbor 2001:db8:12::2 activate
+      neighbor 2001:db8:12::2 next-hop address-family ipv6 originate
+      neighbor PG next-hop address-family ipv6
+      no neighbor 2001:db8:12::3 next-hop address-family ipv6 originate
+!

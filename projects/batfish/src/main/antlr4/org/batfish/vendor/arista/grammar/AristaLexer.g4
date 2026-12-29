@@ -2123,6 +2123,8 @@ INTERFACE
    'int' 'erface'? -> pushMode(M_Interface)
 ;
 
+INTERFACES: 'interfaces';
+
 INTERNAL: 'internal';
 
 INTERNET: 'internet';

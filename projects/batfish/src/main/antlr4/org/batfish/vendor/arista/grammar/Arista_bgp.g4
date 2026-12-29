@@ -1088,6 +1088,7 @@ eos_rb_af_neighbor_common
     | eos_rbafnc_additional_paths
     | eos_rbafnc_default_originate
     | eos_rbafnc_graceful_restart
+    | eos_rbafnc_next_hop
     | eos_rbafnc_next_hop_unchanged
     | eos_rbafnc_prefix_list
     | eos_rbafnc_route_map
@@ -1116,6 +1117,11 @@ eos_rbafnc_default_originate
 eos_rbafnc_graceful_restart
 :
   GRACEFUL_RESTART NEWLINE
+;
+
+eos_rbafnc_next_hop
+:
+  NEXT_HOP ADDRESS_FAMILY IPV6 ORIGINATE? NEWLINE
 ;
 
 eos_rbafnc_next_hop_unchanged
@@ -1215,7 +1221,7 @@ eos_rbafnonc_default_originate
 
 eos_rbafnonc_next_hop
 :
-  NEXT_HOP ADDRESS_FAMILY IPV6 NEWLINE
+  NEXT_HOP ADDRESS_FAMILY IPV6 ORIGINATE? NEWLINE
 ;
 
 eos_rbafnonc_next_hop_unchanged
