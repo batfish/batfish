@@ -8138,7 +8138,7 @@ final class FlatJuniperGrammarTest {
                 new RouteFilterLine(
                     LineAction.DENY,
                     blockPrefix,
-                    new SubRange(blockPrefix.getPrefixLength() + 1, Prefix.MAX_PREFIX_LENGTH)),
+                    new SubRange(blockPrefix.getPrefixLength(), Prefix.MAX_PREFIX_LENGTH)),
                 new RouteFilterLine(
                     LineAction.PERMIT, Prefix.ZERO, new SubRange(0, Prefix.MAX_PREFIX_LENGTH)))));
   }

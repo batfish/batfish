@@ -101377,7 +101377,7 @@
               {
                 "action" : "DENY",
                 "ipWildcard" : "1.2.0.0/16",
-                "lengthRange" : "17-32"
+                "lengthRange" : "16-32"
               },
               {
                 "action" : "PERMIT",
