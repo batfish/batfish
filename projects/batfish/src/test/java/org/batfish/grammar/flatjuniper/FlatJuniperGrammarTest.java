@@ -10434,6 +10434,26 @@ final class FlatJuniperGrammarTest {
     assertEquals("default", vrf20.getSrcVrf());
   }
 
+  @Test
+  void testIsisInterfaceDefaultTimers() {
+    Configuration c = parseConfig("isis-default-timers");
+
+    org.batfish.datamodel.isis.IsisInterfaceSettings unset =
+        c.getAllInterfaces().get("ge-0/0/0.0").getIsis();
+    assertThat(unset.getLevel1().getHelloInterval(), equalTo(9));
+    assertThat(unset.getLevel1().getHoldTime(), equalTo(27));
+    assertThat(unset.getLevel2().getHelloInterval(), equalTo(9));
+    assertThat(unset.getLevel2().getHoldTime(), equalTo(27));
+
+    // Each timer defaults independently of the other.
+    org.batfish.datamodel.isis.IsisInterfaceSettings partial =
+        c.getAllInterfaces().get("ge-0/0/1.0").getIsis();
+    assertThat(partial.getLevel1().getHelloInterval(), equalTo(5));
+    assertThat(partial.getLevel1().getHoldTime(), equalTo(27));
+    assertThat(partial.getLevel2().getHelloInterval(), equalTo(9));
+    assertThat(partial.getLevel2().getHoldTime(), equalTo(40));
+  }
+
   /** Test that interfaces inherit OSPF settings inside a routing instance. */
   @Test
   void testIsisInterfaceAll() {

@@ -412,6 +412,11 @@ public final class JuniperConfiguration extends VendorConfiguration {
   private static final IntegerSpace ALL_VLANS = IntegerSpace.of(Range.closed(1, 4094));
 
   @VisibleForTesting public static final int DEFAULT_ISIS_COST = 10;
+  // Junos defaults on point-to-point interfaces and on LAN interfaces that are not the DIS. The DIS
+  // uses 3s and 9s, which conversion cannot apply since it does not know which router is the DIS.
+  // https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/hold-time-edit-protocols-isis.html
+  private static final int DEFAULT_ISIS_HELLO_INTERVAL = 9;
+  private static final int DEFAULT_ISIS_HOLD_TIME = 27;
 
   /** Maximum IS-IS route cost if wide-metrics-only is not set */
   @VisibleForTesting static final int MAX_ISIS_COST_WITHOUT_WIDE_METRICS = 63;
@@ -1452,8 +1457,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
         .setCost(cost)
         .setHelloAuthenticationKey(interfaceLevelSettings.getHelloAuthenticationKey())
         .setHelloAuthenticationType(interfaceLevelSettings.getHelloAuthenticationType())
-        .setHelloInterval(interfaceLevelSettings.getHelloInterval())
-        .setHoldTime(interfaceLevelSettings.getHoldTime())
+        .setHelloInterval(
+            firstNonNull(interfaceLevelSettings.getHelloInterval(), DEFAULT_ISIS_HELLO_INTERVAL))
+        .setHoldTime(firstNonNull(interfaceLevelSettings.getHoldTime(), DEFAULT_ISIS_HOLD_TIME))
         .setMode(
             // Loopbacks are always passive regardless of whether it is explicitly configured
             isLoopback || interfaceSettings.getPassive() || interfaceLevelSettings.getPassive()
