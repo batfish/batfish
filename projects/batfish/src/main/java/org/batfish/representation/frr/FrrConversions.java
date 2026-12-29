@@ -1939,9 +1939,7 @@ public final class FrrConversions {
     String name = asPathAccessList.getName();
     List<AsPathAccessListLine> lines =
         asPathAccessList.getLines().values().stream()
-            // TODO Check FRR AS path match semantics.
-            // This regex assumes we should match any path containing the specified ASN anywhere.
-            .map(line -> new AsPathAccessListLine(line.getAction(), line.getRegex()))
+            .map(line -> new AsPathAccessListLine(line.getAction(), toJavaRegex(line.getRegex())))
             .collect(ImmutableList.toImmutableList());
     return new AsPathAccessList(name, lines);
   }
