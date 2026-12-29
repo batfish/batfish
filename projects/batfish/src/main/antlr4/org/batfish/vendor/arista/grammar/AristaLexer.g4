@@ -1361,6 +1361,7 @@ EGP: 'egp';
 EGRESS: 'egress';
 
 EGRESS_INTERFACE_SELECTION: 'egress-interface-selection';
+EGRESS_VRF: 'egress-vrf' -> pushMode(M_Vrf);
 
 ELECTION: 'election';
 

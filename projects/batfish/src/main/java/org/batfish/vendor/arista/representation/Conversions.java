@@ -63,6 +63,7 @@ import org.batfish.datamodel.ospf.OspfInterfaceSettings;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
 import org.batfish.datamodel.route.nh.NextHopIp;
+import org.batfish.datamodel.route.nh.NextHopVrf;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
@@ -894,6 +895,10 @@ public class Conversions {
       } else {
         viNh = NextHopInterface.of(nh.getNextHopInterface(), nh.getNextHopIp());
       }
+    } else if (nh.getEgressVrf() != null) {
+      // TODO: resolve the next hop IP in the egress VRF instead of the packet's destination, once
+      // the VI model supports it: https://github.com/batfish/batfish/issues/10763
+      viNh = NextHopVrf.of(nh.getEgressVrf());
     } else {
       assert nh.getNextHopIp() != null;
       viNh = NextHopIp.of(nh.getNextHopIp());

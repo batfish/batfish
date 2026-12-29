@@ -1076,6 +1076,8 @@ ip_probe_null
    ) null_rest_of_line
 ;
 
+ip_route_egress_vrf: EGRESS_VRF name = vrf_name;
+
 ip_route_nexthop
 :
    null0 = NULL0
@@ -1087,7 +1089,8 @@ ip_route_track_bfd: TRACK BFD;
 
 s_ip_route
 :
-  ROUTE (VRF vrf = vrf_name)? prefix = ip_prefix nh = ip_route_nexthop
+  ROUTE (VRF vrf = vrf_name)? prefix = ip_prefix
+  egress = ip_route_egress_vrf? nh = ip_route_nexthop
    (
      distance = protocol_distance
      | NAME variable
@@ -1099,7 +1102,7 @@ s_ip_route
 no_ip_route
 :
   ROUTE (VRF vrf = vrf_name)? prefix = ip_prefix
-  (nh = ip_route_nexthop)?
+  (egress = ip_route_egress_vrf? nh = ip_route_nexthop)?
   (distance = protocol_distance)?
   NEWLINE
 ;
