@@ -1,0 +1,14 @@
+#
+set system host-name isis-default-timers
+#
+set interfaces lo0 unit 0 family iso address 12.1234.1234.1234.1234.00
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.0.0/31
+set interfaces ge-0/0/0 unit 0 family iso
+set interfaces ge-0/0/1 unit 0 family inet address 10.0.1.0/31
+set interfaces ge-0/0/1 unit 0 family iso
+#
+# neither timer configured
+set protocols isis interface ge-0/0/0.0 point-to-point
+# one timer configured at each level
+set protocols isis interface ge-0/0/1.0 level 1 hello-interval 5
+set protocols isis interface ge-0/0/1.0 level 2 hold-time 40
