@@ -146,7 +146,9 @@ isi_bfd_liveness_detection
   BFD_LIVENESS_DETECTION
   (
     isib_minimum_interval
+    | isib_minimum_receive_interval
     | isib_multiplier
+    | isib_transmit_interval
   )
 ;
 
@@ -243,9 +245,24 @@ isib_minimum_interval
   MINIMUM_INTERVAL dec
 ;
 
+isib_minimum_receive_interval
+:
+  MINIMUM_RECEIVE_INTERVAL interval = bfd_liveness_detection_interval
+;
+
 isib_multiplier
 :
   MULTIPLIER dec
+;
+
+isib_transmit_interval
+:
+  TRANSMIT_INTERVAL isibt_minimum_interval
+;
+
+isibt_minimum_interval
+:
+  MINIMUM_INTERVAL interval = bfd_liveness_detection_interval
 ;
 
 isil_disable

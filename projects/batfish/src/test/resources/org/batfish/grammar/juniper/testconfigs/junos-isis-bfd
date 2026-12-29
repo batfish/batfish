@@ -1,0 +1,6 @@
+#
+set system host-name junos-isis-bfd
+set protocols isis interface ge-0/0/0.0 bfd-liveness-detection minimum-interval 300
+set protocols isis interface ge-0/0/1.0 bfd-liveness-detection transmit-interval minimum-interval 400
+set protocols isis interface ge-0/0/1.0 bfd-liveness-detection minimum-receive-interval 500
+set protocols isis interface ge-0/0/1.0 bfd-liveness-detection multiplier 4
