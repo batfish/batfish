@@ -3,6 +3,7 @@ package org.batfish.representation.cisco_xr;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
+import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.IntComparator;
 import org.batfish.datamodel.routing_policy.expr.LongExpr;
 import org.batfish.datamodel.routing_policy.expr.MatchMetric;
@@ -24,6 +25,7 @@ public class RoutePolicyBooleanMed extends RoutePolicyBoolean {
 
   @Override
   public BooleanExpr toBooleanExpr(CiscoXrConfiguration cc, Configuration c, Warnings w) {
-    return new MatchMetric(_cmp, _expr);
+    LongExpr expr = cc.resolveLongExpr(_expr);
+    return expr == null ? BooleanExprs.FALSE : new MatchMetric(_cmp, expr);
   }
 }

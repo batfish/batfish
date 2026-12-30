@@ -1,5 +1,6 @@
 package org.batfish.representation.cisco_xr;
 
+import javax.annotation.Nullable;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.routing_policy.expr.LongExpr;
@@ -19,7 +20,9 @@ public class RoutePolicySetTag extends RoutePolicySetStatement {
   }
 
   @Override
-  protected Statement toSetStatement(CiscoXrConfiguration cc, Configuration c, Warnings w) {
-    return new SetTag(_tag);
+  protected @Nullable Statement toSetStatement(
+      CiscoXrConfiguration cc, Configuration c, Warnings w) {
+    LongExpr tag = cc.resolveLongExpr(_tag);
+    return tag == null ? null : new SetTag(tag);
   }
 }

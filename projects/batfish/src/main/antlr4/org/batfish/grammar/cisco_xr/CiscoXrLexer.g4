@@ -8140,6 +8140,7 @@ M_VrfName_WS: F_Whitespace+ -> channel(HIDDEN);
 mode M_Prepend;
 
 M_Prepend_AS_PATH: 'as-path' -> type(AS_PATH);
+M_Prepend_RP_VARIABLE: '$' F_Variable_RequiredVarChar F_Variable_VarChar_Ipv6* -> type(RP_VARIABLE);
 
 M_Prepend_UINT16: F_Uint16 -> type(UINT16);
 M_Prepend_UINT32: F_Uint32 -> type(UINT32);

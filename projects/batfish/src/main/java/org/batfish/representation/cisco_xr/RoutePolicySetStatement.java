@@ -2,6 +2,7 @@ package org.batfish.representation.cisco_xr;
 
 import com.google.common.collect.ImmutableList;
 import java.util.List;
+import javax.annotation.Nullable;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
@@ -15,7 +16,9 @@ public abstract class RoutePolicySetStatement extends RoutePolicyStatement {
   public final void applyTo(
       List<Statement> statements, CiscoXrConfiguration cc, Configuration c, Warnings w) {
     Statement setStatement = toSetStatement(cc, c, w);
-    statements.add(setStatement);
+    if (setStatement != null) {
+      statements.add(setStatement);
+    }
     If ifStatement =
         new If(
             BooleanExprs.CALL_EXPR_CONTEXT,
@@ -24,5 +27,10 @@ public abstract class RoutePolicySetStatement extends RoutePolicyStatement {
     statements.add(ifStatement);
   }
 
-  protected abstract Statement toSetStatement(CiscoXrConfiguration cc, Configuration c, Warnings w);
+  /**
+   * Returns the statement that sets the attribute, or {@code null} if the value is a route-policy
+   * parameter with nothing bound to it.
+   */
+  protected abstract @Nullable Statement toSetStatement(
+      CiscoXrConfiguration cc, Configuration c, Warnings w);
 }
