@@ -96,6 +96,7 @@ import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.MatchHeaderSpace;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
+import org.batfish.datamodel.eigrp.EigrpInterfaceSettings;
 import org.batfish.datamodel.eigrp.EigrpMetric;
 import org.batfish.datamodel.eigrp.EigrpMetricValues;
 import org.batfish.datamodel.eigrp.EigrpMetricVersion;
@@ -1561,15 +1562,21 @@ public class CiscoConversions {
     } else if (protocol == RoutingProtocol.EIGRP) {
       // Learned routes keep their metric. Connected routes get the metric of their interface.
       for (String ifaceName : sourceInterfaces) {
-        eigrpExportStatements.add(setEigrpInterfaceMetric(c.getAllInterfaces().get(ifaceName)));
+        eigrpExportStatements.add(
+            setEigrpInterfaceMetric(
+                RoutingProtocol.CONNECTED,
+                ImmutableSet.of(ifaceName),
+                c.getAllInterfaces().get(ifaceName).getEigrp().getMetric().getValues()));
       }
+    } else if (protocol == RoutingProtocol.CONNECTED || protocol == RoutingProtocol.STATIC) {
+      // Routes get the metric of their outgoing interface. Those without one are not exported.
+      Map<String, EigrpMetricValues> metrics =
+          eigrpRedistributionInterfaceMetrics(protocol, proc, vrfName, c, oldConfig);
+      eigrpExportConditions.getConjuncts().add(new MatchInterface(metrics.keySet()));
+      metrics.forEach((ifaceName, ifaceMetric) ->
+          eigrpExportStatements.add(
+              setEigrpInterfaceMetric(protocol, ImmutableSet.of(ifaceName), ifaceMetric)));
     } else {
-      /*
-       * TODO no default metric (and not EIGRP into EIGRP)
-       * 1) connected can use the interface metric
-       * 2) static with next hop interface can use the interface metric
-       * 3) If none of the above, bad configuration
-       */
       oldConfig
           .getWarnings()
           .redFlagf(
@@ -1583,7 +1590,7 @@ public class CiscoConversions {
       RouteMap exportRouteMap = oldConfig.getRouteMaps().get(exportRouteMapName);
       if (exportRouteMap != null) {
         CallExpr callRouteMap = new CallExpr(exportRouteMapName);
-        if (protocol == RoutingProtocol.EIGRP && metric == null) {
+        if (metric == null) {
           // Call the route-map after setting the interface metric, so "set metric" overrides it.
           accept = new If(callRouteMap, ImmutableList.of(accept), ImmutableList.of());
         } else {
@@ -1601,17 +1608,59 @@ public class CiscoConversions {
         ImmutableList.of());
   }
 
-  /** Sets the metric of a connected route of {@code iface} to the EIGRP metric of the interface. */
-  private static Statement setEigrpInterfaceMetric(org.batfish.datamodel.Interface iface) {
+  /**
+   * Returns the metrics that connected or static routes are redistributed with when no metric is
+   * configured, keyed by the outgoing interface of the route.
+   */
+  private static Map<String, EigrpMetricValues> eigrpRedistributionInterfaceMetrics(
+      RoutingProtocol protocol,
+      EigrpProcess proc,
+      String vrfName,
+      Configuration c,
+      CiscoConfiguration oldConfig) {
+    ImmutableSortedMap.Builder<String, EigrpMetricValues> metrics =
+        ImmutableSortedMap.naturalOrder();
+    for (String ifaceName : c.getAllInterfaces(vrfName).keySet()) {
+      Interface vsIface = oldConfig.getInterfaces().get(ifaceName);
+      if (vsIface == null) {
+        continue;
+      }
+      EigrpInterfaceSettings eigrp = c.getAllInterfaces().get(ifaceName).getEigrp();
+      // The values of an EIGRP interface are shared with it on purpose: the bandwidth of an
+      // aggregated interface is filled in during post-processing.
+      EigrpMetricValues values =
+          eigrp != null
+              ? eigrp.getMetric().getValues()
+              : oldConfig.computeEigrpMetricForInterface(vsIface, proc.getMode()).getValues();
+      // Without EIGRP, the bandwidth of an aggregated interface is not known here.
+      if (eigrp != null || values.getBandwidth() != null) {
+        metrics.put(ifaceName, values);
+      }
+    }
+    if (protocol == RoutingProtocol.STATIC) {
+      // IOS gives Null0 a bandwidth of 10 Gbps and no delay.
+      metrics.put(
+          org.batfish.datamodel.Interface.NULL_INTERFACE_NAME,
+          EigrpMetricValues.builder().setBandwidth(10_000_000L).setDelay(0).build());
+      if (oldConfig.getVrfs().get(vrfName).getStaticRoutes().stream()
+          .anyMatch(route -> route.getNextHopInterface() == null)) {
+        oldConfig
+            .getWarnings()
+            .redFlagf(
+                "Unable to redistribute STATIC routes with only a next-hop address into EIGRP proc"
+                    + " %s - no metric",
+                proc.getAsn());
+      }
+    }
+    return metrics.build();
+  }
+
+  /** Sets the metric of a {@code protocol} route whose outgoing interface is in {@code ifaces}. */
+  private static Statement setEigrpInterfaceMetric(
+      RoutingProtocol protocol, Set<String> ifaces, EigrpMetricValues metric) {
     return new If(
-        new Conjunction(
-            ImmutableList.of(
-                new MatchProtocol(RoutingProtocol.CONNECTED),
-                new MatchInterface(ImmutableSet.of(iface.getName())))),
-        // The metric values are shared with the interface on purpose: the bandwidth of an
-        // aggregated interface is filled in during post-processing.
-        ImmutableList.of(
-            new SetEigrpMetric(new LiteralEigrpMetric(iface.getEigrp().getMetric().getValues()))),
+        new Conjunction(ImmutableList.of(new MatchProtocol(protocol), new MatchInterface(ifaces))),
+        ImmutableList.of(new SetEigrpMetric(new LiteralEigrpMetric(metric))),
         ImmutableList.of());
   }
 
