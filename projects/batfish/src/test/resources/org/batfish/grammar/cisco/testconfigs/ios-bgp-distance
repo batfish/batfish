@@ -1,0 +1,26 @@
+!
+hostname ios-bgp-distance
+!
+ip vrf vrfa
+ip vrf vrfb
+ip vrf vrfc
+!
+router bgp 65000
+ address-family ipv4
+  distance bgp 30 255 220
+  distance mbgp 40 50 60
+  distance 70 192.0.2.1 0.0.0.0
+ exit-address-family
+ !
+ address-family ipv4 vrf vrfa
+  distance bgp 255 180 255
+ exit-address-family
+ !
+ address-family ipv4 vrf vrfb
+  distance bgp 0 200 200
+ exit-address-family
+ !
+ address-family ipv6 vrf vrfc
+  distance bgp 30 40 50
+ exit-address-family
+!

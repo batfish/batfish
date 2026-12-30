@@ -571,6 +571,7 @@ import org.batfish.grammar.cisco.CiscoParser.Default_shutdown_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Description_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Description_lineContext;
 import org.batfish.grammar.cisco.CiscoParser.Dh_groupContext;
+import org.batfish.grammar.cisco.CiscoParser.Distance_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Distribute_list_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Distribute_list_is_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Domain_lookupContext;
@@ -4453,6 +4454,27 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
       return;
     }
     currentVrf().getBgpProcess().setRedistributeInternal(true);
+  }
+
+  @Override
+  public void exitDistance_bgp_tail(Distance_bgp_tailContext ctx) {
+    // Only IPv4 unicast routes are modeled.
+    if (_currentPeerGroup == _dummyPeerGroup || _inIpv6BgpPeer) {
+      return;
+    }
+    Optional<Integer> external =
+        toIntegerInSpace(ctx, ctx.external, BGP_DISTANCE_RANGE, "BGP external distance");
+    Optional<Integer> internal =
+        toIntegerInSpace(ctx, ctx.internal, BGP_DISTANCE_RANGE, "BGP internal distance");
+    Optional<Integer> local =
+        toIntegerInSpace(ctx, ctx.local, BGP_DISTANCE_RANGE, "BGP local distance");
+    if (!external.isPresent() || !internal.isPresent() || !local.isPresent()) {
+      return;
+    }
+    BgpProcess proc = currentVrf().getBgpProcess();
+    proc.setEbgpAdminCost(external.get());
+    proc.setIbgpAdminCost(internal.get());
+    proc.setLocalAdminCost(local.get());
   }
 
   @Override
@@ -11379,6 +11401,8 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
       IntegerSpace.of(Range.closed(0, 4095));
 
   private static final IntegerSpace NTP_KEY_RANGE = IntegerSpace.of(Range.closed(1, 65535));
+
+  private static final IntegerSpace BGP_DISTANCE_RANGE = IntegerSpace.of(Range.closed(1, 255));
 
   // Syslog logging host port range.
   private static final IntegerSpace LOGGING_HOST_PORT_RANGE =

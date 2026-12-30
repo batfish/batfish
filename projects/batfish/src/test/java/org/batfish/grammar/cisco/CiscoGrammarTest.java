@@ -1678,6 +1678,75 @@ final class CiscoGrammarTest {
     assertFalse(redistributes(c, ospfExportPolicy(c, "vrfc", "4"), ibgp));
   }
 
+  @Test
+  void testIosBgpDistanceConversion() throws IOException {
+    String hostname = "ios-bgp-distance";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(hasComment("Expected BGP external distance in range 1-255, but got '0'")));
+
+    org.batfish.datamodel.BgpProcess proc = c.getDefaultVrf().getBgpProcess();
+    assertThat(proc.getAdminCost(RoutingProtocol.BGP), equalTo(30));
+    assertThat(proc.getAdminCost(RoutingProtocol.IBGP), equalTo(255));
+    assertThat(proc.getLocalAdminCost(), equalTo(220));
+    RoutingPolicy tableMap = c.getRoutingPolicies().get(proc.getTableMapPolicy());
+    Bgpv4Route.Builder route = Bgpv4Route.testBuilder().setNetwork(Prefix.parse("192.0.2.0/24"));
+    assertTrue(tableMap.processReadOnly(route.setProtocol(RoutingProtocol.BGP).build()));
+    assertTrue(tableMap.processReadOnly(route.setProtocol(RoutingProtocol.AGGREGATE).build()));
+    assertFalse(tableMap.processReadOnly(route.setProtocol(RoutingProtocol.IBGP).build()));
+
+    org.batfish.datamodel.BgpProcess vrfa = c.getVrfs().get("vrfa").getBgpProcess();
+    assertThat(vrfa.getAdminCost(RoutingProtocol.IBGP), equalTo(180));
+    RoutingPolicy vrfaTableMap = c.getRoutingPolicies().get(vrfa.getTableMapPolicy());
+    assertFalse(vrfaTableMap.processReadOnly(route.setProtocol(RoutingProtocol.BGP).build()));
+    assertFalse(vrfaTableMap.processReadOnly(route.setProtocol(RoutingProtocol.AGGREGATE).build()));
+    assertTrue(vrfaTableMap.processReadOnly(route.setProtocol(RoutingProtocol.IBGP).build()));
+
+    // Neither the default address family's command nor an IPv6 one applies to another IPv4 VRF.
+    for (String vrf : ImmutableList.of("vrfb", "vrfc")) {
+      org.batfish.datamodel.BgpProcess other = c.getVrfs().get(vrf).getBgpProcess();
+      assertThat(other.getAdminCost(RoutingProtocol.BGP), equalTo(20));
+      assertThat(other.getAdminCost(RoutingProtocol.IBGP), equalTo(200));
+      assertThat(other.getLocalAdminCost(), equalTo(200));
+      assertThat(other.getTableMapPolicy(), nullValue());
+    }
+  }
+
+  @Test
+  void testIosBgpDistanceDataPlane() throws IOException {
+    Batfish batfish =
+        getBatfishForConfigurationNames(
+            "ios-bgp-distance-r1", "ios-bgp-distance-r2", "ios-bgp-distance-r3");
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+    batfish.computeDataPlane(snapshot);
+    DataPlane dp = batfish.loadDataPlane(snapshot);
+    Set<AbstractRoute> r1Routes =
+        dp.getRibs().get("ios-bgp-distance-r1", DEFAULT_VRF_NAME).getRoutes();
+
+    assertThat(
+        r1Routes,
+        hasItem(allOf(hasPrefix(Prefix.parse("192.0.2.0/24")), hasAdministrativeCost(30))));
+    assertThat(
+        r1Routes,
+        hasItem(allOf(hasPrefix(Prefix.parse("10.1.0.0/16")), hasAdministrativeCost(220))));
+    assertThat(
+        r1Routes,
+        hasItem(
+            allOf(
+                hasPrefix(Prefix.parse("198.51.100.0/24")), hasProtocol(RoutingProtocol.STATIC))));
+    assertThat(r1Routes, not(hasItem(hasPrefix(Prefix.parse("203.0.113.0/24")))));
+    // The iBGP route stays in the BGP RIB, and r1 still advertises it.
+    assertThat(
+        dp.getRibs().get("ios-bgp-distance-r2", DEFAULT_VRF_NAME).getRoutes(),
+        hasItem(hasPrefix(Prefix.parse("203.0.113.0/24"))));
+  }
+
   private static String ospfExportPolicy(Configuration c, String vrf, String process) {
     return c.getVrfs().get(vrf).getOspfProcesses().get(process).getExportPolicy();
   }
