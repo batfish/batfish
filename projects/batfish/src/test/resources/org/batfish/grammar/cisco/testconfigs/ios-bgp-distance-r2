@@ -1,0 +1,14 @@
+!
+hostname ios-bgp-distance-r2
+!
+interface Ethernet0
+ ip address 10.12.0.2 255.255.255.252
+!
+ip route 192.0.2.0 255.255.255.0 Null0
+ip route 198.51.100.0 255.255.255.0 Null0
+!
+router bgp 65002
+ neighbor 10.12.0.1 remote-as 65001
+ network 192.0.2.0 mask 255.255.255.0
+ network 198.51.100.0 mask 255.255.255.0
+!

@@ -1173,12 +1173,54 @@ public final class CiscoConfiguration extends VendorConfiguration {
     _vendor = format;
   }
 
+  /**
+   * A route with administrative distance 255 is not installed in the main RIB, but remains in the
+   * BGP RIB. Returns the name of a table map that does that, or {@code null} if no BGP distance is
+   * 255.
+   */
+  private static @Nullable String toBgpDistanceTableMap(
+      Configuration c, org.batfish.datamodel.BgpProcess proc, String vrfName) {
+    List<RoutingProtocol> notInstalled = new ArrayList<>();
+    if (proc.getAdminCost(RoutingProtocol.BGP) == MAX_ADMINISTRATIVE_COST) {
+      notInstalled.add(RoutingProtocol.BGP);
+    }
+    if (proc.getAdminCost(RoutingProtocol.IBGP) == MAX_ADMINISTRATIVE_COST) {
+      notInstalled.add(RoutingProtocol.IBGP);
+    }
+    if (proc.getLocalAdminCost() == MAX_ADMINISTRATIVE_COST) {
+      notInstalled.add(RoutingProtocol.AGGREGATE);
+    }
+    if (notInstalled.isEmpty()) {
+      return null;
+    }
+    String name = computeBgpDistanceTableMapName(vrfName);
+    RoutingPolicy.builder()
+        .setOwner(c)
+        .setName(name)
+        .addStatement(
+            new If(
+                new MatchProtocol(notInstalled.toArray(new RoutingProtocol[0])),
+                ImmutableList.of(Statements.ReturnFalse.toStaticStatement())))
+        .addStatement(Statements.ReturnTrue.toStaticStatement())
+        .build();
+    return name;
+  }
+
+  public static String computeBgpDistanceTableMapName(String vrf) {
+    return String.format("~BGP_DISTANCE_TABLE_MAP:%s~", vrf);
+  }
+
   private org.batfish.datamodel.BgpProcess toBgpProcess(
       Configuration c, BgpProcess proc, String vrfName) {
     Ip bgpRouterId = getBgpRouterId(c, vrfName, proc);
     org.batfish.datamodel.BgpProcess newBgpProcess =
-        // TODO: customizable admin distances
-        bgpProcessBuilder().setRouterId(bgpRouterId).build();
+        bgpProcessBuilder()
+            .setRouterId(bgpRouterId)
+            .setEbgpAdminCost(firstNonNull(proc.getEbgpAdminCost(), DEFAULT_EBGP_ADMIN))
+            .setIbgpAdminCost(firstNonNull(proc.getIbgpAdminCost(), DEFAULT_IBGP_ADMIN))
+            .setLocalAdminCost(firstNonNull(proc.getLocalAdminCost(), DEFAULT_LOCAL_ADMIN))
+            .build();
+    newBgpProcess.setTableMapPolicy(toBgpDistanceTableMap(c, newBgpProcess, vrfName));
     newBgpProcess.setClusterListAsIbgpCost(true);
     if (firstNonNull(proc.getAlwaysCompareMed(), false)) {
       newBgpProcess.setMedComparisonScope(MedComparisonScope.ALWAYS);

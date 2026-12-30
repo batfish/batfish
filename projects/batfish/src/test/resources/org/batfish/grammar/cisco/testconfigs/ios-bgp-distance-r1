@@ -1,0 +1,26 @@
+!
+hostname ios-bgp-distance-r1
+!
+interface Ethernet0
+ ip address 10.12.0.1 255.255.255.252
+!
+interface Ethernet1
+ ip address 10.13.0.1 255.255.255.252
+!
+router bgp 65001
+ neighbor 10.12.0.2 remote-as 65002
+ neighbor 10.13.0.2 remote-as 65001
+ !
+ address-family ipv4
+  aggregate-address 10.1.0.0 255.255.0.0
+  network 10.1.0.1 mask 255.255.255.255
+  neighbor 10.12.0.2 activate
+  neighbor 10.13.0.2 activate
+  distance bgp 30 255 220
+ exit-address-family
+!
+interface Loopback0
+ ip address 10.1.0.1 255.255.255.255
+!
+ip route 198.51.100.0 255.255.255.0 10.12.0.2 25
+!
