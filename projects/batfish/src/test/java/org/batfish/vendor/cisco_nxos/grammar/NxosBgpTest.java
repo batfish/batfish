@@ -7,6 +7,7 @@ import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.ALWAYS;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.EXCEPT_FIRST;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasAdministrativeCost;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
+import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasProtocol;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasTag;
 import static org.batfish.datamodel.matchers.AddressFamilyCapabilitiesMatchers.hasAllowRemoteAsOut;
 import static org.batfish.datamodel.matchers.AddressFamilyMatchers.hasAddressFamilyCapabilites;
@@ -72,6 +73,7 @@ import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.OspfIntraAreaRoute;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RipInternalRoute;
+import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.StaticRoute;
 import org.batfish.datamodel.Vrf;
 import org.batfish.datamodel.eigrp.ClassicMetric;
@@ -473,5 +475,22 @@ class NxosBgpTest {
                 hasWeight(BGP_LOCAL_WEIGHT),
                 hasTag(1L),
                 hasAdministrativeCost(DEFAULT_DISTANCE_LOCAL_BGP))));
+  }
+
+  // A VRF that imports and exports the same EVPN route target does not import its own routes back
+  @Test
+  void testL3VniVrfIbgp() throws Exception {
+    String hostname1 = "nxos-bgp-l3vni-vrf-ibgp-1";
+    String hostname2 = "nxos-bgp-l3vni-vrf-ibgp-2";
+    Batfish batfish = getBatfishForConfigurationNames(hostname1, hostname2);
+    batfish.computeDataPlane(batfish.getSnapshot());
+    DataPlane dp = batfish.loadDataPlane(batfish.getSnapshot());
+
+    assertThat(
+        dp.getBgpRoutes().get(hostname1, "RED"),
+        containsInAnyOrder(
+            allOf(hasPrefix(Prefix.parse("10.1.12.0/31")), hasProtocol(RoutingProtocol.BGP)),
+            allOf(hasPrefix(Prefix.parse("10.9.0.1/32")), hasProtocol(RoutingProtocol.BGP)),
+            allOf(hasPrefix(Prefix.parse("10.9.0.2/32")), hasProtocol(RoutingProtocol.IBGP))));
   }
 }

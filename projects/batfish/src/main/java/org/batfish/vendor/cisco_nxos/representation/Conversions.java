@@ -1143,6 +1143,10 @@ public final class Conversions {
     }
     RouteDistinguisher rd =
         RouteDistinguisher.from(newDefaultVrfBgpProcess.getRouterId(), vrf.getId());
+    // The data plane does not import into a VRF the EVPN routes that carry the VRF's own RD. This
+    // must be the RD the VRF exports with. It is not the configured RD, which other devices may
+    // share.
+    newVrf.setRouteDistinguisher(rd);
     if (exportRtOrAuto != null) {
       // This VRF exports BGPv4 into default VRF's EVPN. Create VRF leak config for default VRF
       ExtendedCommunity exportRt =
