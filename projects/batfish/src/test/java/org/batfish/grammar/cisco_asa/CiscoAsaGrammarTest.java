@@ -3340,4 +3340,24 @@ final class CiscoAsaGrammarTest {
     // Key 9 is undefined and untrusted.
     assertFalse(vc.isNtpServerAuthenticated("10.1.1.21"));
   }
+
+  @Test
+  void testAsaAaaServer() throws IOException {
+    Configuration c = parseConfig("asa-aaa-server");
+
+    // RADIUS and LDAP servers are not TACACS+ servers.
+    assertThat(c.getTacacsServers(), contains("10.0.10.10", "10.0.10.11", "10.0.10.12"));
+  }
+
+  @Test
+  void testAsaAaaServerNoWarnings() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("asa-aaa-server");
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .getOrDefault("configs/asa-aaa-server", new Warnings())
+            .getParseWarnings(),
+        empty());
+  }
 }
