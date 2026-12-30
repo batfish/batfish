@@ -5,7 +5,9 @@ import static org.batfish.vendor.check_point_gateway.representation.CheckPointGa
 
 import com.google.common.collect.Range;
 import com.google.common.primitives.Ints;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -31,6 +33,7 @@ import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.A_
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.A_interfaceContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Abg_interfaceContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ai_vlanContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.As_numberContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Bonding_group_member_interface_nameContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Bonding_group_modeContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Bonding_group_numberContext;
@@ -45,11 +48,18 @@ import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.La
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Link_speedContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.MtuContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.On_or_offContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ospf_areaContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Quoted_textContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_asContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_bonding_groupContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_hostnameContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_interfaceContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_router_idContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_static_routeContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sb_externalContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sb_internalContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sb_peerContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sb_routemapContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sbg_lacp_rateContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sbg_modeContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sbg_xmit_hash_policyContext;
@@ -61,6 +71,8 @@ import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Si
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Si_stateContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Siia_maskContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Single_quoted_stringContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.So_areaContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.So_interfaceContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ssr_commentContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ssr_nexthopContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.SsrnContext;
@@ -249,6 +261,102 @@ public class CheckPointGatewayConfigurationBuilder extends CheckPointGatewayPars
   @Override
   public void exitSbg_xmit_hash_policy(Sbg_xmit_hash_policyContext ctx) {
     _currentBondingGroup.setXmitHashPolicy(toXmitHashPolicy(ctx.xmit_hash_policy()));
+  }
+
+  @Override
+  public void exitS_as(S_asContext ctx) {
+    _configuration.setAs(toLong(ctx.as_number()));
+  }
+
+  @Override
+  public void exitS_router_id(S_router_idContext ctx) {
+    _configuration.setRouterId(ctx.ip_address() == null ? null : toIp(ctx.ip_address()));
+  }
+
+  @Override
+  public void exitSb_external(Sb_externalContext ctx) {
+    long remoteAs = toLong(ctx.as_number());
+    if (ctx.on_or_off() != null) {
+      if (toBoolean(ctx.on_or_off())) {
+        _configuration.getBgpExternalPeers().computeIfAbsent(remoteAs, a -> new HashSet<>());
+      } else {
+        _configuration.getBgpExternalPeers().remove(remoteAs);
+      }
+    } else if (ctx.sb_peer() != null) {
+      setBgpPeer(
+          _configuration.getBgpExternalPeers().computeIfAbsent(remoteAs, a -> new HashSet<>()),
+          ctx.sb_peer());
+    }
+  }
+
+  @Override
+  public void exitSb_internal(Sb_internalContext ctx) {
+    if (ctx.on_or_off() != null) {
+      if (!toBoolean(ctx.on_or_off())) {
+        _configuration.getBgpInternalPeers().clear();
+      }
+    } else if (ctx.sb_peer() != null) {
+      setBgpPeer(_configuration.getBgpInternalPeers(), ctx.sb_peer());
+    }
+  }
+
+  private void setBgpPeer(Set<Ip> peers, Sb_peerContext ctx) {
+    if (ctx.on_or_off() == null) {
+      return;
+    }
+    Ip peer = toIp(ctx.ip_address());
+    if (toBoolean(ctx.on_or_off())) {
+      peers.add(peer);
+    } else {
+      peers.remove(peer);
+    }
+  }
+
+  @Override
+  public void exitSb_routemap(Sb_routemapContext ctx) {
+    warn(ctx, "BGP route maps are not yet supported.");
+  }
+
+  @Override
+  public void exitSo_area(So_areaContext ctx) {
+    long area = toLong(ctx.ospf_area());
+    if (toBoolean(ctx.on_or_off())) {
+      _configuration.getOspfAreas().add(area);
+    } else {
+      _configuration.getOspfAreas().remove(area);
+      _configuration.getOspfInterfaceAreas().values().removeIf(a -> a == area);
+    }
+  }
+
+  @Override
+  public void exitSo_interface(So_interfaceContext ctx) {
+    if (ctx.soi_area() == null) {
+      return;
+    }
+    Optional<String> ifaceName = toString(ctx, ctx.interface_name());
+    if (!ifaceName.isPresent()) {
+      return;
+    }
+    long area = toLong(ctx.soi_area().ospf_area());
+    if (toBoolean(ctx.soi_area().on_or_off())) {
+      _configuration.getOspfInterfaceAreas().put(ifaceName.get(), area);
+    } else {
+      _configuration.getOspfInterfaceAreas().remove(ifaceName.get(), area);
+    }
+  }
+
+  private static long toLong(As_numberContext ctx) {
+    return Long.parseLong(ctx.getText());
+  }
+
+  private static long toLong(Ospf_areaContext ctx) {
+    if (ctx.BACKBONE() != null) {
+      return 0L;
+    } else if (ctx.ip_address() != null) {
+      return toIp(ctx.ip_address()).asLong();
+    }
+    assert ctx.uint32() != null;
+    return Long.parseLong(ctx.uint32().getText());
   }
 
   @Override

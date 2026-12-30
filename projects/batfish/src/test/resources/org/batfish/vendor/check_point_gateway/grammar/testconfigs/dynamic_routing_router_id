@@ -1,0 +1,11 @@
+#
+# Configuration of dynamic_routing_router_id
+# Language version: 13.4v1
+#
+set hostname dynamic_routing_router_id
+set router-id 1.1.1.1
+set interface eth0 state on
+set interface eth0 ipv4-address 10.0.0.1 mask-length 24
+set ospf instance default area backbone on
+set ospf instance default interface eth0 area backbone on
+set ospf instance default interface eth1 area backbone on
