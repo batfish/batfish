@@ -605,6 +605,11 @@ from Base, with no leak. The validator validates VPRN VRFs:
 and compared (routes tagged with the service-name as the VRF) against Batfish's
 corresponding VRF, so VRF separation is checked substantively, not just on Base.
 
+A VPRN interface is bound to a port or LAG by `sap <port-or-lag>[:<encap>]` and
+converts like a router-interface `port` binding
+([`sros_vprn_sap_interface`][sros_vprn_sap_interface]). The encapsulation is not
+modeled.
+
 ### IES interfaces and indirect static routes
 
 `service ies "<name>" interface "<name>"` is an interface of the Base router, so
@@ -681,4 +686,5 @@ which only a device-collected config exposes.
 [sros_redist]: https://github.com/batfish/lab-validation/tree/main/snapshots/sros_redist
 [sros_vprn]: https://github.com/batfish/lab-validation/tree/main/snapshots/sros_vprn
 [sros_vprn_bgp]: https://github.com/batfish/lab-validation/tree/main/snapshots/sros_vprn_bgp
+[sros_vprn_sap_interface]: https://github.com/batfish/lab-validation/tree/main/snapshots/sros_vprn_sap_interface
 [sros_misconfig]: https://github.com/batfish/lab-validation/tree/main/snapshots/sros_misconfig

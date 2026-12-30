@@ -362,11 +362,10 @@ public final class SrosFeatureExtractor {
         String name = unquote(e.getKey());
         SrosStatementTree ifaceNode = e.getValue();
         RouterInterface iface = toRouterInterface(name, ifaceNode);
-        String sap = singleKey(ifaceNode.getChild("sap"));
+        String sapPort = toSapPort(ifaceNode);
         String vpls = singleKey(ifaceNode.getChild("vpls"));
-        if (sap != null) {
-          // A SAP is <port-or-lag>[:<encapsulation>].
-          iface.setPort(unquote(sap).split(":", 2)[0]);
+        if (sapPort != null) {
+          iface.setPort(sapPort);
         } else if (vpls != null) {
           iface.setVpls(unquote(vpls));
         } else if (ifaceNode.getChild("loopback") == null) {
@@ -426,9 +425,20 @@ public final class SrosFeatureExtractor {
       String name = unquote(e.getKey());
       SrosStatementTree ifaceNode = e.getValue();
       RouterInterface iface = toRouterInterface(name, ifaceNode);
-      iface.setPort(singleValue(ifaceNode, "port"));
+      // A router interface is bound by `port`, a VPRN interface by `sap`.
+      String sapPort = toSapPort(ifaceNode);
+      iface.setPort(sapPort != null ? sapPort : singleValue(ifaceNode, "port"));
       router.getInterfaces().put(name, iface);
     }
+  }
+
+  /**
+   * The port or LAG of the interface's {@code sap <port-or-lag>[:<encapsulation>]}, or {@code null}
+   * if it has no SAP. The encapsulation is not modeled.
+   */
+  private @Nullable String toSapPort(SrosStatementTree ifaceNode) {
+    String sap = singleKey(ifaceNode.getChild("sap"));
+    return sap == null ? null : unquote(sap).split(":", 2)[0];
   }
 
   /** Build a {@link RouterInterface} with its {@code ipv4 primary} address, but no binding. */
