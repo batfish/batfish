@@ -1,0 +1,89 @@
+!
+version 17.3
+!
+hostname ios-isakmp-multiple-peers
+!
+crypto keyring multi
+ pre-shared-key address 10.0.0.2 key key-a
+ pre-shared-key address 10.0.0.3 key key-b
+!
+crypto keyring overlap
+ pre-shared-key address 0.0.0.0 0.0.0.0 key key-default
+ pre-shared-key address 10.0.1.2 key key-c
+!
+crypto isakmp policy 10
+ authentication pre-share
+!
+crypto isakmp profile multi
+ keyring multi
+ match identity address 10.0.0.2 255.255.255.255
+ match identity address 10.0.0.3 255.255.255.255
+!
+crypto isakmp profile overlap
+ keyring overlap
+ match identity address 0.0.0.0 0.0.0.0
+!
+crypto ipsec transform-set ts esp-aes 256 esp-sha-hmac
+!
+crypto ipsec profile multi
+ set transform-set ts
+ set isakmp-profile multi
+!
+crypto ipsec profile overlap
+ set transform-set ts
+ set isakmp-profile overlap
+!
+crypto map static 10 ipsec-isakmp
+ set peer 10.0.0.3
+ set isakmp-profile multi
+ set transform-set ts
+ match address 100
+!
+crypto dynamic-map dyn 10
+ set isakmp-profile multi
+ set transform-set ts
+ match address 100
+!
+crypto map dynamic 10 ipsec-isakmp dynamic dyn
+!
+access-list 100 permit ip 192.168.0.0 0.0.0.255 192.168.1.0 0.0.0.255
+!
+interface Tunnel1
+ ip address 192.168.101.1 255.255.255.252
+ tunnel source GigabitEthernet1
+ tunnel destination 10.0.0.2
+ tunnel mode ipsec ipv4
+ tunnel protection ipsec profile multi
+!
+interface Tunnel2
+ ip address 192.168.102.1 255.255.255.252
+ tunnel source GigabitEthernet1
+ tunnel destination 10.0.0.3
+ tunnel mode ipsec ipv4
+ tunnel protection ipsec profile multi
+!
+interface Tunnel3
+ ip address 192.168.103.1 255.255.255.252
+ tunnel source GigabitEthernet1
+ tunnel destination 10.0.1.2
+ tunnel mode ipsec ipv4
+ tunnel protection ipsec profile overlap
+!
+interface Tunnel4
+ ip address 192.168.104.1 255.255.255.252
+ tunnel source GigabitEthernet1
+ tunnel destination 10.0.1.3
+ tunnel mode ipsec ipv4
+ tunnel protection ipsec profile overlap
+!
+interface GigabitEthernet1
+ ip address 10.0.0.1 255.255.255.0
+!
+interface GigabitEthernet2
+ ip address 10.0.2.1 255.255.255.0
+ crypto map static
+!
+interface GigabitEthernet3
+ ip address 10.0.3.1 255.255.255.0
+ crypto map dynamic
+!

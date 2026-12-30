@@ -70813,12 +70813,6 @@
         "configs/cisco_crypto" : {
           "Parse warnings" : [
             {
-              "Comment" : "Batfish currently only supports a single match identity statement. Keeping the last only.",
-              "Line" : 194,
-              "Parser_Context" : "[cisprf_match cis_profile crypto_isakmp s_crypto stanza cisco_configuration]",
-              "Text" : "match identity address 1.2.3.4"
-            },
-            {
               "Comment" : "This feature is not currently supported",
               "Line" : 197,
               "Parser_Context" : "[cisprf_vrf cis_profile crypto_isakmp s_crypto stanza cisco_configuration]",

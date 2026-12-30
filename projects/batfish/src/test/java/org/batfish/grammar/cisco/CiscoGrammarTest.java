@@ -348,10 +348,12 @@ import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.IpsecAuthenticationAlgorithm;
+import org.batfish.datamodel.IpsecDynamicPeerConfig;
 import org.batfish.datamodel.IpsecEncapsulationMode;
 import org.batfish.datamodel.IpsecPeerConfigId;
 import org.batfish.datamodel.IpsecProtocol;
 import org.batfish.datamodel.IpsecSession;
+import org.batfish.datamodel.IpsecStaticPeerConfig;
 import org.batfish.datamodel.IsoAddress;
 import org.batfish.datamodel.Line;
 import org.batfish.datamodel.LineAction;
@@ -5373,6 +5375,40 @@ final class CiscoGrammarTest {
             "30",
             IkePhase1ProposalMatchers.hasAuthenticationMethod(
                 IkeAuthenticationMethod.RSA_ENCRYPTED_NONCES)));
+  }
+
+  /** The IKE phase 1 key hash of the policy that {@code peerName} uses toward its peer. */
+  private static String ikePhase1KeyHash(Configuration c, String peerName) {
+    IpsecStaticPeerConfig peer = (IpsecStaticPeerConfig) c.getIpsecPeerConfigs().get(peerName);
+    return c.getIkePhase1Policies().get(peer.getIkePhase1Policy()).getIkePhase1Key().getKeyHash();
+  }
+
+  @Test
+  void testIsakmpMultiplePeers() throws IOException {
+    Configuration c = parseConfig("ios-isakmp-multiple-peers");
+    String keyA = CommonUtil.sha256Digest("key-a" + CommonUtil.salt());
+    String keyB = CommonUtil.sha256Digest("key-b" + CommonUtil.salt());
+    String keyC = CommonUtil.sha256Digest("key-c" + CommonUtil.salt());
+    String keyDefault = CommonUtil.sha256Digest("key-default" + CommonUtil.salt());
+
+    // each peer uses the key for its own address
+    assertThat(ikePhase1KeyHash(c, "Tunnel1"), equalTo(keyA));
+    assertThat(ikePhase1KeyHash(c, "Tunnel2"), equalTo(keyB));
+    assertThat(
+        ikePhase1KeyHash(c, "~IPSEC_PEER_CONFIG:static:10_GigabitEthernet2~"), equalTo(keyB));
+    // the most specific key wins
+    assertThat(ikePhase1KeyHash(c, "Tunnel3"), equalTo(keyC));
+    assertThat(ikePhase1KeyHash(c, "Tunnel4"), equalTo(keyDefault));
+
+    // a dynamic crypto map can respond to every peer of the profile
+    IpsecDynamicPeerConfig dynamic =
+        (IpsecDynamicPeerConfig)
+            c.getIpsecPeerConfigs().get("~IPSEC_PEER_CONFIG:dynamic:10:10_GigabitEthernet3~");
+    assertThat(
+        dynamic.getIkePhase1Poliies().stream()
+            .map(name -> c.getIkePhase1Policies().get(name).getIkePhase1Key().getKeyHash())
+            .collect(ImmutableList.toImmutableList()),
+        containsInAnyOrder(keyA, keyB));
   }
 
   @Test
