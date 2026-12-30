@@ -1,3 +1,4 @@
+load("@batfish//skylark:junit.bzl", "junit_tests")
 load("@rules_java//java:defs.bzl", "java_library")
 
 package(default_visibility = ["//visibility:public"])
@@ -11,4 +12,16 @@ java_library(
         "@maven//:org_junit_platform_junit_platform_launcher",
         "@maven//:org_junit_platform_junit_platform_reporting",
     ],
+)
+
+# Passes only if junit_tests runs three test methods in two classes at once.
+junit_tests(
+    name = "parallelism_tests",
+    size = "small",
+    srcs = [
+        "ParallelismOtherClassTest.java",
+        "ParallelismTest.java",
+    ],
+    parallelism = 3,
+    deps = ["@maven//:org_junit_jupiter_junit_jupiter_api"],
 )

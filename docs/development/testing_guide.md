@@ -196,6 +196,26 @@ save. A target that spends most of its time in long-running computation can rest
 `--jvmopt` precedes them and has no effect. Measure the target both ways with
 `bazel test --cache_test_results=no` before keeping an override.
 
+#### Parallel test targets
+
+`junit_tests(parallelism = N)` runs the target's test classes, and the methods within each class,
+on N threads in one JVM, with a parallel garbage collector in place of the serial one. The large
+vendor grammar targets use `parallelism = 4`, which cut `flatjuniper:tests` from 20s to 5s. In such
+a target:
+
+- Tests must not share mutable state: no static field that a test writes, no fixed file name or
+  port. Per-test state such as `@TempDir` is fine.
+- A class whose own methods share state can run them one at a time with
+  `@Execution(ExecutionMode.SAME_THREAD)`.
+- A class that changes global state, such as a system property, can run alone with `@Isolated`.
+
+Before adding `parallelism` to a target, or after adding a test to a parallel target, run the
+target repeatedly:
+
+```bash
+bazel test --runs_per_test=20 --cache_test_results=no //path/to:tests
+```
+
 ### PMD
 
 PMD checks every `java_library` that has sources of its own. `bazel test` runs the check on the
