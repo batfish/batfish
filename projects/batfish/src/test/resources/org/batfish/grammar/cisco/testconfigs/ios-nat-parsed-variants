@@ -57,6 +57,8 @@ ip nat inside source route-map ipnisr pool p1
 ip nat inside source route-map ipnisr pool p1 vrf v1
 ip nat inside source route-map ipnisr pool p1 vrf v1 overload
 ip nat inside source route-map ipnisr pool p1 overload
+ip nat inside source route-map ipnisr pool p1 reversible
+ip nat inside source route-map ipnisr pool p1 vrf v1 reversible
 !
 ! outside source route-map
 !

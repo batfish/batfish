@@ -109,6 +109,9 @@ ipnis_route_map
    )
    ipnios_vrf?
    OVERLOAD?
+   // Lets outside hosts open connections using the translations of this rule. Batfish does not
+   // model connections opened that way for any dynamic NAT, so this is not extracted.
+   REVERSIBLE?
    NEWLINE
 ;
 

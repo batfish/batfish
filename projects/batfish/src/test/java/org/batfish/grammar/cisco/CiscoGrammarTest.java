@@ -7392,6 +7392,17 @@ final class CiscoGrammarTest {
 
   /** Tests for the syntactic variants we parse and that we link references. */
   @Test
+  void testIosNatInsideSourceRouteMapReversible() {
+    CiscoConfiguration c =
+        parseCiscoConfig("ios-nat-route-map-reversible", ConfigurationFormat.CISCO_IOS);
+    CiscoIosDynamicNat expected = new CiscoIosDynamicNat();
+    expected.setAction(RuleAction.SOURCE_INSIDE);
+    expected.setRouteMap("NAT_RM");
+    expected.setNatPool("NAT_POOL");
+    assertThat(c.getCiscoIosNats(), contains(expected));
+  }
+
+  @Test
   void testIosNatParsedVariants() throws IOException {
     String hostname = "ios-nat-parsed-variants";
     String filename = "configs/" + hostname;
@@ -7401,10 +7412,10 @@ final class CiscoGrammarTest {
         batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
 
     assertThat(ccae, hasNumReferrers(filename, ROUTE_MAP, "ipniss", 4));
-    assertThat(ccae, hasNumReferrers(filename, ROUTE_MAP, "ipnisr", 8));
+    assertThat(ccae, hasNumReferrers(filename, ROUTE_MAP, "ipnisr", 10));
     assertThat(ccae, hasNumReferrers(filename, INTERFACE, "GigabitEthernet0/0", 7));
     assertThat(ccae, hasNumReferrers(filename, ROUTE_MAP, "ipnosr", 4));
-    assertThat(ccae, hasNumReferrers(filename, NAT_POOL, "p1", 12));
+    assertThat(ccae, hasNumReferrers(filename, NAT_POOL, "p1", 14));
     assertThat(ccae, hasNumReferrers(filename, IPV4_ACCESS_LIST_STANDARD, "10", 6));
   }
 
