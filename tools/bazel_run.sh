@@ -15,9 +15,12 @@ fi
 
 
 bazel build //projects/allinone:allinone_main
+
+# Listen on loopback only. To reach the service from another machine, forward
+# its ports over SSH.
 ./bazel-bin/projects/allinone/allinone_main \
     --jvm_flag=-Xmx12g \
     --jvm_flag=-Dlog4j2.configurationFile=tools/log4j2.yaml \
     ${DEBUG} \
     -runclient false \
-    -coordinatorargs "-templatedirs ./questions"
+    -coordinatorargs "-templatedirs ./questions -workbindhost 127.0.0.1"
