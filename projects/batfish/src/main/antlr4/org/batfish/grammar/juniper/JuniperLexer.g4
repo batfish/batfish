@@ -53,7 +53,8 @@ SEMICOLON
 
 WORD
 :
-   F_QuotedString
+   F_NonAsciiError
+   | F_QuotedString
    | F_ParenString
    | F_WordChar+
 ;
@@ -84,6 +85,27 @@ M_FLAT_LINE_NEWLINE
 M_FLAT_LINE_WS
 :
    F_WhitespaceChar+ -> skip
+;
+
+// A non-ASCII character outside quotes is a syntax error in Junos, which then ignores input through
+// the next ';' or the end of the next block. This takes the rest of the line, including any
+// unmatched '"'. A byte order mark (U+FEFF) is left alone.
+fragment
+F_NonAsciiError
+:
+   F_AsciiWordChar* F_NonAsciiChar ~[\r\n;{}\]]*
+;
+
+fragment
+F_AsciiWordChar
+:
+   ~[ \t\u000C\r\n;{}[\]"#()\u0080-\u{10FFFF}]
+;
+
+fragment
+F_NonAsciiChar
+:
+   [\u0080-\uFEFE\uFF00-\u{10FFFF}]
 ;
 
 fragment

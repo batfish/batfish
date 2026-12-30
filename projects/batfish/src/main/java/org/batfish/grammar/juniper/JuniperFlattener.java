@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 import javax.annotation.Nonnull;
@@ -90,6 +91,8 @@ public class JuniperFlattener extends JuniperParserBaseListener implements Flatt
 
   @Override
   public void enterHierarchical_statement(Hierarchical_statementContext ctx) {
+    truncateAtSyntaxError(ctx);
+
     // Only clear _inEmptyBracedClause if this statement has content (no delete tag)
     if (_inEmptyBracedClause && ctx.tag().stream().noneMatch(tag -> tag.DELETE() != null)) {
       _inEmptyBracedClause = false;
@@ -115,6 +118,11 @@ public class JuniperFlattener extends JuniperParserBaseListener implements Flatt
 
   @Override
   public void exitHierarchical_statement(Hierarchical_statementContext ctx) {
+    // A statement cut off at a syntax error has no terminator or block to emit its lines.
+    WordContext lastWord = ctx.words.get(ctx.words.size() - 1);
+    if (!_inDelete && JuniperParser.isSyntaxError(lastWord.getStart())) {
+      constructSyntaxErrorLines(lastWord);
+    }
     int firstWordLine = ctx.words.get(0).getStart().getLine();
     recordExtraLines(firstWordLine);
     _extraLines.remove(_extraLines.size() - 1);
@@ -167,6 +175,39 @@ public class JuniperFlattener extends JuniperParserBaseListener implements Flatt
 
   //////////////////////////////////////////////////////////////////////
 
+  /**
+   * Removes everything after the first syntax error in a statement, leaving the offending word
+   * last.
+   */
+  private static void truncateAtSyntaxError(Hierarchical_statementContext ctx) {
+    for (int i = 0; i < ctx.words.size(); i++) {
+      WordContext word = ctx.words.get(i);
+      if (JuniperParser.isSyntaxError(word.getStart())) {
+        ctx.words.subList(i + 1, ctx.words.size()).clear();
+        ctx.children.subList(ctx.children.indexOf(word) + 1, ctx.children.size()).clear();
+        ctx.close = null;
+        return;
+      }
+    }
+  }
+
+  /**
+   * Emits the lines for a statement that ends in a syntax error. Junos keeps the statement with the
+   * ASCII characters that begin the offending word, if any. The second line is not valid flat
+   * syntax, so that the flat parser warns about the whole statement.
+   */
+  private void constructSyntaxErrorLines(WordContext errorWord) {
+    String text = errorWord.getText();
+    int end = 0;
+    while (end < text.length() && text.charAt(end) <= 0x7F) {
+      end++;
+    }
+    if (end > 0) {
+      constructFlatLine("set", ImmutableList.of(), Map.of(errorWord, text.substring(0, end)));
+    }
+    constructFlatLine("syntax-error", ImmutableList.of());
+  }
+
   private void constructSetLine() {
     constructFlatLine("set", ImmutableList.of());
   }
@@ -202,6 +243,11 @@ public class JuniperFlattener extends JuniperParserBaseListener implements Flatt
    * (corresponding to the deepest parse tree element reflected in the stack) is a mutable list.
    */
   private void constructFlatLine(String command, List<WordContext> suffixWords) {
+    constructFlatLine(command, suffixWords, Map.of());
+  }
+
+  private void constructFlatLine(
+      String command, List<WordContext> suffixWords, Map<WordContext, String> replacements) {
 
     List<WordContext> deepestParseTreeNodeWordsOnStack = _stack.get(_stack.size() - 1);
     if (!suffixWords.isEmpty()) {
@@ -217,7 +263,10 @@ public class JuniperFlattener extends JuniperParserBaseListener implements Flatt
         sb.append(" ");
         // Offset new line number by header line count
         _lineMap.setOriginalLine(originalLine, sb.length(), wordCtx.WORD().getSymbol().getLine());
-        sb.append(wordCtx.getText());
+        sb.append(
+            replacements.isEmpty()
+                ? wordCtx.getText()
+                : replacements.getOrDefault(wordCtx, wordCtx.getText()));
       }
     }
     String flatStatementText = sb.toString();

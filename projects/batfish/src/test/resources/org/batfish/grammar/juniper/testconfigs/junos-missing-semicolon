@@ -1,0 +1,29 @@
+system {
+    host-name junos-missing-semicolon;
+}
+interfaces {
+    ge-0/0/0 {
+        description "dc1 peer spine03"
+        unit 0 {
+            family inet {
+                address 10.0.0.1/31;
+            }
+        }
+    }
+    ge-0/0/1 {
+        description dc1-spine04
+        unit 0 {
+            family inet {
+                address 10.0.0.3/31;
+            }
+        }
+    }
+    ge-0/0/2 {
+        mtu 9000
+        unit 0 {
+            family inet {
+                address 10.0.0.5/31;
+            }
+        }
+    }
+}
