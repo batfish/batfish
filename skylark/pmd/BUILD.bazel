@@ -6,6 +6,12 @@ exports_files(["pmd-ruleset.xml"])
 
 java_binary(
     name = "pmd",
+    # A PMD run over one library lasts a few seconds, too short for C2
+    # compilation or a multi-threaded collector to pay for itself.
+    jvm_flags = [
+        "-XX:TieredStopAtLevel=1",
+        "-XX:+UseSerialGC",
+    ],
     main_class = "net.sourceforge.pmd.cli.PmdCli",
     runtime_deps = [
         "@maven//:net_sourceforge_pmd_pmd_cli",
