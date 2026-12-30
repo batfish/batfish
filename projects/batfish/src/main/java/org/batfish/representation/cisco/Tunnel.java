@@ -28,6 +28,8 @@ public final class Tunnel implements Serializable {
 
   private @Nonnull String _sourceInterfaceName;
 
+  private @Nullable String _vrf;
+
   public Tunnel() {
     _sourceInterfaceName = UNSET_LOCAL_INTERFACE;
     _mode = TunnelMode.GRE_MULTIPOINT;
@@ -53,6 +55,11 @@ public final class Tunnel implements Serializable {
     return _sourceInterfaceName;
   }
 
+  /** The VRF in which encapsulated packets are routed ({@code tunnel vrf}). */
+  public @Nullable String getVrf() {
+    return _vrf;
+  }
+
   public void setDestination(@Nullable Ip destination) {
     _destination = destination;
   }
@@ -71,5 +78,9 @@ public final class Tunnel implements Serializable {
 
   public void setSourceInterfaceName(@Nullable String sourceInterfaceName) {
     _sourceInterfaceName = firstNonNull(sourceInterfaceName, UNSET_LOCAL_INTERFACE);
+  }
+
+  public void setVrf(@Nullable String vrf) {
+    _vrf = vrf;
   }
 }

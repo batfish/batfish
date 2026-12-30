@@ -671,6 +671,7 @@ import org.batfish.grammar.cisco.CiscoParser.Iftunnel_destinationContext;
 import org.batfish.grammar.cisco.CiscoParser.Iftunnel_modeContext;
 import org.batfish.grammar.cisco.CiscoParser.Iftunnel_protectionContext;
 import org.batfish.grammar.cisco.CiscoParser.Iftunnel_sourceContext;
+import org.batfish.grammar.cisco.CiscoParser.Iftunnel_vrfContext;
 import org.batfish.grammar.cisco.CiscoParser.Ifvrrp_authenticationContext;
 import org.batfish.grammar.cisco.CiscoParser.Ifvrrp_ipContext;
 import org.batfish.grammar.cisco.CiscoParser.Ifvrrp_ipv4Context;
@@ -6222,6 +6223,14 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
       for (Interface iface : _currentInterfaces) {
         iface.getTunnelInitIfNull().setSourceInterfaceName(null);
       }
+    }
+  }
+
+  @Override
+  public void exitIftunnel_vrf(Iftunnel_vrfContext ctx) {
+    String vrf = ctx.name.getText();
+    for (Interface iface : _currentInterfaces) {
+      iface.getTunnelInitIfNull().setVrf(vrf);
     }
   }
 
