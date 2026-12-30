@@ -6345,6 +6345,47 @@ final class CiscoGrammarTest {
     assertThat(exported.getAsPath(), equalTo(AsPath.ofSingletonAsSets(65009L)));
   }
 
+  /** IOS ignores {@code match community} and {@code match as-path} in BGP redistribution. */
+  @Test
+  void testBgpRedistributionIgnoresBgpAttributeMatches() throws IOException {
+    Configuration c = parseConfig("ios-bgp-redistribute-bgp-match");
+    RoutingPolicy redistribution =
+        c.getRoutingPolicies().get(c.getDefaultVrf().getBgpProcess().getRedistributionPolicy());
+
+    StaticRoute staticRoute =
+        StaticRoute.testBuilder().setNetwork(Prefix.parse("203.0.113.0/24")).build();
+    assertTrue(redistribution.process(staticRoute, Bgpv4Route.testBuilder(), Direction.OUT));
+
+    // The deny clause matches on its prefix-list alone.
+    ConnectedRoute denied = new ConnectedRoute(Prefix.parse("192.0.2.0/24"), "Loopback1");
+    assertFalse(redistribution.process(denied, Bgpv4Route.testBuilder(), Direction.OUT));
+    ConnectedRoute permitted = new ConnectedRoute(Prefix.parse("198.51.100.0/24"), "Loopback2");
+    assertTrue(redistribution.process(permitted, Bgpv4Route.testBuilder(), Direction.OUT));
+    ConnectedRoute unmatched = new ConnectedRoute(Prefix.parse("203.0.113.0/24"), "Loopback3");
+    assertFalse(redistribution.process(unmatched, Bgpv4Route.testBuilder(), Direction.OUT));
+
+    // Route-map with "continue"
+    RipInternalRoute rip =
+        RipInternalRoute.builder()
+            .setNetwork(Prefix.parse("203.0.113.0/24"))
+            .setNextHop(NextHopIp.of(Ip.parse("10.0.0.1")))
+            .setAdmin(120)
+            .setMetric(1)
+            .build();
+    Bgpv4Route.Builder output = Bgpv4Route.testBuilder().setNetwork(Prefix.ZERO);
+    assertTrue(redistribution.process(rip, output, Direction.OUT));
+    assertThat(output.getTag(), equalTo(7L));
+    assertThat(output.getMetric(), equalTo(5L));
+
+    // Outside redistribution, the community-list is evaluated.
+    Bgpv4Route bgpRoute =
+        Bgpv4Route.testBuilder().setNetwork(Prefix.parse("203.0.113.0/24")).build();
+    assertFalse(
+        c.getRoutingPolicies()
+            .get("RM_COMMUNITY")
+            .process(bgpRoute, bgpRoute.toBuilder(), Direction.OUT));
+  }
+
   private Configuration parseConfig(String hostname) throws IOException {
     Map<String, Configuration> configs = parseTextConfigs(hostname);
     assertThat(configs, hasKey(hostname.toLowerCase()));

@@ -1516,14 +1516,16 @@ public final class CiscoConfiguration extends VendorConfiguration {
   /**
    * Returns the name of the {@link RoutingPolicy} that applies {@code map} for the given {@code
    * type} of use, generating that policy if needed. The route-map's own policy is used when none of
-   * its {@code set} lines differ for that use.
+   * its {@code match} or {@code set} lines differ for that use.
    */
   private @Nonnull String getRouteMapPolicyName(
       Configuration c, RouteMap map, RouteMapPolicyType type) {
     boolean differs =
         map.getClauses().values().stream()
-            .flatMap(clause -> clause.getSetList().stream())
-            .anyMatch(line -> type.adapt(line).orElse(null) != line);
+            .anyMatch(clause ->
+                clause.getMatchList().stream().anyMatch(line -> ignores(type, line))
+                    || clause.getSetList().stream()
+                        .anyMatch(line -> type.adapt(line).orElse(null) != line));
     if (!differs) {
       return RouteMapPolicyType.DEFAULT.policyName(map.getName());
     }
@@ -1532,6 +1534,11 @@ public final class CiscoConfiguration extends VendorConfiguration {
       c.getRoutingPolicies().put(policyName, toRoutingPolicy(c, map, type));
     }
     return policyName;
+  }
+
+  private boolean ignores(RouteMapPolicyType type, RouteMapMatchLine line) {
+    // Only IOS behavior is known for the formats that share this class.
+    return _vendor == ConfigurationFormat.CISCO_IOS && type.ignores(line);
   }
 
   private static final Pattern INTERFACE_WITH_SUBINTERFACE = Pattern.compile("^(.*)\\.(\\d+)$");
@@ -2587,11 +2594,15 @@ public final class CiscoConfiguration extends VendorConfiguration {
     return newProcess;
   }
 
-  private Conjunction toMatchExpr(Configuration c, List<RouteMapMatchLine> matchLines) {
+  private Conjunction toMatchExpr(
+      Configuration c, List<RouteMapMatchLine> matchLines, RouteMapPolicyType type) {
     Conjunction conj = new Conjunction();
     // match ipv4s must be disjoined with match ipv6
     Disjunction matchIpOrPrefix = new Disjunction();
     for (RouteMapMatchLine rmMatch : matchLines) {
+      if (ignores(type, rmMatch)) {
+        continue;
+      }
       BooleanExpr matchExpr = rmMatch.toBooleanExpr(c, this, _w);
       if (rmMatch instanceof RouteMapMatchIpAccessListLine
           || rmMatch instanceof RouteMapMatchIpPrefixListLine
@@ -2627,7 +2638,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
         .getStatements()
         .add(
             new If(
-                toMatchExpr(c, policyList.getMatchList()),
+                toMatchExpr(c, policyList.getMatchList(), RouteMapPolicyType.DEFAULT),
                 ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
                 ImmutableList.of(Statements.ReturnFalse.toStaticStatement())));
     return output;
@@ -2653,7 +2664,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
       int clauseNumber = e.getKey();
       RouteMapClause rmClause = e.getValue();
       String clausePolicyName = getRouteMapClausePolicyName(map, clauseNumber);
-      Conjunction conj = toMatchExpr(c, rmClause.getMatchList());
+      Conjunction conj = toMatchExpr(c, rmClause.getMatchList(), type);
       If ifExpr = new If();
       clauses.put(clauseNumber, ifExpr);
       ifExpr.setComment(clausePolicyName);
@@ -2713,7 +2724,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
       int clauseNumber = e.getKey();
       RouteMapClause rmClause = e.getValue();
       String clausePolicyName = type.clausePolicyName(map, clauseNumber);
-      Conjunction conj = toMatchExpr(c, rmClause.getMatchList());
+      Conjunction conj = toMatchExpr(c, rmClause.getMatchList(), type);
       RoutingPolicy clausePolicy = new RoutingPolicy(clausePolicyName, c);
       c.getRoutingPolicies().put(clausePolicyName, clausePolicy);
       If ifStatement = new If();
