@@ -1,9 +1,11 @@
 parser grammar CheckPointGatewayParser;
 
 import
+   CheckPointGateway_bgp,
    CheckPointGateway_bonding_group,
    CheckPointGateway_common,
    CheckPointGateway_interface,
+   CheckPointGateway_ospf,
    CheckPointGateway_static_route;
 
 options {
@@ -27,9 +29,13 @@ set_line: SET set_line_tail NEWLINE+;
 
 set_line_tail
 :
-   s_bonding_group
+   s_as
+   | s_bgp
+   | s_bonding_group
    | s_hostname
    | s_interface
+   | s_ospf
+   | s_router_id
    | s_static_route
 ;
 

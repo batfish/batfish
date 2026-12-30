@@ -34,6 +34,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -115,7 +116,11 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
 
   public CheckPointGatewayConfiguration() {
     _bondingGroups = new HashMap<>();
+    _bgpExternalPeers = new HashMap<>();
+    _bgpInternalPeers = new HashSet<>();
     _interfaces = new HashMap<>();
+    _ospfAreas = new HashSet<>();
+    _ospfInterfaceAreas = new HashMap<>();
     _staticRoutes = new HashMap<>();
   }
 
@@ -127,6 +132,42 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
 
   public @Nonnull Map<Integer, BondingGroup> getBondingGroups() {
     return _bondingGroups;
+  }
+
+  /** The local AS number for BGP. */
+  public @Nullable Long getAs() {
+    return _as;
+  }
+
+  public void setAs(long as) {
+    _as = as;
+  }
+
+  /** External BGP peers, grouped by remote AS. */
+  public @Nonnull Map<Long, Set<Ip>> getBgpExternalPeers() {
+    return _bgpExternalPeers;
+  }
+
+  public @Nonnull Set<Ip> getBgpInternalPeers() {
+    return _bgpInternalPeers;
+  }
+
+  public @Nonnull Set<Long> getOspfAreas() {
+    return _ospfAreas;
+  }
+
+  /** The OSPF area of each interface that runs OSPF. */
+  public @Nonnull Map<String, Long> getOspfInterfaceAreas() {
+    return _ospfInterfaceAreas;
+  }
+
+  /** The configured router ID, or {@code null} if the device picks one. */
+  public @Nullable Ip getRouterId() {
+    return _routerId;
+  }
+
+  public void setRouterId(@Nullable Ip routerId) {
+    _routerId = routerId;
   }
 
   @Override
@@ -206,6 +247,8 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
             _staticRoutes.values().stream()
                 .flatMap(staticRoute -> convertStaticRoute(staticRoute, _interfaces))
                 .collect(ImmutableSet.toImmutableSet()));
+
+    CheckPointGatewayRoutingConversions.convertRouting(this, _c, _w);
 
     return ImmutableList.of(_c);
   }
@@ -960,6 +1003,13 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
   private @Nonnull Map<Integer, BondingGroup> _bondingGroups;
   private Configuration _c;
   private String _hostname;
+
+  private @Nullable Long _as;
+  private @Nonnull Map<Long, Set<Ip>> _bgpExternalPeers;
+  private @Nonnull Set<Ip> _bgpInternalPeers;
+  private @Nonnull Set<Long> _ospfAreas;
+  private @Nonnull Map<String, Long> _ospfInterfaceAreas;
+  private @Nullable Ip _routerId;
 
   private Map<String, Interface> _interfaces;
 

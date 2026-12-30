@@ -85,8 +85,12 @@ import org.batfish.common.runtime.SnapshotRuntimeData;
 import org.batfish.common.topology.Layer1Edge;
 import org.batfish.common.topology.Layer1Topology;
 import org.batfish.config.Settings;
+import org.batfish.datamodel.BgpActivePeerConfig;
+import org.batfish.datamodel.BgpProcess;
+import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
+import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.DeviceModel;
 import org.batfish.datamodel.Fib;
 import org.batfish.datamodel.FirewallSessionInterfaceInfo;
@@ -95,10 +99,15 @@ import org.batfish.datamodel.Interface.Dependency;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpProtocol;
+import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.Vrf;
 import org.batfish.datamodel.VrrpGroup;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
+import org.batfish.datamodel.ospf.OspfInterfaceSettings;
+import org.batfish.datamodel.ospf.OspfNetworkType;
+import org.batfish.datamodel.ospf.OspfProcess;
 import org.batfish.datamodel.packet_policy.Action;
 import org.batfish.datamodel.packet_policy.Drop;
 import org.batfish.datamodel.packet_policy.FibLookup;
@@ -108,6 +117,8 @@ import org.batfish.datamodel.packet_policy.PacketPolicyEvaluator;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
 import org.batfish.datamodel.route.nh.NextHopIp;
+import org.batfish.datamodel.routing_policy.Environment.Direction;
+import org.batfish.datamodel.routing_policy.RoutingPolicy;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
 import org.batfish.main.Batfish;
 import org.batfish.main.BatfishTestUtils;
@@ -2301,5 +2312,87 @@ class CheckPointGatewayGrammarTest {
           ccae,
           hasRedFlagWarning(gatewayName, containsString("No access package found for gateway")));
     }
+  }
+
+  @Test
+  void testDynamicRoutingExtraction() {
+    CheckPointGatewayConfiguration c = parseVendorConfig("dynamic_routing");
+
+    assertThat(c.getAs(), equalTo(65001L));
+    assertNull(c.getRouterId());
+    assertThat(c.getBgpInternalPeers(), contains(Ip.parse("10.13.21.2")));
+    assertThat(c.getBgpExternalPeers(), hasKeys(65002L));
+    assertThat(c.getBgpExternalPeers().get(65002L), contains(Ip.parse("10.12.11.2")));
+    assertThat(c.getOspfAreas(), containsInAnyOrder(0L, 1L));
+    assertThat(c.getOspfInterfaceAreas(), equalTo(ImmutableMap.of("eth1", 0L, "eth2", 1L)));
+  }
+
+  @Test
+  void testOspfConversion() {
+    Configuration c = parseConfig("dynamic_routing");
+    OspfProcess proc = getOnlyElement(c.getDefaultVrf().getOspfProcesses().values());
+
+    // Lowest non-127 loopback address
+    assertThat(proc.getRouterId(), equalTo(Ip.parse("192.168.123.1")));
+    assertThat(proc.getAdminCosts().get(RoutingProtocol.OSPF), equalTo(10L));
+    assertThat(proc.getAdminCosts().get(RoutingProtocol.OSPF_E2), equalTo(150L));
+    assertThat(proc.getAreas(), hasKeys(0L, 1L));
+    assertThat(proc.getAreas().get(0L).getInterfaces(), contains("eth1"));
+    assertThat(proc.getAreas().get(1L).getInterfaces(), contains("eth2"));
+
+    OspfInterfaceSettings eth1 = c.getAllInterfaces().get("eth1").getOspfSettings();
+    assertThat(eth1.getAreaName(), equalTo(0L));
+    assertThat(eth1.getCost(), equalTo(1));
+    assertThat(eth1.getHelloInterval(), equalTo(10));
+    assertThat(eth1.getDeadInterval(), equalTo(40));
+    assertThat(eth1.getNetworkType(), equalTo(OspfNetworkType.BROADCAST));
+    assertThat(eth1.getPassive(), equalTo(false));
+    assertNull(c.getAllInterfaces().get("eth0").getOspfSettings());
+  }
+
+  @Test
+  void testBgpConversion() {
+    Configuration c = parseConfig("dynamic_routing");
+    BgpProcess proc = c.getDefaultVrf().getBgpProcess();
+
+    assertThat(proc.getRouterId(), equalTo(Ip.parse("192.168.123.1")));
+    assertThat(proc.getActiveNeighbors(), hasKeys(Ip.parse("10.12.11.2"), Ip.parse("10.13.21.2")));
+    BgpActivePeerConfig ebgp = proc.getActiveNeighbors().get(Ip.parse("10.12.11.2"));
+    assertThat(ebgp.getLocalAs(), equalTo(65001L));
+    assertThat(ebgp.getRemoteAsns(), equalTo(LongSpace.of(65002L)));
+    assertThat(ebgp.getLocalIp(), equalTo(Ip.parse("10.12.11.1")));
+    BgpActivePeerConfig ibgp = proc.getActiveNeighbors().get(Ip.parse("10.13.21.2"));
+    assertThat(ibgp.getRemoteAsns(), equalTo(LongSpace.of(65001L)));
+    assertThat(ibgp.getLocalIp(), equalTo(Ip.parse("10.13.21.1")));
+
+    // Route maps are not converted, so nothing is advertised
+    RoutingPolicy export =
+        c.getRoutingPolicies().get(ebgp.getIpv4UnicastAddressFamily().getExportPolicy());
+    assertFalse(
+        export.process(
+            new ConnectedRoute(Prefix.parse("192.168.123.1/32"), "loop00"),
+            Bgpv4Route.testBuilder().setNetwork(Prefix.parse("192.168.123.1/32")),
+            Direction.OUT));
+  }
+
+  @Test
+  void testBgpRouteMapWarning() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("dynamic_routing");
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    assertThat(
+        ccae,
+        hasRedFlagWarning("dynamic_routing", containsString("does not yet model what a Check")));
+  }
+
+  @Test
+  void testConfiguredRouterId() {
+    Configuration c = parseConfig("dynamic_routing_router_id");
+    OspfProcess proc = getOnlyElement(c.getDefaultVrf().getOspfProcesses().values());
+
+    assertThat(proc.getRouterId(), equalTo(Ip.parse("1.1.1.1")));
+    // eth1 has no address, so does not run OSPF
+    assertThat(proc.getAreas().get(0L).getInterfaces(), contains("eth0"));
+    assertNull(c.getDefaultVrf().getBgpProcess());
   }
 }
