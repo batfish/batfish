@@ -10,3 +10,9 @@ set interfaces lt-0/0/10 unit 1 bandwidth 500m
 set interfaces lt-0/0/10 unit 1 family inet address 10.0.0.1/31
 set interfaces lt-0/1/10 unit 0 encapsulation ethernet
 set interfaces lt-0/1/10 unit 0 family inet address 10.0.1.0/31
+set interfaces gr-0/0/10 unit 0 tunnel source 192.0.2.1
+set interfaces gr-0/0/10 unit 0 tunnel destination 192.0.2.2
+set interfaces gr-0/0/10 unit 0 family inet address 10.0.2.0/31
+set interfaces gr-0/1/10 unit 0 tunnel source 192.0.2.1
+set interfaces gr-0/1/10 unit 0 tunnel destination 192.0.2.3
+set interfaces gr-0/1/10 unit 0 family inet address 10.0.3.0/31
