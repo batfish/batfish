@@ -38,6 +38,7 @@ public enum CiscoStructureType implements StructureType {
   INSPECT_CLASS_MAP("class-map type inspect"),
   INSPECT_POLICY_MAP("policy-map type inspect"),
   INTERFACE("interface"),
+  INTERFACE_TEMPLATE("template"),
   IP_ACCESS_LIST("ipv4/6 acl"),
   IP_PORT_OBJECT_GROUP("object-group ip port"),
   IP_SLA("ip sla"),

@@ -921,6 +921,10 @@ s_policy_map
       variable_policy_map_header
       |
       (
+         TYPE CONTROL SUBSCRIBER control_subscriber_name = variable
+      )
+      |
+      (
          TYPE variable variable variable
       )
       |

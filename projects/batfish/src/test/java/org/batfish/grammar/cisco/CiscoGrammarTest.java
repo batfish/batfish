@@ -204,6 +204,7 @@ import static org.batfish.representation.cisco.CiscoStructureType.EXTCOMMUNITY_L
 import static org.batfish.representation.cisco.CiscoStructureType.INSPECT_CLASS_MAP;
 import static org.batfish.representation.cisco.CiscoStructureType.INSPECT_POLICY_MAP;
 import static org.batfish.representation.cisco.CiscoStructureType.INTERFACE;
+import static org.batfish.representation.cisco.CiscoStructureType.INTERFACE_TEMPLATE;
 import static org.batfish.representation.cisco.CiscoStructureType.IPV4_ACCESS_LIST;
 import static org.batfish.representation.cisco.CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED;
 import static org.batfish.representation.cisco.CiscoStructureType.IPV4_ACCESS_LIST_EXTENDED_LINE;
@@ -9215,5 +9216,69 @@ final class CiscoGrammarTest {
         ccae,
         hasDefinedStructureWithDefinitionLines(
             filename, IPV4_ACCESS_LIST_EXTENDED, "meraki-fqdn-dns", contains(4, 5)));
+  }
+
+  @Test
+  void testIosInterfaceTemplate() throws IOException {
+    String hostname = "ios-interface-template";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    org.batfish.datamodel.Interface inherits = c.getAllInterfaces().get("GigabitEthernet1");
+    assertThat(inherits.getVrfName(), equalTo("BLUE"));
+    assertThat(inherits.getDescription(), equalTo("from TPL-BLUE"));
+
+    // The interface's own lines take precedence over the template's.
+    org.batfish.datamodel.Interface overrides = c.getAllInterfaces().get("GigabitEthernet2");
+    assertThat(overrides.getVrfName(), equalTo("RED"));
+    assertThat(overrides.getDescription(), equalTo("own description"));
+
+    assertThat(c.getAllInterfaces().get("GigabitEthernet3").getVrfName(), equalTo("LATER"));
+    assertThat(c.getVrfs(), hasKey("LATER"));
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet4").getVrfName(),
+        equalTo(Configuration.DEFAULT_VRF_NAME));
+
+    assertThat(ccae, hasNumReferrers(filename, INTERFACE_TEMPLATE, "TPL-BLUE", 2));
+    assertThat(ccae, hasNumReferrers(filename, INTERFACE_TEMPLATE, "TPL-LATER", 1));
+    assertThat(ccae, hasNumReferrers(filename, INTERFACE_TEMPLATE, "TPL-UNUSED", 0));
+    assertThat(ccae, hasUndefinedReference(filename, INTERFACE_TEMPLATE, "TPL-MISSING"));
+
+    org.batfish.datamodel.Interface access = c.getAllInterfaces().get("GigabitEthernet5");
+    assertThat(access.getSwitchportMode(), equalTo(SwitchportMode.ACCESS));
+    assertThat(access.getAccessVlan(), equalTo(10));
+    assertTrue(access.getSpanningTreePortfast());
+    assertThat(access.getIncomingFilter().getName(), equalTo("ACL-IN"));
+    assertThat(c.getAllInterfaces().get("GigabitEthernet6").getAccessVlan(), equalTo(11));
+    org.batfish.datamodel.Interface trunk = c.getAllInterfaces().get("GigabitEthernet7");
+    assertThat(trunk.getSwitchportMode(), equalTo(SwitchportMode.TRUNK));
+    assertThat(trunk.getAllowedVlans(), equalTo(IntegerSpace.builder().including(30, 40).build()));
+    assertThat(trunk.getNativeVlan(), equalTo(30));
+    // "spanning-tree portfast disable" overrides the global default.
+    assertFalse(trunk.getSpanningTreePortfast());
+    // The interface's "add" extends the template's list.
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet8").getAllowedVlans(),
+        equalTo(IntegerSpace.builder().including(30, 40, 50).build()));
+    assertTrue(c.getAllInterfaces().get("GigabitEthernet9").getSwitchport());
+    assertFalse(c.getAllInterfaces().get("GigabitEthernet10").getSwitchport());
+    assertTrue(c.getAllInterfaces().get("GigabitEthernet11").getSwitchport());
+
+    assertThat(ccae, not(hasUndefinedReference(filename, POLICY_MAP, "POLICY")));
+    assertThat(ccae, hasUndefinedReference(filename, POLICY_MAP, "NO-SUCH-POLICY"));
+    // A template's references count even if no interface sources it.
+    assertThat(
+        ccae, hasNumReferrers(filename, IPV4_ACCESS_LIST_EXTENDED, "ACL-UNUSED-TEMPLATE", 1));
+    // Every line of every template is recognized.
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        not(hasKey(filename)));
+
+    // The global commands that follow a template are still global.
+    CiscoConfiguration vc = parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS);
+    assertTrue(vc.getSpanningTreePortfastDefault());
   }
 }

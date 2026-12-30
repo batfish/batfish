@@ -1224,6 +1224,11 @@ if_si_service_policy
     SERVICE_POLICY (INPUT | OUTPUT) policy_map = variable NEWLINE
 ;
 
+if_source_template
+:
+  SOURCE TEMPLATE name = variable NEWLINE
+;
+
 if_spanning_tree
 :
    NO? SPANNING_TREE
@@ -2028,6 +2033,7 @@ if_inner
    | if_service_instance
    | if_service_policy
    | if_shutdown
+   | if_source_template
    | if_spanning_tree
    | if_speed_auto
    | if_speed_ios

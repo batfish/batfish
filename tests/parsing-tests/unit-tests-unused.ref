@@ -917,6 +917,32 @@
         }
       },
       {
+        "Structure_Type" : "policy-map",
+        "Structure_Name" : "my-bogus-policy",
+        "Source_Lines" : {
+          "filename" : "configs/cisco_qos",
+          "lines" : [
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139
+          ]
+        }
+      },
+      {
         "Structure_Type" : "policy-map type inspect",
         "Structure_Name" : "pminspect",
         "Source_Lines" : {
@@ -1856,6 +1882,22 @@
           "lines" : [
             25,
             26
+          ]
+        }
+      },
+      {
+        "Structure_Type" : "template",
+        "Structure_Name" : "TEMPLATE_NAME",
+        "Source_Lines" : {
+          "filename" : "configs/ios_template",
+          "lines" : [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
           ]
         }
       },
@@ -3792,10 +3834,10 @@
       }
     ],
     "summary" : {
-      "notes" : "Found 248 results",
+      "notes" : "Found 250 results",
       "numFailed" : 0,
       "numPassed" : 0,
-      "numResults" : 248
+      "numResults" : 250
     }
   }
 ]
