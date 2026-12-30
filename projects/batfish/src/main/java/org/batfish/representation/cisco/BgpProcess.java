@@ -62,6 +62,8 @@ public class BgpProcess implements Serializable {
 
   private MasterBgpPeerGroup _masterBgpPeerGroup;
 
+  private @Nullable Integer _maxasLimit;
+
   private Integer _maximumPaths;
 
   private Integer _maximumPathsEbgp;
@@ -277,6 +279,15 @@ public class BgpProcess implements Serializable {
 
   public MasterBgpPeerGroup getMasterBgpPeerGroup() {
     return _masterBgpPeerGroup;
+  }
+
+  /** The longest AS path accepted from a neighbor, from {@code bgp maxas-limit}. */
+  public @Nullable Integer getMaxasLimit() {
+    return _maxasLimit;
+  }
+
+  public void setMaxasLimit(@Nullable Integer maxasLimit) {
+    _maxasLimit = maxasLimit;
   }
 
   public Integer getMaximumPaths() {

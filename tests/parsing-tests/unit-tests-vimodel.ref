@@ -40820,6 +40820,43 @@
               }
             ]
           },
+          "~BGP_PEER_IMPORT_POLICY:aVrfWithInnerStatements:10.0.1.2~" : {
+            "name" : "~BGP_PEER_IMPORT_POLICY:aVrfWithInnerStatements:10.0.1.2~",
+            "statements" : [
+              {
+                "class" : "org.batfish.datamodel.routing_policy.statement.If",
+                "falseStatements" : [
+                  {
+                    "class" : "org.batfish.datamodel.routing_policy.statement.Statements$StaticStatement",
+                    "type" : "ExitReject"
+                  }
+                ],
+                "guard" : {
+                  "class" : "org.batfish.datamodel.routing_policy.as_path.MatchAsPath",
+                  "asPathExpr" : {
+                    "class" : "org.batfish.datamodel.routing_policy.as_path.InputAsPath"
+                  },
+                  "asPathMatchExpr" : {
+                    "class" : "org.batfish.datamodel.routing_policy.as_path.HasAsPathLength",
+                    "comparison" : {
+                      "class" : "org.batfish.datamodel.routing_policy.expr.IntComparison",
+                      "comparator" : "LE",
+                      "expr" : {
+                        "class" : "org.batfish.datamodel.routing_policy.expr.LiteralInt",
+                        "value" : 50
+                      }
+                    }
+                  }
+                },
+                "trueStatements" : [
+                  {
+                    "class" : "org.batfish.datamodel.routing_policy.statement.Statements$StaticStatement",
+                    "type" : "ExitAccept"
+                  }
+                ]
+              }
+            ]
+          },
           "~BGP_REDISTRIBUTION_POLICY:aVrfWithInnerStatements~" : {
             "name" : "~BGP_REDISTRIBUTION_POLICY:aVrfWithInnerStatements~",
             "statements" : [
@@ -41128,6 +41165,7 @@
                       "sendExtendedCommunity" : false
                     },
                     "exportPolicy" : "~BGP_PEER_EXPORT_POLICY:aVrfWithInnerStatements:10.0.1.2~",
+                    "importPolicy" : "~BGP_PEER_IMPORT_POLICY:aVrfWithInnerStatements:10.0.1.2~",
                     "routeReflectorClient" : false
                   },
                   "localAs" : 1,

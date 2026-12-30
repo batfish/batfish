@@ -1329,7 +1329,8 @@ public final class CiscoConfiguration extends VendorConfiguration {
       }
 
       // Generate import and export policies
-      String peerImportPolicyName = generateBgpImportPolicy(lpg, vrfName, c, _w);
+      String peerImportPolicyName =
+          generateBgpImportPolicy(lpg, proc.getMaxasLimit(), vrfName, c, _w);
       generateBgpExportPolicy(lpg, vrfName, c, _w);
 
       // If defaultOriginate is set, create default route for this peer group

@@ -1,0 +1,21 @@
+!
+hostname ios-bgp-maxas-limit
+!
+vrf definition VRF1
+ rd 1:1
+ address-family ipv4
+ exit-address-family
+!
+router bgp 65001
+ bgp maxas-limit 2
+ neighbor 10.0.0.2 remote-as 65002
+ neighbor 10.0.0.3 remote-as 65003
+ neighbor 10.0.0.3 route-map PREPEND in
+ !
+ address-family ipv4 vrf VRF1
+  neighbor 10.0.1.2 remote-as 65002
+ exit-address-family
+!
+route-map PREPEND permit 10
+ set as-path prepend 65100 65100
+!

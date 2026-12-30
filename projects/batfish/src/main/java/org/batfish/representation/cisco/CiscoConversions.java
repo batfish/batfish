@@ -106,6 +106,7 @@ import org.batfish.datamodel.routing_policy.RoutingPolicy;
 import org.batfish.datamodel.routing_policy.as_path.AsPathMatchAny;
 import org.batfish.datamodel.routing_policy.as_path.AsPathMatchExpr;
 import org.batfish.datamodel.routing_policy.as_path.AsSetsMatchingRanges;
+import org.batfish.datamodel.routing_policy.as_path.HasAsPathLength;
 import org.batfish.datamodel.routing_policy.as_path.InputAsPath;
 import org.batfish.datamodel.routing_policy.as_path.MatchAsPath;
 import org.batfish.datamodel.routing_policy.communities.ColonSeparatedRendering;
@@ -126,9 +127,12 @@ import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
+import org.batfish.datamodel.routing_policy.expr.IntComparator;
+import org.batfish.datamodel.routing_policy.expr.IntComparison;
 import org.batfish.datamodel.routing_policy.expr.LegacyMatchAsPath;
 import org.batfish.datamodel.routing_policy.expr.LiteralAdministrativeCost;
 import org.batfish.datamodel.routing_policy.expr.LiteralEigrpMetric;
+import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchInterface;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
@@ -343,9 +347,15 @@ public class CiscoConversions {
    * {@link LeafBgpPeerGroup}, or {@code null} if no constraints are imposed on the peer's inbound
    * routes. When a nonnull policy name is returned, the corresponding policy is guaranteed to exist
    * in the given configuration's routing policies.
+   *
+   * @param maxasLimit the longest AS path accepted from a neighbor, if limited
    */
   static @Nullable String generateBgpImportPolicy(
-      LeafBgpPeerGroup lpg, String vrfName, Configuration c, Warnings w) {
+      LeafBgpPeerGroup lpg,
+      @Nullable Integer maxasLimit,
+      String vrfName,
+      Configuration c,
+      Warnings w) {
     String inboundRouteMapName = lpg.getInboundRouteMap();
     String inboundPrefixListName = lpg.getInboundPrefixList();
     String inboundIpAccessListName = lpg.getInboundIpAccessList();
@@ -365,6 +375,13 @@ public class CiscoConversions {
     // A filter-list applies in addition to the other filters. IOS matches it against the AS path as
     // it was before any route-map changes.
     List<BooleanExpr> conjuncts = new ArrayList<>();
+    // `bgp maxas-limit` also applies to the AS path as received.
+    if (maxasLimit != null) {
+      conjuncts.add(
+          MatchAsPath.of(
+              InputAsPath.instance(),
+              HasAsPathLength.of(new IntComparison(IntComparator.LE, new LiteralInt(maxasLimit)))));
+    }
     matchFilterList(lpg.getInboundAsPathAccessList(), c).ifPresent(conjuncts::add);
 
     // Warnings for references to undefined route-maps and prefix-lists will be surfaced elsewhere.
