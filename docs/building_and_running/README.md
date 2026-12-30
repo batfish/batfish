@@ -160,16 +160,23 @@ bazel test //projects/coordinator/...
 To run a specific test, just use its Bazel target:
 
 ```
-bazel test //projects/batfish:pmd
+bazel test //projects/coordinator/src/test/java:coordinator_tests
 ```
 
 You can also combine multiple test target expressions:
 
 ```
-bazel test //projects/coordinator/... //projects/batfish:pmd
+bazel test //projects/coordinator/... //projects/question/...
 ```
 
-If you want to test just a single function of a rule of type `junit_test`, do:
+`bazel test` also runs PMD on the Java libraries its target patterns name, and a PMD violation
+fails the build. `bazel build` does not run PMD. To leave PMD out of a test run:
+
+```
+bazel test --norun_validations //...
+```
+
+If you want to test just a single function of a `junit_tests` target, do:
 
 ```
 bazel test --test_filter=<fully-qualified-class-name>#test-function$ -- <test-target-containing-test-class>
@@ -179,7 +186,7 @@ For example, to run just the `getNonExistNetwork` test function of the `WorkMgrS
 do:
 
 ```
-bazel test --test_filter=org.batfish.coordinator.WorkMgrServiceTest#getNonExistNetwork$ -- //projects/coordinator:coordinator_tests
+bazel test --test_filter=org.batfish.coordinator.WorkMgrServiceTest#getNonExistNetwork$ -- //projects/coordinator/src/test/java:coordinator_tests
 ```
 
 ## Dependency management and upgrades

@@ -1,5 +1,4 @@
 load("@batfish//skylark:junit.bzl", "junit_tests")
-load("@batfish//skylark:pmd_test.bzl", "pmd_test")
 load("@rules_java//java:defs.bzl", "java_library")
 
 package(
@@ -29,11 +28,6 @@ java_library(
         "@maven//:org_glassfish_jersey_test_framework_providers_jersey_test_framework_provider_grizzly2",
         "@maven//:org_hamcrest_hamcrest",
     ],
-)
-
-pmd_test(
-    name = "coordinator_testlib_pmd",
-    lib = ":coordinator_testlib",
 )
 
 junit_tests(

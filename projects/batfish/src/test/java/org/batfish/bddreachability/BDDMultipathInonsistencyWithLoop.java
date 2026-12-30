@@ -22,7 +22,7 @@ import org.batfish.question.multipath.MultipathConsistencyParameters;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-public class BDDMultipathInonsistencyWithLoop {
+class BDDMultipathInonsistencyWithLoop {
 
   @TempDir public File temp;
 

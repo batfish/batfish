@@ -8,3 +8,11 @@ build --tool_java_runtime_version=21
 build --javacopt "-Xep:WildcardImport:ERROR"
 build --javacopt "-Xep:RemoveUnusedImports:ERROR"
 
+
+# PMD checks each java_library named on the command line, through pmd_aspect
+# in //skylark:pmd.bzl. The check is a validation action, so a violation fails
+# the build. `bazel build` skips validation actions, which would add seconds to
+# the rebuild after an edit, and `bazel test` runs them.
+build --aspects=//skylark:pmd.bzl%pmd_aspect
+build --norun_validations
+test --run_validations

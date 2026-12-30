@@ -22,7 +22,7 @@ This file creates a java_test target that runs tests on the JUnit Platform.
 
 # See https://github.com/bazelbuild/bazel/issues/1017 for background.
 
-load("@batfish//skylark:pmd_test.bzl", "pmd_test")
+load("@batfish//skylark:pmd.bzl", "NO_PMD_TAG")
 load("@rules_java//java:defs.bzl", "java_library", "java_test")
 
 _PREFIXES = ("org", "com", "edu", "net")
@@ -129,7 +129,7 @@ def junit_tests(name, srcs, skip_pmd = False, **kwargs):
     Args:
       name: the name of the generated test.
       srcs: the source code of the tests.
-      skip_pmd: if True, a corresponding pmd_test will not be generated over the test sources.
+      skip_pmd: if True, PMD does not analyze the test sources.
       **kwargs: other arguments that may be used in the generated java_test. The most common
         value is deps.
     """
@@ -142,6 +142,8 @@ def junit_tests(name, srcs, skip_pmd = False, **kwargs):
     lib_kwargs = dict(**kwargs)
     for attr_name in TEST_ONLY_ATTRS:
         lib_kwargs.pop(attr_name, None)
+    if skip_pmd:
+        lib_kwargs["tags"] = lib_kwargs.get("tags", []) + [NO_PMD_TAG]
     testlib_name = name + "_testlib"
     java_library(
         name = testlib_name,
@@ -175,13 +177,4 @@ def junit_tests(name, srcs, skip_pmd = False, **kwargs):
         jvm_flags = _TEST_JVM_FLAGS + test_kwargs.pop("jvm_flags", []),
         runtime_deps = runtime_deps,
         **test_kwargs,
-    )
-
-    # If PMD is on, generate the pmd_test
-    if skip_pmd:
-        return
-
-    pmd_test(
-        name = name + "_pmd",
-        lib = testlib_name,
     )

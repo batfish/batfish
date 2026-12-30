@@ -187,8 +187,7 @@ Note that some packages are excluded from coverage instrumentation to prevent cr
 ### Bazel test targets
 
 Declare JUnit tests with the `junit_tests` macro from `//skylark:junit.bzl`, not with a bare
-`java_test`. The macro runs the tests on the JUnit Platform, adds a PMD check of the test sources,
-and sets the JVM flags below.
+`java_test`. The macro runs the tests on the JUnit Platform and sets the JVM flags below.
 
 Test JVMs run with `-XX:TieredStopAtLevel=1 -XX:+UseSerialGC`. A test JVM lasts seconds and runs
 mostly cold code, so C2 compilation and a multi-threaded garbage collector cost more CPU than they
@@ -196,6 +195,31 @@ save. A target that spends most of its time in long-running computation can rest
 `jvm_flags = ["-XX:TieredStopAtLevel=4"]`, which follows the macro's flags on the command line;
 `--jvmopt` precedes them and has no effect. Measure the target both ways with
 `bazel test --cache_test_results=no` before keeping an override.
+
+### PMD
+
+PMD checks every `java_library` that has sources of its own. `bazel test` runs the check on the
+libraries its target patterns name, so `bazel test //...` checks all of them. A violation is a build
+error that gives the file, line, and rule:
+
+```
+ERROR: projects/.../sros/grammar/BUILD.bazel:17:13: Running PMD on //projects/.../sros/grammar:grammar failed: ...
+.../SrosCombinedParser.java:33:	ControlStatementBraces:	This statement should have braces
+```
+
+`bazel build` skips the check. To run it on one library without running tests:
+
+```bash
+bazel build --run_validations //projects/batfish/src/main/java/org/batfish/representation/juniper
+```
+
+`bazel test //path/to:tests` names only the test, so it does not check the test's sources;
+`bazel test //path/to/...` does. To leave PMD out of a test run, pass `--norun_validations`.
+
+The check is `pmd_aspect` in `//skylark:pmd.bzl`, which `.bazelrc` applies to every build. Its result
+is cached like a compilation: PMD analyzes a library again only when its sources or the APIs it
+depends on change. PMD does not check a library tagged `no-pmd`, or one whose sources are all
+generated, such as an ANTLR parser.
 
 ### JUnit with Hamcrest matchers
 
