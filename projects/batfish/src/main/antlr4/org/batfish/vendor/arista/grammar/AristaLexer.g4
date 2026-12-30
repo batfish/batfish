@@ -4214,6 +4214,8 @@ SOURCE_INTERFACE
 
 SOURCE_IP_ADDRESS: 'source-ip-address';
 
+SOURCE_NAT: 'source-nat';
+
 SOURCE_PROTOCOL: 'source-protocol';
 
 SOURCE_ROUTE: 'source-route';

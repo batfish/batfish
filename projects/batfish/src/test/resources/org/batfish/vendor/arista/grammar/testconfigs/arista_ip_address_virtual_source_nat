@@ -1,0 +1,20 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_ip_address_virtual_source_nat
+!
+ip address virtual source-nat vrf BLUE address 10.255.1.1
+ipv6 address virtual source-nat vrf BLUE address 2001:db8:ff:1::1
+!
+interface Vlan10
+   vrf BLUE
+   ip address virtual 10.0.0.1/24
+   ipv6 address virtual 2001:db8:10::1/64
+!
+ip address virtual source-nat vrf RED address 10.255.2.1
+ip address virtual source-nat address 10.255.0.1
+!
+interface Management0
+   ip address 192.0.2.1/24
+!
+ipv6 address virtual source-nat address 2001:db8:ff::1
+!

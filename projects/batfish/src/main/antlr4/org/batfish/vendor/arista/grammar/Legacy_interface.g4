@@ -669,9 +669,16 @@ if_ipv6_enable
    ENABLE NEWLINE
 ;
 
+// Excludes the global `ipv6 address virtual source-nat`, which may follow an interface.
 if_ipv6_address_null
 :
-   ADDRESS null_rest_of_line
+   ADDRESS
+   (
+      NEWLINE
+      | VIRTUAL NEWLINE
+      | VIRTUAL ~( SOURCE_NAT | NEWLINE ) null_rest_of_line
+      | ~( VIRTUAL | NEWLINE ) null_rest_of_line
+   )
 ;
 if_ipv6_attached_routes_null
 :
