@@ -4034,6 +4034,30 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testBgpAddressFamilyRtMembership() {
+    AristaConfiguration config = parseVendorConfig("arista_bgp_rt_membership");
+    // The block does not activate the peer group in any modeled address family.
+    AristaBgpVrf defaultVrf = config.getAristaBgp().getDefaultVrf();
+    assertThat(defaultVrf.getEvpnAf(), nullValue());
+    assertThat(defaultVrf.getV4UnicastAf(), nullValue());
+    // Parsing continues after the block.
+    assertThat(config.getAristaBgp().getAsn(), equalTo(65001L));
+    assertThat(defaultVrf.getRouterId(), equalTo(Ip.parse("192.0.2.1")));
+    assertThat(
+        config.getWarnings().getParseWarnings(),
+        contains(
+            allOf(
+                hasComment("This feature is not currently supported"),
+                hasText("neighbor SOME_GROUP activate")),
+            allOf(
+                hasComment("This feature is not currently supported"),
+                hasText("neighbor SOME_GROUP default-route-target only")),
+            allOf(
+                hasComment("This feature is not currently supported"),
+                hasText("neighbor 192.0.2.2 default-route-target"))));
+  }
+
+  @Test
   void testParseBgpShowRunAll2() {
     AristaConfiguration c = parseVendorConfig("arista_bgp_show_run_all_2");
     // Test relies on route-maps configured as the last line of specific address families.
