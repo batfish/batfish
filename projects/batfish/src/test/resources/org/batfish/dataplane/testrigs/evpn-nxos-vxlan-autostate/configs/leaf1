@@ -1,0 +1,49 @@
+!Command: show running-config
+version 9.2(3) Bios:version
+hostname leaf1
+nv overlay evpn
+feature bgp
+feature interface-vlan
+feature vn-segment-vlan-based
+feature nv overlay
+
+vlan 200
+  vn-segment 10200
+
+vrf context TENANT
+
+interface Ethernet1/1
+  no switchport
+  ip address 10.0.0.0/31
+  no shutdown
+
+interface loopback0
+  ip address 10.255.0.1/32
+
+interface Vlan200
+  no shutdown
+  vrf member TENANT
+  ip address 172.16.200.1/24
+
+interface nve1
+  no shutdown
+  host-reachability protocol bgp
+  source-interface loopback0
+  member vni 10200
+    ingress-replication protocol bgp
+
+ip route 10.255.0.2/32 10.0.0.1
+
+router bgp 65000
+  router-id 10.255.0.1
+  neighbor 10.255.0.2
+    remote-as 65000
+    update-source loopback0
+    address-family l2vpn evpn
+      send-community extended
+
+evpn
+  vni 10200 l2
+    rd auto
+    route-target import auto
+    route-target export auto
