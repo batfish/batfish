@@ -53,6 +53,15 @@ public final class Zone implements FortiosRenameableObject, InterfaceOrZone, Ser
     return _uuid;
   }
 
+  /** Whether this is an SD-WAN zone, whose interfaces come from the SD-WAN members. */
+  public boolean getSdwan() {
+    return _sdwan;
+  }
+
+  public void setSdwan(boolean sdwan) {
+    _sdwan = sdwan;
+  }
+
   public void setDescription(String description) {
     _description = description;
   }
@@ -76,5 +85,6 @@ public final class Zone implements FortiosRenameableObject, InterfaceOrZone, Ser
   private final @Nonnull Set<String> _interface;
   private @Nullable IntrazoneAction _intrazone;
   private @Nonnull String _name;
+  private boolean _sdwan;
   private final @Nonnull BatfishUUID _uuid;
 }

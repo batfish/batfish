@@ -160,8 +160,17 @@ import org.batfish.grammar.fortios.FortiosParser.Crs_set_distanceContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_dstContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_gatewayContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_sdwanContext;
+import org.batfish.grammar.fortios.FortiosParser.Crs_set_sdwan_zoneContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_statusContext;
 import org.batfish.grammar.fortios.FortiosParser.Cs_replacemsgContext;
+import org.batfish.grammar.fortios.FortiosParser.Cs_sdwanContext;
+import org.batfish.grammar.fortios.FortiosParser.Csd_set_statusContext;
+import org.batfish.grammar.fortios.FortiosParser.Csdm_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Csdm_set_gatewayContext;
+import org.batfish.grammar.fortios.FortiosParser.Csdm_set_interfaceContext;
+import org.batfish.grammar.fortios.FortiosParser.Csdm_set_statusContext;
+import org.batfish.grammar.fortios.FortiosParser.Csdm_set_zoneContext;
+import org.batfish.grammar.fortios.FortiosParser.Csdz_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Csg_hostnameContext;
 import org.batfish.grammar.fortios.FortiosParser.Csi_append_memberContext;
 import org.batfish.grammar.fortios.FortiosParser.Csi_clear_memberContext;
@@ -303,6 +312,8 @@ import org.batfish.representation.fortios.PrefixListRule;
 import org.batfish.representation.fortios.Replacemsg;
 import org.batfish.representation.fortios.RouteMap;
 import org.batfish.representation.fortios.RouteMapRule;
+import org.batfish.representation.fortios.Sdwan;
+import org.batfish.representation.fortios.SdwanMember;
 import org.batfish.representation.fortios.SecondaryIp;
 import org.batfish.representation.fortios.Service;
 import org.batfish.representation.fortios.Service.Protocol;
@@ -395,6 +406,170 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   @Override
   public void exitCsg_hostname(Csg_hostnameContext ctx) {
     toString(ctx, ctx.host).ifPresent(_c::setHostname);
+  }
+
+  @Override
+  public void enterCs_sdwan(Cs_sdwanContext ctx) {
+    _currentSdwan = _c.getSdwans().computeIfAbsent(_currentVdom, vdom -> new Sdwan());
+    if (!_c.getZones().containsKey(Sdwan.DEFAULT_ZONE)) {
+      defineSdwanZone(new Zone(Sdwan.DEFAULT_ZONE, getUUID()), ctx);
+    }
+  }
+
+  @Override
+  public void exitCs_sdwan(Cs_sdwanContext ctx) {
+    _currentSdwan = null;
+    // Zone interfaces come from the members of the VDOMs that have SD-WAN enabled
+    _c.getZones().values().stream()
+        .filter(Zone::getSdwan)
+        .forEach(zone -> zone.getInterface().clear());
+    _c.getSdwans().values().stream()
+        .filter(Sdwan::getStatusEffective)
+        .flatMap(sdwan -> sdwan.getMembers().values().stream())
+        .forEach(member ->
+            _c.getZones().get(member.getZoneEffective()).getInterface().add(member.getInterface()));
+  }
+
+  @Override
+  public void exitCsd_set_status(Csd_set_statusContext ctx) {
+    _currentSdwan.setStatus(toBoolean(ctx.enabled));
+  }
+
+  private void defineSdwanZone(Zone zone, ParserRuleContext ctx) {
+    String name = zone.getName();
+    zone.setSdwan(true);
+    _c.defineStructure(FortiosStructureType.ZONE, name, ctx);
+    _c.referenceStructure(
+        FortiosStructureType.ZONE,
+        name,
+        FortiosStructureUsage.SDWAN_ZONE_SELF_REF,
+        ctx.start.getLine());
+    _c.getZones().put(name, zone);
+    _c.getRenameableObjects().put(zone.getBatfishUUID(), zone);
+  }
+
+  @Override
+  public void exitCsdz_edit(Csdz_editContext ctx) {
+    Optional<String> maybeName = toString(ctx, ctx.zone_name());
+    if (!maybeName.isPresent()) {
+      warn(ctx, "SD-WAN zone edit block ignored: name is invalid");
+      return;
+    }
+    String name = maybeName.get();
+    Zone existing = _c.getZones().get(name);
+    if (_c.getInterfaces().containsKey(name)) {
+      warn(ctx, "SD-WAN zone edit block ignored: name conflicts with a system interface name");
+    } else if (existing != null && !existing.getSdwan()) {
+      warn(ctx, "SD-WAN zone edit block ignored: name conflicts with a system zone name");
+    } else {
+      defineSdwanZone(existing != null ? existing : new Zone(name, getUUID()), ctx);
+    }
+  }
+
+  @Override
+  public void enterCsdm_edit(Csdm_editContext ctx) {
+    Optional<Long> seqNum =
+        toLongInSpace(
+            ctx, ctx.member_num().str(), SDWAN_MEMBER_NUM_SPACE, "SD-WAN member sequence number");
+    SdwanMember existing =
+        seqNum.map(Object::toString).map(_currentSdwan.getMembers()::get).orElse(null);
+    _currentSdwanMember =
+        existing != null
+            ? SerializationUtils.clone(existing)
+            : new SdwanMember(toString(ctx.member_num().str()));
+    _currentSdwanMemberNumValid = seqNum.isPresent();
+  }
+
+  @Override
+  public void exitCsdm_edit(Csdm_editContext ctx) {
+    if (!_currentSdwanMemberNumValid) {
+      warn(ctx, "SD-WAN member edit block ignored: sequence number is invalid");
+    } else if (_currentSdwanMember.getInterface() == null) {
+      warn(ctx, "SD-WAN member edit block ignored: interface must be set");
+    } else {
+      _currentSdwan.getMembers().put(_currentSdwanMember.getSeqNum(), _currentSdwanMember);
+    }
+    _currentSdwanMember = null;
+  }
+
+  @Override
+  public void exitCsdm_set_gateway(Csdm_set_gatewayContext ctx) {
+    _currentSdwanMember.setGateway(toIp(ctx.gateway));
+  }
+
+  @Override
+  public void exitCsdm_set_interface(Csdm_set_interfaceContext ctx) {
+    String name = toString(ctx.iface.str());
+    int line = ctx.start.getLine();
+    if (!_c.getInterfaces().containsKey(name)) {
+      _c.undefined(
+          FortiosStructureType.INTERFACE, name, FortiosStructureUsage.SDWAN_MEMBER_INTERFACE, line);
+      warn(
+          ctx,
+          String.format(
+              "Interface %s is undefined and cannot be added to SD-WAN member %s",
+              name, _currentSdwanMember.getSeqNum()));
+      return;
+    }
+    boolean inSystemZone =
+        _c.getZones().values().stream()
+            .anyMatch(zone -> !zone.getSdwan() && zone.getInterface().contains(name));
+    boolean inOtherMember =
+        _currentSdwan.getMembers().values().stream()
+            .anyMatch(member ->
+                !member.getSeqNum().equals(_currentSdwanMember.getSeqNum())
+                    && name.equals(member.getInterface()));
+    if (inSystemZone || inOtherMember) {
+      warn(
+          ctx,
+          String.format(
+              "Interface %s is already in a zone or SD-WAN member and cannot be added to SD-WAN"
+                  + " member %s",
+              name, _currentSdwanMember.getSeqNum()));
+      return;
+    }
+    _c.referenceStructure(
+        FortiosStructureType.INTERFACE, name, FortiosStructureUsage.SDWAN_MEMBER_INTERFACE, line);
+    _currentSdwanMember.setInterface(name);
+  }
+
+  @Override
+  public void exitCsdm_set_status(Csdm_set_statusContext ctx) {
+    _currentSdwanMember.setStatus(toBoolean(ctx.enabled));
+  }
+
+  @Override
+  public void exitCsdm_set_zone(Csdm_set_zoneContext ctx) {
+    toSdwanZone(ctx, ctx.zone, FortiosStructureUsage.SDWAN_MEMBER_ZONE)
+        .ifPresent(_currentSdwanMember::setZone);
+  }
+
+  /** Returns the name of the referenced SD-WAN zone, or empty if there is no such zone. */
+  private Optional<String> toSdwanZone(
+      ParserRuleContext ctx, Zone_nameContext zoneName, FortiosStructureUsage usage) {
+    String name = toString(zoneName.str());
+    Zone zone = _c.getZones().get(name);
+    if (zone == null || !zone.getSdwan()) {
+      _c.undefined(FortiosStructureType.ZONE, name, usage, ctx.start.getLine());
+      warn(ctx, String.format("SD-WAN zone %s is undefined", name));
+      return Optional.empty();
+    }
+    _c.referenceStructure(FortiosStructureType.ZONE, name, usage, ctx.start.getLine());
+    return Optional.of(name);
+  }
+
+  @Override
+  public void exitCrs_set_sdwan_zone(Crs_set_sdwan_zoneContext ctx) {
+    ImmutableSet.Builder<String> zones = ImmutableSet.builder();
+    for (Zone_nameContext zoneName : ctx.zones.zone_name()) {
+      Optional<String> zone =
+          toSdwanZone(ctx, zoneName, FortiosStructureUsage.STATIC_ROUTE_SDWAN_ZONE);
+      if (!zone.isPresent()) {
+        return;
+      }
+      zones.add(zone.get());
+    }
+    _currentStaticRoute.setSdwanZones(zones.build());
   }
 
   @Override
@@ -2605,7 +2780,10 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   public void exitCsz_edit(Csz_editContext ctx) {
     // If edited item is valid, add/update the entry in VS map
     String invalidReason =
-        getZoneInvalidReason(_currentZone, _currentZoneNameValid, _c.getInterfaces().keySet());
+        _currentZone.getSdwan()
+            ? "name conflicts with an SD-WAN zone name"
+            : getZoneInvalidReason(
+                _currentZone, _currentZoneNameValid, _c.getInterfaces().keySet());
     if (invalidReason == null) { // is valid
       String name = _currentZone.getName();
       _c.defineStructure(FortiosStructureType.ZONE, name, ctx);
@@ -2632,7 +2810,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
 
     String currentName = currentNameOpt.get();
     String newName = newNameOpt.get();
-    if (!_c.getZones().containsKey(currentName)) {
+    Zone renamed = _c.getZones().get(currentName);
+    if (renamed == null || renamed.getSdwan()) {
       warnRenameNonExistent(ctx, currentName, FortiosStructureType.ZONE);
       return;
     }
@@ -3942,7 +4121,9 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private static @Nullable String staticRouteValid(StaticRoute staticRoute, boolean seqNumValid) {
     if (!seqNumValid) {
       return "sequence number is invalid";
-    } else if (staticRoute.getDevice() == null && !staticRoute.getBlackholeEffective()) {
+    } else if (staticRoute.getDevice() == null
+        && staticRoute.getSdwanZones().isEmpty()
+        && !staticRoute.getBlackholeEffective()) {
       return "device must be set";
     }
     return null;
@@ -4054,6 +4235,7 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   private static final IntegerSpace ADMIN_DISTANCE_SPACE = IntegerSpace.of(Range.closed(1, 255));
   private static final LongSpace SECONDARY_IP_NUM_SPACE =
       LongSpace.of(Range.closed(0L, 4294967295L));
+  private static final LongSpace SDWAN_MEMBER_NUM_SPACE = LongSpace.of(Range.closed(0L, 512L));
   private static final LongSpace STATIC_ROUTE_NUM_SPACE =
       LongSpace.of(Range.closed(0L, 4294967295L));
   private static final IntegerSpace VLANID_SPACE = IntegerSpace.of(Range.closed(1, 4094));
@@ -4126,6 +4308,12 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
 
   private IpsecPhase1Interface _currentIpsecPhase1Interface;
   private IpsecPhase2Interface _currentIpsecPhase2Interface;
+  private Sdwan _currentSdwan;
+  private SdwanMember _currentSdwanMember;
+
+  /** Whether the current SD-WAN member has a valid sequence number. */
+  private boolean _currentSdwanMemberNumValid;
+
   private StaticRoute _currentStaticRoute;
   // VDOM whose configuration is being parsed. Without VDOMs, everything is in the default VDOM.
   private @Nonnull String _currentVdom = DEFAULT_VDOM;

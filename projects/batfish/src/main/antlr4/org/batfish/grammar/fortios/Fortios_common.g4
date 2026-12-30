@@ -33,6 +33,11 @@ interface_name: str;
 
 interface_names: interface_name+;
 
+zone_names: zone_name+;
+
+// Up to 35 characters
+zone_name: str;
+
 // Up to 79 characters
 service_name: str;
 

@@ -1,0 +1,142 @@
+config system global
+    set hostname "sdwan"
+end
+config system interface
+    edit "port1"
+        set vdom "root"
+        set type physical
+        set ip 10.1.1.1 255.255.255.0
+    next
+    edit "port2"
+        set vdom "root"
+        set type physical
+        set ip 10.0.2.2 255.255.255.0
+    next
+    edit "port3"
+        set vdom "root"
+        set type physical
+        set ip 10.0.3.2 255.255.255.0
+    next
+    edit "port4"
+        set vdom "root"
+        set type physical
+        set ip 10.0.4.2 255.255.255.0
+    next
+    edit "port5"
+        set vdom "root"
+        set type physical
+        set ip 10.0.5.2 255.255.255.0
+    next
+end
+config system sdwan
+    set status enable
+    config zone
+        edit "virtual-wan-link"
+        next
+        edit "overlay"
+            set service-sla-tie-break cfg-order
+        next
+        edit "empty"
+        next
+    end
+    config members
+        edit 1
+            set interface "port2"
+            set gateway 10.0.2.1
+        next
+        edit 2
+            set interface "port3"
+            set zone "virtual-wan-link"
+            set gateway 10.0.3.1
+        next
+        edit 3
+            set interface "port4"
+            set zone "overlay"
+        next
+        edit 4
+            set interface "port5"
+            set gateway 10.0.5.1
+            set zone "nonexistent"
+            set status disable
+        next
+        edit 5
+            set interface "port9"
+        next
+        edit 6
+            set interface "port2"
+        next
+    end
+    config health-check
+        edit "Default_DNS"
+            set system-dns enable
+            config sla
+                edit 1
+                    set latency-threshold 250
+                next
+            end
+        next
+    end
+    config neighbor
+        edit "10.0.2.1"
+            set member 1
+        next
+    end
+    config service
+        edit 1
+            set name "rule"
+            set priority-members 1 2
+        next
+    end
+    config duplication
+        edit 1
+            set service-id 1
+        next
+    end
+end
+config system zone
+    edit "overlay"
+        set interface "port1"
+    next
+end
+config router static
+    edit 1
+        set dst 10.9.1.0 255.255.255.0
+        set sdwan-zone "virtual-wan-link"
+    next
+    edit 2
+        set dst 10.9.2.0 255.255.255.0
+        set distance 5
+        set sdwan-zone "virtual-wan-link" "overlay"
+    next
+    edit 3
+        set dst 10.9.3.0 255.255.255.0
+        set sdwan-zone "nonexistent"
+    next
+end
+config firewall address
+    edit "all"
+    next
+end
+config firewall service custom
+    edit "ALL"
+        set protocol IP
+    next
+end
+config firewall policy
+    edit 1
+        set srcintf "port1"
+        set dstintf "virtual-wan-link"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set service "ALL"
+    next
+    edit 2
+        set srcintf "empty"
+        set dstintf "port1"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set service "ALL"
+    next
+end

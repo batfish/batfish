@@ -29,6 +29,9 @@ public abstract class FortiosBaseLexer extends BatfishLexer {
   protected final boolean configClosed() {
     boolean closesWrapper = _inWrapper && _configDepth == 1;
     _configDepth = Math.max(0, _configDepth - 1);
+    if (_configDepth < _sdwanDepth) {
+      _sdwanDepth = 0;
+    }
     if (closesWrapper) {
       _inWrapper = false;
       _inVdomWrapper = false;
@@ -52,6 +55,16 @@ public abstract class FortiosBaseLexer extends BatfishLexer {
     return _inVdomWrapper && _configDepth == 1;
   }
 
+  /** Marks the open config block as config system sdwan. */
+  protected final void sdwanOpened() {
+    _sdwanDepth = _configDepth;
+  }
+
+  /** Whether the current position is inside config system sdwan. */
+  protected final boolean inSdwan() {
+    return _sdwanDepth > 0;
+  }
+
   protected final int lastTokenType() {
     return _lastTokenType;
   }
@@ -64,6 +77,8 @@ public abstract class FortiosBaseLexer extends BatfishLexer {
   // cannot misplace the end of a VDOM wrapper.
   private int _configDepth;
   private boolean _inWrapper;
+  // depth of the open config system sdwan block, or 0 outside it
+  private int _sdwanDepth;
   private boolean _inVdomWrapper;
   private int _lastTokenType = -1;
   private int _secondToLastTokenType = -1;

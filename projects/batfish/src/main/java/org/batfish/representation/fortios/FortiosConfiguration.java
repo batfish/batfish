@@ -32,6 +32,7 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.VendorConversionException;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.AclLine;
@@ -75,6 +76,7 @@ public class FortiosConfiguration extends VendorConfiguration {
     _routeMaps = new HashMap<>();
     _services = new HashMap<>();
     _serviceGroups = new HashMap<>();
+    _sdwans = new HashMap<>();
     _staticRoutes = new HashMap<>();
     _zones = new HashMap<>();
   }
@@ -175,6 +177,11 @@ public class FortiosConfiguration extends VendorConfiguration {
     return _serviceGroups;
   }
 
+  /** VDOM name -> SD-WAN configuration */
+  public @Nonnull Map<String, Sdwan> getSdwans() {
+    return _sdwans;
+  }
+
   /** route seq num -> static route */
   public @Nonnull Map<String, Map<String, StaticRoute>> getStaticRoutes() {
     return _staticRoutes;
@@ -221,6 +228,7 @@ public class FortiosConfiguration extends VendorConfiguration {
   private final @Nonnull Map<String, RouteMap> _routeMaps;
   private final @Nonnull Map<String, Service> _services;
   private final @Nonnull Map<String, ServiceGroup> _serviceGroups;
+  private final @Nonnull Map<String, Sdwan> _sdwans;
   private final @Nonnull Map<String, Map<String, StaticRoute>> _staticRoutes;
   private final @Nonnull Map<String, Zone> _zones;
 
@@ -243,9 +251,14 @@ public class FortiosConfiguration extends VendorConfiguration {
     // Convert policies. Must happen after c._ipSpaces is populated (addresses are converted)
     // Convert each policy to an AclLine
     Map<String, AclLine> convertedPolicies = getConvertedPolicies(c.getIpSpaces().keySet());
+    // An SD-WAN zone may have no members, in which case no traffic enters or leaves it
+    List<Zone> zones =
+        _zones.values().stream()
+            .filter(zone -> !zone.getInterface().isEmpty())
+            .collect(ImmutableList.toImmutableList());
     // Identify the structures for which cross-zone filters are needed (zones and unzoned ifaces)
     List<InterfaceOrZone> zonesAndUnzonedInterfaces =
-        getZonesAndUnzonedInterfaces(_zones.values(), _interfaces.values());
+        getZonesAndUnzonedInterfaces(zones, _interfaces.values());
     // Generate a cross-zone filter (IpAccessList) for every pair of structures that need them
     generateCrossZoneFilters(zonesAndUnzonedInterfaces, convertedPolicies, this, c);
     // Generate an outgoing IpAccessList for every zone and every unzoned interface
@@ -259,7 +272,7 @@ public class FortiosConfiguration extends VendorConfiguration {
 
     // Convert zones
     c.setZones(
-        _zones.values().stream()
+        zones.stream()
             .collect(
                 ImmutableMap.toImmutableMap(Zone::getName, FortiosConfiguration::convertZone)));
 
@@ -314,7 +327,11 @@ public class FortiosConfiguration extends VendorConfiguration {
    */
   private void convertVdomStaticRoutes(
       String vdom, Collection<StaticRoute> routes, Configuration c) {
-    for (StaticRoute route : routes) {
+    List<StaticRoute> expandedRoutes =
+        routes.stream()
+            .flatMap(route -> expandSdwanZoneRoute(route, _sdwans.get(vdom)))
+            .collect(ImmutableList.toImmutableList());
+    for (StaticRoute route : expandedRoutes) {
       Set<Vrf> vrfs;
       if (route.getDevice() == null) {
         vrfs =
@@ -342,6 +359,28 @@ public class FortiosConfiguration extends VendorConfiguration {
                   .addAll(viRoutes)
                   .build()));
     }
+  }
+
+  /**
+   * A route on SD-WAN zones is a route through each enabled member of those zones, to the member's
+   * gateway. Returns other routes unchanged.
+   */
+  private static @Nonnull Stream<StaticRoute> expandSdwanZoneRoute(
+      StaticRoute route, @Nullable Sdwan sdwan) {
+    if (route.getSdwanZones().isEmpty() || route.getBlackholeEffective()) {
+      return Stream.of(route);
+    } else if (sdwan == null || !sdwan.getStatusEffective()) {
+      return Stream.of();
+    }
+    return sdwan.getMembers().values().stream()
+        .filter(SdwanMember::getStatusEffective)
+        .filter(member -> route.getSdwanZones().contains(member.getZoneEffective()))
+        .map(member -> {
+          StaticRoute memberRoute = SerializationUtils.clone(route);
+          memberRoute.setDevice(member.getInterface());
+          memberRoute.setGateway(member.getGateway());
+          return memberRoute;
+        });
   }
 
   @VisibleForTesting

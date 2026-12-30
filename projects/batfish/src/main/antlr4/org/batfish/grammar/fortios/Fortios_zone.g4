@@ -37,6 +37,3 @@ csz_set_intrazone: INTRAZONE value = allow_or_deny newline;
 csz_set_interface: INTERFACE interfaces = interface_names newline;
 
 csz_append_interface: INTERFACE interfaces = interface_names newline;
-
-// Up to 35 characters
-zone_name: str;
