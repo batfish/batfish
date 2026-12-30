@@ -1,0 +1,72 @@
+config system global
+    set hostname "firewall_vip"
+end
+config system interface
+    edit "port1"
+        set vdom "root"
+        set type physical
+        set ip 10.0.1.1/24
+    next
+    edit "port2"
+        set vdom "root"
+        set type physical
+        set ip 10.0.2.1/24
+    next
+    edit "port3"
+        set vdom "root"
+        set type physical
+        set ip 10.0.3.1/24
+    next
+end
+config firewall vip
+    edit "forward"
+        set uuid 6a7a86d8-ba3d-51f0-8a5b-7e2bd6a4f4a0
+        set extip 10.0.2.99
+        set extintf "any"
+        set mappedip "10.0.3.2"
+        set portforward enable
+        set extport 8080
+        set mappedport 80
+    next
+    edit "udp_range"
+        set comment "port range"
+        set extip 10.0.2.100-10.0.2.101
+        set mappedip "10.0.3.2-10.0.3.3"
+        set portforward enable
+        set protocol udp
+        set extport 1000-1001
+        set mappedport 2000-2001
+    next
+    edit "static"
+        set extip 10.0.2.102
+        set extintf "port2"
+        set mappedip "10.0.3.4"
+    next
+end
+config firewall service custom
+    edit "ALL"
+        set protocol IP
+    next
+end
+config firewall address
+    edit "all"
+    next
+end
+config firewall policy
+    edit 1
+        set srcintf "port2"
+        set dstintf "port3"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "forward" "udp_range"
+        set service "ALL"
+    next
+    edit 2
+        set srcintf "any"
+        set dstintf "port3"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "static"
+        set service "ALL"
+    next
+end

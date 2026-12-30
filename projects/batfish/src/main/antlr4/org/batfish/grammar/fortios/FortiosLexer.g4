@@ -40,6 +40,7 @@ ADMIN:
 ;
 ACCEPT: 'accept';
 ACCESS_LIST: 'access-list';
+ACCESS_PROXY: 'access-proxy';
 ACTION: 'action';
 ADDRESS: 'address';
 ADDRESS6: 'address6' {
@@ -70,6 +71,7 @@ API_USER: 'api-user' {
   }
 };
 APPEND: 'append';
+ARP_REPLY: 'arp-reply';
 AREA: 'area' -> pushMode(M_Str);
 AS: 'as' -> pushMode(M_Str);
 ASSOCIATED_INTERFACE: 'associated-interface' -> pushMode(M_Str);
@@ -143,6 +145,7 @@ DEVICE: 'device' -> pushMode(M_Str);
 DHGRP: 'dhgrp';
 DISABLE: 'disable';
 DISTANCE: 'distance';
+DNS_TRANSLATION: 'dns-translation';
 DOWN: 'down';
 DST: 'dst';
 DSTADDR: 'dstaddr' -> pushMode(M_Str);
@@ -182,6 +185,9 @@ END_IP: 'end-ip';
 EXACT_MATCH: 'exact-match';
 EXCLUDE: 'exclude';
 EXCLUDE_MEMBER: 'exclude-member' -> pushMode(M_Str);
+EXTINTF: 'extintf' -> pushMode(M_Str);
+EXTIP: 'extip' -> pushMode(M_Str);
+EXTPORT: 'extport';
 FABRIC_OBJECT: 'fabric-object';
 FIREWALL: 'firewall';
 FOLDER: 'folder';
@@ -227,6 +233,8 @@ ICMP: 'ICMP';
 ICMP6: 'ICMP6';
 ICMPCODE: 'icmpcode';
 ICMPTYPE: 'icmptype';
+ICMP_LOWER: 'icmp';
+ID: 'id';
 INTERFACE: 'interface' -> pushMode(M_Str);
 INTERFACE_SUBNET: 'interface-subnet';
 INTERNET_SERVICE_ID: 'internet-service-id' -> pushMode(M_Str);
@@ -245,6 +253,7 @@ IPV6: 'ipv6' {
 IP_UPPER: 'IP';
 IPSEC: 'ipsec';
 LE: 'le';
+LOAD_BALANCE: 'load-balance';
 LOCATION: 'location';
 LOCAL_GW: 'local-gw';
 LOOPBACK: 'loopback';
@@ -254,6 +263,8 @@ MAIL: 'mail' {
     pushMode(M_Str);
   }
 };
+MAPPEDIP: 'mappedip' -> pushMode(M_Str);
+MAPPEDPORT: 'mappedport';
 MATCH_IP_ADDRESS: 'match-ip-address' -> pushMode(M_Str);
 MEMBER: 'member' -> pushMode(M_Str);
 MOVE: 'move' -> pushMode(M_SingleStr);
@@ -274,6 +285,7 @@ NAC_QUAR: 'nac-quar' {
   }
 };
 NAME: 'name' -> pushMode(M_Str);
+NAT_SOURCE_VIP: 'nat-source-vip';
 NEIGHBOR: 'neighbor';
 NETWORK: 'network';
 NETWORK_TYPE: 'network-type';
@@ -307,12 +319,20 @@ POINT_TO_MULTIPOINT: 'point-to-multipoint';
 POINT_TO_MULTIPOINT_NON_BROADCAST: 'point-to-multipoint-non-broadcast';
 POINT_TO_POINT: 'point-to-point';
 POLICY: 'policy';
+PORTFORWARD: 'portforward';
 PREFIX: 'prefix';
 PREFIX_LIST: 'prefix-list';
 PROPOSAL: 'proposal' -> pushMode(M_Str);
 PROTOCOL: 'protocol';
 PROTOCOL_NUMBER: 'protocol-number';
 PSKSECRET: 'psksecret' -> pushMode(M_Str);
+REALSERVERS: 'realservers' {
+  // ignore config realservers inside config firewall vip edit blocks
+  if (lastTokenType() == CONFIG) {
+    setType(IGNORED_CONFIG_BLOCK);
+    pushMode(M_IgnoredConfigBlock);
+  }
+};
 REDISTRIBUTE: 'redistribute' -> pushMode(M_Str);
 REDUNDANT: 'redundant';
 REMOTE_AS: 'remote-as' -> pushMode(M_Str);
@@ -341,6 +361,7 @@ ROUTEMAP: 'routemap' -> pushMode(M_Str);
 ROUTER: 'router';
 ROUTER_ID: 'router-id';
 RULE: 'rule';
+SCTP: 'sctp';
 SCTP_PORTRANGE: 'sctp-portrange';
 SDN: 'sdn';
 SDWAN: 'sdwan';
@@ -363,6 +384,8 @@ SESSION_HELPER: 'session-helper' {
     pushMode(M_IgnoredConfigBlock);
   }
 };
+SERVER_LOAD_BALANCE: 'server-load-balance';
+SERVER_TYPE: 'server-type';
 SET: 'set';
 SNMP_INDEX: 'snmp-index';
 SPAM: 'spam' {
@@ -371,8 +394,10 @@ SPAM: 'spam' {
   }
 };
 SPEED: 'speed';
+SRC_FILTER: 'src-filter';
 SRCADDR: 'srcaddr' -> pushMode(M_Str);
 SRCINTF: 'srcintf' -> pushMode(M_Str);
+SRCINTF_FILTER: 'srcintf-filter';
 SSLVPN: 'sslvpn' {
   if (lastTokenType() == REPLACEMSG) {
     pushMode(M_Str);
@@ -387,6 +412,7 @@ SSO_ADMIN: 'sso-admin' {
 };
 START_IP: 'start-ip';
 STATIC: 'static';
+STATIC_NAT: 'static-nat';
 STATUS: 'status';
 STORAGE: 'storage' {
   // ignore config system storage
@@ -406,6 +432,7 @@ SWITCH_CONTROLLER: 'switch-controller' {
 };
 SYSTEM: 'system';
 TAGGING: 'tagging';
+TCP: 'tcp';
 TCP_PORTRANGE: 'tcp-portrange';
 TCP_UDP_SCTP: 'TCP/UDP/SCTP';
 TO: 'to' -> pushMode(M_SingleStr);
@@ -418,6 +445,7 @@ TRAFFIC_QUOTA: 'traffic-quota' {
 TUNNEL: 'tunnel';
 TUNNEL_MODE: 'tunnel-mode';
 TYPE: 'type';
+UDP: 'udp';
 UDP_PORTRANGE: 'udp-portrange';
 UNSELECT: 'unselect';
 UNSET: 'unset';
@@ -440,6 +468,9 @@ VDOM:
   }
   -> pushMode(M_Str)
 ;
+VIP: 'vip';
+// Unsupported blocks that must not lex as VIP followed by garbage
+VIP_OTHER: ('vip' | 'vipgrp') ('6' | '46' | '64') | 'vipgrp';
 VISIBILITY: 'visibility';
 VLAN: 'vlan';
 VLANID: 'vlanid';

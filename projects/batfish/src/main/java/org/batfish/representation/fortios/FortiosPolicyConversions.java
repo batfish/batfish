@@ -19,6 +19,7 @@ import static org.batfish.datamodel.acl.AclLineMatchExprs.permittedByAcl;
 import static org.batfish.representation.fortios.FortiosTraceElementCreators.matchPolicyTraceElement;
 import static org.batfish.representation.fortios.FortiosTraceElementCreators.matchServiceGroupTraceElement;
 import static org.batfish.representation.fortios.FortiosTraceElementCreators.matchServiceTraceElement;
+import static org.batfish.representation.fortios.FortiosTraceElementCreators.matchVipTraceElement;
 import static org.batfish.representation.fortios.FortiosTraceElementCreators.zoneToZoneDefaultTraceElement;
 import static org.batfish.representation.fortios.InterfaceOrZoneUtils.getDefaultIntrazoneAction;
 import static org.batfish.representation.fortios.InterfaceOrZoneUtils.getIncludedInterfaces;
@@ -31,6 +32,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Maps;
+import com.google.common.collect.Range;
 import com.google.common.collect.Sets;
 import com.google.common.collect.Streams;
 import java.util.Collection;
@@ -63,6 +65,7 @@ import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.TraceElement;
 import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.AclLineMatchExprs;
+import org.batfish.datamodel.acl.AndMatchExpr;
 import org.batfish.datamodel.acl.FalseExpr;
 import org.batfish.datamodel.acl.MatchSrcInterface;
 import org.batfish.vendor.VendorStructureId;
@@ -245,11 +248,21 @@ public final class FortiosPolicyConversions {
       Map<String, AclLineMatchExpr> convertedServices,
       Map<String, AddrgrpMember> addrgrpMembers,
       Set<String> namedIpSpaces,
+      Map<String, AclLineMatchExpr> convertedVips,
+      Map<String, Vip> vips,
       String filename,
       Warnings w) {
     return policies.values().stream()
         .map(p ->
-            convertPolicy(p, convertedServices, addrgrpMembers, namedIpSpaces, filename, w)
+            convertPolicy(
+                    p,
+                    convertedServices,
+                    addrgrpMembers,
+                    namedIpSpaces,
+                    convertedVips,
+                    vips,
+                    filename,
+                    w)
                 .map(line -> Maps.immutableEntry(p.getNumber(), line)))
         .filter(Optional::isPresent)
         .collect(ImmutableMap.toImmutableMap(e -> e.get().getKey(), e -> e.get().getValue()));
@@ -268,6 +281,8 @@ public final class FortiosPolicyConversions {
       Map<String, AclLineMatchExpr> convertedServices,
       Map<String, AddrgrpMember> addrgrpMembers,
       Set<String> namedIpSpaces,
+      Map<String, AclLineMatchExpr> convertedVips,
+      Map<String, Vip> vips,
       String filename,
       Warnings w) {
     if (policy.getStatusEffective() != Policy.Status.ENABLE) {
@@ -313,11 +328,15 @@ public final class FortiosPolicyConversions {
             .collect(ImmutableList.toImmutableList());
 
     List<AclLineMatchExpr> dstAddrExprs =
-        Sets.intersection(dstAddrs, namedIpSpaces).stream()
-            .map(addr -> {
-              return AclLineMatchExprs.matchDst(
-                  new IpSpaceReference(addr), TraceElement.of("Matched destination address"));
-            })
+        Stream.concat(
+                Sets.intersection(dstAddrs, namedIpSpaces).stream()
+                    .map(addr ->
+                        AclLineMatchExprs.matchDst(
+                            new IpSpaceReference(addr),
+                            TraceElement.of("Matched destination address"))),
+                Sets.intersection(dstAddrs, convertedVips.keySet()).stream()
+                    .map(
+                        name -> restrictToExtIntf(convertedVips.get(name), vips.get(name), policy)))
             .collect(ImmutableList.toImmutableList());
 
     List<AclLineMatchExpr> svcExprs =
@@ -343,6 +362,70 @@ public final class FortiosPolicyConversions {
     line.setTraceElement(matchPolicyTraceElement(policy, filename));
     line.setName(numAndName);
     return Optional.of(line.build());
+  }
+
+  /**
+   * Restricts the match for a virtual IP to traffic entering its {@code extintf}, unless the policy
+   * already only applies to traffic from that interface.
+   */
+  private static @Nonnull AclLineMatchExpr restrictToExtIntf(
+      AclLineMatchExpr vipExpr, Vip vip, Policy policy) {
+    String extIntf = vip.getExtIntf();
+    if (extIntf == null
+        || extIntf.equals(Vip.ANY_INTERFACE)
+        || (policy.getSrcIntf().equals(ImmutableSet.of(extIntf))
+            && policy.getSrcIntfZones().isEmpty())) {
+      return vipExpr;
+    }
+    return and(matchSrcInterface(extIntf), vipExpr);
+  }
+
+  /**
+   * Converts a {@link Vip} to an {@link AclLineMatchExpr} matching the traffic it applies to, as it
+   * arrives at the device. The destination NAT the virtual IP performs is not modeled.
+   */
+  static @Nonnull AclLineMatchExpr toMatchExpr(Vip vip, String filename, Warnings w) {
+    TraceElement traceElement = matchVipTraceElement(vip, filename);
+    String unsupported = null;
+    if (!vip.getStatusEffective()) {
+      unsupported = "it is disabled";
+    } else if (vip.getTypeEffective() != Vip.Type.STATIC_NAT) {
+      unsupported = "only type static-nat is supported";
+    } else if (vip.getHasUnsupportedFilter()) {
+      unsupported = "src-filter, srcintf-filter, and service are not supported";
+    }
+    if (unsupported != null) {
+      w.redFlagf("Virtual IP %s will not match any packets because %s", vip.getName(), unsupported);
+      return new FalseExpr(traceElement);
+    }
+    w.redFlagf(
+        "Virtual IP %s: destination NAT is not modeled. Policies match its external address",
+        vip.getName());
+    // Guaranteed by extraction
+    Range<Ip> extIp = vip.getExtIp();
+    assert extIp != null;
+    ImmutableList.Builder<AclLineMatchExpr> exprs = ImmutableList.builder();
+    exprs.add(
+        AclLineMatchExprs.matchDst(IpRange.range(extIp.lowerEndpoint(), extIp.upperEndpoint())));
+    if (vip.getPortForwardEffective()) {
+      Vip.Protocol protocol = vip.getProtocolEffective();
+      exprs.add(matchIpProtocol(toIpProtocol(protocol)));
+      if (protocol != Vip.Protocol.ICMP) {
+        // Guaranteed by extraction
+        assert vip.getExtPort() != null;
+        exprs.add(matchDstPort(vip.getExtPort()));
+      }
+    }
+    return new AndMatchExpr(exprs.build(), traceElement);
+  }
+
+  private static @Nonnull IpProtocol toIpProtocol(Vip.Protocol protocol) {
+    return switch (protocol) {
+      case ICMP -> IpProtocol.ICMP;
+      case SCTP -> IpProtocol.SCTP;
+      case TCP -> IpProtocol.TCP;
+      case UDP -> IpProtocol.UDP;
+    };
   }
 
   /**

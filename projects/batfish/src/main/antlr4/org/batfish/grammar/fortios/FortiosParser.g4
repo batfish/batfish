@@ -17,6 +17,7 @@ import
   Fortios_service,
   Fortios_static,
   Fortios_system,
+  Fortios_vip,
   Fortios_vpn,
   Fortios_zone;
 

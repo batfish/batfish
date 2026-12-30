@@ -114,6 +114,15 @@ import org.batfish.grammar.fortios.FortiosParser.Cfsg_renameContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfsg_set_commentContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfsg_set_memberContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfsga_memberContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfv_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfv_set_extintfContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfv_set_extipContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfv_set_extportContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfv_set_filterContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfv_set_portforwardContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfv_set_protocolContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfv_set_statusContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfv_set_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.Cr_bgpContext;
 import org.batfish.grammar.fortios.FortiosParser.Cral_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Crale_set_commentsContext;
@@ -259,6 +268,8 @@ import org.batfish.grammar.fortios.FortiosParser.Svw_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Uint16Context;
 import org.batfish.grammar.fortios.FortiosParser.Uint8Context;
 import org.batfish.grammar.fortios.FortiosParser.Up_or_downContext;
+import org.batfish.grammar.fortios.FortiosParser.Vip_protocolContext;
+import org.batfish.grammar.fortios.FortiosParser.Vip_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.VlanidContext;
 import org.batfish.grammar.fortios.FortiosParser.VrfContext;
 import org.batfish.grammar.fortios.FortiosParser.WordContext;
@@ -297,6 +308,7 @@ import org.batfish.representation.fortios.Service;
 import org.batfish.representation.fortios.Service.Protocol;
 import org.batfish.representation.fortios.ServiceGroup;
 import org.batfish.representation.fortios.StaticRoute;
+import org.batfish.representation.fortios.Vip;
 import org.batfish.representation.fortios.Zone;
 import org.batfish.representation.fortios.Zone.IntrazoneAction;
 
@@ -626,6 +638,146 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     } else {
       warn(ctx, "Cannot set wildcard for address type " + _currentAddress.getTypeEffective());
     }
+  }
+
+  @Override
+  public void enterCfv_edit(Cfv_editContext ctx) {
+    Optional<String> name =
+        toString(ctx, ctx.vip_name().str(), "vip name", ADDRESS_NAME_PATTERN)
+            .map(this::currentVdomObjectName);
+    Vip existing = name.map(_c.getVips()::get).orElse(null);
+    if (existing != null) {
+      // Make a clone to edit
+      _currentVip = SerializationUtils.clone(existing);
+    } else {
+      _currentVip = new Vip(currentVdomObjectName(toString(ctx.vip_name().str())), getUUID());
+    }
+    _currentVipNameValid = name.isPresent();
+  }
+
+  @Override
+  public void exitCfv_edit(Cfv_editContext ctx) {
+    String invalidReason = vipValid(_currentVip, _currentVipNameValid);
+    if (invalidReason == null) {
+      _c.defineStructure(FortiosStructureType.VIP, _currentVip.getName(), ctx);
+      _c.getVips().put(_currentVip.getName(), _currentVip);
+      _c.getRenameableObjects().put(_currentVip.getBatfishUUID(), _currentVip);
+    } else {
+      warn(ctx, String.format("VIP edit block ignored: %s", invalidReason));
+    }
+    _currentVip = null;
+  }
+
+  @Override
+  public void exitCfv_set_extintf(Cfv_set_extintfContext ctx) {
+    String name = toString(ctx.name.str());
+    if (name.equals(Vip.ANY_INTERFACE)) {
+      _currentVip.setExtIntf(name);
+    } else if (_c.getInterfaces().containsKey(name)) {
+      _currentVip.setExtIntf(name);
+      _c.referenceStructure(
+          FortiosStructureType.INTERFACE,
+          name,
+          FortiosStructureUsage.VIP_EXTINTF,
+          ctx.start.getLine());
+    } else {
+      _c.undefined(
+          FortiosStructureType.INTERFACE,
+          name,
+          FortiosStructureUsage.VIP_EXTINTF,
+          ctx.start.getLine());
+      warn(ctx, String.format("Interface %s is undefined and cannot be referenced", name));
+    }
+  }
+
+  @Override
+  public void exitCfv_set_extip(Cfv_set_extipContext ctx) {
+    String text = toString(ctx.ip_range);
+    String[] ips = text.split("-", -1);
+    Optional<Ip> start = Ip.tryParse(ips[0]);
+    Optional<Ip> end = ips.length == 2 ? Ip.tryParse(ips[1]) : start;
+    if (ips.length > 2
+        || !start.isPresent()
+        || !end.isPresent()
+        || end.get().asLong() < start.get().asLong()) {
+      warn(ctx, String.format("Cannot parse %s as an IP address or range", text));
+      return;
+    }
+    _currentVip.setExtIp(Range.closed(start.get(), end.get()));
+  }
+
+  @Override
+  public void exitCfv_set_extport(Cfv_set_extportContext ctx) {
+    _currentVip.setExtPort(toIntegerSpace(ctx.ports));
+  }
+
+  @Override
+  public void exitCfv_set_filter(Cfv_set_filterContext ctx) {
+    _currentVip.setHasUnsupportedFilter();
+  }
+
+  @Override
+  public void exitCfv_set_portforward(Cfv_set_portforwardContext ctx) {
+    _currentVip.setPortForward(toBoolean(ctx.value));
+  }
+
+  @Override
+  public void exitCfv_set_protocol(Cfv_set_protocolContext ctx) {
+    _currentVip.setProtocol(toProtocol(ctx.protocol));
+  }
+
+  @Override
+  public void exitCfv_set_status(Cfv_set_statusContext ctx) {
+    _currentVip.setStatus(toBoolean(ctx.value));
+  }
+
+  @Override
+  public void exitCfv_set_type(Cfv_set_typeContext ctx) {
+    _currentVip.setType(toVipType(ctx.type));
+  }
+
+  private static @Nonnull Vip.Protocol toProtocol(Vip_protocolContext ctx) {
+    if (ctx.TCP() != null) {
+      return Vip.Protocol.TCP;
+    } else if (ctx.UDP() != null) {
+      return Vip.Protocol.UDP;
+    } else if (ctx.SCTP() != null) {
+      return Vip.Protocol.SCTP;
+    }
+    assert ctx.ICMP_LOWER() != null;
+    return Vip.Protocol.ICMP;
+  }
+
+  private static @Nonnull Vip.Type toVipType(Vip_typeContext ctx) {
+    if (ctx.ACCESS_PROXY() != null) {
+      return Vip.Type.ACCESS_PROXY;
+    } else if (ctx.DNS_TRANSLATION() != null) {
+      return Vip.Type.DNS_TRANSLATION;
+    } else if (ctx.FQDN() != null) {
+      return Vip.Type.FQDN;
+    } else if (ctx.LOAD_BALANCE() != null) {
+      return Vip.Type.LOAD_BALANCE;
+    } else if (ctx.SERVER_LOAD_BALANCE() != null) {
+      return Vip.Type.SERVER_LOAD_BALANCE;
+    }
+    assert ctx.STATIC_NAT() != null;
+    return Vip.Type.STATIC_NAT;
+  }
+
+  /** Returns message indicating why a VIP can't be committed in the CLI, or null if it can */
+  private static @Nullable String vipValid(Vip vip, boolean nameValid) {
+    if (!nameValid) {
+      return "name is invalid";
+    }
+    if (vip.getExtIp() == null) {
+      return "extip must be set";
+    }
+    if (vip.getPortForwardEffective()
+        && vip.getProtocolEffective() != Vip.Protocol.ICMP
+        && vip.getExtPort() == null) {
+      return "extport must be set when portforward is enabled";
+    }
+    return null;
   }
 
   @Override
@@ -1570,7 +1722,7 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     }
   }
 
-  /** Name of an address or addrgrp of the VDOM being configured. */
+  /** Name of an address, addrgrp, or virtual IP of the VDOM being configured. */
   private @Nonnull String currentVdomObjectName(String name) {
     return computeVdomObjectName(_currentVdom, name);
   }
@@ -2935,6 +3087,9 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       } else if (addrgrpsMap.containsKey(name)) {
         addressUuidsBuilder.add(addrgrpsMap.get(name).getBatfishUUID());
         _c.referenceStructure(FortiosStructureType.ADDRGRP, name, usage, line);
+      } else if (usage == FortiosStructureUsage.POLICY_DSTADDR && _c.getVips().containsKey(name)) {
+        addressUuidsBuilder.add(_c.getVips().get(name).getBatfishUUID());
+        _c.referenceStructure(FortiosStructureType.VIP, name, usage, line);
       } else {
         _c.undefined(FortiosStructureType.ADDRESS_OR_ADDRGRP, name, usage, line);
         warn(
@@ -3918,6 +4073,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
    */
   private boolean _currentAddressNameValid;
 
+  private Vip _currentVip;
+  private boolean _currentVipNameValid;
   private Addrgrp _currentAddrgrp;
   private boolean _currentAddrgrpNameValid;
   private BgpNeighbor _currentBgpNeighbor;

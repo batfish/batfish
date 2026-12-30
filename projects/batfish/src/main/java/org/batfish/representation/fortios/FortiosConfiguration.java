@@ -63,6 +63,7 @@ public class FortiosConfiguration extends VendorConfiguration {
     _accessLists = new HashMap<>();
     _addresses = new HashMap<>();
     _addrgrps = new HashMap<>();
+    _vips = new HashMap<>();
     _interfaces = new HashMap<>();
     _internetServiceNames = new HashMap<>();
     _ipsecPhase1Interfaces = new HashMap<>();
@@ -109,6 +110,11 @@ public class FortiosConfiguration extends VendorConfiguration {
   /** {@link #computeVdomObjectName name} -> addrgrp */
   public @Nonnull Map<String, Addrgrp> getAddrgrps() {
     return _addrgrps;
+  }
+
+  /** {@link #computeVdomObjectName name} -> virtual IP */
+  public @Nonnull Map<String, Vip> getVips() {
+    return _vips;
   }
 
   public @Nullable BgpProcess getBgpProcess() {
@@ -202,6 +208,7 @@ public class FortiosConfiguration extends VendorConfiguration {
   private final @Nonnull Map<String, AccessList> _accessLists;
   private final @Nonnull Map<String, Address> _addresses;
   private final @Nonnull Map<String, Addrgrp> _addrgrps;
+  private final @Nonnull Map<String, Vip> _vips;
   private final @Nonnull Map<String, Interface> _interfaces;
   private final @Nonnull Map<String, InternetServiceName> _internetServiceNames;
   private final @Nonnull Map<String, IpsecPhase1Interface> _ipsecPhase1Interfaces;
@@ -290,6 +297,7 @@ public class FortiosConfiguration extends VendorConfiguration {
     markConcreteStructure(FortiosStructureType.ROUTE_MAP);
     markConcreteStructure(FortiosStructureType.ADDRESS);
     markConcreteStructure(FortiosStructureType.ADDRGRP);
+    markConcreteStructure(FortiosStructureType.VIP);
     markConcreteStructure(FortiosStructureType.SERVICE_CUSTOM);
     markConcreteStructure(FortiosStructureType.SERVICE_GROUP);
     markConcreteStructure(FortiosStructureType.INTERFACE);
@@ -354,8 +362,21 @@ public class FortiosConfiguration extends VendorConfiguration {
         Stream.concat(_addresses.values().stream(), _addrgrps.values().stream())
             .collect(ImmutableMap.toImmutableMap(AddrgrpMember::getName, Function.identity()));
 
+    Map<String, AclLineMatchExpr> convertedVips =
+        _vips.values().stream()
+            .collect(
+                ImmutableMap.toImmutableMap(Vip::getName, vip -> toMatchExpr(vip, _filename, _w)));
+
     // Convert each policy to an AclLine
-    return convertPolicies(_policies, convertedServices, addrgrpMembers, viIpSpaces, _filename, _w);
+    return convertPolicies(
+        _policies,
+        convertedServices,
+        addrgrpMembers,
+        viIpSpaces,
+        convertedVips,
+        _vips,
+        _filename,
+        _w);
   }
 
   private void convertInterface(Interface iface, Configuration c) {

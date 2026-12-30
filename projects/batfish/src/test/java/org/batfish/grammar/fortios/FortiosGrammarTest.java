@@ -63,6 +63,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.Range;
 import com.google.common.graph.EndpointPair;
 import java.io.File;
 import java.io.IOException;
@@ -175,6 +176,7 @@ import org.batfish.representation.fortios.Service;
 import org.batfish.representation.fortios.Service.Protocol;
 import org.batfish.representation.fortios.ServiceGroup;
 import org.batfish.representation.fortios.StaticRoute;
+import org.batfish.representation.fortios.Vip;
 import org.batfish.representation.fortios.Zone;
 import org.batfish.representation.fortios.Zone.IntrazoneAction;
 import org.hamcrest.Matcher;
@@ -4216,6 +4218,129 @@ final class FortiosGrammarTest {
         Arrays.stream(configurationNames).map(s -> TESTCONFIGS_PREFIX + s).toArray(String[]::new);
     Batfish batfish = BatfishTestUtils.getBatfishForTextConfigs(_folder, names);
     return batfish;
+  }
+
+  @Test
+  void testFirewallVipExtraction() {
+    FortiosConfiguration vc = parseVendorConfig("firewall_vip");
+
+    assertThat(vc.getVips(), hasKeys("forward", "udp_range", "static"));
+    Vip forward = vc.getVips().get("forward");
+    assertThat(forward.getExtIp(), equalTo(Range.singleton(Ip.parse("10.0.2.99"))));
+    assertThat(forward.getExtIntf(), equalTo("any"));
+    assertTrue(forward.getPortForwardEffective());
+    assertThat(forward.getProtocolEffective(), equalTo(Vip.Protocol.TCP));
+    assertThat(forward.getExtPort(), equalTo(IntegerSpace.of(8080)));
+
+    Vip udpRange = vc.getVips().get("udp_range");
+    assertThat(
+        udpRange.getExtIp(), equalTo(Range.closed(Ip.parse("10.0.2.100"), Ip.parse("10.0.2.101"))));
+    assertThat(udpRange.getProtocolEffective(), equalTo(Vip.Protocol.UDP));
+    assertThat(udpRange.getExtPort(), equalTo(IntegerSpace.of(Range.closed(1000, 1001))));
+
+    Vip staticNat = vc.getVips().get("static");
+    assertThat(staticNat.getExtIntf(), equalTo("port2"));
+    assertFalse(staticNat.getPortForwardEffective());
+
+    assertThat(vc.getPolicies().get("1").getDstAddr(), containsInAnyOrder("forward", "udp_range"));
+  }
+
+  @Test
+  void testFirewallVipConversion() throws IOException {
+    Configuration c = parseConfig("firewall_vip");
+    IpAccessList port2ToPort3 = c.getIpAccessLists().get(Names.zoneToZoneFilter("port2", "port3"));
+    IpAccessList port1ToPort3 = c.getIpAccessLists().get(Names.zoneToZoneFilter("port1", "port3"));
+    Flow.Builder flow =
+        Flow.builder()
+            .setIngressNode(c.getHostname())
+            .setSrcIp(Ip.parse("10.0.2.2"))
+            .setSrcPort(40000)
+            .setIpProtocol(IpProtocol.TCP)
+            .setDstIp(Ip.parse("10.0.2.99"))
+            .setDstPort(8080);
+
+    // Port forwarding: external address, protocol, and port must all match
+    assertThat(port2ToPort3, accepts(flow.build(), "port2", c));
+    assertThat(port2ToPort3, rejects(flow.setDstPort(80).build(), "port2", c));
+    assertThat(
+        port2ToPort3,
+        rejects(flow.setDstPort(8080).setIpProtocol(IpProtocol.UDP).build(), "port2", c));
+    // The mapped address does not match
+    flow.setIpProtocol(IpProtocol.TCP).setDstIp(Ip.parse("10.0.3.2")).setDstPort(80);
+    assertThat(port2ToPort3, rejects(flow.build(), "port2", c));
+    // Ranges
+    flow.setIpProtocol(IpProtocol.UDP).setDstIp(Ip.parse("10.0.2.101")).setDstPort(1001);
+    assertThat(port2ToPort3, accepts(flow.build(), "port2", c));
+
+    // Without port forwarding, all traffic to the external address matches, from extintf only
+    flow.setIpProtocol(IpProtocol.TCP).setDstIp(Ip.parse("10.0.2.102")).setDstPort(22);
+    assertThat(port2ToPort3, accepts(flow.build(), "port2", c));
+    assertThat(port1ToPort3, rejects(flow.build(), "port1", c));
+  }
+
+  @Test
+  void testFirewallVipVdom() throws IOException {
+    Configuration c = parseConfig("firewall_vip_vdom");
+    IpAccessList port2ToPort3 = c.getIpAccessLists().get(Names.zoneToZoneFilter("port2", "port3"));
+    Flow.Builder flow =
+        Flow.builder()
+            .setIngressNode(c.getHostname())
+            .setIpProtocol(IpProtocol.OSPF)
+            .setSrcIp(Ip.parse("10.0.2.2"));
+
+    // A policy refers to the virtual IP of its own VDOM
+    assertThat(port2ToPort3, accepts(flow.setDstIp(Ip.parse("198.51.100.1")).build(), "port2", c));
+    assertThat(port2ToPort3, rejects(flow.setDstIp(Ip.parse("192.0.2.1")).build(), "port2", c));
+  }
+
+  @Test
+  void testFirewallVipReferences() throws IOException {
+    String hostname = "firewall_vip";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.VIP, "forward", 1));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.VIP, "static", 1));
+  }
+
+  @Test
+  void testFirewallVipWarnings() throws IOException {
+    String hostname = "firewall_vip_warnings";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    batfish.getSettings().setDisableUnrecognized(false);
+    Warnings parseWarnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    assertThat(
+        parseWarnings.getParseWarnings(),
+        hasItems(
+            hasComment("VIP edit block ignored: extip must be set"),
+            hasComment("Cannot parse 10.0.2.999 as an IP address or range"),
+            hasComment("Cannot parse 10.0.2.2-10.0.2.1 as an IP address or range"),
+            hasComment("VIP edit block ignored: extport must be set when portforward is enabled")));
+
+    Warnings conversionWarnings =
+        batfish
+            .loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot())
+            .getWarnings()
+            .get(hostname);
+    for (String vip : ImmutableList.of("load_balancer", "filtered", "disabled")) {
+      assertThat(
+          conversionWarnings,
+          hasRedFlags(hasItem(WarningMatchers.hasText(containsString(vip + " will not match")))));
+    }
+
+    FortiosConfiguration vc =
+        (FortiosConfiguration)
+            batfish.loadVendorConfigurations(batfish.getSnapshot()).get(hostname);
+    assertThat(vc.getVips(), hasKeys("load_balancer", "filtered", "disabled"));
+    // Parsing continues after vipgrp and vip6, which are not supported
+    assertThat(vc.getAddresses(), hasKey("after"));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) throws IOException {
