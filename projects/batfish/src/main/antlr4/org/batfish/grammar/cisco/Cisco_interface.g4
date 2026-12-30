@@ -1575,6 +1575,7 @@ if_tunnel
        | iftunnel_path_mtu_discovery
        | iftunnel_protection
        | iftunnel_source
+       | iftunnel_vrf
    )
 ;
 
@@ -1898,6 +1899,11 @@ iftunnel_source
      | IP_ADDRESS
      | iname = interface_name_unstructured
    ) NEWLINE
+;
+
+iftunnel_vrf
+:
+   VRF name = variable NEWLINE
 ;
 
 ifvrrp_advertisement

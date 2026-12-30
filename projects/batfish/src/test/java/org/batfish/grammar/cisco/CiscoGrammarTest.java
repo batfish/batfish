@@ -5316,6 +5316,17 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testTunnelVrf() {
+    CiscoConfiguration c = parseCiscoConfig("ios-tunnel-vrf", ConfigurationFormat.CISCO_IOS);
+
+    assertThat(c.getInterfaces().get("Tunnel1").getTunnel().getVrf(), equalTo("Internet"));
+    assertThat(
+        c.getInterfaces().get("Tunnel1").getTunnel().getDestination(),
+        equalTo(Ip.parse("192.0.2.1")));
+    assertThat(c.getInterfaces().get("Tunnel2").getTunnel().getVrf(), nullValue());
+  }
+
+  @Test
   void testGreTunnelConversion() throws IOException {
     Configuration c = parseConfig("ios-tunnel-mode");
 

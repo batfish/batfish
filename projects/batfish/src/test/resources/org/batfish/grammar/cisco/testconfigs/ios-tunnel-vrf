@@ -1,0 +1,10 @@
+!
+hostname ios-tunnel-vrf
+!
+interface Tunnel1
+ tunnel vrf Internet
+ tunnel destination 192.0.2.1
+!
+interface Tunnel2
+ tunnel destination 192.0.2.2
+!
