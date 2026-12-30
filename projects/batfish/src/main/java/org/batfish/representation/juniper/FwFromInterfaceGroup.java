@@ -44,9 +44,11 @@ public final class FwFromInterfaceGroup implements FwFrom {
   public AclLineMatchExpr toAclLineMatchExpr(JuniperConfiguration jc, Configuration c, Warnings w) {
     ImmutableSet.Builder<String> matchingInterfaces = ImmutableSet.builder();
     for (Interface iface : jc.getMasterLogicalSystem().getInterfaces().values()) {
-      addIfMatching(iface, matchingInterfaces);
+      // Interface groups are configured on units, so only units can receive matching packets.
       for (Interface unit : iface.getUnits().values()) {
-        addIfMatching(unit, matchingInterfaces);
+        if (matches(unit)) {
+          matchingInterfaces.add(unit.getName());
+        }
       }
     }
     ImmutableSet<String> interfaces = matchingInterfaces.build();
@@ -60,14 +62,11 @@ public final class FwFromInterfaceGroup implements FwFrom {
                 "Matched source interface group%s %s", _except ? "-except" : "", _group)));
   }
 
-  private void addIfMatching(Interface iface, ImmutableSet.Builder<String> matchingInterfaces) {
-    Integer group =
-        _family == Family.INET6 ? iface.getInterfaceGroup6() : iface.getInterfaceGroup();
-    // Interface-group-except matches interfaces assigned to other groups. Explicitly selecting
-    // those interfaces avoids matching ungrouped interfaces or device-originated traffic.
-    if (group != null && (_except ? !_group.includes(group) : _group.includes(group))) {
-      matchingInterfaces.add(iface.getName());
-    }
+  private boolean matches(Interface unit) {
+    Integer group = _family == Family.INET6 ? unit.getInterfaceGroup6() : unit.getInterfaceGroup();
+    // An interface in no group is matched by interface-group-except and not by interface-group.
+    boolean inGroup = group != null && _group.includes(group);
+    return inGroup != _except;
   }
 
   private final boolean _except;
