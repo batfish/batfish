@@ -48,6 +48,7 @@ import org.batfish.datamodel.BgpRoute;
 import org.batfish.datamodel.BgpUnnumberedPeerConfig;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
+import org.batfish.datamodel.ConnectedRouteMetadata;
 import org.batfish.datamodel.GeneratedRoute;
 import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.Ip;
@@ -383,8 +384,8 @@ final class AristaConversions {
     }
     Optional<Ip> firstMatchingInterfaceAddress =
         vrfInterfaces.values().stream()
-            .flatMap(i -> i.getAllConcreteAddresses().stream())
-            .filter(ia -> ia != null && ia.getPrefix().containsIp(prefix.getStartIp()))
+            .flatMap(i -> i.getAllConcreteAddresses().stream().filter(ia -> !isVirtual(i, ia)))
+            .filter(ia -> ia.getPrefix().containsIp(prefix.getStartIp()))
             .map(ConcreteInterfaceAddress::getIp)
             .findFirst();
     if (firstMatchingInterfaceAddress.isPresent()) {
@@ -392,6 +393,12 @@ final class AristaConversions {
       return firstMatchingInterfaceAddress.get();
     }
     return null;
+  }
+
+  /** Whether {@code address} is a VARP address, the only kind with no connected route. */
+  private static boolean isVirtual(Interface iface, ConcreteInterfaceAddress address) {
+    ConnectedRouteMetadata metadata = iface.getAddressMetadata().get(address);
+    return metadata != null && Boolean.FALSE.equals(metadata.getGenerateConnectedRoute());
   }
 
   /** Compute the remote AS space for a dynamic BGP neighbor */

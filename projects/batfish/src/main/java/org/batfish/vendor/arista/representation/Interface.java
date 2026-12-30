@@ -148,6 +148,7 @@ public class Interface implements Serializable {
   private String _routingPolicy;
 
   private Set<ConcreteInterfaceAddress> _secondaryAddresses;
+  private final Set<ConcreteInterfaceAddress> _virtualRouterAddresses;
 
   private boolean _spanningTreePortfast;
 
@@ -189,6 +190,7 @@ public class Interface implements Serializable {
     _memberInterfaces = new HashSet<>();
     _name = name;
     _secondaryAddresses = new LinkedHashSet<>();
+    _virtualRouterAddresses = new LinkedHashSet<>();
 
     // Physical interfaces and Port-channels only (not subinterfaces) can be in switchport mode
     if ((name.startsWith("Ethernet") || name.startsWith("Port-Channel")) && !name.contains(".")) {
@@ -380,6 +382,14 @@ public class Interface implements Serializable {
 
   public String getRoutingPolicy() {
     return _routingPolicy;
+  }
+
+  /**
+   * Addresses of {@code ip virtual-router address} (VARP). One configured without a length is a
+   * /32.
+   */
+  public Set<ConcreteInterfaceAddress> getVirtualRouterAddresses() {
+    return _virtualRouterAddresses;
   }
 
   public Set<ConcreteInterfaceAddress> getSecondaryAddresses() {

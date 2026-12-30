@@ -1,0 +1,30 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_varp
+!
+vlan 10,20,30
+!
+ip virtual-router mac-address 001c.7300.0999
+!
+interface Vlan10
+   ip address 10.0.0.2/24
+   ip virtual-router address 10.0.0.1
+!
+interface Vlan20
+   ip address 10.0.20.2/24
+   ip address 10.0.21.2/24 secondary
+   ip virtual-router address 10.0.21.1
+   ip virtual-router address 10.0.20.2
+!
+interface Vlan30
+   ip virtual-router address 10.0.30.1/24
+!
+ip routing
+!
+router bgp 65000
+   neighbor 10.0.0.10 remote-as 65000
+!
+router ospf 1
+   network 10.0.0.0/8 area 0
+!
+end

@@ -692,6 +692,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Ip_hostnameContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_nat_poolContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_nat_pool_rangeContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_prefixContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Ip_prefix_default_32Context;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_prefix_list_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_prefix_list_tailContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_route_egress_vrfContext;
@@ -1137,6 +1138,12 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   private static Prefix toPrefix(Token t) {
     return Prefix.parse(t.getText());
+  }
+
+  private static ConcreteInterfaceAddress toAddress(Ip_prefix_default_32Context ctx) {
+    return ctx.prefix != null
+        ? ConcreteInterfaceAddress.parse(ctx.prefix.getText())
+        : ConcreteInterfaceAddress.create(toIp(ctx.address), Prefix.MAX_PREFIX_LENGTH);
   }
 
   private static Prefix toPrefix(Ip_prefixContext ctx) {
@@ -7621,12 +7628,13 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   @Override
   public void exitIf_ip_virtual_router(If_ip_virtual_routerContext ctx) {
-    todo(ctx);
+    ConcreteInterfaceAddress address = toAddress(ctx.addr);
+    _currentInterfaces.forEach(i -> i.getVirtualRouterAddresses().add(address));
   }
 
   @Override
   public void exitS_ip_virtual_router(S_ip_virtual_routerContext ctx) {
-    todo(ctx);
+    _configuration.setVirtualRouterMacAddressConfigured(true);
   }
 
   private String getCanonicalInterfaceName(String ifaceName) {
