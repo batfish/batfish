@@ -73,6 +73,24 @@ bazel query //projects/batfish:all
 
 ---
 
+#### Error: `Cannot locate runfiles directory`
+
+**Symptoms**: A binary started straight out of `bazel-bin`, such as `bazel-bin/tools/flatten`, exits with this error.
+
+**Cause**: `.bazelrc` sets `--nobuild_runfile_links`, so `bazel build` does not create the `<binary>.runfiles` tree that a launcher needs. Creating a tree for every binary and test takes tens of seconds on a fresh output tree; tests and `bazel run` create the tree they need on demand.
+
+**Solutions**:
+1. Run the binary through Bazel:
+   ```bash
+   bazel run //tools:flatten -- <args>
+   ```
+2. To run it from `bazel-bin`, build that target with its tree, as `tools/bazel_run.sh` does:
+   ```bash
+   bazel build --build_runfile_links //tools:flatten
+   ```
+
+---
+
 #### Error: `external dependency not found`
 
 **Symptoms**: Build fails with missing external dependency.

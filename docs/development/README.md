@@ -40,6 +40,9 @@ Batfish uses Bazel as its build system. Key commands:
 - `bazel build //...`: Build all targets
 - `bazel test //...`: Run all tests
 - `./tools/bazel_run.sh`: Run a local Batfish server, which listens on loopback only
+- `bazel run //tools:flatten -- <args>`: Run any other binary. `bazel build` does not create the
+  runfiles tree a binary needs to start from `bazel-bin`; see
+  [Troubleshooting](../troubleshooting.md#error-cannot-locate-runfiles-directory)
 
 **IMPORTANT**: Batfish uses Bazel, NOT Maven. All build and test operations must use Bazel commands.
 
