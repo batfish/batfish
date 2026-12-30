@@ -12,10 +12,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.Configuration;
+import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.acl.AclLineMatchExpr;
@@ -30,6 +32,8 @@ public class CiscoIosStaticNat extends CiscoIosNat {
 
   private Prefix _localNetwork;
   private Prefix _globalNetwork;
+  private boolean _noAlias;
+  private boolean _redundancy;
 
   @Override
   protected int natCompare(CiscoIosNat o) {
@@ -53,13 +57,22 @@ public class CiscoIosStaticNat extends CiscoIosNat {
         && Objects.equals(getRouteMap(), other.getRouteMap())
         && Objects.equals(getVrf(), other.getVrf())
         && Objects.equals(_localNetwork, other._localNetwork)
-        && Objects.equals(_globalNetwork, other._globalNetwork);
+        && Objects.equals(_globalNetwork, other._globalNetwork)
+        && (_noAlias == other._noAlias)
+        && (_redundancy == other._redundancy);
   }
 
   @Override
   public int hashCode() {
     return Objects.hash(
-        getAction(), getAddRoute(), _localNetwork, _globalNetwork, getRouteMap(), getVrf());
+        getAction(),
+        getAddRoute(),
+        _localNetwork,
+        _globalNetwork,
+        getRouteMap(),
+        getVrf(),
+        _noAlias,
+        _redundancy);
   }
 
   public Prefix getLocalNetwork() {
@@ -76,6 +89,30 @@ public class CiscoIosStaticNat extends CiscoIosNat {
 
   public void setGlobalNetwork(Prefix globalNetwork) {
     _globalNetwork = globalNetwork;
+  }
+
+  public void setNoAlias(boolean noAlias) {
+    _noAlias = noAlias;
+  }
+
+  public void setRedundancy(boolean redundancy) {
+    _redundancy = redundancy;
+  }
+
+  /**
+   * Returns the inside global address that IOS adds as an IP alias, answering ARP for it if it is
+   * on an interface's subnet. Returns empty for rules with {@code no-alias}. Also returns empty for
+   * {@code network} rules, and for {@code redundancy} rules, where only the active HSRP router
+   * answers.
+   */
+  public @Nonnull Optional<Ip> getAliasIp() {
+    if (getAction() != RuleAction.SOURCE_INSIDE
+        || _noAlias
+        || _redundancy
+        || _globalNetwork.getPrefixLength() != Prefix.MAX_PREFIX_LENGTH) {
+      return Optional.empty();
+    }
+    return Optional.of(_globalNetwork.getStartIp());
   }
 
   @Override

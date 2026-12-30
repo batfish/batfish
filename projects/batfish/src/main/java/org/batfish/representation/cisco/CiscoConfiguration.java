@@ -90,6 +90,7 @@ import javax.annotation.Nullable;
 import org.batfish.common.BatfishException;
 import org.batfish.common.VendorConversionException;
 import org.batfish.common.util.CollectionUtil;
+import org.batfish.datamodel.AclIpSpace;
 import org.batfish.datamodel.AclLine;
 import org.batfish.datamodel.AsPathAccessList;
 import org.batfish.datamodel.BgpActivePeerConfig;
@@ -100,6 +101,7 @@ import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.DeviceModel;
+import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.ExprAclLine;
 import org.batfish.datamodel.FirewallSessionInterfaceInfo;
 import org.batfish.datamodel.FirewallSessionInterfaceInfo.Action;
@@ -115,6 +117,7 @@ import org.batfish.datamodel.InterfaceAddress;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpAccessList;
+import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceMetadata;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.IpsecPeerConfig;
@@ -1940,6 +1943,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
     // NAT, an outgoing NAT, or both.
     Map<CiscoIosNat, Transformation.Builder> convertedIncomingNats = new HashMap<>();
     Map<CiscoIosNat, Transformation.Builder> convertedOutgoingNats = new HashMap<>();
+    ImmutableList.Builder<IpSpace> aliasArpIps = ImmutableList.builder();
     for (CiscoIosNat nat : getCiscoIosNats()) {
       // Filter to NAT rules in this interface's VRF
       if (!firstNonNull(nat.getVrf(), Configuration.DEFAULT_VRF_NAME).equals(vrfName)) {
@@ -1951,7 +1955,17 @@ public final class CiscoConfiguration extends VendorConfiguration {
       nat.toOutgoingTransformation(
               ifaceName, _routeMaps, _natPools, getNatInside(), _interfaces, c, _w)
           .ifPresent(outgoing -> convertedOutgoingNats.put(nat, outgoing));
+      if (nat instanceof CiscoIosStaticNat staticNat) {
+        staticNat
+            .getAliasIp()
+            .filter(ip ->
+                newIface.getAllConcreteAddresses().stream()
+                    .anyMatch(address -> address.getPrefix().containsIp(ip)))
+            .ifPresent(ip -> aliasArpIps.add(ip.toIpSpace()));
+      }
     }
+    newIface.setAdditionalArpIps(
+        firstNonNull(AclIpSpace.union(aliasArpIps.build()), EmptyIpSpace.INSTANCE));
 
     if (!convertedIncomingNats.isEmpty()) {
       newIface.setIncomingTransformation(
