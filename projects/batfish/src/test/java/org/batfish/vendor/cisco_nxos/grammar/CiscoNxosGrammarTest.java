@@ -9631,6 +9631,15 @@ final class CiscoNxosGrammarTest {
   }
 
   @Test
+  void testVrfIdNxos10() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_vrf_id_nxos10");
+
+    // ID 3 belongs to the built-in VRF egress-loadbalance-resolution-.
+    assertThat(vc.getVrfs().get("Vrf1").getId(), equalTo(4));
+    assertThat(vc.getVrfs().get("vrf2").getId(), equalTo(5));
+  }
+
+  @Test
   void testVrfExtraction() throws IOException {
     String hostname = "nxos_vrf";
     Batfish batfish = getBatfishForConfigurationNames(hostname);
