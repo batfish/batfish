@@ -1,6 +1,6 @@
 package org.batfish.representation.juniper;
 
-import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.batfish.common.Warnings;
@@ -29,15 +29,19 @@ public class FwFromInterface implements FwFrom {
   @Override
   public AclLineMatchExpr toAclLineMatchExpr(JuniperConfiguration jc, Configuration c, Warnings w) {
     Map<String, Interface> configuredIfaces = jc.getMasterLogicalSystem().getInterfaces();
-    if (!configuredIfaces.containsKey(_interfaceName)
-        && configuredIfaces.values().stream()
-            .flatMap(iface -> iface.getUnits().keySet().stream())
-            .noneMatch(_interfaceName::equals)) {
+    ImmutableSet.Builder<String> matchingInterfaces = ImmutableSet.builder();
+    Interface physical = configuredIfaces.get(_interfaceName);
+    if (physical != null) {
+      // A physical interface name matches packets received on any of its units.
+      matchingInterfaces.add(_interfaceName).addAll(physical.getUnits().keySet());
+    } else if (configuredIfaces.values().stream()
+        .anyMatch(iface -> iface.getUnits().containsKey(_interfaceName))) {
+      matchingInterfaces.add(_interfaceName);
+    } else {
       w.redFlagf("Missing interface '%s'", _interfaceName);
       return AclLineMatchExprs.FALSE;
     }
     return new MatchSrcInterface(
-        ImmutableList.of(_interfaceName),
-        String.format("Matched source interface %s", _interfaceName));
+        matchingInterfaces.build(), String.format("Matched source interface %s", _interfaceName));
   }
 }

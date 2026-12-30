@@ -29,10 +29,10 @@ class FwFromInterfaceTest {
       FwFromInterface from = new FwFromInterface(ifaceName);
       Warnings warnings = new Warnings(true, true, true);
       assertEquals(
-          from.toAclLineMatchExpr(jc, null, warnings),
           new MatchSrcInterface(
-              ImmutableList.of(ifaceName),
-              TraceElement.of("Matched source interface " + ifaceName)));
+              ImmutableList.of(ifaceName, logical.getName()),
+              TraceElement.of("Matched source interface " + ifaceName)),
+          from.toAclLineMatchExpr(jc, null, warnings));
       assertThat(warnings.getRedFlagWarnings(), empty());
     }
     {

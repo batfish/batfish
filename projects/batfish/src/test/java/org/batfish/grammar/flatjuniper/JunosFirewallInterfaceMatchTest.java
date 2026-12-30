@@ -102,7 +102,9 @@ final class JunosFirewallInterfaceMatchTest {
     AclLineMatchExpr exceptMatch =
         except.toAclLineMatchExpr(config, null, new Warnings(true, true, true));
     assertThat(exceptMatch, instanceOf(MatchSrcInterface.class));
-    assertThat(((MatchSrcInterface) exceptMatch).getSrcInterfaces(), contains("ge-0/0/0.0"));
+    // ge-0/0/1.0 is in group 31, which is excepted. ge-0/0/2.0 is in no group.
+    assertThat(
+        ((MatchSrcInterface) exceptMatch).getSrcInterfaces(), contains("ge-0/0/0.0", "ge-0/0/2.0"));
 
     assertThat(getParseWarnings(batfish, HOSTNAME), empty());
     batfish.loadConfigurations(batfish.getSnapshot());
