@@ -1,0 +1,29 @@
+load("@rules_java//java:defs.bzl", "java_library")
+load(":pmd_violations_test.bzl", "pmd_violations_test")
+
+# A library that breaks the PMD ruleset. It is manual so that wildcard patterns
+# skip it and pmd_aspect does not fail their builds.
+java_library(
+    name = "base",
+    srcs = ["Base.java"],
+    tags = ["manual"],
+)
+
+java_library(
+    name = "violations",
+    srcs = ["Violations.java"],
+    tags = ["manual"],
+    deps = [":base"],
+)
+
+# Every other library passes PMD, so nothing else checks that PMD finds
+# anything. MissingOverride is visible only through the aux classpath.
+pmd_violations_test(
+    name = "pmd_reports_violations_test",
+    size = "small",
+    lib = ":violations",
+    rules = [
+        "ControlStatementBraces",
+        "MissingOverride",
+    ],
+)

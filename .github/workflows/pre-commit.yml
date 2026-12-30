@@ -97,8 +97,10 @@ jobs:
           java-version: "25"
       - name: Bazel build and test
         run: |
-          # Keep going on scheduled runs to report all test failures.
-          bazel test --test_output=errors --test_tag_filters=-pmd_test \
+          # `bazel test` also runs PMD on every library. Keep going on scheduled
+          # runs to report all PMD violations and test failures.
+          bazel test --test_output=errors \
+            --keep_going=${{ github.event_name == 'schedule' }} \
             --test_keep_going=${{ github.event_name == 'schedule' }} -- //...
       - name: Build JAR
         run: |
@@ -110,34 +112,6 @@ jobs:
         with:
           name: allinone_jar_25
           path: workspace/allinone.jar
-  pmd:
-    needs:
-      - get_date
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Bazelisk cache
-        uses: actions/cache@v6
-        with:
-          path: "~/.cache/bazelisk"
-          key: ${{runner.os}}-bazelisk-${{ hashFiles('.bazelversion') }}
-      - name: Bazel cache
-        uses: actions/cache@v6
-        with:
-          path: "~/.cache/bazel"
-          key: ${{runner.os}}-${{runner.arch}}-bazel-pmd-${{ hashFiles('.bazelversion', '.bazelrc') }}-${{ hashFiles('MODULE.bazel', 'maven_install.json') }}-${{ needs.get_date.outputs.ymd }}
-          restore-keys: |
-            ${{runner.os}}-${{runner.arch}}-bazel-pmd-${{ hashFiles('.bazelversion', '.bazelrc') }}-${{ hashFiles('MODULE.bazel', 'maven_install.json') }}-
-            ${{runner.os}}-${{runner.arch}}-bazel-pmd-${{ hashFiles('.bazelversion', '.bazelrc') }}-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: "temurin"
-          java-version: "25"
-      - name: Bazel PMD
-        run: |
-          bazel test --build_tests_only --test_tag_filters=pmd_test \
-            --test_output=errors \
-            --test_keep_going=${{ github.event_name == 'schedule' }} -- //...
   code_cov:
     needs:
       - get_date
@@ -165,7 +139,6 @@ jobs:
         run: |
           bazel coverage --build_tests_only //projects/... \
             --instrumentation_filter="-//projects/batfish/src/main/java/org/batfish/representation/juniper/parboiled,-//projects/batfish/src/main/java/org/batfish/vendor/check_point_management/parsing/parboiled,-//projects/common/src/main/java:specifier_common,-//projects/batfish/src/main/antlr4[/:],-//projects/.*/src/test[/:]" \
-            --test_tag_filters=-pmd_test \
             --combined_report=lcov \
             --instrument_test_targets=false
       - name: Generate report

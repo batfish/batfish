@@ -4,16 +4,17 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files(["pmd-ruleset.xml"])
 
+# Runs the analyses of pmd_aspect in //skylark:pmd.bzl, normally as a Bazel
+# persistent worker.
 java_binary(
     name = "pmd",
-    # A PMD run over one library lasts a few seconds, too short for C2
-    # compilation or a multi-threaded collector to pay for itself.
-    jvm_flags = [
-        "-XX:TieredStopAtLevel=1",
-        "-XX:+UseSerialGC",
-    ],
-    main_class = "net.sourceforge.pmd.cli.PmdCli",
+    # Ample for eight concurrent analyses, the most Bazel sends one worker by
+    # default; without a limit the heap grows to several times this.
+    jvm_flags = ["-Xmx2g"],
+    main_class = "org.batfish.tools.pmd.PmdWorker",
     runtime_deps = [
+        "//tools/pmd/org/batfish/tools/pmd:worker",
+        # For slf4j-simple, through which PMD logs.
         "@maven//:net_sourceforge_pmd_pmd_cli",
         "@maven//:net_sourceforge_pmd_pmd_java",
     ],

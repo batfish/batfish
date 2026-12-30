@@ -1,5 +1,4 @@
 load("@batfish//skylark:junit.bzl", "junit_tests")
-load("@batfish//skylark:pmd_test.bzl", "pmd_test")
 load("@rules_java//java:defs.bzl", "java_library")
 
 package(
@@ -14,11 +13,6 @@ java_library(
         exclude = ["*Test.java"],
     ),
     deps = ["//projects/common"],
-)
-
-pmd_test(
-    name = "pmd",
-    lib = ":identifiers",
 )
 
 junit_tests(

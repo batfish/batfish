@@ -7,6 +7,8 @@ java_library(
     srcs = glob([
         "**/*.java",
     ]),
+    # JavaBDD keeps its upstream style.
+    tags = ["no-pmd"],
     deps = [
         "@maven//:com_carrotsearch_hppc",
         "@maven//:com_google_code_findbugs_jsr305",

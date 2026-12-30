@@ -33,6 +33,7 @@ import org.junit.platform.reporting.legacy.xml.LegacyXmlReportGeneratingListener
  */
 public final class JUnitPlatformRunner {
 
+  @SuppressWarnings("PMD.CloseResource") // out wraps System.out, which stays open.
   public static void main(String[] args) throws IOException {
     Optional<Path> prematureExitFile = envPath("TEST_PREMATURE_EXIT_FILE");
     if (prematureExitFile.isPresent()) {

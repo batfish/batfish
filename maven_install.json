@@ -207,7 +207,7 @@
 
     ["net.sourceforge.pmd:pmd-cli:7.31.0:sources","0a673ec265e31953e0cd36cdbc9e8a1d4c4a7d57cef4970aeb39b7dd46b658d3",-1081745652],
 
-    ["net.sourceforge.pmd:pmd-core:7.31.0","9ce8c39905e1b256fe2e09efff380d57d89c5f5e21f3a819384e0df7a05dff7d",280979086,{"variants":["net.sourceforge.pmd:pmd-core:jar:sources"]}],
+    ["net.sourceforge.pmd:pmd-core:7.31.0","9ce8c39905e1b256fe2e09efff380d57d89c5f5e21f3a819384e0df7a05dff7d",1909811232,{"requests":[{}],"variants":["net.sourceforge.pmd:pmd-core:jar:sources"]}],
 
     ["net.sourceforge.pmd:pmd-core:7.31.0:sources","070806c4686801527e16ca579117cfebcdcf1cabd36b098cd3d4313c484e7e72",248650770],
 

@@ -1,0 +1,13 @@
+load("@rules_java//java:defs.bzl", "java_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# Main class of //skylark/pmd, which runs the analyses of pmd_aspect in //skylark:pmd.bzl.
+java_library(
+    name = "worker",
+    srcs = ["PmdWorker.java"],
+    deps = [
+        "@maven//:com_fasterxml_jackson_core_jackson_databind",
+        "@maven//:net_sourceforge_pmd_pmd_core",
+    ],
+)

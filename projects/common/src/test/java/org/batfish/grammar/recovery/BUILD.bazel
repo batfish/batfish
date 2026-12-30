@@ -1,5 +1,4 @@
 load("@batfish//skylark:junit.bzl", "junit_tests")
-load("@batfish//skylark:pmd_test.bzl", "pmd_test")
 load("@rules_java//java:java_library.bzl", "java_library")
 
 package(
@@ -19,11 +18,6 @@ java_library(
         "//projects/common/src/test/antlr4/org/batfish/grammar/recovery",
         "@maven//:org_antlr_antlr4_runtime",
     ],
-)
-
-pmd_test(
-    name = "recovery_testlib_pmd",
-    lib = ":recovery_testlib",
 )
 
 junit_tests(
