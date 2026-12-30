@@ -693,6 +693,10 @@ sys_login_banner: LOGIN_BANNER banner = string;
 
 This makes the parser more fragile and can break recovery in the event that a child rule is only partially recognized.
 
+#### Which input forms to accept
+
+A device accepts many equivalent ways of writing a configuration. Grammars typically accept only the forms that appear when the device shows its configuration: Batfish cannot reasonably guarantee to accept every human-written variant that the device's parser takes, and those parsers change over time. For example, Junos accepts the static ARP statement `arp 10.0.0.1 l2-interface ge-0/0/0.0 mac 00:00:5e:00:53:02;`, but `show configuration | display set` prints it as two lines, one for `l2-interface` and one for `mac`, so the grammar does not accept both on one line. The exceptions are rare, such as shortened interface names.
+
 #### Ending rules in `_null`
 
 If a rule is added with no current plans for further implementation (use in extraction or conversion), the rule should end in `_null`.
