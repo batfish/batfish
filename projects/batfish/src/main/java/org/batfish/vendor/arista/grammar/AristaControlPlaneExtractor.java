@@ -467,6 +467,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafnonc_additional_pa
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafnonc_default_originateContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafnonc_next_hop_unchangedContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafnonc_route_mapContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafrtm_neighborContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafvpn4_neighborContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafvpn4d_neighborContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbafvpn4no_neighborContext;
@@ -1968,6 +1969,12 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   @Override
   public void exitEos_rbafbc_additional_paths(Eos_rbafbc_additional_pathsContext ctx) {
+    todo(ctx);
+  }
+
+  @Override
+  public void exitEos_rbafrtm_neighbor(Eos_rbafrtm_neighborContext ctx) {
+    // RT-constraint (RFC 4684) is not modeled.
     todo(ctx);
   }
 

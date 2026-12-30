@@ -1,0 +1,17 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_bgp_rt_membership
+!
+router bgp 65001
+   neighbor SOME_GROUP peer group
+   neighbor 192.0.2.2 peer group SOME_GROUP
+   neighbor 192.0.2.2 remote-as 65002
+   !
+   address-family rt-membership
+      neighbor SOME_GROUP activate
+      neighbor SOME_GROUP default-route-target only
+      neighbor 192.0.2.2 default-route-target
+      no neighbor 192.0.2.2 activate
+   !
+   router-id 192.0.2.1
+!

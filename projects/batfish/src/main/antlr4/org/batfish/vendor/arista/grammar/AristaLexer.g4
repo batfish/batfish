@@ -1017,6 +1017,8 @@ DEFAULT_ROUTER: 'default-router';
 
 DEFAULT_ROUTE: 'default-route';
 
+DEFAULT_ROUTE_TARGET: 'default-route-target';
+
 DEFAULT_TASKGROUP: 'default-taskgroup';
 
 DEFAULT_TOS_QOS10: 'default-tos-qos10';
@@ -3093,6 +3095,8 @@ ONE_THOUSAND_FULL: '1000full';
 
 ONEP: 'onep';
 
+ONLY: 'only';
+
 OPEN: 'open';
 
 OPENFLOW: 'openflow';
@@ -3905,6 +3909,8 @@ RSVP: 'rsvp';
 RSYNC: 'rsync';
 
 RT: 'rt';
+
+RT_MEMBERSHIP: 'rt-membership';
 
 RTCP_INACTIVITY: 'rtcp-inactivity';
 

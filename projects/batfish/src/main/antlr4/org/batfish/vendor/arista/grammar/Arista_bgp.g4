@@ -69,6 +69,7 @@ eos_rb_address_family
     | eos_rb_af_flow_spec
     | eos_rb_af_ipv4
     | eos_rb_af_ipv6
+    | eos_rb_af_rt_membership
     | eos_rb_af_vpn_v4
     | eos_rb_af_vpn_v6
   )
@@ -885,6 +886,39 @@ eos_rb_af_evpn_no_neighbor
 eos_rb_af_evpn_no_next_hop
 :
   NEXT_HOP RESOLUTION DISABLED NEWLINE
+;
+
+eos_rb_af_rt_membership
+:
+  RT_MEMBERSHIP NEWLINE
+  (
+    eos_rbafrtm_neighbor
+    | eos_rbafrtm_no
+  )*
+;
+
+eos_rbafrtm_neighbor
+:
+  NEIGHBOR nid = eos_neighbor_id
+  (
+    eos_rbafrtmn_activate
+    | eos_rbafrtmn_default_route_target
+  )
+;
+
+eos_rbafrtmn_activate
+:
+  ACTIVATE NEWLINE
+;
+
+eos_rbafrtmn_default_route_target
+:
+  DEFAULT_ROUTE_TARGET ONLY? NEWLINE
+;
+
+eos_rbafrtm_no
+:
+  NO NEIGHBOR nid = eos_neighbor_id ACTIVATE NEWLINE
 ;
 
 eos_rb_af_vpn_v4
