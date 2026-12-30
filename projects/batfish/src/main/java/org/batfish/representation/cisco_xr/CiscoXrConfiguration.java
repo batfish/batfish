@@ -64,6 +64,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -1745,14 +1746,21 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
   }
 
   private org.batfish.datamodel.ospf.OspfProcess toOspfProcess(
-      OspfProcess proc, String vrfName, Configuration c, CiscoXrConfiguration oldConfig) {
+      OspfProcess proc,
+      String vrfName,
+      Configuration c,
+      CiscoXrConfiguration oldConfig,
+      Set<Ip> inferredRouterIds) {
     Ip routerId = proc.getRouterId();
     if (routerId == null) {
-      routerId = CiscoXrConversions.getOspfRouterId(proc, vrfName, oldConfig.getInterfaces());
+      routerId =
+          CiscoXrConversions.getOspfRouterId(
+              proc, vrfName, oldConfig.getInterfaces(), inferredRouterIds);
       if (routerId == Ip.ZERO) {
         _w.redFlag("No candidates for OSPF router-id");
         return null;
       }
+      inferredRouterIds.add(routerId);
     }
     org.batfish.datamodel.ospf.OspfProcess newProcess =
         org.batfish.datamodel.ospf.OspfProcess.builder()
@@ -2463,9 +2471,11 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
       }
 
       // Convert OSPF processes.
+      // Processes without a configured router ID take one in configuration order.
+      Set<Ip> inferredRouterIds = new HashSet<>();
       newVrf.setOspfProcesses(
           vrf.getOspfProcesses().values().stream()
-              .map(proc -> toOspfProcess(proc, vrfName, c, this))
+              .map(proc -> toOspfProcess(proc, vrfName, c, this, inferredRouterIds))
               .filter(Objects::nonNull));
 
       // convert eigrp processes

@@ -4573,6 +4573,16 @@ final class XrGrammarTest {
   }
 
   @Test
+  void testOspfRouterId_firstInterfaceAcrossAreas() {
+    String hostname = "first-interface-across-areas";
+    Batfish batfish = getBatfishForConfigurationNames("ospf-router-id/" + hostname);
+
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    // GigabitEthernet0/0/0/0 is first by name, although its area is not the lowest
+    assertEquals(Ip.parse("10.0.0.2"), c.getDefaultVrf().getOspfProcesses().get("1").getRouterId());
+  }
+
+  @Test
   void testOspfRouterId_shutOutprocessInterfaceIgnored() {
     String hostname = "shut-outprocess-interface-ignored";
     Batfish batfish = getBatfishForConfigurationNames("ospf-router-id/" + hostname);
@@ -4592,24 +4602,17 @@ final class XrGrammarTest {
     assertNull(c.getDefaultVrf().getOspfProcesses().get("100"));
   }
 
-  // https://github.com/batfish/batfish/issues/7868
   @Test
   void testOspfRouterId_routeridConflict() {
-    assertThrows(
-        AssertionError.class,
-        () -> {
-          String hostname = "routerid-conflict";
-          Batfish batfish = getBatfishForConfigurationNames("ospf-router-id/" + hostname);
+    String hostname = "routerid-conflict";
+    Batfish batfish = getBatfishForConfigurationNames("ospf-router-id/" + hostname);
 
-          Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
-          Set<Ip> routerIds =
-              ImmutableSet.of(
-                  c.getDefaultVrf().getOspfProcesses().get("100").getRouterId(),
-                  c.getDefaultVrf().getOspfProcesses().get("101").getRouterId());
-          assertEquals(2, routerIds.size()); // unique router ids
-          assertThat(routerIds, hasItem(Ip.parse("1.1.1.1")));
-          assertThat(routerIds, not(hasItem(Ip.parse("2.1.1.1"))));
-        });
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    // Only one process can take Loopback0; the other uses its own interface
+    assertEquals(
+        Ip.parse("1.1.1.1"), c.getDefaultVrf().getOspfProcesses().get("100").getRouterId());
+    assertEquals(
+        Ip.parse("200.100.100.1"), c.getDefaultVrf().getOspfProcesses().get("101").getRouterId());
   }
 
   @Test
