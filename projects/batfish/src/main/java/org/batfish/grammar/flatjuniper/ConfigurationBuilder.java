@@ -676,6 +676,9 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Iso_rib_nameContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ist_credibility_protocol_preferenceContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ist_family_shortcutsContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ist_ignore_lsp_metricsContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.It_destinationContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.It_sourceContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Itri_destinationContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Junos_applicationContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Junos_application_setContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Junos_nameContext;
@@ -7063,6 +7066,29 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   public void exitI_mtu(I_mtuContext ctx) {
     int size = toInteger(ctx.bytes);
     _currentInterfaceOrRange.setMtu(size);
+  }
+
+  @Override
+  public void exitIt_destination(It_destinationContext ctx) {
+    if (ctx.ip_address() == null) {
+      todo(ctx);
+      return;
+    }
+    _currentInterfaceOrRange.setTunnelDestination(toIp(ctx.ip_address()));
+  }
+
+  @Override
+  public void exitItri_destination(Itri_destinationContext ctx) {
+    _currentInterfaceOrRange.setTunnelDestinationRoutingInstance(toString(ctx.name));
+  }
+
+  @Override
+  public void exitIt_source(It_sourceContext ctx) {
+    if (ctx.ip_address() == null) {
+      todo(ctx);
+      return;
+    }
+    _currentInterfaceOrRange.setTunnelSource(toIp(ctx.ip_address()));
   }
 
   @Override

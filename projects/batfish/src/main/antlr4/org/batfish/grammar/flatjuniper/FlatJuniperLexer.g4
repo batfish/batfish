@@ -230,6 +230,8 @@ ALIAS: 'alias';
 ALIASES: 'aliases';
 
 ALL: 'all';
+ALLOW_FRAGMENTATION: 'allow-fragmentation';
+
 ALL_ACTIVE: 'all-active';
 ALL_INTERNAL_INTERFACES: 'all-internal-interfaces';
 ALL_PATHS: 'all-paths';
@@ -423,6 +425,8 @@ BACKOFF_FACTOR: 'backoff-factor';
 
 BACKOFF_THRESHOLD: 'backoff-threshold';
 
+BACKUP_DESTINATION: 'backup-destination';
+
 BAD_INNER_HEADER: 'bad-inner-header';
 
 BAD_OPTION: 'bad-option';
@@ -522,6 +526,8 @@ CLASS_OF_SERVICE: 'class-of-service';
 CLASSIFIERS: 'classifiers';
 
 CLEAR: 'clear';
+
+CLEAR_DONT_FRAGMENT_BIT: 'clear-dont-fragment-bit';
 
 CLI: 'cli';
 
@@ -843,6 +849,8 @@ DOMAIN_SEARCH: 'domain-search';
 DOMAIN_TYPE: 'domain-type';
 DOMAIN_VPN_TAG: 'domain-vpn-tag';
 DOT1X: 'dot1x';
+DO_NOT_FRAGMENT: 'do-not-fragment';
+
 DROP: 'drop';
 DROP_AND_LOG: 'drop-and-log';
 DROP_PATH_ATTRIBUTES: 'drop-path-attributes' -> pushMode(M_SubRange);
@@ -2674,6 +2682,8 @@ PATH
 
 PATH_COUNT: 'path-count';
 PATH_MTU: 'path-mtu';
+PATH_MTU_DISCOVERY: 'path-mtu-discovery';
+
 PATH_SELECTION: 'path-selection';
 PATH_SELECTION_MODE: 'path-selection-mode';
 PAYLOAD_PROTOCOL: 'payload-protocol';
@@ -3591,6 +3601,8 @@ TRACEOPTIONS
 ;
 TRACEROUTE: 'traceroute';
 TRACK: 'track';
+TRAFFIC_CLASS: 'traffic-class';
+
 TRAFFIC_CONTROL_PROFILES: 'traffic-control-profiles' -> pushMode(M_Name);
 TRAFFIC_ENGINEERING: 'traffic-engineering';
 TRANSFER_INTERVAL: 'transfer-interval';
@@ -5147,6 +5159,12 @@ M_TransmitRate_WS
 ;
 
 mode M_RoutingInstanceName;
+
+// `tunnel routing-instance destination <name>`: the name follows the keyword.
+M_RoutingInstanceName_DESTINATION
+:
+  'destination' {secondToLastTokenType() == TUNNEL}? -> type ( DESTINATION )
+;
 
 M_RoutingInstanceName_NAME: F_RoutingInstanceName -> type ( NAME ) , popMode;
 M_RoutingInstanceName_WS: F_WhitespaceChar+ -> channel ( HIDDEN );
