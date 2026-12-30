@@ -90,6 +90,8 @@ public class JuniperFlattener extends JuniperParserBaseListener implements Flatt
 
   @Override
   public void enterHierarchical_statement(Hierarchical_statementContext ctx) {
+    truncateAtSyntaxError(ctx);
+
     // Only clear _inEmptyBracedClause if this statement has content (no delete tag)
     if (_inEmptyBracedClause && ctx.tag().stream().noneMatch(tag -> tag.DELETE() != null)) {
       _inEmptyBracedClause = false;
@@ -115,6 +117,12 @@ public class JuniperFlattener extends JuniperParserBaseListener implements Flatt
 
   @Override
   public void exitHierarchical_statement(Hierarchical_statementContext ctx) {
+    // A statement cut off at a syntax error has no terminator or block to emit its line.
+    if (!_inDelete && JuniperParser.isCurlyQuoteError(ctx.words.getLast().getStart())) {
+      if (ctx.getChild(ctx.getChildCount() - 1) == ctx.words.getLast()) {
+        constructSetLine();
+      }
+    }
     int firstWordLine = ctx.words.get(0).getStart().getLine();
     recordExtraLines(firstWordLine);
     _extraLines.remove(_extraLines.size() - 1);
@@ -166,6 +174,22 @@ public class JuniperFlattener extends JuniperParserBaseListener implements Flatt
   }
 
   //////////////////////////////////////////////////////////////////////
+
+  /**
+   * Removes everything after the first syntax error in a statement. The flat line that remains ends
+   * with the offending word, so that the flat parser warns about it.
+   */
+  private static void truncateAtSyntaxError(Hierarchical_statementContext ctx) {
+    for (int i = 0; i < ctx.words.size(); i++) {
+      WordContext word = ctx.words.get(i);
+      if (JuniperParser.isCurlyQuoteError(word.getStart())) {
+        ctx.words.subList(i + 1, ctx.words.size()).clear();
+        ctx.children.subList(ctx.children.indexOf(word) + 1, ctx.children.size()).clear();
+        ctx.close = null;
+        return;
+      }
+    }
+  }
 
   private void constructSetLine() {
     constructFlatLine("set", ImmutableList.of());

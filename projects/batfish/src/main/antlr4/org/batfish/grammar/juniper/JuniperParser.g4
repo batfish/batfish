@@ -5,6 +5,27 @@ options {
   tokenVocab = JuniperLexer;
 }
 
+@members {
+  /**
+   * Junos ends a statement that has no ';' at the end of its line. A statement with a syntax error,
+   * such as a curly quote, instead runs on through the next ';' or block, all of which Junos ignores.
+   */
+  private boolean atStatementEndingNewline() {
+    org.antlr.v4.runtime.Token previous = _input.LT(-1);
+    org.antlr.v4.runtime.Token next = _input.LT(1);
+    return next.getLine() > previous.getLine()
+        && next.getType() != SEMICOLON
+        && next.getType() != OPEN_BRACE
+        && next.getType() != OPEN_BRACKET
+        && next.getType() != EOF
+        && !isCurlyQuoteError(previous);
+  }
+
+  public static boolean isCurlyQuoteError(org.antlr.v4.runtime.Token token) {
+    return token.getText().startsWith("\u201C") || token.getText().startsWith("\u201D");
+  }
+}
+
 braced_clause
 :
   OPEN_BRACE statement*
@@ -37,7 +58,7 @@ flat_statement
 hierarchical_statement
 :
   descriptive_comment += MULTILINE_COMMENT*
-  tag* words += word+
+  tag* words += word ({!atStatementEndingNewline()}? words += word)*
   (
     braced_clause MULTILINE_COMMENT* close = CLOSE_BRACE
     | bracketed_clause close = CLOSE_BRACKET terminator
@@ -57,6 +78,7 @@ terminator
 :
   SEMICOLON
   | {_input.LA(1) == CLOSE_BRACKET || _input.LA(1) == CLOSE_BRACE}?
+  | {atStatementEndingNewline()}?
 ;
 
 word

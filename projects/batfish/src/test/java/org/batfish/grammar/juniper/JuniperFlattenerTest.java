@@ -246,4 +246,59 @@ class JuniperFlattenerTest {
             set interfaces xe-0/0/0
             """));
   }
+
+  /** Junos ends a statement that has no {@code ;} at the end of its line. */
+  @Test
+  void testMissingSemicolon() {
+    Flattener flattener =
+        Batfish.flatten(
+            readResource(TESTCONFIGS_PREFIX + "junos-missing-semicolon", UTF_8),
+            new BatfishLogger(BatfishLogger.LEVELSTR_OUTPUT, false),
+            new Settings(),
+            new Warnings(),
+            ConfigurationFormat.JUNIPER,
+            VendorConfigurationFormatDetector.BATFISH_FLATTENED_JUNIPER_HEADER);
+    assertThat(
+        flattener.getFlattenedConfigurationText(),
+        equalTo(
+            """
+            ####BATFISH FLATTENED JUNIPER CONFIG####
+            set system host-name junos-missing-semicolon
+            set interfaces ge-0/0/0 description "dc1 peer spine03"
+            set interfaces ge-0/0/0 unit 0 family inet address 10.0.0.1/31
+            set interfaces ge-0/0/1 description dc1-spine04
+            set interfaces ge-0/0/1 unit 0 family inet address 10.0.0.3/31
+            set interfaces ge-0/0/2 mtu 9000
+            set interfaces ge-0/0/2 unit 0 family inet address 10.0.0.5/31
+            """));
+  }
+
+  /**
+   * A curly quote is a syntax error. Without a {@code ;} on its line, Junos also skips what
+   * follows, through the end of the next block.
+   */
+  @Test
+  void testCurlyQuote() {
+    Flattener flattener =
+        Batfish.flatten(
+            readResource(TESTCONFIGS_PREFIX + "junos-curly-quote", UTF_8),
+            new BatfishLogger(BatfishLogger.LEVELSTR_OUTPUT, false),
+            new Settings(),
+            new Warnings(),
+            ConfigurationFormat.JUNIPER,
+            VendorConfigurationFormatDetector.BATFISH_FLATTENED_JUNIPER_HEADER);
+    assertThat(
+        flattener.getFlattenedConfigurationText(),
+        equalTo(
+            """
+            ####BATFISH FLATTENED JUNIPER CONFIG####
+            set system host-name junos-curly-quote
+            set interfaces ge-0/0/0 description “dc1 mgmt network ”
+            set interfaces ge-0/0/0 unit 0 family inet address 10.0.0.1/31
+            set interfaces ge-0/0/1 description “dc1 peer spine01”
+            set interfaces ge-0/0/2 description “dc1 peer spine02"
+            set interfaces ge-0/0/3 description "dc1 “quoted” name"
+            set interfaces ge-0/0/3 unit 0 family inet address 10.0.0.7/31
+            """));
+  }
 }

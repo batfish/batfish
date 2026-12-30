@@ -4764,6 +4764,12 @@ M_AsPathExpandLastAs_COUNT: 'count' -> type(COUNT);
 
 mode M_Description;
 
+// A curly quote is a syntax error in Junos.
+M_Description_CURLY_QUOTE_ERROR
+:
+   [\u201C\u201D] F_NonNewlineChar* -> type ( UNRECOGNIZED_WORD )
+;
+
 M_Description_DESCRIPTION
 :
    F_NonWhitespaceChar F_NonNewlineChar*

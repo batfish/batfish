@@ -631,6 +631,41 @@ final class FlatJuniperGrammarTest {
   }
 
   @Test
+  void testMissingSemicolon() {
+    Configuration c = parseConfig("junos-missing-semicolon");
+
+    assertThat(c.getAllInterfaces().get("ge-0/0/0").getDescription(), equalTo("dc1 peer spine03"));
+    assertThat(c.getAllInterfaces().get("ge-0/0/1").getDescription(), equalTo("dc1-spine04"));
+    assertThat(c.getAllInterfaces().get("ge-0/0/2").getMtu(), equalTo(9000));
+    assertThat(c.getAllInterfaces().keySet(), hasItems("ge-0/0/0.0", "ge-0/0/1.0", "ge-0/0/2.0"));
+  }
+
+  @Test
+  void testCurlyQuote() throws IOException {
+    String hostname = "junos-curly-quote";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    batfish.getSettings().setDisableUnrecognized(false);
+    batfish.getSettings().setHaltOnParseError(false);
+    batfish.getSettings().setThrowOnLexerError(false);
+    batfish.getSettings().setThrowOnParserError(false);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+
+    assertThat(c.getAllInterfaces().get("ge-0/0/0").getDescription(), nullValue());
+    assertThat(c.getAllInterfaces().get("ge-0/0/3").getDescription(), equalTo("dc1 “quoted” name"));
+    assertThat(c.getAllInterfaces().keySet(), hasItems("ge-0/0/0.0", "ge-0/0/3.0"));
+    assertThat(c.getAllInterfaces().keySet(), not(hasItem("ge-0/0/1.0")));
+    assertThat(c.getAllInterfaces().keySet(), not(hasItem("ge-0/0/2.0")));
+    assertThat(
+        JunosGrammarTestUtils.getParseWarnings(batfish, hostname).stream()
+            .map(ParseWarning::getText)
+            .toList(),
+        contains(
+            containsString("“dc1 mgmt network"),
+            containsString("“dc1 peer spine01"),
+            containsString("“dc1 peer spine02")));
+  }
+
+  @Test
   void testApplicationsExtraction() {
     String hostname = "applications";
     JuniperConfiguration vc = parseJuniperConfig(hostname);

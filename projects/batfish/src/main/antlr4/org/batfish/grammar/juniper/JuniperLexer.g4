@@ -53,7 +53,8 @@ SEMICOLON
 
 WORD
 :
-   F_QuotedString
+   F_CurlyQuoteError
+   | F_QuotedString
    | F_ParenString
    | F_WordChar+
 ;
@@ -84,6 +85,15 @@ M_FLAT_LINE_NEWLINE
 M_FLAT_LINE_WS
 :
    F_WhitespaceChar+ -> skip
+;
+
+// Junos does not treat curly quotes (U+201C, U+201D) as quotes: a word that starts with one is a
+// syntax error. Junos then ignores input through the next ';' or the end of the next block, so this
+// takes the rest of the line, including any unmatched '"'.
+fragment
+F_CurlyQuoteError
+:
+   [\u201C\u201D] ~[\r\n;{}]*
 ;
 
 fragment
