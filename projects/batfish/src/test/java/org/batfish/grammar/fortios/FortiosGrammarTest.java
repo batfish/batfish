@@ -18,6 +18,7 @@ import static org.batfish.datamodel.matchers.ConfigurationMatchers.hasHostname;
 import static org.batfish.datamodel.matchers.ConfigurationMatchers.hasInterface;
 import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMatchers.hasDefinedStructure;
 import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMatchers.hasDefinedStructureWithDefinitionLines;
+import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMatchers.hasNoUndefinedReferences;
 import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMatchers.hasNumReferrers;
 import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMatchers.hasReferencedStructure;
 import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMatchers.hasUndefinedReference;
@@ -2921,6 +2922,56 @@ final class FortiosGrammarTest {
             .getWarnings()
             .values(),
         everyItem(hasProperty("parseWarnings", empty())));
+  }
+
+  // See testStaticRouteVdomExtraction: not testable against an evaluation-license device.
+  @Test
+  void testAddressVdomConversion() throws IOException {
+    Configuration c = parseConfig("address_vdom");
+
+    // Each VDOM keeps its own objects. Objects outside the root VDOM are prefixed with the VDOM.
+    assertThat(
+        c.getIpSpaces(),
+        hasKeys(
+            "both-address",
+            "address-or-group",
+            "vd2~both-address",
+            "vd2~member",
+            "vd2~address-or-group"));
+    assertThat(c.getIpSpaces().get("both-address"), equalTo(Ip.parse("192.0.2.1").toIpSpace()));
+    assertThat(
+        c.getIpSpaces().get("vd2~both-address"), equalTo(Ip.parse("198.51.100.1").toIpSpace()));
+    assertThat(c.getIpSpaces().get("address-or-group"), equalTo(Ip.parse("192.0.2.2").toIpSpace()));
+
+    // A policy refers to the objects of its own VDOM
+    Flow.Builder flow =
+        Flow.builder()
+            .setIngressNode("address_vdom")
+            .setIpProtocol(IpProtocol.OSPF)
+            .setSrcIp(Ip.parse("198.51.100.2"))
+            .setDstIp(Ip.parse("198.51.100.1"));
+    org.batfish.datamodel.Interface port3 = c.getAllInterfaces().get("port3");
+    assertThat(port3, hasOutgoingFilter(accepts(flow.build(), "port2", c)));
+    assertThat(
+        port3,
+        hasOutgoingFilter(rejects(flow.setSrcIp(Ip.parse("192.0.2.2")).build(), "port2", c)));
+  }
+
+  @Test
+  void testAddressVdomReferences() throws IOException {
+    String hostname = "address_vdom";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ccae, hasNoUndefinedReferences());
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ADDRESS, "vd2~member", 1));
+    assertThat(
+        ccae, hasNumReferrers(filename, FortiosStructureType.ADDRGRP, "vd2~address-or-group", 1));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ADDRESS, "both-address", 0));
+    assertThat(
+        ccae, hasNumReferrers(filename, FortiosStructureType.ADDRESS, "vd2~both-address", 1));
   }
 
   @Test

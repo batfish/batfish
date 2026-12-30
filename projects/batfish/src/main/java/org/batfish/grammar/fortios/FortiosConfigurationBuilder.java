@@ -2,6 +2,7 @@ package org.batfish.grammar.fortios;
 
 import static org.batfish.grammar.fortios.FortiosLexer.UNQUOTED_WORD_CHARS;
 import static org.batfish.representation.fortios.FortiosConfiguration.DEFAULT_VDOM;
+import static org.batfish.representation.fortios.FortiosConfiguration.computeVdomObjectName;
 import static org.batfish.representation.fortios.FortiosStructureUsage.BGP_UPDATE_SOURCE_INTERFACE;
 
 import com.google.common.annotations.VisibleForTesting;
@@ -420,8 +421,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     assert currentNameOpt.isPresent();
     assert newNameOpt.isPresent();
 
-    String currentName = currentNameOpt.get();
-    String newName = newNameOpt.get();
+    String currentName = currentVdomObjectName(currentNameOpt.get());
+    String newName = currentVdomObjectName(newNameOpt.get());
     if (!_c.getAddresses().containsKey(currentName)) {
       warnRenameNonExistent(ctx, currentName, FortiosStructureType.ADDRESS);
       return;
@@ -447,13 +448,14 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
 
   @Override
   public void enterCfa_edit(FortiosParser.Cfa_editContext ctx) {
-    Optional<String> name = toString(ctx, ctx.address_name());
+    Optional<String> name = toString(ctx, ctx.address_name()).map(this::currentVdomObjectName);
     Address existingAddress = name.map(_c.getAddresses()::get).orElse(null);
     if (existingAddress != null) {
       // Make a clone to edit
       _currentAddress = SerializationUtils.clone(existingAddress);
     } else {
-      _currentAddress = new Address(toString(ctx.address_name().str()), getUUID());
+      _currentAddress =
+          new Address(currentVdomObjectName(toString(ctx.address_name().str())), getUUID());
     }
     _currentAddressNameValid = name.isPresent();
   }
@@ -628,13 +630,14 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
 
   @Override
   public void enterCfaddrgrp_edit(Cfaddrgrp_editContext ctx) {
-    Optional<String> name = toString(ctx, ctx.address_name());
+    Optional<String> name = toString(ctx, ctx.address_name()).map(this::currentVdomObjectName);
     Addrgrp existingAddrgrp = name.map(_c.getAddrgrps()::get).orElse(null);
     if (existingAddrgrp != null) {
       // Make a clone to edit
       _currentAddrgrp = SerializationUtils.clone(existingAddrgrp);
     } else {
-      _currentAddrgrp = new Addrgrp(toString(ctx.address_name().str()), getUUID());
+      _currentAddrgrp =
+          new Addrgrp(currentVdomObjectName(toString(ctx.address_name().str())), getUUID());
     }
     _currentAddrgrpNameValid = name.isPresent();
   }
@@ -772,8 +775,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       return;
     }
 
-    String currentName = currentNameOpt.get();
-    String newName = newNameOpt.get();
+    String currentName = currentVdomObjectName(currentNameOpt.get());
+    String newName = currentVdomObjectName(newNameOpt.get());
     if (!_c.getAddrgrps().containsKey(currentName)) {
       warnRenameNonExistent(ctx, currentName, FortiosStructureType.ADDRGRP);
       return;
@@ -1565,6 +1568,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     if (ctx.VDOM_NEXT() != null || ctx.VDOM_WRAPPER_END() != null) {
       _currentVdom = DEFAULT_VDOM;
     }
+  }
+
+  /** Name of an address or addrgrp of the VDOM being configured. */
+  private @Nonnull String currentVdomObjectName(String name) {
+    return computeVdomObjectName(_currentVdom, name);
   }
 
   /** Static routes of the VDOM being configured, by sequence number. */
@@ -2886,13 +2894,15 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
         ctx.address_name().stream()
             .map(n -> toString(n.str()))
             .collect(ImmutableSet.toImmutableSet());
-    for (String name : addresses) {
+    for (String configuredName : addresses) {
+      String name = currentVdomObjectName(configuredName);
       if (addressesMap.containsKey(name)) {
         addressUuidsBuilder.add(addressesMap.get(name).getBatfishUUID());
         _c.referenceStructure(FortiosStructureType.ADDRESS, name, usage, line);
       } else {
         _c.undefined(FortiosStructureType.ADDRESS, name, usage, line);
-        warn(ctx, String.format("Address %s is undefined and cannot be referenced", name));
+        warn(
+            ctx, String.format("Address %s is undefined and cannot be referenced", configuredName));
         return Optional.empty();
       }
     }
@@ -2913,11 +2923,12 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
         ctx.address_name().stream()
             .map(n -> toString(n.str()))
             .collect(ImmutableSet.toImmutableSet());
-    for (String name : addresses) {
-      if (pruneAll && name.equals(Policy.ALL_ADDRESSES) && addresses.size() > 1) {
+    for (String configuredName : addresses) {
+      if (pruneAll && configuredName.equals(Policy.ALL_ADDRESSES) && addresses.size() > 1) {
         warn(ctx, "When 'all' is set together with other address(es), it is removed");
         continue;
       }
+      String name = currentVdomObjectName(configuredName);
       if (addressesMap.containsKey(name)) {
         addressUuidsBuilder.add(addressesMap.get(name).getBatfishUUID());
         _c.referenceStructure(FortiosStructureType.ADDRESS, name, usage, line);
@@ -2928,7 +2939,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
         _c.undefined(FortiosStructureType.ADDRESS_OR_ADDRGRP, name, usage, line);
         warn(
             ctx,
-            String.format("Address or addrgrp %s is undefined and cannot be referenced", name));
+            String.format(
+                "Address or addrgrp %s is undefined and cannot be referenced", configuredName));
         return Optional.empty();
       }
     }

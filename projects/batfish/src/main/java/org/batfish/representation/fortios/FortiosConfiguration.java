@@ -101,10 +101,12 @@ public class FortiosConfiguration extends VendorConfiguration {
     return _accessLists;
   }
 
+  /** {@link #computeVdomObjectName name} -> address */
   public @Nonnull Map<String, Address> getAddresses() {
     return _addresses;
   }
 
+  /** {@link #computeVdomObjectName name} -> addrgrp */
   public @Nonnull Map<String, Addrgrp> getAddrgrps() {
     return _addrgrps;
   }
@@ -558,6 +560,15 @@ public class FortiosConfiguration extends VendorConfiguration {
   @VisibleForTesting
   public static @Nonnull String computeVrfName(String vdom, int vrf) {
     return vdom + VRF_NAME_SEPARATOR + vrf;
+  }
+
+  /**
+   * Computes the name of an object that each VDOM configures for itself, so that objects of
+   * different VDOMs can have the same configured name. Objects in the default VDOM keep their
+   * configured name.
+   */
+  public static @Nonnull String computeVdomObjectName(String vdom, String name) {
+    return vdom.equals(DEFAULT_VDOM) ? name : vdom + "~" + name;
   }
 
   /** Separates the VDOM from the VRF number in a VI VRF name. */
