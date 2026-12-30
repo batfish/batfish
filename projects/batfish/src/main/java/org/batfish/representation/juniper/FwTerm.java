@@ -16,6 +16,7 @@ public final class FwTerm implements Serializable {
     DESTINATION_EXCEPT,
     DESTINATION_PORT,
     DSCP,
+    DSCP_EXCEPT,
     FRAGMENT_OFFSET,
     FRAGMENT_OFFSET_EXCEPT,
     HOP_LIMIT,

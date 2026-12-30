@@ -71,4 +71,43 @@ class FwFromDscpTest {
         new FwFromDscp("93").toAclLineMatchExpr(_jc, _c, _w),
         new FalseExpr(TraceElement.of("Treated illegal DSCP value '93' as not matching")));
   }
+
+  @Test
+  void testToAclLineMatchExpr_numericForms() {
+    for (String spec : new String[] {"0x30", "0X30", "b110000", "b0110000", "00048"}) {
+      assertEquals(
+          new MatchHeaderSpace(
+              HeaderSpace.builder().setDscps(ImmutableList.of(48)).build(),
+              TraceElement.of(String.format("Matched DSCP %s", spec))),
+          new FwFromDscp(spec).toAclLineMatchExpr(_jc, _c, _w));
+    }
+    assertEquals(
+        new MatchHeaderSpace(
+            HeaderSpace.builder().setDscps(ImmutableList.of(47, 48, 49)).build(),
+            TraceElement.of("Matched DSCP 47-49")),
+        new FwFromDscp("47-49").toAclLineMatchExpr(_jc, _c, _w));
+  }
+
+  @Test
+  void testToAclLineMatchExpr_badNumericForms() {
+    for (String spec : new String[] {"0x40", "b1000000", "60-64", "7-0"}) {
+      assertEquals(
+          new FalseExpr(
+              TraceElement.of(
+                  String.format("Treated illegal DSCP value '%s' as not matching", spec))),
+          new FwFromDscp(spec).toAclLineMatchExpr(_jc, _c, _w));
+    }
+  }
+
+  @Test
+  void testToAclLineMatchExpr_except() {
+    assertEquals(
+        new MatchHeaderSpace(
+            HeaderSpace.builder().setNotDscps(ImmutableList.of(0)).build(),
+            TraceElement.of("Matched DSCP-except be")),
+        new FwFromDscpExcept("be").toAclLineMatchExpr(_jc, _c, _w));
+    assertEquals(
+        new FalseExpr(TraceElement.of("Treated undefined DSCP alias 'other' as not matching")),
+        new FwFromDscpExcept("other").toAclLineMatchExpr(_jc, _c, _w));
+  }
 }

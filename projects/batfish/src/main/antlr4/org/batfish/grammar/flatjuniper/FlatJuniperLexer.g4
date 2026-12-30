@@ -863,6 +863,8 @@ DSCP
   }
 ;
 
+DSCP_EXCEPT: 'dscp-except' -> pushMode(M_Name);
+
 DSCP_IPV6
 :
   'dscp-ipv6'
