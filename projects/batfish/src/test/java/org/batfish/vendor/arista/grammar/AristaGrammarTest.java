@@ -88,6 +88,7 @@ import static org.batfish.vendor.arista.representation.AristaStructureType.BGP_P
 import static org.batfish.vendor.arista.representation.AristaStructureType.INTERFACE;
 import static org.batfish.vendor.arista.representation.AristaStructureType.MAC_ACCESS_LIST;
 import static org.batfish.vendor.arista.representation.AristaStructureType.POLICY_MAP;
+import static org.batfish.vendor.arista.representation.AristaStructureType.ROUTE_MAP;
 import static org.batfish.vendor.arista.representation.AristaStructureType.VXLAN;
 import static org.batfish.vendor.arista.representation.Conversions.nameOfSourceNatIpSpaceFromAcl;
 import static org.batfish.vendor.arista.representation.Interface.ALL_VLANS;
@@ -2976,6 +2977,69 @@ class AristaGrammarTest {
               .build();
       assertFalse(importPolicy.process(unmatched, unmatched.toBuilder(), Direction.IN));
     }
+  }
+
+  @Test
+  void testVrfEvpnRouteMapExtraction() {
+    AristaConfiguration config = parseVendorConfig("arista_bgp_vrf_evpn_route_map");
+    AristaBgpVrf blue = config.getAristaBgp().getVrfs().get("BLUE");
+    assertThat(blue.getImportRouteTargets(), contains(ExtendedCommunity.target(10L, 10L)));
+    assertThat(blue.getExportRouteTargets(), contains(ExtendedCommunity.target(10L, 10L)));
+    assertThat(blue.getImportRouteMap(), equalTo("RM-IMPORT"));
+  }
+
+  @Test
+  void testVrfEvpnRouteMapConversion() {
+    Configuration c = parseConfig("arista_bgp_vrf_evpn_route_map");
+    RoutingPolicy blue = c.getRoutingPolicies().get(generatedEvpnToBgpv4VrfLeakPolicyName("BLUE"));
+    Bgpv4Route.Builder builder =
+        Bgpv4Route.testBuilder()
+            .setCommunities(CommunitySet.of(ExtendedCommunity.target(10L, 10L)));
+
+    Bgpv4Route denied = builder.setNetwork(Prefix.parse("10.0.1.0/24")).build();
+    assertFalse(blue.process(denied, denied.toBuilder(), Direction.IN));
+
+    Bgpv4Route set = builder.setNetwork(Prefix.parse("10.0.2.0/24")).build();
+    Bgpv4Route.Builder setOutput = set.toBuilder();
+    assertTrue(blue.process(set, setOutput, Direction.IN));
+    assertThat(setOutput.build().getLocalPreference(), equalTo(200L));
+    assertThat(setOutput.build().getMetric(), equalTo(215L));
+
+    Bgpv4Route other = builder.setNetwork(Prefix.parse("10.0.3.0/24")).build();
+    assertTrue(blue.process(other, other.toBuilder(), Direction.IN));
+
+    // The route map only sees routes that carry an import route target.
+    Bgpv4Route noRt =
+        set.toBuilder().setCommunities(CommunitySet.of(ExtendedCommunity.target(99L, 99L))).build();
+    assertFalse(blue.process(noRt, noRt.toBuilder(), Direction.IN));
+
+    // An undefined route map permits everything that carries an import route target.
+    RoutingPolicy green =
+        c.getRoutingPolicies().get(generatedEvpnToBgpv4VrfLeakPolicyName("GREEN"));
+    Bgpv4Route greenRoute =
+        denied.toBuilder()
+            .setCommunities(CommunitySet.of(ExtendedCommunity.target(30L, 30L)))
+            .build();
+    assertTrue(green.process(greenRoute, greenRoute.toBuilder(), Direction.IN));
+  }
+
+  @Test
+  void testVrfEvpnRouteMapWarningsAndReferences() throws IOException {
+    String hostname = "arista_bgp_vrf_evpn_route_map";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    assertThat(ccae, hasUndefinedReference(filename, ROUTE_MAP, "RM-UNDEFINED"));
+    assertThat(ccae, hasUndefinedReference(filename, ROUTE_MAP, "RM-EXPORT"));
+    assertThat(ccae, hasNumReferrers(filename, ROUTE_MAP, "RM-IMPORT", 1));
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get(filename)
+            .getParseWarnings(),
+        contains(hasComment("route-target export evpn route-map is not supported; it is ignored")));
   }
 
   @Test

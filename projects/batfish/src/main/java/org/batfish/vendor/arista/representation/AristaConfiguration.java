@@ -1061,6 +1061,16 @@ public final class AristaConfiguration extends VendorConfiguration {
     }
     if (!bgpVrf.getImportRouteTargets().isEmpty()) {
       // This VRF imports default VRF's EVPN into its BGPv4. Create VRF leak config for it
+      // The import route map only sees routes that match an import route target. An undefined
+      // route map permits every route.
+      String importRouteMap = bgpVrf.getImportRouteMap();
+      List<Statement> onRouteTargetMatch =
+          importRouteMap != null && _routeMaps.containsKey(importRouteMap)
+              ? ImmutableList.of(
+                  new If(
+                      new CallExpr(importRouteMap),
+                      ImmutableList.of(Statements.ReturnTrue.toStaticStatement())))
+              : ImmutableList.of(Statements.ReturnTrue.toStaticStatement());
       RoutingPolicy importPolicy =
           RoutingPolicy.builder()
               .setOwner(c)
@@ -1075,7 +1085,7 @@ public final class AristaConfiguration extends VendorConfiguration {
                                   bgpVrf.getImportRouteTargets().stream()
                                       .map(CommunityIs::new)
                                       .collect(ImmutableList.toImmutableList())))),
-                      ImmutableList.of(Statements.ReturnTrue.toStaticStatement())))
+                      onRouteTargetMatch))
               .addStatement(Statements.ReturnFalse.toStaticStatement())
               .build();
       getOrInitVrfLeakConfig(v)
