@@ -5922,7 +5922,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
       _currentEvpnVni.setExportRt(ecOrAuto);
     }
     if (setImport) {
-      _currentEvpnVni.setImportRt(ecOrAuto);
+      _currentEvpnVni.addImportRt(ecOrAuto);
     }
   }
 
@@ -7368,7 +7368,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
       af.setImportRt(ecOrAuto);
     }
     if (isEvpn && setImport) {
-      af.setImportRtEvpn(ecOrAuto);
+      af.addImportRtEvpn(ecOrAuto);
     }
   }
 

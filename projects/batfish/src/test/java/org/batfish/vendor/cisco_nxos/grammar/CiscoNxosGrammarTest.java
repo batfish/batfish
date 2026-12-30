@@ -233,6 +233,7 @@ import org.batfish.datamodel.EigrpExternalRoute;
 import org.batfish.datamodel.EigrpInternalRoute;
 import org.batfish.datamodel.EigrpRoute;
 import org.batfish.datamodel.EvpnToBgpv4VrfLeakConfig;
+import org.batfish.datamodel.EvpnType3Route;
 import org.batfish.datamodel.EvpnType5Route;
 import org.batfish.datamodel.Flow;
 import org.batfish.datamodel.Flow.Builder;
@@ -2054,6 +2055,75 @@ final class CiscoNxosGrammarTest {
             .getEvpnAddressFamily();
     // BGP EVPN originates no route for it.
     assertThat(evpnAf.getL2VNIs(), empty());
+    // Nor does the VNI import any.
+    assertFalse(acceptsEvpnRoute(c, evpnAf, ExtendedCommunity.target(65000, 5010)));
+  }
+
+  /** NX-OS keeps a received EVPN route only if a VNI or VRF imports one of its route targets. */
+  @Test
+  void testEvpnImportRouteTargets() throws IOException {
+    Configuration c = parseConfig("nxos_evpn_import_route_targets");
+    EvpnAddressFamily evpnAf =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("1.1.1.1"))
+            .getEvpnAddressFamily();
+
+    // L2 VNI: auto and every configured route target
+    assertTrue(acceptsEvpnRoute(c, evpnAf, ExtendedCommunity.target(65000, 10010)));
+    assertTrue(acceptsEvpnRoute(c, evpnAf, ExtendedCommunity.target(65000, 100)));
+    assertTrue(acceptsEvpnRoute(c, evpnAf, ExtendedCommunity.target(65000, 200)));
+    // Tenant VRF
+    assertTrue(acceptsEvpnRoute(c, evpnAf, ExtendedCommunity.target(65000, 50000)));
+    assertTrue(acceptsEvpnRoute(c, evpnAf, ExtendedCommunity.target(65000, 700)));
+    // An auto route target of another AS, as rewrite-evpn-rt-asn would rewrite
+    assertTrue(acceptsEvpnRoute(c, evpnAf, ExtendedCommunity.target(65001, 10010)));
+    // Imported by nothing
+    assertFalse(acceptsEvpnRoute(c, evpnAf, ExtendedCommunity.target(65000, 999)));
+    assertFalse(acceptsEvpnRoute(c, evpnAf, ExtendedCommunity.target(65001, 100)));
+  }
+
+  /** A route reflector keeps the routes it reflects, whether or not it imports them. */
+  @Test
+  void testEvpnImportRouteTargetsOnRouteReflector() throws IOException {
+    Configuration c = parseConfig("nxos_evpn_route_reflector");
+    EvpnAddressFamily evpnAf =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("1.1.1.1"))
+            .getEvpnAddressFamily();
+    assertTrue(acceptsEvpnRoute(c, evpnAf, ExtendedCommunity.target(65000, 999)));
+  }
+
+  private static boolean acceptsEvpnRoute(
+      Configuration c, EvpnAddressFamily evpnAf, ExtendedCommunity routeTarget) {
+    EvpnType3Route route =
+        EvpnType3Route.builder()
+            .setNetwork(Prefix.parse("1.1.1.1/32"))
+            .setRouteDistinguisher(RouteDistinguisher.from(Ip.parse("1.1.1.1"), 1))
+            .setVni(10010)
+            .setVniIp(Ip.parse("1.1.1.1"))
+            .setNextHop(NextHopIp.of(Ip.parse("1.1.1.1")))
+            .setOriginatorIp(Ip.parse("1.1.1.1"))
+            .setOriginType(OriginType.IGP)
+            .setOriginMechanism(OriginMechanism.LEARNED)
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("1.1.1.1")))
+            .setProtocol(RoutingProtocol.IBGP)
+            .setCommunities(CommunitySet.of(routeTarget))
+            .build();
+    BgpSessionProperties session =
+        BgpSessionProperties.builder()
+            .setLocalAs(65000L)
+            .setRemoteAs(65000L)
+            .setLocalIp(Ip.parse("2.2.2.2"))
+            .setRemoteIp(Ip.parse("1.1.1.1"))
+            .setSessionType(SessionType.IBGP)
+            .build();
+    return c.getRoutingPolicies()
+        .get(evpnAf.getImportPolicy())
+        .processBgpRoute(route, route.toBuilder(), session, Direction.IN, null);
   }
 
   /** A VNI's ingress-replication protocol bgp takes precedence over the global mcast-group. */
@@ -2135,6 +2205,10 @@ final class CiscoNxosGrammarTest {
     assertThat(peer.getEvpnAddressFamily().getNveIp(), equalTo(Ip.parse("1.1.1.1")));
     assertThat(c.getVrfs().get(tenantVrfName).getBgpProcess(), notNullValue());
 
+    // "retain route-target all" keeps routes that nothing imports.
+    assertTrue(
+        acceptsEvpnRoute(c, peer.getEvpnAddressFamily(), ExtendedCommunity.target(65000, 999)));
+
     // check leak configs
     {
       // bgpv4 -> evpn
@@ -2173,6 +2247,7 @@ final class CiscoNxosGrammarTest {
               .setVni(3333)
               .setProtocol(RoutingProtocol.BGP)
               .setOriginMechanism(OriginMechanism.LEARNED)
+              .setReceivedFrom(ReceivedFromIp.of(Ip.parse("1.1.1.1")))
               .setOriginType(OriginType.IGP)
               .setOriginatorIp(Ip.parse("5.6.7.8"))
               .setReceivedFrom(ReceivedFromIp.of(Ip.parse("5.6.7.8")))

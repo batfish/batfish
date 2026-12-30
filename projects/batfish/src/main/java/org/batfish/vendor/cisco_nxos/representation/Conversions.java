@@ -30,6 +30,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.SortedSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -66,9 +67,14 @@ import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.routing_policy.Common;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
 import org.batfish.datamodel.routing_policy.communities.CommunityIs;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchAll;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchAny;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchExpr;
+import org.batfish.datamodel.routing_policy.communities.ExtendedCommunityLocalAdministratorMatch;
 import org.batfish.datamodel.routing_policy.communities.HasCommunity;
 import org.batfish.datamodel.routing_policy.communities.InputCommunities;
 import org.batfish.datamodel.routing_policy.communities.MatchCommunities;
+import org.batfish.datamodel.routing_policy.communities.RouteTargetExtendedCommunities;
 import org.batfish.datamodel.routing_policy.expr.AsnValue;
 import org.batfish.datamodel.routing_policy.expr.AutoAs;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
@@ -76,9 +82,11 @@ import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
+import org.batfish.datamodel.routing_policy.expr.IntComparator;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
+import org.batfish.datamodel.routing_policy.expr.LongComparison;
 import org.batfish.datamodel.routing_policy.expr.MatchBgpSessionType;
 import org.batfish.datamodel.routing_policy.expr.MatchBgpSessionType.Type;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
@@ -479,6 +487,7 @@ public final class Conversions {
               generatedBgpPeerImportPolicyName(
                   vrf.getName(), dynamic ? prefix.toString() : prefix.getStartIp().toString()),
               naf4,
+              null,
               warnings);
 
       // export policy
@@ -510,12 +519,18 @@ public final class Conversions {
       EvpnAddressFamily.Builder evpnFamilyBuilder =
           EvpnAddressFamily.builder().setPropagateUnmatched(false).setNveIp(nveIp);
 
+      // Without "retain route-target", NX-OS drops a received route that no VNI or VRF imports.
+      // A route reflector keeps the routes to reflect them.
+      boolean dropsUnimported =
+          (vrfL2VpnAf == null || vrfL2VpnAf.getRetainMode() == RetainRouteType.UNSET)
+              && !isEvpnRouteReflector(vrfConfig, bgpConfig, warnings);
       RoutingPolicy importPolicy =
           createNeighborImportPolicy(
               c,
               generatedBgpPeerEvpnImportPolicyName(
                   vrf.getName(), dynamic ? prefix.toString() : prefix.getStartIp().toString()),
               neighborL2VpnAf,
+              dropsUnimported ? rejectUnimportedEvpnRoutes(vsConfig) : null,
               warnings);
 
       evpnFamilyBuilder
@@ -548,6 +563,68 @@ public final class Conversions {
     return newNeighborBuilder.build();
   }
 
+  private static boolean isEvpnRouteReflector(
+      BgpVrfConfiguration vrfConfig, BgpGlobalConfiguration bgpConfig, Warnings warnings) {
+    return Stream.concat(
+            vrfConfig.getNeighbors().values().stream(),
+            vrfConfig.getPassiveNeighbors().values().stream())
+        .peek(neighbor -> neighbor.doInherit(bgpConfig, warnings))
+        .filter(neighbor -> !firstNonNull(neighbor.getShutdown(), Boolean.FALSE))
+        .map(BgpVrfNeighborConfiguration::getL2VpnEvpnAddressFamily)
+        .anyMatch(af -> af != null && firstNonNull(af.getRouteReflectorClient(), Boolean.FALSE));
+  }
+
+  /**
+   * Whether any NVE uses BGP EVPN, without which NX-OS neither originates nor imports L2 routes.
+   */
+  private static boolean hasBgpHostReachability(CiscoNxosConfiguration vsConfig) {
+    return vsConfig.getNves().values().stream()
+        .anyMatch(nve -> nve.getHostReachabilityProtocol() == HostReachabilityProtocol.BGP);
+  }
+
+  /** Rejects an EVPN route that has none of the import route targets of any VNI or VRF. */
+  private static @Nonnull Statement rejectUnimportedEvpnRoutes(CiscoNxosConfiguration vsConfig) {
+    ImmutableList.Builder<CommunityMatchExpr> imported = ImmutableList.builder();
+    if (vsConfig.getEvpn() != null && hasBgpHostReachability(vsConfig)) {
+      for (EvpnVni vni : vsConfig.getEvpn().getVnis().values()) {
+        vni.getImportRts().forEach(rt -> imported.add(toImportRtMatch(rt, vni.getVni())));
+      }
+    }
+    for (org.batfish.vendor.cisco_nxos.representation.Vrf vrf : vsConfig.getVrfs().values()) {
+      for (VrfAddressFamily af : vrf.getAddressFamilies().values()) {
+        for (ExtendedCommunityOrAuto rt : af.getImportRtsEvpn()) {
+          // An auto route target is derived from the VNI.
+          if (!rt.isAuto() || vrf.getVni() != null) {
+            imported.add(toImportRtMatch(rt, vrf.getVni()));
+          }
+        }
+      }
+    }
+    return new If(
+        new Not(
+            new MatchCommunities(
+                InputCommunities.instance(),
+                new HasCommunity(new CommunityMatchAny(imported.build())))),
+        ImmutableList.of(Statements.ExitReject.toStaticStatement()));
+  }
+
+  /**
+   * An auto route target matches any AS number: with "rewrite-evpn-rt-asn", NX-OS replaces the
+   * sender's AS number with its own before comparing.
+   */
+  private static @Nonnull CommunityMatchExpr toImportRtMatch(
+      ExtendedCommunityOrAuto rt, @Nullable Integer vni) {
+    if (!rt.isAuto()) {
+      return new CommunityIs(rt.getExtendedCommunity());
+    }
+    assert vni != null;
+    return new CommunityMatchAll(
+        ImmutableList.of(
+            RouteTargetExtendedCommunities.instance(),
+            new ExtendedCommunityLocalAdministratorMatch(
+                new LongComparison(IntComparator.EQ, new LiteralLong(vni)))));
+  }
+
   private static SortedSet<Layer2VniConfig> getL2VniConfigs(
       Configuration c,
       Vrf vrfContainingBgpNeighbor,
@@ -559,8 +636,7 @@ public final class Conversions {
       // TODO: figure out what to do with BGP neighbors in non default tenant VRFs
       return ImmutableSortedSet.of();
     }
-    if (vsConfig.getNves().values().stream()
-        .noneMatch(nve -> nve.getHostReachabilityProtocol() == HostReachabilityProtocol.BGP)) {
+    if (!hasBgpHostReachability(vsConfig)) {
       // The NVE learns VTEPs without BGP EVPN, and NX-OS originates no EVPN route for its VNIs.
       return ImmutableSortedSet.of();
     }
@@ -779,12 +855,19 @@ public final class Conversions {
   }
 
   /**
-   * Create and return an import policy for the given address family. The policy is auto-added to
-   * the given {@link Configuration}.
+   * Create and return an import policy for the given address family, which first applies {@code
+   * guard} if there is one. The policy is auto-added to the given {@link Configuration}.
    */
   private static RoutingPolicy createNeighborImportPolicy(
-      Configuration c, String policyName, BgpVrfNeighborAddressFamilyConfiguration af, Warnings w) {
+      Configuration c,
+      String policyName,
+      BgpVrfNeighborAddressFamilyConfiguration af,
+      @Nullable Statement guard,
+      Warnings w) {
     RoutingPolicy.Builder ret = RoutingPolicy.builder().setOwner(c).setName(policyName);
+    if (guard != null) {
+      ret.addStatement(guard);
+    }
 
     String routeMap = af.getInboundRouteMap();
     String prefixList = af.getInboundPrefixList();
