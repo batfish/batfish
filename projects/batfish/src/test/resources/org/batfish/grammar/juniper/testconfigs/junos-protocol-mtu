@@ -1,0 +1,38 @@
+#
+set system host-name junos-protocol-mtu
+#
+set groups MTU_GROUP interfaces <*> mtu 9192
+set interfaces ge-0/0/0 apply-groups MTU_GROUP
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.0.0/31
+#
+set interfaces ge-0/0/1 mtu 9192
+set interfaces ge-0/0/1 unit 0 family inet mtu 9000
+set interfaces ge-0/0/1 unit 0 family inet address 10.0.1.0/31
+#
+set interfaces ge-0/0/2 unit 0 family inet address 10.0.2.0/31
+#
+set interfaces ge-0/0/3 vlan-tagging
+set interfaces ge-0/0/3 mtu 9192
+set interfaces ge-0/0/3 unit 100 vlan-id 100
+set interfaces ge-0/0/3 unit 100 family inet address 10.0.3.0/31
+#
+set interfaces ge-0/0/4 flexible-vlan-tagging
+set interfaces ge-0/0/4 mtu 9192
+set interfaces ge-0/0/4 unit 100 vlan-id 100
+set interfaces ge-0/0/4 unit 100 family inet address 10.0.4.0/31
+#
+set interfaces ge-0/0/5 mtu 9192
+set interfaces ge-0/0/5 unit 0 family ethernet-switching interface-mode trunk
+#
+set interfaces ge-0/0/6 mtu 9192
+set interfaces ge-0/0/6 unit 0 family bridge interface-mode trunk
+#
+set interfaces ae0 mtu 9192
+set interfaces ae0 unit 0 family inet address 10.0.5.0/31
+#
+set interfaces irb mtu 9000
+set interfaces irb unit 100 family inet address 10.0.6.1/24
+set vlans V100 vlan-id 100
+set vlans V100 l3-interface irb.100
+#
+set interfaces lo0 unit 0 family inet address 10.0.7.1/32
