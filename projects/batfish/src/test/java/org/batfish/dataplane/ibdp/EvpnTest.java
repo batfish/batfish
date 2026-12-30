@@ -392,6 +392,29 @@ class EvpnTest {
         hasItem(hasPrefix(Prefix.parse("172.16.100.0/24"))));
   }
 
+  /** An SVI with no switchports comes up once EVPN establishes a VXLAN tunnel for its VLAN. */
+  @Test
+  void testVxlanAutostateReactivatesIrbLearnedByEvpn() throws IOException {
+    Batfish batfish =
+        BatfishTestUtils.getBatfishFromTestrigText(
+            TestrigText.builder()
+                .setConfigurationFiles(
+                    "org/batfish/dataplane/testrigs/evpn-nxos-vxlan-autostate", "leaf1", "leaf2")
+                .build(),
+            _folder);
+    batfish.computeDataPlane(batfish.getSnapshot());
+    IncrementalDataPlane dp = (IncrementalDataPlane) batfish.loadDataPlane(batfish.getSnapshot());
+
+    SortedMap<String, SortedMap<String, GenericRib<AnnotatedRoute<AbstractRoute>>>> ribs =
+        dp.getRibsForTesting();
+    assertThat(
+        ribs.get("leaf1").get("TENANT").getUnannotatedRoutes(),
+        hasItem(hasPrefix(Prefix.parse("172.16.200.0/24"))));
+    assertThat(
+        ribs.get("leaf2").get("TENANT").getUnannotatedRoutes(),
+        hasItem(hasPrefix(Prefix.parse("172.16.200.0/24"))));
+  }
+
   // xfail this until NX-OS supports type 5 routes
   @Test
   void testEvpnSymmetricSingleSpine() throws IOException {

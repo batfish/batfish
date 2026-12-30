@@ -866,17 +866,23 @@ public final class VirtualRouter {
   /**
    * Recompute connected and local routes, applying deltas to the main RIB. Called when VXLAN-aware
    * autostate changes interface status during topology iteration.
+   *
+   * <p>Must be called after the routing rounds have converged. The changes become {@link
+   * #_mainRibDeltaPrevRound}, so the first round of the next topology iteration processes them.
    */
   void updateConnectedAndLocalRoutesForAutostateChange() {
+    // Convergence leaves no unprocessed delta for the assignment below to discard.
+    assert _mainRibDeltaPrevRound.isEmpty();
+    RibDelta.Builder<AnnotatedRoute<AbstractRoute>> delta = RibDelta.builder();
     // Withdraw old connected routes from main RIB
     for (AnnotatedRoute<ConnectedRoute> route : _connectedRib.getRoutes()) {
-      _mainRibRouteDeltaBuilder.from(
+      delta.from(
           _mainRib.removeRouteGetDelta(
               new AnnotatedRoute<>(route.getRoute(), route.getSourceVrf())));
     }
     // Withdraw old local routes from main RIB
     for (AnnotatedRoute<LocalRoute> route : _localRib.getRoutes()) {
-      _mainRibRouteDeltaBuilder.from(
+      delta.from(
           _mainRib.removeRouteGetDelta(
               new AnnotatedRoute<>(route.getRoute(), route.getSourceVrf())));
     }
@@ -886,8 +892,9 @@ public final class VirtualRouter {
     _localRib = new LocalRib();
     initLocalRib();
     // Add new routes to main RIB
-    _mainRibRouteDeltaBuilder.from(importRib(_mainRib, _connectedRib));
-    _mainRibRouteDeltaBuilder.from(importRib(_mainRib, _localRib));
+    delta.from(importRib(_mainRib, _connectedRib));
+    delta.from(importRib(_mainRib, _localRib));
+    _mainRibDeltaPrevRound = delta.build();
   }
 
   /** Generate connected routes for a given active interface. */
