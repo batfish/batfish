@@ -112,7 +112,10 @@ public class OspfProcess implements Serializable {
   }
 
   public long getDefaultMetric(ConfigurationFormat format, RoutingProtocol protocol) {
-    if (_defaultMetric != null) {
+    // IOS does not apply default-metric to redistributed connected routes.
+    boolean isIosConnected =
+        format == ConfigurationFormat.CISCO_IOS && protocol == RoutingProtocol.CONNECTED;
+    if (_defaultMetric != null && !isIosConnected) {
       return _defaultMetric;
     }
 
