@@ -331,6 +331,7 @@ import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.Statements;
 import org.batfish.datamodel.tracking.DecrementPriority;
 import org.batfish.datamodel.vendor_family.cisco_nxos.NexusPlatform;
+import org.batfish.datamodel.vxlan.Layer2Vni;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
 import org.batfish.main.Batfish;
 import org.batfish.main.BatfishTestUtils;
@@ -2022,6 +2023,43 @@ final class CiscoNxosGrammarTest {
             .getEvpnAddressFamily();
     // BGP EVPN originates no route for it.
     assertThat(evpnAf.getL2VNIs(), empty());
+  }
+
+  /** A VNI's ingress-replication protocol bgp takes precedence over the global mcast-group. */
+  @Test
+  void testEvpnIngressReplicationBgpWithGlobalMcastGroup() throws IOException {
+    Configuration c = parseConfig("nxos_nve_global_mcast_group");
+
+    Map<Integer, Layer2Vni> vnis = c.getDefaultVrf().getLayer2Vnis();
+    assertThat(
+        vnis.get(10010),
+        allOf(
+            hasBumTransportMethod(equalTo(BumTransportMethod.MULTICAST_GROUP)),
+            hasBumTransportIps(equalTo(ImmutableSortedSet.of(Ip.parse("239.1.1.10"))))));
+    assertThat(
+        vnis.get(10020),
+        allOf(
+            hasBumTransportMethod(equalTo(BumTransportMethod.UNICAST_FLOOD_GROUP)),
+            // The flood list is learned from BGP EVPN.
+            hasBumTransportIps(empty())));
+    assertThat(
+        vnis.get(10030),
+        allOf(
+            hasBumTransportMethod(equalTo(BumTransportMethod.MULTICAST_GROUP)),
+            hasBumTransportIps(equalTo(ImmutableSortedSet.of(Ip.parse("239.1.1.30"))))));
+
+    // NX-OS originates EVPN Type 3 routes only for VNIs that use ingress replication.
+    EvpnAddressFamily evpnAf =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("2.2.2.2"))
+            .getEvpnAddressFamily();
+    assertThat(
+        evpnAf.getL2VNIs().stream()
+            .map(Layer2VniConfig::getVni)
+            .collect(ImmutableList.toImmutableList()),
+        contains(10020));
   }
 
   @Test

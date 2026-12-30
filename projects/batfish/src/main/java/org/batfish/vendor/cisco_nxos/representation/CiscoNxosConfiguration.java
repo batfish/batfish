@@ -1673,6 +1673,11 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
       // since all multicast group commands are ignored in this case
       return UNICAST_FLOOD_GROUP;
     }
+    if (nveVni.getMcastGroup() == null
+        && nveVni.getIngressReplicationProtocol() == IngressReplicationProtocol.BGP) {
+      // the VNI's own ingress-replication protocol takes precedence over a global mcast-group
+      return UNICAST_FLOOD_GROUP;
+    }
     return nveVni.getMcastGroup() != null
             || !nveVni.isAssociateVrf() && nve.getMulticastGroupL2() != null
             || nveVni.isAssociateVrf() && nve.getMulticastGroupL3() != null

@@ -1,0 +1,51 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_nve_global_mcast_group
+!
+nv overlay evpn
+feature bgp
+feature nv overlay
+feature vn-segment-vlan-based
+!
+vlan 10
+  vn-segment 10010
+vlan 20
+  vn-segment 10020
+vlan 30
+  vn-segment 10030
+!
+interface loopback0
+  ip address 1.1.1.1/32
+!
+interface nve1
+  no shutdown
+  host-reachability protocol bgp
+  source-interface loopback0
+  global mcast-group 239.1.1.30 L2
+  member vni 10010
+    mcast-group 239.1.1.10
+  member vni 10020
+    ingress-replication protocol bgp
+  member vni 10030
+!
+router bgp 65000
+  router-id 1.1.1.1
+  neighbor 2.2.2.2
+    remote-as 65000
+    update-source loopback0
+    address-family l2vpn evpn
+      send-community extended
+!
+evpn
+  vni 10010 l2
+    rd auto
+    route-target import auto
+    route-target export auto
+  vni 10020 l2
+    rd auto
+    route-target import auto
+    route-target export auto
+  vni 10030 l2
+    rd auto
+    route-target import auto
+    route-target export auto

@@ -39,6 +39,7 @@ import org.batfish.datamodel.BgpPassivePeerConfig;
 import org.batfish.datamodel.BgpPeerConfig;
 import org.batfish.datamodel.BgpProcess;
 import org.batfish.datamodel.Bgpv4ToEvpnVrfLeakConfig;
+import org.batfish.datamodel.BumTransportMethod;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.EvpnToBgpv4VrfLeakConfig;
@@ -568,6 +569,10 @@ public final class Conversions {
     // looping over all VRFs in VI configuration so we can get all VNI settings which were valid and
     // mapped to some VRF (including the default VRF)
     for (Layer2Vni l2Vni : c.getDefaultVrf().getLayer2Vnis().values()) {
+      if (l2Vni.getBumTransportMethod() != BumTransportMethod.UNICAST_FLOOD_GROUP) {
+        // NX-OS originates no EVPN Type 3 route for a VNI that floods over multicast.
+        continue;
+      }
 
       Integer macVrfId = getMacVrfIdForL2Vni(vsConfig, l2Vni.getVni());
       if (macVrfId == null) {
