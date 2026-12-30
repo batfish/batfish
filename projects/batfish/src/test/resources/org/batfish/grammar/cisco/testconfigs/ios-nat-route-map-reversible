@@ -1,0 +1,12 @@
+!
+hostname ios-nat-route-map-reversible
+!
+ip access-list standard NAT_SRC
+ 10 permit 10.1.2.0 0.0.0.255
+!
+route-map NAT_RM permit 10
+ match ip address NAT_SRC
+!
+ip nat pool NAT_POOL 198.51.100.100 198.51.100.100 prefix-length 24
+ip nat inside source route-map NAT_RM pool NAT_POOL reversible
+!

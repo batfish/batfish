@@ -4700,6 +4700,8 @@ REVERSE_PATH: 'reverse-path';
 
 REVERSE_ROUTE: 'reverse-route';
 
+REVERSIBLE: 'reversible';
+
 REVERTIVE: 'revertive';
 
 REVISION: 'revision';
