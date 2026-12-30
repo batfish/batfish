@@ -162,7 +162,7 @@ class CiscoConversionsBgpPoliciesTest {
     // Create a BGP import policy from a peer group with no constraints on incoming routes.
     // Resulting import policy should be null.
     String bgpImportPolicyName =
-        generateBgpImportPolicy(_peerGroup, null, DEFAULT_VRF_NAME, _c, _w);
+        generateBgpImportPolicy(_peerGroup, null, null, DEFAULT_VRF_NAME, _c, _w);
     assertThat(bgpImportPolicyName, nullValue());
     assertThat(_w.getRedFlagWarnings(), empty());
   }
@@ -172,7 +172,7 @@ class CiscoConversionsBgpPoliciesTest {
     // Create a BGP export policy from a peer group with no constraints on outgoing routes.
     // Resulting export policy should accept any BGP routes.
     _peerGroup.setDefaultOriginate(false);
-    generateBgpExportPolicy(_peerGroup, DEFAULT_VRF_NAME, _c, _w);
+    generateBgpExportPolicy(_peerGroup, null, DEFAULT_VRF_NAME, _c, _w);
     RoutingPolicy bgpExportPolicy =
         _c.getRoutingPolicies()
             .get(generatedBgpPeerExportPolicyName(DEFAULT_VRF_NAME, _peerGroup.getName()));
@@ -194,7 +194,7 @@ class CiscoConversionsBgpPoliciesTest {
     // routes. Resulting import policy should match prefix-list.
     _peerGroup.setInboundPrefixList(PREFIX_LIST_NAME);
     String bgpImportPolicyName =
-        generateBgpImportPolicy(_peerGroup, null, DEFAULT_VRF_NAME, _c, _w);
+        generateBgpImportPolicy(_peerGroup, null, null, DEFAULT_VRF_NAME, _c, _w);
     assertThat(bgpImportPolicyName, notNullValue());
     assertThat(_w.getRedFlagWarnings(), empty());
 
@@ -211,7 +211,7 @@ class CiscoConversionsBgpPoliciesTest {
     // routes. Resulting export policy should match prefix-list.
     _peerGroup.setDefaultOriginate(false);
     _peerGroup.setOutboundPrefixList(PREFIX_LIST_NAME);
-    generateBgpExportPolicy(_peerGroup, DEFAULT_VRF_NAME, _c, _w);
+    generateBgpExportPolicy(_peerGroup, null, DEFAULT_VRF_NAME, _c, _w);
 
     RoutingPolicy bgpExportPolicy =
         _c.getRoutingPolicies()
@@ -229,7 +229,7 @@ class CiscoConversionsBgpPoliciesTest {
     // routes. Resulting import policy should be the route-map.
     _peerGroup.setInboundRouteMap(ROUTE_MAP_NAME);
     String bgpImportPolicyName =
-        generateBgpImportPolicy(_peerGroup, null, DEFAULT_VRF_NAME, _c, _w);
+        generateBgpImportPolicy(_peerGroup, null, null, DEFAULT_VRF_NAME, _c, _w);
 
     RoutingPolicy bgpImportPolicy = _c.getRoutingPolicies().get(bgpImportPolicyName);
     assertThat(bgpImportPolicy, notNullValue());
@@ -245,7 +245,7 @@ class CiscoConversionsBgpPoliciesTest {
     // routes. Resulting export policy should match the route-map.
     _peerGroup.setOutboundRouteMap(ROUTE_MAP_NAME);
     _peerGroup.setDefaultOriginate(false);
-    generateBgpExportPolicy(_peerGroup, DEFAULT_VRF_NAME, _c, _w);
+    generateBgpExportPolicy(_peerGroup, null, DEFAULT_VRF_NAME, _c, _w);
 
     RoutingPolicy bgpExportPolicy =
         _c.getRoutingPolicies()
@@ -265,7 +265,7 @@ class CiscoConversionsBgpPoliciesTest {
     _peerGroup.setInboundPrefixList(PREFIX_LIST_NAME);
     _peerGroup.setInboundRouteMap(ROUTE_MAP_NAME);
     String bgpImportPolicyName =
-        generateBgpImportPolicy(_peerGroup, null, DEFAULT_VRF_NAME, _c, _w);
+        generateBgpImportPolicy(_peerGroup, null, null, DEFAULT_VRF_NAME, _c, _w);
 
     RoutingPolicy bgpImportPolicy = _c.getRoutingPolicies().get(bgpImportPolicyName);
     assertThat(bgpImportPolicy, notNullValue());
@@ -291,7 +291,7 @@ class CiscoConversionsBgpPoliciesTest {
     _peerGroup.setOutboundPrefixList(PREFIX_LIST_NAME);
     _peerGroup.setOutboundRouteMap(ROUTE_MAP_NAME);
     _peerGroup.setDefaultOriginate(false);
-    generateBgpExportPolicy(_peerGroup, DEFAULT_VRF_NAME, _c, _w);
+    generateBgpExportPolicy(_peerGroup, null, DEFAULT_VRF_NAME, _c, _w);
 
     RoutingPolicy bgpExportPolicy =
         _c.getRoutingPolicies()

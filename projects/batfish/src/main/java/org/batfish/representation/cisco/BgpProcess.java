@@ -63,6 +63,7 @@ public class BgpProcess implements Serializable {
   private MasterBgpPeerGroup _masterBgpPeerGroup;
 
   private @Nullable Integer _maxasLimit;
+  private @Nullable Long _defaultLocalPreference;
 
   private Integer _maximumPaths;
 
@@ -279,6 +280,15 @@ public class BgpProcess implements Serializable {
 
   public MasterBgpPeerGroup getMasterBgpPeerGroup() {
     return _masterBgpPeerGroup;
+  }
+
+  /** The {@code bgp default local-preference} value, if configured. */
+  public @Nullable Long getDefaultLocalPreference() {
+    return _defaultLocalPreference;
+  }
+
+  public void setDefaultLocalPreference(@Nullable Long defaultLocalPreference) {
+    _defaultLocalPreference = defaultLocalPreference;
   }
 
   /** The longest AS path accepted from a neighbor, from {@code bgp maxas-limit}. */

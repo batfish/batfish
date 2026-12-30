@@ -495,6 +495,7 @@ import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_confedContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_bpm_missing_as_worstContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_conf_identifier_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_conf_peers_rb_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Bgp_default_local_preference_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_enforce_first_as_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_listen_range_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Bgp_maxas_limit_rb_stanzaContext;
@@ -3277,13 +3278,17 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitRouter_bgp_stanza(Router_bgp_stanzaContext ctx) {
     popPeer();
-    // `bgp always-compare-med`, `bgp bestpath med`, `bgp maxas-limit`, and `bgp confederation` are
-    // router configuration commands, so they apply to the VRF address families too.
+    // `bgp always-compare-med`, `bgp bestpath med`, `bgp default local-preference`, `bgp
+    // maxas-limit`, and `bgp confederation` are router configuration commands, so they apply to the
+    // VRF address families too.
     BgpProcess routerProc = _configuration.getDefaultVrf().getBgpProcess();
     for (Vrf vrf : _configuration.getVrfs().values()) {
       BgpProcess proc = vrf.getBgpProcess();
       if (proc == null || proc == routerProc) {
         continue;
+      }
+      if (proc.getDefaultLocalPreference() == null) {
+        proc.setDefaultLocalPreference(routerProc.getDefaultLocalPreference());
       }
       if (proc.getMaxasLimit() == null) {
         proc.setMaxasLimit(routerProc.getMaxasLimit());
@@ -4404,6 +4409,15 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
       return;
     }
     currentVrf().getBgpProcess().setMaxasLimit(toInteger(ctx.limit));
+  }
+
+  @Override
+  public void exitBgp_default_local_preference_rb_stanza(
+      Bgp_default_local_preference_rb_stanzaContext ctx) {
+    if (_currentPeerGroup == _dummyPeerGroup) {
+      return;
+    }
+    currentVrf().getBgpProcess().setDefaultLocalPreference(toLong(ctx.pref));
   }
 
   @Override

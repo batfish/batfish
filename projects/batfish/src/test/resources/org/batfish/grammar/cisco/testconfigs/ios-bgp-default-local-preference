@@ -1,0 +1,37 @@
+!
+hostname ios-bgp-default-local-preference
+!
+vrf definition VRF1
+ rd 1:1
+ address-family ipv4
+ exit-address-family
+!
+router bgp 65001
+ bgp confederation identifier 65100
+ bgp confederation peers 65009
+ bgp default local-preference 200
+ neighbor 10.0.0.1 remote-as 65001
+ neighbor 10.0.0.2 remote-as 65002
+ neighbor 10.0.0.3 remote-as 65003
+ neighbor 10.0.0.9 remote-as 65009
+ !
+ address-family ipv4
+  network 192.168.1.0
+  network 192.168.2.0 route-map SET_LP
+  aggregate-address 172.16.0.0 255.255.0.0
+  aggregate-address 172.17.0.0 255.255.0.0 attribute-map SET_LP
+  neighbor 10.0.0.1 activate
+  neighbor 10.0.0.1 default-originate
+  neighbor 10.0.0.2 activate
+  neighbor 10.0.0.3 activate
+  neighbor 10.0.0.3 route-map SET_LP in
+  neighbor 10.0.0.9 activate
+ exit-address-family
+ !
+ address-family ipv4 vrf VRF1
+  neighbor 10.0.1.2 remote-as 65002
+ exit-address-family
+!
+route-map SET_LP permit 10
+ set local-preference 300
+!

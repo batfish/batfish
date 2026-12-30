@@ -134,6 +134,7 @@ import org.batfish.datamodel.routing_policy.expr.LegacyMatchAsPath;
 import org.batfish.datamodel.routing_policy.expr.LiteralAdministrativeCost;
 import org.batfish.datamodel.routing_policy.expr.LiteralEigrpMetric;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
+import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchInterface;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
@@ -144,9 +145,11 @@ import org.batfish.datamodel.routing_policy.expr.NamedAsPathSet;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
+import org.batfish.datamodel.routing_policy.statement.CallStatement;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetAdministrativeCost;
 import org.batfish.datamodel.routing_policy.statement.SetEigrpMetric;
+import org.batfish.datamodel.routing_policy.statement.SetLocalPreference;
 import org.batfish.datamodel.routing_policy.statement.SetNextHop;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
 import org.batfish.datamodel.routing_policy.statement.Statement;
@@ -215,7 +218,10 @@ public class CiscoConversions {
   }
 
   static @Nonnull BgpAggregate toBgpAggregate(
-      BgpAggregateIpv4Network vsAggregate, Configuration c) {
+      BgpAggregateIpv4Network vsAggregate,
+      @Nullable Long defaultLocalPreference,
+      String vrfName,
+      Configuration c) {
     // TODO: handle as-set
     // TODO: handle suppress-map
     // TODO: verify undefined route-map can be treated as omitted
@@ -223,12 +229,37 @@ public class CiscoConversions {
         Optional.ofNullable(vsAggregate.getAttributeMap())
             .filter(c.getRoutingPolicies()::containsKey)
             .orElse(null);
+    String attributePolicy =
+        defaultLocalPreference == null
+            ? attributeMap
+            : generateAggregateAttributePolicy(
+                vsAggregate.getPrefix(), attributeMap, defaultLocalPreference, vrfName, c);
     return BgpAggregate.of(
         vsAggregate.getPrefix(),
         generateSuppressionPolicy(vsAggregate.getSummaryOnly(), c),
         // TODO: put advertise-map here
         null,
-        attributeMap);
+        attributePolicy);
+  }
+
+  /**
+   * Creates the attribute policy of an aggregate, which gives it the default local preference
+   * before the {@code attribute-map}, if any, applies.
+   */
+  private static @Nonnull String generateAggregateAttributePolicy(
+      Prefix prefix,
+      @Nullable String attributeMap,
+      long defaultLocalPreference,
+      String vrfName,
+      Configuration c) {
+    String name = String.format("~BGP_AGGREGATE_ATTRIBUTE_POLICY:%s:%s~", vrfName, prefix);
+    RoutingPolicy.Builder policy = RoutingPolicy.builder().setOwner(c).setName(name);
+    policy.addStatement(new SetLocalPreference(new LiteralLong(defaultLocalPreference)));
+    if (attributeMap != null) {
+      policy.addStatement(new CallStatement(attributeMap));
+    }
+    policy.addStatement(Statements.ReturnTrue.toStaticStatement()).build();
+    return name;
   }
 
   /**
@@ -356,10 +387,13 @@ public class CiscoConversions {
    * in the given configuration's routing policies.
    *
    * @param maxasLimit the longest AS path accepted from a neighbor, if limited
+   * @param ebgpLocalPreference the local preference given to routes received over eBGP, before the
+   *     inbound route-map applies, if not the protocol default
    */
   static @Nullable String generateBgpImportPolicy(
       LeafBgpPeerGroup lpg,
       @Nullable Integer maxasLimit,
+      @Nullable Long ebgpLocalPreference,
       String vrfName,
       Configuration c,
       Warnings w) {
@@ -395,11 +429,11 @@ public class CiscoConversions {
     if (inboundRouteMapName != null) {
       // Inbound route-map is defined. Use that as the BGP import policy.
       String routeMapName = routeMapOrRejectAll(inboundRouteMapName, c);
-      if (conjuncts.isEmpty()) {
+      if (conjuncts.isEmpty() && ebgpLocalPreference == null) {
         return routeMapName;
       }
       conjuncts.add(new CallExpr(routeMapName));
-      return generateBgpImportPolicy(conjuncts, lpg, vrfName, c);
+      return generateBgpImportPolicy(conjuncts, ebgpLocalPreference, lpg, vrfName, c);
     }
 
     String exportRouteFilter = null;
@@ -416,26 +450,39 @@ public class CiscoConversions {
       conjuncts.add(
           new MatchPrefixSet(DestinationNetwork.instance(), new NamedPrefixSet(exportRouteFilter)));
     }
-    if (conjuncts.isEmpty()) {
-      // Return null to indicate no constraints were imposed on inbound BGP routes.
+    if (conjuncts.isEmpty() && ebgpLocalPreference == null) {
+      // Return null to indicate that inbound BGP routes are neither filtered nor changed.
       return null;
     }
-    return generateBgpImportPolicy(conjuncts, lpg, vrfName, c);
+    return generateBgpImportPolicy(conjuncts, ebgpLocalPreference, lpg, vrfName, c);
   }
 
   /** Creates the BGP import policy that accepts the routes matching all of {@code conjuncts}. */
   private static @Nonnull String generateBgpImportPolicy(
-      List<BooleanExpr> conjuncts, LeafBgpPeerGroup lpg, String vrfName, Configuration c) {
+      List<BooleanExpr> conjuncts,
+      @Nullable Long ebgpLocalPreference,
+      LeafBgpPeerGroup lpg,
+      String vrfName,
+      Configuration c) {
     String name = computeBgpPeerImportPolicyName(vrfName, lpg.getName());
-    RoutingPolicy.builder()
-        .setOwner(c)
-        .setName(name)
-        .addStatement(
-            new If(
-                conjuncts.size() == 1 ? conjuncts.get(0) : new Conjunction(conjuncts),
-                ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
-                ImmutableList.of(Statements.ExitReject.toStaticStatement())))
-        .build();
+    RoutingPolicy.Builder policy = RoutingPolicy.builder().setOwner(c).setName(name);
+    if (ebgpLocalPreference != null) {
+      // A dynamic neighbor range can have both iBGP and eBGP sessions.
+      policy.addStatement(
+          new If(
+              new MatchProtocol(RoutingProtocol.BGP),
+              ImmutableList.of(new SetLocalPreference(new LiteralLong(ebgpLocalPreference)))));
+    }
+    if (conjuncts.isEmpty()) {
+      policy.addStatement(Statements.ExitAccept.toStaticStatement());
+    } else {
+      policy.addStatement(
+          new If(
+              conjuncts.size() == 1 ? conjuncts.get(0) : new Conjunction(conjuncts),
+              ImmutableList.of(Statements.ExitAccept.toStaticStatement()),
+              ImmutableList.of(Statements.ExitReject.toStaticStatement())));
+    }
+    policy.build();
     return name;
   }
 
@@ -471,7 +518,11 @@ public class CiscoConversions {
    * LeafBgpPeerGroup}. The generated policy is added to the given configuration's routing policies.
    */
   static void generateBgpExportPolicy(
-      LeafBgpPeerGroup lpg, String vrfName, Configuration c, Warnings w) {
+      LeafBgpPeerGroup lpg,
+      @Nullable Long defaultLocalPreference,
+      String vrfName,
+      Configuration c,
+      Warnings w) {
     List<Statement> exportPolicyStatements = new ArrayList<>();
     if (lpg.getNextHopSelf() != null && lpg.getNextHopSelf()) {
       exportPolicyStatements.add(new SetNextHop(SelfNextHop.getInstance()));
@@ -486,7 +537,7 @@ public class CiscoConversions {
     // this policy and get exported without going through the rest of the export policy.
     // TODO Verify that nextHopSelf and removePrivateAs settings apply to default-originate route.
     if (lpg.getDefaultOriginate()) {
-      initBgpDefaultRouteExportPolicy(vrfName, lpg.getName(), c);
+      initBgpDefaultRouteExportPolicy(vrfName, lpg.getName(), defaultLocalPreference, c);
       exportPolicyStatements.add(
           new If(
               "Export default route from peer with default-originate configured",
@@ -546,7 +597,8 @@ public class CiscoConversions {
    * Initializes export policy for IPv4 default routes if it doesn't already exist. This policy is
    * the same across BGP processes, so only one is created for each configuration.
    */
-  static void initBgpDefaultRouteExportPolicy(String vrfName, String peerName, Configuration c) {
+  static void initBgpDefaultRouteExportPolicy(
+      String vrfName, String peerName, @Nullable Long defaultLocalPreference, Configuration c) {
     SetOrigin setOrigin =
         new SetOrigin(
             new LiteralOrigin(
@@ -554,9 +606,13 @@ public class CiscoConversions {
                     ? OriginType.IGP
                     : OriginType.INCOMPLETE,
                 null));
-    List<Statement> defaultRouteExportStatements;
-    defaultRouteExportStatements =
-        ImmutableList.of(setOrigin, Statements.ReturnTrue.toStaticStatement());
+    ImmutableList.Builder<Statement> defaultRouteExportStatements = ImmutableList.builder();
+    defaultRouteExportStatements.add(setOrigin);
+    if (defaultLocalPreference != null) {
+      defaultRouteExportStatements.add(
+          new SetLocalPreference(new LiteralLong(defaultLocalPreference)));
+    }
+    defaultRouteExportStatements.add(Statements.ReturnTrue.toStaticStatement());
 
     RoutingPolicy.builder()
         .setOwner(c)
@@ -566,7 +622,7 @@ public class CiscoConversions {
                 new Conjunction(
                     ImmutableList.of(
                         Common.matchDefaultRoute(), new MatchProtocol(RoutingProtocol.AGGREGATE))),
-                defaultRouteExportStatements))
+                defaultRouteExportStatements.build()))
         .addStatement(Statements.ReturnFalse.toStaticStatement())
         .build();
   }
