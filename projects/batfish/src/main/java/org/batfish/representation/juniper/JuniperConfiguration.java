@@ -3392,7 +3392,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
         if (froms.getFromInstance() != null) {
           _vrfReferencesInPolicies
               .computeIfAbsent(name, n -> new ArrayList<>())
-              .add(froms.getFromInstance().getRoutingInstanceName());
+              .add(toVrfName(froms.getFromInstance().getRoutingInstanceName()));
         }
         List<LongestMatchFilter.Entry> filterEntries = toFilterEntries(froms);
         String filterName = toFilterListName(name, term.getName(), froms, filterEntries);

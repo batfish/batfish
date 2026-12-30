@@ -9645,6 +9645,27 @@ final class FlatJuniperGrammarTest {
   }
 
   @Test
+  void testInstanceImportFromMaster() throws IOException {
+    String hostname = "instance-import-master";
+    Configuration c = parseConfig(hostname);
+
+    assertThat(
+        c.getVrfs().get("RED").getVrfLeakConfig().getMainRibVrfLeakConfigs(),
+        contains(
+            MainRibVrfLeakConfig.builder()
+                .setImportFromVrf(DEFAULT_VRF_NAME)
+                .setImportPolicy(generateInstanceImportPolicyName("RED"))
+                .build()));
+
+    Batfish batfish = BatfishTestUtils.getBatfish(ImmutableSortedMap.of(hostname, c), _folder);
+    batfish.computeDataPlane(batfish.getSnapshot());
+    IncrementalDataPlane dp = (IncrementalDataPlane) batfish.loadDataPlane(batfish.getSnapshot());
+    assertThat(
+        dp.getRibsForTesting().get(hostname).get("RED").getRoutes(),
+        contains(allOf(hasPrefix(Prefix.parse("10.100.1.0/24")), hasSourceVrf(DEFAULT_VRF_NAME))));
+  }
+
+  @Test
   void testInterfaceRibGroup() throws IOException {
     String hostname = "juniper-interface-ribgroup";
     Configuration c = parseConfig(hostname);
