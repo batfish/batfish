@@ -261,6 +261,9 @@ public class Interface implements Serializable {
   private @Nullable MacAddress _virtualGatewayV4Mac;
   private Integer _tcpMss;
   private boolean _tunnelTermination;
+  private @Nullable Ip _tunnelDestination;
+  private @Nullable String _tunnelDestinationRoutingInstance;
+  private @Nullable Ip _tunnelSource;
 
   public Interface(String name) {
     _active = true;
@@ -882,6 +885,31 @@ public class Interface implements Serializable {
 
   public @Nullable Integer getTcpMss() {
     return _tcpMss;
+  }
+
+  public @Nullable Ip getTunnelDestination() {
+    return _tunnelDestination;
+  }
+
+  public void setTunnelDestination(Ip tunnelDestination) {
+    _tunnelDestination = tunnelDestination;
+  }
+
+  /** The routing instance in which the tunnel destination is looked up, if configured. */
+  public @Nullable String getTunnelDestinationRoutingInstance() {
+    return _tunnelDestinationRoutingInstance;
+  }
+
+  public void setTunnelDestinationRoutingInstance(String routingInstance) {
+    _tunnelDestinationRoutingInstance = routingInstance;
+  }
+
+  public @Nullable Ip getTunnelSource() {
+    return _tunnelSource;
+  }
+
+  public void setTunnelSource(Ip tunnelSource) {
+    _tunnelSource = tunnelSource;
   }
 
   public boolean getTunnelTermination() {

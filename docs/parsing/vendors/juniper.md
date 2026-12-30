@@ -43,7 +43,7 @@ The Juniper grammar is split into several files:
 
 ### null_filler Pattern
 
-For Juniper, the `null_filler` parse rule is used to ignore the rest of a line when using the `_null` suffix:
+For Juniper, the `null_filler` parse rule is used to ignore the rest of a line in a `_null` rule that starts with a single concrete token (see [No catch-all `_null` rules](../README.md#no-catch-all-_null-rules)):
 
 ```
 ife_recovery_timeout_null

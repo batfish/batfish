@@ -128,6 +128,7 @@ import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.SwitchportEncapsulationType;
 import org.batfish.datamodel.SwitchportMode;
 import org.batfish.datamodel.TraceElement;
+import org.batfish.datamodel.TunnelConfiguration;
 import org.batfish.datamodel.UseConstantIp;
 import org.batfish.datamodel.Vrf;
 import org.batfish.datamodel.VrfLeakConfig;
@@ -2029,8 +2030,44 @@ public final class JuniperConfiguration extends VendorConfiguration {
     return ikePhase1Proposal;
   }
 
+  /** Whether this is a unit of a generic routing encapsulation (GRE) interface. */
+  private static boolean isGreUnit(String name) {
+    return name.startsWith("gr-") && name.contains(".");
+  }
+
+  /**
+   * Returns the VI tunnel settings of a GRE unit, or {@code null} if the tunnel cannot be modeled.
+   */
+  private @Nullable TunnelConfiguration toTunnelConfiguration(Interface unit) {
+    Ip source = unit.getTunnelSource();
+    Ip destination = unit.getTunnelDestination();
+    if (source == null && destination == null) {
+      return null;
+    }
+    if (source == null || destination == null) {
+      _w.redFlagf("%s: tunnel requires both source and destination", unit.getName());
+      return null;
+    }
+    // Junos looks up the destination in the master instance unless configured otherwise. The VI
+    // model sends the tunneled packet from the VRF of the tunnel interface.
+    String transportInstance =
+        firstNonNull(unit.getTunnelDestinationRoutingInstance(), Configuration.DEFAULT_VRF_NAME);
+    String instance = unit.getRoutingInstance().getName();
+    if (!transportInstance.equals(instance)) {
+      _w.redFlagf(
+          "%s: tunnel destination in routing instance %s for an interface in routing instance %s"
+              + " is not supported",
+          unit.getName(), transportInstance, instance);
+      return null;
+    }
+    return TunnelConfiguration.builder()
+        .setSourceAddress(source)
+        .setDestinationAddress(destination)
+        .build();
+  }
+
   private static org.batfish.datamodel.InterfaceType computeJuniperInterfaceType(String name) {
-    if (name.startsWith("st")) {
+    if (name.startsWith("st") || isGreUnit(name)) {
       return org.batfish.datamodel.InterfaceType.TUNNEL;
     } else if (name.startsWith("reth") && name.contains(".")) {
       return org.batfish.datamodel.InterfaceType.REDUNDANT_CHILD;
@@ -2268,6 +2305,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
       }
     }
     newIface.setBandwidth(iface.getBandwidth());
+    if (isGreUnit(name)) {
+      newIface.setTunnelConfig(toTunnelConfiguration(iface));
+    }
     return newIface;
   }
 

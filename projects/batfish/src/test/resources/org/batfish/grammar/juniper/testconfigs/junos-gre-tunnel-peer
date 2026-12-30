@@ -1,0 +1,6 @@
+#
+set system host-name junos-gre-tunnel-peer
+#
+set interfaces gr-0/0/10 unit 0 tunnel source 2.2.2.2
+set interfaces gr-0/0/10 unit 0 tunnel destination 1.1.1.1
+set interfaces gr-0/0/10 unit 0 family inet address 10.0.0.1/31
