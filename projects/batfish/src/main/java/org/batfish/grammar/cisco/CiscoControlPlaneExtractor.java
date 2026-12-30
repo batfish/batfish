@@ -3290,8 +3290,8 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitRouter_bgp_stanza(Router_bgp_stanzaContext ctx) {
     popPeer();
-    // `bgp always-compare-med`, `bgp bestpath med`, and `bgp maxas-limit` are router configuration
-    // commands, so they apply to the VRF address families too.
+    // `bgp always-compare-med`, `bgp bestpath med`, `bgp maxas-limit`, and `bgp confederation` are
+    // router configuration commands, so they apply to the VRF address families too.
     BgpProcess routerProc = _configuration.getDefaultVrf().getBgpProcess();
     for (Vrf vrf : _configuration.getVrfs().values()) {
       BgpProcess proc = vrf.getBgpProcess();
@@ -3310,6 +3310,10 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
       if (proc.getBestpathMedMissingAsWorst() == null) {
         proc.setBestpathMedMissingAsWorst(routerProc.getBestpathMedMissingAsWorst());
       }
+      if (proc.getConfederation() == null) {
+        proc.setConfederation(routerProc.getConfederation());
+      }
+      proc.getConfederationMembers().addAll(routerProc.getConfederationMembers());
     }
   }
 
