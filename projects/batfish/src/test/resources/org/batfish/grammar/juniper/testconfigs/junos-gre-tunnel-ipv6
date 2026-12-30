@@ -1,0 +1,6 @@
+#
+set system host-name junos-gre-tunnel-ipv6
+#
+set interfaces gr-0/0/10 unit 0 tunnel source 2001:db8::1
+set interfaces gr-0/0/10 unit 0 tunnel destination 2001:db8::2
+set interfaces gr-0/0/10 unit 0 family inet address 10.0.0.0/31

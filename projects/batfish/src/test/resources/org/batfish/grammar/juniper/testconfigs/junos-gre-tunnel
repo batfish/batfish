@@ -1,0 +1,31 @@
+#
+set system host-name junos-gre-tunnel
+#
+set interfaces gr-0/0/10 unit 0 clear-dont-fragment-bit
+set interfaces gr-0/0/10 unit 0 tunnel source 1.1.1.1
+set interfaces gr-0/0/10 unit 0 tunnel destination 2.2.2.2
+set interfaces gr-0/0/10 unit 0 tunnel allow-fragmentation
+set interfaces gr-0/0/10 unit 0 tunnel do-not-fragment
+set interfaces gr-0/0/10 unit 0 tunnel key 5
+set interfaces gr-0/0/10 unit 0 tunnel path-mtu-discovery
+set interfaces gr-0/0/10 unit 0 tunnel traffic-class 3
+set interfaces gr-0/0/10 unit 0 tunnel ttl 64
+set interfaces gr-0/0/10 unit 0 family inet address 10.0.0.0/31
+#
+set interfaces gr-0/0/10 unit 1 tunnel source 1.1.1.1
+set interfaces gr-0/0/10 unit 1 tunnel destination 3.3.3.3
+set interfaces gr-0/0/10 unit 1 family inet address 10.0.1.0/31
+set routing-instances OVERLAY instance-type virtual-router
+set routing-instances OVERLAY interface gr-0/0/10.1
+#
+set interfaces gr-0/0/10 unit 2 tunnel source 1.1.1.1
+set interfaces gr-0/0/10 unit 2 tunnel destination 4.4.4.4
+set interfaces gr-0/0/10 unit 2 tunnel routing-instance destination TRANSPORT
+set interfaces gr-0/0/10 unit 2 family inet address 10.0.2.0/31
+set routing-instances TRANSPORT instance-type virtual-router
+set routing-instances TRANSPORT interface gr-0/0/10.2
+#
+set interfaces gr-0/0/10 unit 3 tunnel source 1.1.1.1
+set interfaces gr-0/0/10 unit 3 family inet address 10.0.3.0/31
+#
+set interfaces gr-0/0/10 unit 4 family inet address 10.0.4.0/31

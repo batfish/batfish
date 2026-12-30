@@ -54,6 +54,9 @@ ife_recovery_timeout_null
 
 This pattern is commonly used for commands that should be parsed but not extracted.
 
+Write one `_null` rule per keyword, even where nearby grammar groups several in one rule
+(see [No catch-all `_null` rules](../README.md#no-catch-all-_null-rules)).
+
 ### Interface Hierarchy
 
 Juniper interfaces have a hierarchical structure:

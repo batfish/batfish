@@ -118,6 +118,11 @@ i_bandwidth
     BANDWIDTH bandwidth
 ;
 
+i_clear_dont_fragment_bit_null
+:
+   CLEAR_DONT_FRAGMENT_BIT
+;
+
 i_common
 :
    apply
@@ -142,7 +147,6 @@ i_common
    | i_sonet_options_null
    | i_traceoptions_null
    | i_traps_null
-   | i_tunnel_null
    | i_vlan_id
    | i_vlan_id_list
    | i_vlan_tagging
@@ -183,7 +187,7 @@ i_common_physical
     | i_speed
     | i_traceoptions_null
     | i_traps_null
-    | i_tunnel_null
+    | i_tunnel
 ;
 
 i_damping
@@ -368,9 +372,83 @@ i_traps_null
 :
    TRAPS null_filler
 ;
-i_tunnel_null
+// https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/tunnel-edit-interfaces.html
+i_tunnel
 :
-   TUNNEL null_filler
+   TUNNEL
+   (
+      it_allow_fragmentation_null
+      | it_backup_destination_null
+      | it_destination
+      | it_do_not_fragment_null
+      | it_encapsulation_null
+      | it_key_null
+      | it_path_mtu_discovery_null
+      | it_routing_instance
+      | it_source
+      | it_traffic_class_null
+      | it_ttl_null
+   )
+;
+
+it_allow_fragmentation_null
+:
+   ALLOW_FRAGMENTATION
+;
+
+it_backup_destination_null
+:
+   BACKUP_DESTINATION null_filler
+;
+
+it_destination
+:
+   DESTINATION (ip_address | ipv6_address)
+;
+
+it_do_not_fragment_null
+:
+   DO_NOT_FRAGMENT
+;
+
+it_encapsulation_null
+:
+   ENCAPSULATION null_filler
+;
+
+it_key_null
+:
+   KEY null_filler
+;
+
+it_path_mtu_discovery_null
+:
+   PATH_MTU_DISCOVERY
+;
+
+it_routing_instance
+:
+   ROUTING_INSTANCE itri_destination
+;
+
+itri_destination
+:
+   DESTINATION name = junos_name
+;
+
+it_source
+:
+   SOURCE (ip_address | ipv6_address)
+;
+
+it_traffic_class_null
+:
+   TRAFFIC_CLASS null_filler
+;
+
+it_ttl_null
+:
+   TTL null_filler
 ;
 
 i_output_vlan_map
@@ -426,6 +504,7 @@ i_unit
    (
       i_common
       | i_bandwidth
+      | i_clear_dont_fragment_bit_null
       | i_demux_options
       | i_input_vlan_map
       | i_multipoint
