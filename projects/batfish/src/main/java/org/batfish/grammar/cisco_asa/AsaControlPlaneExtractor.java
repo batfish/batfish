@@ -290,6 +290,7 @@ import com.google.common.primitives.Ints;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
@@ -432,6 +433,8 @@ import org.batfish.grammar.cisco_asa.AsaParser.Aaa_authentication_loginContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Aaa_authentication_login_listContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Aaa_authentication_login_privilege_modeContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Aaa_new_modelContext;
+import org.batfish.grammar.cisco_asa.AsaParser.Aaas_hostContext;
+import org.batfish.grammar.cisco_asa.AsaParser.Aaas_protocolContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Access_list_actionContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Access_list_ip6_rangeContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Access_list_ip_rangeContext;
@@ -877,6 +880,7 @@ import org.batfish.grammar.cisco_asa.AsaParser.Rr_networkContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Rr_passive_interfaceContext;
 import org.batfish.grammar.cisco_asa.AsaParser.Rr_passive_interface_defaultContext;
 import org.batfish.grammar.cisco_asa.AsaParser.S_aaaContext;
+import org.batfish.grammar.cisco_asa.AsaParser.S_aaa_serverContext;
 import org.batfish.grammar.cisco_asa.AsaParser.S_access_lineContext;
 import org.batfish.grammar.cisco_asa.AsaParser.S_asa_twice_natContext;
 import org.batfish.grammar.cisco_asa.AsaParser.S_banner_asaContext;
@@ -1450,6 +1454,9 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
   private boolean _inIpv6BgpPeer;
 
   private boolean _no;
+
+  /** Names of the {@code aaa-server} groups whose protocol is TACACS+. */
+  private final Set<String> _tacacsAaaServerGroups = new HashSet<>();
 
   private @Nullable EigrpProcess _parentEigrpProcess;
 
@@ -3656,6 +3663,24 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
     }
     _configuration.defineStructure(BGP_TEMPLATE_PEER_SESSION, name, ctx);
     pushPeer(_currentPeerSession);
+  }
+
+  @Override
+  public void exitAaas_protocol(Aaas_protocolContext ctx) {
+    String group = ((S_aaa_serverContext) ctx.getParent()).group.getText();
+    if (ctx.type.getStart().getType() == AsaLexer.TACACS_PLUS) {
+      _tacacsAaaServerGroups.add(group);
+    } else {
+      _tacacsAaaServerGroups.remove(group);
+    }
+  }
+
+  @Override
+  public void exitAaas_host(Aaas_hostContext ctx) {
+    String group = ((S_aaa_serverContext) ctx.getParent()).group.getText();
+    if (_tacacsAaaServerGroups.contains(group)) {
+      _configuration.getTacacsServers().add(ctx.host.getText());
+    }
   }
 
   @Override
