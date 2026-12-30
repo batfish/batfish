@@ -36,6 +36,7 @@ public final class AristaBgpVrf implements Serializable {
   private final @Nonnull Set<ExtendedCommunity> _exportRouteTargets;
   private @Nullable Integer _ibgpAdminDistance;
   private final @Nonnull Set<ExtendedCommunity> _importRouteTargets;
+  private @Nullable String _importRouteMap;
   private @Nullable Integer _holdTimer;
   private @Nullable Integer _keepAliveTimer;
   private @Nullable Integer _listenLimit;
@@ -276,6 +277,15 @@ public final class AristaBgpVrf implements Serializable {
 
   public void addImportRouteTarget(ExtendedCommunity importRouteTarget) {
     _importRouteTargets.add(importRouteTarget);
+  }
+
+  /** Route map applied to EVPN routes that match an import route target, before import. */
+  public @Nullable String getImportRouteMap() {
+    return _importRouteMap;
+  }
+
+  public void setImportRouteMap(@Nullable String importRouteMap) {
+    _importRouteMap = importRouteMap;
   }
 
   /** Hold timer, in seconds */

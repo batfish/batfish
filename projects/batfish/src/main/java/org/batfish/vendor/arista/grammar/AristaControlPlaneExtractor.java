@@ -72,6 +72,8 @@ import static org.batfish.vendor.arista.representation.AristaStructureUsage.BGP_
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.BGP_REDISTRIBUTE_RIP_MAP;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.BGP_REDISTRIBUTE_STATIC_MAP;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.BGP_UPDATE_SOURCE_INTERFACE;
+import static org.batfish.vendor.arista.representation.AristaStructureUsage.BGP_VRF_EXPORT_EVPN_ROUTE_MAP;
+import static org.batfish.vendor.arista.representation.AristaStructureUsage.BGP_VRF_IMPORT_EVPN_ROUTE_MAP;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.CLASS_MAP_ACCESS_GROUP;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.CLASS_MAP_ACCESS_LIST;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.CLASS_MAP_ACTIVATED_SERVICE_TEMPLATE;
@@ -586,6 +588,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbir_staticContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbv_local_asContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbv_rdContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbv_route_targetContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_rbv_route_target_route_mapContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_vlan_idContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_vxif_arpContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_vxif_descriptionContext;
@@ -3702,6 +3705,20 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
     }
     if (ctx.IMPORT() != null) {
       _currentAristaBgpVrf.addImportRouteTarget(toRouteTarget(ctx.rt));
+    }
+  }
+
+  @Override
+  public void exitEos_rbv_route_target_route_map(Eos_rbv_route_target_route_mapContext ctx) {
+    String name = ctx.name.getText();
+    int line = ctx.getStart().getLine();
+    if (ctx.IMPORT() != null) {
+      _currentAristaBgpVrf.setImportRouteMap(name);
+      _configuration.referenceStructure(ROUTE_MAP, name, BGP_VRF_IMPORT_EVPN_ROUTE_MAP, line);
+    } else {
+      assert ctx.EXPORT() != null;
+      _configuration.referenceStructure(ROUTE_MAP, name, BGP_VRF_EXPORT_EVPN_ROUTE_MAP, line);
+      warn(ctx, "route-target export evpn route-map is not supported; it is ignored");
     }
   }
 

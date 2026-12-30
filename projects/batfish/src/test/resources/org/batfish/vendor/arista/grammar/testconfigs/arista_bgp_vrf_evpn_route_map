@@ -1,0 +1,34 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_bgp_vrf_evpn_route_map
+!
+vrf instance BLUE
+vrf instance GREEN
+!
+ip prefix-list PL-DENY
+   seq 10 permit 10.0.1.0/24
+!
+ip prefix-list PL-SET
+   seq 10 permit 10.0.2.0/24
+!
+route-map RM-IMPORT deny 10
+   match ip address prefix-list PL-DENY
+!
+route-map RM-IMPORT permit 20
+   match ip address prefix-list PL-SET
+   set local-preference 200
+   set metric 215
+!
+route-map RM-IMPORT permit 30
+!
+router bgp 65000
+   vrf BLUE
+      rd 65000:1
+      route-target import evpn 10:10
+      route-target import evpn route-map RM-IMPORT
+      route-target export evpn 10:10
+      route-target export evpn route-map RM-EXPORT
+   vrf GREEN
+      rd 65000:2
+      route-target import evpn 30:30
+      route-target import evpn route-map RM-UNDEFINED
