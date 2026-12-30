@@ -7003,7 +7003,7 @@
             "      (router_bgp_stanza_tail*",
             "        (bgp_rb_stanza*",
             "          BGP:'bgp'",
-            "          (bgp_maxas_limit_rb_stanza*",
+            "          (bgp_maxas_limit_rb_stanza",
             "            MAXAS_LIMIT:'maxas-limit'",
             "            limit = (dec*",
             "              UINT8:'50')",

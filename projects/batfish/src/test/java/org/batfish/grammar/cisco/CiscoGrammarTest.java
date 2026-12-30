@@ -6227,6 +6227,30 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testIosBgpMaxasLimit() throws IOException {
+    CiscoConfiguration vc = parseCiscoConfig("ios-bgp-maxas-limit", ConfigurationFormat.CISCO_IOS);
+    assertThat(vc.getDefaultVrf().getBgpProcess().getMaxasLimit(), equalTo(2));
+    assertThat(vc.getVrfs().get("VRF1").getBgpProcess().getMaxasLimit(), equalTo(2));
+
+    Configuration c = parseConfig("ios-bgp-maxas-limit");
+    String p = "192.168.1.0/24";
+    Map<Ip, BgpActivePeerConfig> peers = c.getDefaultVrf().getBgpProcess().getActiveNeighbors();
+    Map<Ip, BgpActivePeerConfig> vrfPeers =
+        c.getVrfs().get("VRF1").getBgpProcess().getActiveNeighbors();
+    // The limit applies to the received path, before the inbound route-map prepends to it.
+    for (BgpActivePeerConfig peer :
+        ImmutableList.of(
+            peers.get(Ip.parse("10.0.0.2")),
+            peers.get(Ip.parse("10.0.0.3")),
+            vrfPeers.get(Ip.parse("10.0.1.2")))) {
+      String in = peer.getIpv4UnicastAddressFamily().getImportPolicy();
+      assertTrue(acceptsBgpRoute(c, in, p, Direction.IN, 65002L));
+      assertTrue(acceptsBgpRoute(c, in, p, Direction.IN, 65002L, 65002L));
+      assertFalse(acceptsBgpRoute(c, in, p, Direction.IN, 65002L, 65002L, 65002L));
+    }
+  }
+
+  @Test
   void testIosBgpFilterList() throws IOException {
     Configuration c = parseConfig("ios-bgp-filter-list");
     Map<Ip, BgpActivePeerConfig> peers = c.getDefaultVrf().getBgpProcess().getActiveNeighbors();
