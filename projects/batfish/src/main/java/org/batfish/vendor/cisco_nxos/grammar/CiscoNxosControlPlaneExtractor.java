@@ -368,9 +368,11 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_ipv6_address_dhcp
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_mtuContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_no_autostateContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_no_descriptionContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_no_spanning_tree_port_typeContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_no_vrf_memberContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_private_vlanContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_shutdownContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_spanning_tree_port_typeContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_speed_numberContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_switchport_accessContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_switchport_mode_accessContext;
@@ -753,6 +755,7 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Snmpssi_informsCont
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Snmpssi_trapsContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Snmpsu_use_ipv4aclContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Snmpsu_use_ipv6aclContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.St_port_type_edge_defaultContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Standard_communityContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Static_route_definitionContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Static_route_nameContext;
@@ -921,6 +924,7 @@ import org.batfish.vendor.cisco_nxos.representation.RouteMapSetWeight;
 import org.batfish.vendor.cisco_nxos.representation.RoutingProtocolInstance;
 import org.batfish.vendor.cisco_nxos.representation.SnmpCommunity;
 import org.batfish.vendor.cisco_nxos.representation.SnmpServer;
+import org.batfish.vendor.cisco_nxos.representation.SpanningTreePortType;
 import org.batfish.vendor.cisco_nxos.representation.StaticRoute;
 import org.batfish.vendor.cisco_nxos.representation.StaticRouteV6;
 import org.batfish.vendor.cisco_nxos.representation.SwitchportMode;
@@ -6277,6 +6281,30 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   @Override
   public void exitI_shutdown(I_shutdownContext ctx) {
     _currentInterfaces.forEach(iface -> iface.setShutdown(true));
+  }
+
+  @Override
+  public void exitI_spanning_tree_port_type(I_spanning_tree_port_typeContext ctx) {
+    SpanningTreePortType type;
+    if (ctx.EDGE() != null) {
+      type = ctx.TRUNK() != null ? SpanningTreePortType.EDGE_TRUNK : SpanningTreePortType.EDGE;
+    } else if (ctx.NETWORK() != null) {
+      type = SpanningTreePortType.NETWORK;
+    } else {
+      assert ctx.NORMAL() != null;
+      type = SpanningTreePortType.NORMAL;
+    }
+    _currentInterfaces.forEach(iface -> iface.setSpanningTreePortType(type));
+  }
+
+  @Override
+  public void exitI_no_spanning_tree_port_type(I_no_spanning_tree_port_typeContext ctx) {
+    _currentInterfaces.forEach(iface -> iface.setSpanningTreePortType(null));
+  }
+
+  @Override
+  public void exitSt_port_type_edge_default(St_port_type_edge_defaultContext ctx) {
+    _c.setSpanningTreePortTypeEdgeDefault(true);
   }
 
   @Override

@@ -474,6 +474,7 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
   private final @Nonnull Map<String, SnmpCommunity> _snmpCommunities;
   private final @Nonnull Map<String, SnmpServer> _snmpServers;
   private @Nullable String _snmpSourceInterface;
+  private boolean _spanningTreePortTypeEdgeDefault;
   private boolean _systemDefaultSwitchport;
   private boolean _systemDefaultSwitchportShutdown;
   private final @Nonnull Map<String, TacacsServer> _tacacsServers;
@@ -1230,6 +1231,23 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
         .setStatements(statements.build())
         .build();
     return true;
+  }
+
+  /** Whether spanning tree runs the interface as an edge port (portfast). */
+  private boolean isSpanningTreeEdgePort(
+      @Nullable SpanningTreePortType portType, SwitchportMode switchportMode) {
+    if (switchportMode == SwitchportMode.NONE) {
+      return false;
+    }
+    if (portType == null) {
+      return _spanningTreePortTypeEdgeDefault && switchportMode == SwitchportMode.ACCESS;
+    }
+    return switch (portType) {
+      // Without "trunk", NX-OS does not apply the edge type to a trunking port.
+      case EDGE -> switchportMode != SwitchportMode.TRUNK;
+      case EDGE_TRUNK -> true;
+      case NETWORK, NORMAL -> false;
+    };
   }
 
   private void convertInterface(Interface iface) {
@@ -2127,6 +2145,10 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
     _tacacsSourceInterface = tacacsSourceInterface;
   }
 
+  public void setSpanningTreePortTypeEdgeDefault(boolean spanningTreePortTypeEdgeDefault) {
+    _spanningTreePortTypeEdgeDefault = spanningTreePortTypeEdgeDefault;
+  }
+
   public void setSystemDefaultSwitchport(boolean systemDefaultSwitchport) {
     _systemDefaultSwitchport = systemDefaultSwitchport;
   }
@@ -2415,6 +2437,10 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
     }
 
     org.batfish.datamodel.Interface newIface = newIfaceBuilder.build();
+    newIface.setSpanningTreePortfast(
+        isSpanningTreeEdgePort(
+            iface.getSpanningTreePortType(),
+            iface.getSwitchportModeEffective(_systemDefaultSwitchport)));
 
     String vrfName = firstNonNull(iface.getVrfMember(), DEFAULT_VRF_NAME);
     org.batfish.datamodel.Vrf vrf = _c.getVrfs().get(vrfName);

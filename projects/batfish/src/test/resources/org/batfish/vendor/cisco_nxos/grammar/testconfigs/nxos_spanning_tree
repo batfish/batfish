@@ -8,3 +8,12 @@ spanning-tree mst configuration
 spanning-tree pathcost method long
 spanning-tree port type edge bpduguard default
 spanning-tree port type edge default
+spanning-tree bridge assurance
+spanning-tree domain 1
+spanning-tree fcoe
+spanning-tree lc-issu auto
+spanning-tree loopguard default
+spanning-tree port type edge bpdufilter default
+spanning-tree port type network default
+spanning-tree pseudo-information
+spanning-tree vlan 1-10 priority 4096

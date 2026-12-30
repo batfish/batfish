@@ -88,7 +88,7 @@ statement
   | s_router
   | s_service_null
   | s_snmp_server
-  | s_spanning_tree_null
+  | s_spanning_tree
   | s_ssh_null
   | s_system
   | s_tacacs_server
@@ -438,9 +438,111 @@ s_ssh_null
 :
    SSH null_rest_of_line
 ;
-s_spanning_tree_null
+s_spanning_tree
 :
-   SPANNING_TREE null_rest_of_line
+   SPANNING_TREE
+   (
+      st_bridge_null
+      | st_domain_null
+      | st_fcoe_null
+      | st_lc_issu_null
+      | st_loopguard_null
+      | st_mode_null
+      | st_mst_null
+      | st_pathcost_null
+      | s_spanning_tree_port_type
+      | st_pseudo_information_null
+      | st_vlan_null
+   )
+;
+
+s_spanning_tree_port_type
+:
+   PORT TYPE
+   (
+      st_port_type_edge
+      | st_port_type_network_null
+   )
+;
+
+st_port_type_edge
+:
+   EDGE
+   (
+      st_port_type_edge_bpdufilter_null
+      | st_port_type_edge_bpduguard_null
+      | st_port_type_edge_default
+   )
+;
+
+st_port_type_edge_bpdufilter_null
+:
+   BPDUFILTER DEFAULT NEWLINE
+;
+
+st_port_type_edge_bpduguard_null
+:
+   BPDUGUARD DEFAULT NEWLINE
+;
+
+st_port_type_edge_default
+:
+   DEFAULT NEWLINE
+;
+
+st_port_type_network_null
+:
+   NETWORK DEFAULT NEWLINE
+;
+
+st_bridge_null
+:
+   BRIDGE null_rest_of_line
+;
+
+st_domain_null
+:
+   DOMAIN null_rest_of_line
+;
+
+st_fcoe_null
+:
+   FCOE null_rest_of_line
+;
+
+st_lc_issu_null
+:
+   LC_ISSU null_rest_of_line
+;
+
+st_loopguard_null
+:
+   LOOPGUARD null_rest_of_line
+;
+
+st_mode_null
+:
+   MODE null_rest_of_line
+;
+
+st_mst_null
+:
+   MST null_rest_of_line
+;
+
+st_pathcost_null
+:
+   PATHCOST null_rest_of_line
+;
+
+st_pseudo_information_null
+:
+   PSEUDO_INFORMATION null_rest_of_line
+;
+
+st_vlan_null
+:
+   VLAN null_rest_of_line
 ;
 s_username_null
 :
