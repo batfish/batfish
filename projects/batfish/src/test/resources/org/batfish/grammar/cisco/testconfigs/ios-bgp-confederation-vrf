@@ -1,0 +1,18 @@
+!
+hostname ios-bgp-confederation-vrf
+!
+vrf definition VRF1
+ rd 1:1
+ address-family ipv4
+ exit-address-family
+!
+router bgp 65444
+ bgp confederation identifier 9589
+ !
+ address-family ipv4 vrf VRF1
+  neighbor 10.0.0.1 remote-as 64520
+  neighbor 10.0.0.2 remote-as 65445
+ exit-address-family
+ ! A router-level line after the VRF address family.
+ bgp confederation peers 65445
+!

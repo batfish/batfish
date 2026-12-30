@@ -5992,6 +5992,20 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testBgpConfederationVrf() throws IOException {
+    Configuration c = parseConfig("ios-bgp-confederation-vrf");
+    org.batfish.datamodel.BgpProcess proc = c.getVrfs().get("VRF1").getBgpProcess();
+    assertThat(
+        proc.getConfederation(), equalTo(new BgpConfederation(9589, ImmutableSet.of(65445L))));
+    // Outside the confederation: the VRF neighbor is presented the confederation ID.
+    BgpActivePeerConfig external = proc.getActiveNeighbors().get(Ip.parse("10.0.0.1"));
+    assertThat(external.getLocalAs(), equalTo(65444L));
+    assertThat(external.getConfederationAsn(), equalTo(9589L));
+    BgpActivePeerConfig member = proc.getActiveNeighbors().get(Ip.parse("10.0.0.2"));
+    assertThat(member.getConfederationAsn(), equalTo(9589L));
+  }
+
+  @Test
   void testBgpBestpathMedAlways() throws IOException {
     CiscoConfiguration vc = parseCiscoConfig("ios-bgp-med-always", ConfigurationFormat.CISCO_IOS);
     assertThat(vc.getDefaultVrf().getBgpProcess().getAlwaysCompareMed(), equalTo(true));
