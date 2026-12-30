@@ -480,6 +480,29 @@ final class SrosConversionTest {
     assertThat(c.getAllInterfaces(), not(hasKey("unbound")));
   }
 
+  /** A {@code service vprn} interface is bound to its port or LAG by {@code sap}. */
+  @Test
+  void testVprnSapConversion() throws IOException {
+    Configuration c = parseConfig("vprn_sap.txt");
+
+    Map<String, String> bindings =
+        Map.of("RED.untagged", "1/1/c1/1", "RED.tagged", "1/1/c2/1", "RED.bundle", "lag-1");
+    bindings.forEach((name, port) -> {
+      Interface iface = c.getAllInterfaces().get(name);
+      assertThat(iface.getVrfName(), equalTo("RED"));
+      assertThat(iface.getInterfaceType(), equalTo(InterfaceType.LOGICAL));
+      assertThat(
+          iface.getDependencies(),
+          contains(new Interface.Dependency(port, Interface.DependencyType.BIND)));
+    });
+    assertThat(
+        c.getAllInterfaces().get("1/1/c1/1").getInterfaceType(), equalTo(InterfaceType.PHYSICAL));
+    assertThat(
+        c.getAllInterfaces().get("1/1/c2/1").getInterfaceType(), equalTo(InterfaceType.PHYSICAL));
+    assertThat(
+        c.getAllInterfaces().get("lag-1").getInterfaceType(), equalTo(InterfaceType.AGGREGATED));
+  }
+
   /** Route-reflector conversion: an RR-client neighbor gets cluster-id + route-reflector-client. */
   @Test
   void testRouteReflectorConversion() throws IOException {
