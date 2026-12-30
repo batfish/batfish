@@ -73,7 +73,7 @@ s_interface_regular
     | i_service_policy
     | i_shutdown
     | i_snmp_null
-    | i_spanning_tree_null
+    | i_spanning_tree
     | i_speed
     | i_storm_control_null
     | i_switchport
@@ -1394,7 +1394,7 @@ i_no
     | i_no_port_channel_null
     | i_no_shutdown
     | i_no_snmp_null
-    | i_no_spanning_tree_null
+    | i_no_spanning_tree
     | i_no_storm_control_null
     | i_no_switchport
     | i_no_udld_null
@@ -1563,9 +1563,61 @@ i_no_snmp_null
 :
    SNMP null_rest_of_line
 ;
-i_no_spanning_tree_null
+i_no_spanning_tree
 :
-   SPANNING_TREE null_rest_of_line
+   SPANNING_TREE
+   (
+      i_no_st_bpdufilter_null
+      | i_no_st_bpduguard_null
+      | i_no_st_cost_null
+      | i_no_st_guard_null
+      | i_no_st_link_type_null
+      | i_no_st_mst_null
+      | i_no_spanning_tree_port_type
+      | i_no_st_port_priority_null
+      | i_no_st_vlan_null
+   )
+;
+i_no_spanning_tree_port_type
+:
+   PORT TYPE
+   (
+      EDGE TRUNK?
+      | NETWORK
+      | NORMAL
+   )? NEWLINE
+;
+i_no_st_bpdufilter_null
+:
+   BPDUFILTER null_rest_of_line
+;
+i_no_st_bpduguard_null
+:
+   BPDUGUARD null_rest_of_line
+;
+i_no_st_cost_null
+:
+   COST null_rest_of_line
+;
+i_no_st_guard_null
+:
+   GUARD null_rest_of_line
+;
+i_no_st_link_type_null
+:
+   LINK_TYPE null_rest_of_line
+;
+i_no_st_mst_null
+:
+   MST null_rest_of_line
+;
+i_no_st_port_priority_null
+:
+   PORT_PRIORITY null_rest_of_line
+;
+i_no_st_vlan_null
+:
+   VLAN null_rest_of_line
 ;
 i_no_storm_control_null
 :
@@ -1723,9 +1775,61 @@ i_snmp_null
 :
    SNMP null_rest_of_line
 ;
-i_spanning_tree_null
+i_spanning_tree
 :
-   SPANNING_TREE null_rest_of_line
+   SPANNING_TREE
+   (
+      i_st_bpdufilter_null
+      | i_st_bpduguard_null
+      | i_st_cost_null
+      | i_st_guard_null
+      | i_st_link_type_null
+      | i_st_mst_null
+      | i_spanning_tree_port_type
+      | i_st_port_priority_null
+      | i_st_vlan_null
+   )
+;
+i_spanning_tree_port_type
+:
+   PORT TYPE
+   (
+      EDGE TRUNK?
+      | NETWORK
+      | NORMAL
+   ) NEWLINE
+;
+i_st_bpdufilter_null
+:
+   BPDUFILTER null_rest_of_line
+;
+i_st_bpduguard_null
+:
+   BPDUGUARD null_rest_of_line
+;
+i_st_cost_null
+:
+   COST null_rest_of_line
+;
+i_st_guard_null
+:
+   GUARD null_rest_of_line
+;
+i_st_link_type_null
+:
+   LINK_TYPE null_rest_of_line
+;
+i_st_mst_null
+:
+   MST null_rest_of_line
+;
+i_st_port_priority_null
+:
+   PORT_PRIORITY null_rest_of_line
+;
+i_st_vlan_null
+:
+   VLAN null_rest_of_line
 ;
 i_storm_control_null
 :

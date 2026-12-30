@@ -20,3 +20,19 @@ interface Ethernet1/3
 
 interface Ethernet1/4
   spanning-tree port type normal
+
+interface Ethernet1/5
+  spanning-tree cost auto
+  spanning-tree link-type auto
+  spanning-tree mst 1 cost 4
+  spanning-tree mst pre-standard
+  spanning-tree vlan 1 cost 4
+  no spanning-tree bpdufilter
+  no spanning-tree bpduguard
+  no spanning-tree cost
+  no spanning-tree guard
+  no spanning-tree link-type
+  no spanning-tree mst 1 cost
+  no spanning-tree port type
+  no spanning-tree port-priority
+  no spanning-tree vlan 1 cost

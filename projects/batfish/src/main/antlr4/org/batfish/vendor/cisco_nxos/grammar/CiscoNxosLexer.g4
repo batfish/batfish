@@ -189,6 +189,8 @@ ARP: 'arp';
 
 ARP_INSPECT: 'arp-inspect';
 
+ASSURANCE: 'assurance';
+
 AS_NUMBER: 'as-number';
 
 AS_OVERRIDE: 'as-override';
@@ -1181,6 +1183,8 @@ LAST_MEMBER_QUERY_INTERVAL: 'last-member-query-interval';
 
 LATENCY: 'latency';
 
+LC_ISSU: 'lc-issu';
+
 LE: 'le';
 
 LEVEL: 'level';
@@ -1287,6 +1291,8 @@ LOGOUT_WARNING: 'logout-warning';
 LONG: 'long';
 
 LOOP: 'loop';
+
+LOOPGUARD: 'loopguard';
 
 LOOP_INCONSISTENCY: 'loop-inconsistency';
 
@@ -1860,6 +1866,8 @@ PREFIX_PEER_WAIT: 'prefix-peer-wait';
 
 PREPEND: 'prepend';
 
+PRE_STANDARD: 'pre-standard';
+
 PRIMARY: 'primary';
 
 PRIORITY: 'priority';
@@ -1884,6 +1892,8 @@ PROXY_ARP: 'proxy-arp';
 PROXY_LEAVE: 'proxy-leave';
 
 PSECURE_VIOLATION: 'psecure-violation';
+
+PSEUDO_INFORMATION: 'pseudo-information';
 
 PSH: 'psh';
 
