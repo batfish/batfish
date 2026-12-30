@@ -11425,7 +11425,8 @@ final class FlatJuniperGrammarTest {
 
   @Test
   void testInterfacesFamilyBridgeSwitching() {
-    // family bridge interface-mode (access/trunk) and single vlan-id populate BridgeSwitching.
+    // family bridge interface-mode (access/trunk), vlan-id, and vlan-id-list populate
+    // BridgeSwitching.
     JuniperConfiguration c = parseJuniperConfig("interfaces-family-bridge-switching");
     Map<String, org.batfish.representation.juniper.Interface> ifaces =
         c.getMasterLogicalSystem().getInterfaces();
@@ -11446,6 +11447,11 @@ final class FlatJuniperGrammarTest {
     org.batfish.datamodel.Interface viAccess = vi.getAllInterfaces().get("ge-10/1/0.0");
     assertThat(viAccess.getSwitchportMode(), equalTo(SwitchportMode.ACCESS));
     assertThat(viAccess.getAccessVlan(), equalTo(620));
+    org.batfish.datamodel.Interface viTrunk = vi.getAllInterfaces().get("ge-10/1/1.0");
+    assertThat(viTrunk.getSwitchportMode(), equalTo(SwitchportMode.TRUNK));
+    assertThat(
+        viTrunk.getAllowedVlans(),
+        equalTo(IntegerSpace.unionOf(new SubRange(100, 200), new SubRange(300, 300))));
   }
 
   @Test

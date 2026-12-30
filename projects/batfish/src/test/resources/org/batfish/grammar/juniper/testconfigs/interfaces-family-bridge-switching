@@ -1,6 +1,6 @@
 #
 # family bridge with switching attributes: interface-mode (access/trunk) and a
-# single vlan-id.
+# single vlan-id or a vlan-id-list.
 #
 set system host-name interfaces-family-bridge-switching
 
@@ -9,3 +9,4 @@ set interfaces ge-10/1/0 unit 0 family bridge vlan-id 620
 
 set interfaces ge-10/1/1 unit 0 family bridge interface-mode trunk
 set interfaces ge-10/1/1 unit 0 family bridge vlan-id-list 100-200
+set interfaces ge-10/1/1 unit 0 family bridge vlan-id-list 300

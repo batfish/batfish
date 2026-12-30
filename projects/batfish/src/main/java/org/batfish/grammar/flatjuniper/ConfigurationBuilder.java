@@ -578,6 +578,7 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.If_ethernet_switchingCo
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.If_primaryContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifbr_interface_modeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifbr_vlan_idContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifbr_vlan_id_listContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ife_filterContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ife_interface_modeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ife_native_vlan_idContext;
@@ -3790,6 +3791,16 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
         .getBridgeSwitching()
         .getVlanMembers()
         .add(new VlanRange(IntegerSpace.of(maybeVlan.get())));
+  }
+
+  @Override
+  public void exitIfbr_vlan_id_list(Ifbr_vlan_id_listContext ctx) {
+    toSubRange(ctx, ctx.vlan_range())
+        .ifPresent(range ->
+            _currentInterfaceOrRange
+                .getBridgeSwitching()
+                .getVlanMembers()
+                .add(new VlanRange(IntegerSpace.of(range))));
   }
 
   @Override
