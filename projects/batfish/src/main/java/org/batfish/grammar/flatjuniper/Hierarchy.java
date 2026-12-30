@@ -3,6 +3,7 @@ package org.batfish.grammar.flatjuniper;
 import static com.google.common.base.Preconditions.checkArgument;
 import static org.batfish.grammar.flatjuniper.ConfigurationBuilder.unquote;
 import static org.batfish.grammar.flatjuniper.JuniperListPaths.getJuniperListPaths;
+import static org.batfish.grammar.flatjuniper.JuniperSingleValuePaths.JUNIPER_SINGLE_VALUE_PATHS;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
@@ -24,6 +25,7 @@ import java.util.Map.Entry;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -727,6 +729,10 @@ final class Hierarchy {
         return _nodes.stream().map(node -> node._text).collect(Collectors.joining(" "));
       }
 
+      void removeLastNode() {
+        _nodes.remove(_nodes.size() - 1);
+      }
+
       void setStatement(StatementContext statement) {
         _statement = statement;
       }
@@ -1058,29 +1064,51 @@ final class Hierarchy {
       return lines;
     }
 
+    /**
+     * Returns the value in effect for the single-valued statement at {@code node}, or {@code null}
+     * if it has none. Group inheritance orders values by increasing priority, so this is the last
+     * one.
+     */
+    private static @Nullable HierarchyChildNode effectiveValue(HierarchyNode node) {
+      HierarchyChildNode value = null;
+      for (HierarchyChildNode child : node.children().values()) {
+        if (!child.isWildcard()) {
+          value = child;
+        }
+      }
+      return value;
+    }
+
     private @Nonnull List<HierarchyChildNode> getApplyPathPrefixes(HierarchyPath path) {
       List<HierarchyChildNode> prefixes = new ArrayList<>();
-      getApplyPathPrefixes(path, _root, 0, prefixes);
+      getApplyPathPrefixes(path, _root, new ArrayList<>(), prefixes);
       return prefixes;
     }
 
     private void getApplyPathPrefixes(
         HierarchyPath path,
         HierarchyNode currentNode,
-        int currentDepth,
+        List<HierarchyChildNode> currentNodePath,
         List<HierarchyChildNode> prefixes) {
+      int currentDepth = currentNodePath.size();
+      HierarchyChildNode currentPathNode = path._nodes.get(currentDepth);
       if (currentDepth == path._nodes.size() - 1) {
-        HierarchyChildNode currentPathNode = path._nodes.get(currentDepth);
-        for (HierarchyChildNode currentChild : currentNode.getChildren().values()) {
+        Iterable<HierarchyChildNode> values = currentNode.getChildren().values();
+        if (isSingleValuePath(currentNodePath)) {
+          HierarchyChildNode value = effectiveValue(currentNode);
+          values = value == null ? ImmutableList.of() : ImmutableList.of(value);
+        }
+        for (HierarchyChildNode currentChild : values) {
           if (!currentChild.isWildcard() && currentPathNode.matches(currentChild)) {
             prefixes.add(currentChild);
           }
         }
       } else {
-        HierarchyChildNode currentPathNode = path._nodes.get(currentDepth);
         for (HierarchyChildNode currentChild : currentNode.getChildren().values()) {
           if (currentPathNode.matches(currentChild)) {
-            getApplyPathPrefixes(path, currentChild, currentDepth + 1, prefixes);
+            currentNodePath.add(currentChild);
+            getApplyPathPrefixes(path, currentChild, currentNodePath, prefixes);
+            currentNodePath.remove(currentNodePath.size() - 1);
           }
         }
       }
@@ -1183,6 +1211,16 @@ final class Hierarchy {
         basePath, applyPathPath, configurationContext, _tokenInputs);
   }
 
+  /**
+   * Returns {@code true} iff {@code value} is in effect for the single-valued statement at {@code
+   * statementPath} in the main tree.
+   */
+  boolean isEffectiveValue(HierarchyPath statementPath, String value) {
+    HierarchyChildNode effective =
+        HierarchyTree.effectiveValue(_masterTree.findExactPathMatchNode(statementPath));
+    return effective != null && effective._unquotedText.equals(unquote(value).orElse(value));
+  }
+
   HierarchyTree getTree(String groupName) {
     return _trees.get(groupName);
   }
@@ -1228,6 +1266,23 @@ final class Hierarchy {
 
   private static boolean isPrefixOrPrefix6(String text) {
     return Prefix.tryParse(text).isPresent() || Prefix6.tryParse(text).isPresent();
+  }
+
+  private static final List<String[]> SINGLE_VALUE_PATHS =
+      JUNIPER_SINGLE_VALUE_PATHS.stream()
+          .map(path -> path.split(" "))
+          .collect(ImmutableList.toImmutableList());
+
+  /** Returns {@code true} iff {@code path} ends in a statement that takes a single value. */
+  private static boolean isSingleValuePath(List<HierarchyChildNode> path) {
+    return SINGLE_VALUE_PATHS.stream()
+        .anyMatch(rule -> {
+          int offset = path.size() - rule.length;
+          return offset >= 0
+              && IntStream.range(0, rule.length)
+                  .allMatch(i ->
+                      rule[i].equals("<*>") || rule[i].equals(path.get(offset + i)._unquotedText));
+        });
   }
 
   /**
