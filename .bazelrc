@@ -16,3 +16,10 @@ build --javacopt "-Xep:RemoveUnusedImports:ERROR"
 build --aspects=//skylark:pmd.bzl%pmd_aspect
 build --norun_validations
 test --run_validations
+
+# Do not create a runfiles symlink tree for every binary and test. Creating
+# them all can take tens of seconds on a fresh output tree, and tests,
+# `bazel run`, and actions that use a binary create the tree they need on
+# demand. A binary started straight out of bazel-bin has no tree unless it is
+# built with --build_runfile_links, as tools/bazel_run.sh does.
+build --nobuild_runfile_links
