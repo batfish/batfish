@@ -2482,6 +2482,7 @@ s_ip
   IP
   (
     s_ip_access_list
+    | s_ip_address_virtual_source_nat
     | s_ip_as_path
     | s_ip_domain_name
     | s_ip_igmp
@@ -2494,6 +2495,12 @@ s_ip
     | s_ip_tacacs_source_interface
     | s_ip_virtual_router
   )
+;
+
+// Source address for traffic the switch originates from an SVI that has only a virtual address.
+s_ip_address_virtual_source_nat
+:
+  ADDRESS VIRTUAL SOURCE_NAT (VRF name = vrf_name)? ADDRESS ip = IP_ADDRESS NEWLINE
 ;
 
 s_ip_default_gateway
@@ -2633,9 +2640,15 @@ s_ipv6
 :
   IPV6
   (
-    ipv6_route
+    ipv6_address_virtual_source_nat
+    | ipv6_route
     | ipv6_unicast_routing
   )
+;
+
+ipv6_address_virtual_source_nat
+:
+  ADDRESS VIRTUAL SOURCE_NAT (VRF name = vrf_name)? ADDRESS ip = IPV6_ADDRESS NEWLINE
 ;
 
 ipv6_route
