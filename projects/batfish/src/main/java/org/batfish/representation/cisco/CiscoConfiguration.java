@@ -37,6 +37,8 @@ import static org.batfish.representation.cisco.CiscoConversions.resolveTunnelIfa
 import static org.batfish.representation.cisco.CiscoConversions.toBgpAggregate;
 import static org.batfish.representation.cisco.CiscoConversions.toHsrpGroup;
 import static org.batfish.representation.cisco.CiscoConversions.toIkePhase1Key;
+import static org.batfish.representation.cisco.CiscoConversions.toIkePhase1Keys;
+import static org.batfish.representation.cisco.CiscoConversions.toIkePhase1Policies;
 import static org.batfish.representation.cisco.CiscoConversions.toIkePhase1Policy;
 import static org.batfish.representation.cisco.CiscoConversions.toIkePhase1Proposal;
 import static org.batfish.representation.cisco.CiscoConversions.toIpAccessList;
@@ -3240,9 +3242,14 @@ public final class CiscoConfiguration extends VendorConfiguration {
     // keyrings to IKE phase 1 keys
     ImmutableSortedMap.Builder<String, IkePhase1Key> ikePhase1KeysBuilder =
         ImmutableSortedMap.naturalOrder();
+    Map<String, List<IkePhase1Key>> keyringKeys = new HashMap<>();
     _keyrings
         .values()
-        .forEach(keyring -> ikePhase1KeysBuilder.put(keyring.getName(), toIkePhase1Key(keyring)));
+        .forEach(keyring -> {
+          Map<String, IkePhase1Key> keys = toIkePhase1Keys(keyring);
+          ikePhase1KeysBuilder.putAll(keys);
+          keyringKeys.put(keyring.getName(), ImmutableList.copyOf(keys.values()));
+        });
     // RSA pub named keys to IKE phase 1 key and IKE phase 1 policy
     _cryptoNamedRsaPubKeys
         .values()
@@ -3266,11 +3273,15 @@ public final class CiscoConfiguration extends VendorConfiguration {
     c.setIkePhase1Keys(ikePhase1KeysBuilder.build());
 
     // ISAKMP profiles to IKE phase 1 policies
+    Map<String, List<IkePhase1Policy>> isakmpProfilePolicies = new HashMap<>();
     _isakmpProfiles
         .values()
-        .forEach(isakmpProfile ->
-            c.getIkePhase1Policies()
-                .put(isakmpProfile.getName(), toIkePhase1Policy(isakmpProfile, this, c, _w)));
+        .forEach(isakmpProfile -> {
+          List<IkePhase1Policy> policies =
+              toIkePhase1Policies(isakmpProfile, this, keyringKeys, _w);
+          policies.forEach(policy -> c.getIkePhase1Policies().put(policy.getName(), policy));
+          isakmpProfilePolicies.put(isakmpProfile.getName(), policies);
+        });
 
     // convert ipsec transform sets
     ImmutableSortedMap.Builder<String, IpsecPhase2Proposal> ipsecPhase2ProposalsBuilder =
@@ -3290,7 +3301,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
     // crypto-map sets to IPsec Peer Configs
     for (CryptoMapSet cryptoMapSet : _cryptoMapSets.values()) {
-      convertCryptoMapSet(c, cryptoMapSet, _cryptoMapSets, _w);
+      convertCryptoMapSet(c, cryptoMapSet, _cryptoMapSets, isakmpProfilePolicies, _w);
     }
 
     // IPsec tunnels to IPsec Peer Configs
@@ -3307,7 +3318,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
           continue;
         }
         // convert to IpsecPeerConfig
-        toIpsecPeerConfig(tunnel, name, this, c, _w)
+        toIpsecPeerConfig(tunnel, name, this, c, isakmpProfilePolicies, _w)
             .ifPresent(config -> ipsecPeerConfigBuilder.put(name, config));
       }
     }

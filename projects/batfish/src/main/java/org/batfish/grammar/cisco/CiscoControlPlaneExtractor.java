@@ -2156,13 +2156,7 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
       todo(ctx);
     }
     Ip mask = (ctx.mask == null) ? Ip.parse("255.255.255.255") : toIp(ctx.mask);
-    if (_currentIsakmpProfile.getMatchIdentity() != null) {
-      warn(
-          ctx,
-          "Batfish currently only supports a single match identity statement. Keeping the last"
-              + " only.");
-    }
-    _currentIsakmpProfile.setMatchIdentity(
+    _currentIsakmpProfile.addMatchIdentity(
         IpWildcard.ipWithWildcardMask(toIp(ctx.address), mask.inverted()));
   }
 
@@ -2192,16 +2186,9 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitCkr_psk(Ckr_pskContext ctx) {
     Ip wildCardMask = ctx.wildcard_mask == null ? Ip.MAX : toIp(ctx.wildcard_mask);
-    if (_currentKeyring.getKey() != null) {
-      warn(
-          ctx,
-          "Batfish currently only supports a single pre-shared-key statement. Keeping the last"
-              + " only.");
-    }
-    _currentKeyring.setKey(
+    _currentKeyring.addPreSharedKey(
+        IpWildcard.ipWithWildcardMask(toIp(ctx.ip), wildCardMask.inverted()),
         CommonUtil.sha256Digest(ctx.variable_permissive().getText() + CommonUtil.salt()));
-    _currentKeyring.setRemoteIdentity(
-        IpWildcard.ipWithWildcardMask(toIp(ctx.ip), wildCardMask.inverted()));
   }
 
   @Override

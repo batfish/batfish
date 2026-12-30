@@ -43,6 +43,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -154,6 +155,7 @@ import org.batfish.datamodel.tracking.DecrementPriority;
 import org.batfish.datamodel.tracking.TrackAction;
 import org.batfish.datamodel.tracking.TrackMethod;
 import org.batfish.datamodel.visitors.HeaderSpaceConverter;
+import org.batfish.datamodel.visitors.IpSpaceRepresentative;
 import org.batfish.representation.cisco.BgpPeerGroup.RemovePrivateAsMode;
 import org.batfish.representation.cisco.DistributeList.DistributeListFilterType;
 import org.batfish.vendor.VendorStructureId;
@@ -238,6 +240,7 @@ public class CiscoConversions {
       CryptoMapEntry cryptoMapEntry,
       String cryptoMapNameSeqNumber,
       String cryptoMapName,
+      Map<String, List<IkePhase1Policy>> isakmpProfilePolicies,
       Warnings w) {
     // skipping incomplete static or dynamic crypto maps
     if (!cryptoMapEntry.getDynamic()) {
@@ -275,6 +278,7 @@ public class CiscoConversions {
                     cryptoMapNameSeqNumber,
                     cryptoMapName,
                     ipsecPhase2PolicyName,
+                    isakmpProfilePolicies,
                     w))
             .build());
   }
@@ -287,6 +291,7 @@ public class CiscoConversions {
       Configuration c,
       CryptoMapSet ciscoCryptoMapSet,
       Map<String, CryptoMapSet> cryptoMapSets,
+      Map<String, List<IkePhase1Policy>> isakmpProfilePolicies,
       Warnings w) {
     if (ciscoCryptoMapSet.getDynamic()) {
       return;
@@ -307,10 +312,12 @@ public class CiscoConversions {
                       cryptoMap,
                       String.format("%s:%s", nameSeqNum, cryptoMap.getSequenceNumber()),
                       cryptoMapEntry.getName(),
+                      isakmpProfilePolicies,
                       w));
         }
       } else {
-        convertCryptoMapEntry(c, cryptoMapEntry, nameSeqNum, cryptoMapEntry.getName(), w);
+        convertCryptoMapEntry(
+            c, cryptoMapEntry, nameSeqNum, cryptoMapEntry.getName(), isakmpProfilePolicies, w);
       }
     }
   }
@@ -705,13 +712,39 @@ public class CiscoConversions {
     }
   }
 
-  static IkePhase1Key toIkePhase1Key(Keyring keyring) {
+  /**
+   * Converts a {@link Keyring} to one {@link IkePhase1Key} per pre-shared key, by name, ordered
+   * from the most to the least specific remote identity.
+   */
+  static Map<String, IkePhase1Key> toIkePhase1Keys(Keyring keyring) {
+    Map<IpWildcard, String> preSharedKeys = keyring.getPreSharedKeys();
+    Map<String, IkePhase1Key> ikePhase1Keys = new LinkedHashMap<>();
+    if (preSharedKeys.isEmpty()) {
+      ikePhase1Keys.put(keyring.getName(), toIkePhase1Key(keyring, null, null));
+      return ikePhase1Keys;
+    }
+    preSharedKeys.entrySet().stream()
+        .sorted(
+            Comparator.comparingInt(
+                (Entry<IpWildcard, String> e) -> Long.bitCount(e.getKey().getWildcardMask())))
+        .forEach(e -> {
+          String name =
+              preSharedKeys.size() == 1
+                  ? keyring.getName()
+                  : String.format("~%s_%s~", keyring.getName(), e.getKey());
+          ikePhase1Keys.put(name, toIkePhase1Key(keyring, e.getKey(), e.getValue()));
+        });
+    return ikePhase1Keys;
+  }
+
+  private static IkePhase1Key toIkePhase1Key(
+      Keyring keyring, @Nullable IpWildcard remoteIdentity, @Nullable String keyHash) {
     IkePhase1Key ikePhase1Key = new IkePhase1Key();
-    ikePhase1Key.setKeyHash(keyring.getKey());
+    ikePhase1Key.setKeyHash(keyHash);
     ikePhase1Key.setKeyType(IkeKeyType.PRE_SHARED_KEY_UNENCRYPTED);
     ikePhase1Key.setLocalInterface(keyring.getLocalInterfaceName());
-    if (keyring.getRemoteIdentity() != null) {
-      ikePhase1Key.setRemoteIdentity(keyring.getRemoteIdentity().toIpSpace());
+    if (remoteIdentity != null) {
+      ikePhase1Key.setRemoteIdentity(remoteIdentity.toIpSpace());
     }
     return ikePhase1Key;
   }
@@ -784,56 +817,133 @@ public class CiscoConversions {
     return String.format("~%s_%s~", PREFIX_ISAKMP_KEY, isakmpKey.getAddress());
   }
 
-  static IkePhase1Policy toIkePhase1Policy(
-      IsakmpProfile isakmpProfile, CiscoConfiguration oldConfig, Configuration config, Warnings w) {
-    IkePhase1Policy ikePhase1Policy = new IkePhase1Policy(isakmpProfile.getName());
+  /**
+   * Converts an {@link IsakmpProfile} to {@link IkePhase1Policy policies}: one for each pair of a
+   * match identity and a pre-shared key that applies to some of its peers. A profile with at most
+   * one such pair becomes a single policy with the profile's name.
+   *
+   * @param keyringKeys the keys of each keyring, ordered from most to least specific
+   */
+  static List<IkePhase1Policy> toIkePhase1Policies(
+      IsakmpProfile isakmpProfile,
+      CiscoConfiguration oldConfig,
+      Map<String, List<IkePhase1Key>> keyringKeys,
+      Warnings w) {
+    List<String> proposals =
+        oldConfig.getIsakmpPolicies().keySet().stream()
+            .map(Object::toString)
+            .collect(ImmutableList.toImmutableList());
+    List<IkePhase1Key> psks = getMatchingPsks(isakmpProfile, w, keyringKeys);
 
-    ImmutableList.Builder<String> ikePhase1ProposalBuilder = ImmutableList.builder();
-    for (Entry<Integer, IsakmpPolicy> entry : oldConfig.getIsakmpPolicies().entrySet()) {
-      ikePhase1ProposalBuilder.add(entry.getKey().toString());
+    List<IkePhase1Policy> policies = new ArrayList<>();
+    for (IpWildcard matchIdentity : isakmpProfile.getMatchIdentities()) {
+      String name = String.format("~%s_%s~", isakmpProfile.getName(), matchIdentity);
+      List<IkePhase1Policy> identityPolicies = new ArrayList<>();
+      List<IpSpace> moreSpecific = new ArrayList<>();
+      for (IkePhase1Key psk : psks) {
+        IpSpace remoteIdentity =
+            firstNonNull(
+                AclIpSpace.difference(
+                    AclIpSpace.intersection(matchIdentity.toIpSpace(), psk.getRemoteIdentity()),
+                    AclIpSpace.union(moreSpecific)),
+                EmptyIpSpace.INSTANCE);
+        moreSpecific.add(psk.getRemoteIdentity());
+        if (new IpSpaceRepresentative().getRepresentative(remoteIdentity).isPresent()) {
+          String suffix = identityPolicies.isEmpty() ? "" : "_" + identityPolicies.size();
+          identityPolicies.add(
+              toIkePhase1Policy(name + suffix, isakmpProfile, proposals, remoteIdentity, psk));
+        }
+      }
+      if (identityPolicies.isEmpty()) {
+        identityPolicies.add(
+            toIkePhase1Policy(name, isakmpProfile, proposals, matchIdentity.toIpSpace(), null));
+      }
+      policies.addAll(identityPolicies);
     }
 
-    ikePhase1Policy.setIkePhase1Proposals(ikePhase1ProposalBuilder.build());
+    if (policies.size() > 1) {
+      return policies;
+    }
+    return ImmutableList.of(
+        toIkePhase1Policy(
+            isakmpProfile.getName(),
+            isakmpProfile,
+            proposals,
+            isakmpProfile.getMatchIdentities().stream()
+                .findFirst()
+                .map(IpWildcard::toIpSpace)
+                .orElse(null),
+            policies.isEmpty() ? null : policies.get(0).getIkePhase1Key()));
+  }
+
+  private static IkePhase1Policy toIkePhase1Policy(
+      String name,
+      IsakmpProfile isakmpProfile,
+      List<String> proposals,
+      @Nullable IpSpace remoteIdentity,
+      @Nullable IkePhase1Key ikePhase1Key) {
+    IkePhase1Policy ikePhase1Policy = new IkePhase1Policy(name);
+    ikePhase1Policy.setIkePhase1Proposals(proposals);
     ikePhase1Policy.setSelfIdentity(isakmpProfile.getSelfIdentity());
-    if (isakmpProfile.getMatchIdentity() != null) {
-      ikePhase1Policy.setRemoteIdentity(isakmpProfile.getMatchIdentity().toIpSpace());
-    }
-
+    ikePhase1Policy.setRemoteIdentity(remoteIdentity);
     ikePhase1Policy.setLocalInterface(isakmpProfile.getLocalInterfaceName());
-    ikePhase1Policy.setIkePhase1Key(getMatchingPsk(isakmpProfile, w, config.getIkePhase1Keys()));
+    ikePhase1Policy.setIkePhase1Key(ikePhase1Key);
     return ikePhase1Policy;
   }
 
   /**
-   * Gets the {@link IkePhase1Key} that can be used for the given {@link IsakmpProfile} based on
-   * {@code remoteIdentity} and {@code localInterfaceName} present in the {@link IkePhase1Key}
+   * Gets the {@link IkePhase1Key keys} of the profile's keyring that can be used for any of its
+   * match identities, in the keyring's order
    */
-  static IkePhase1Key getMatchingPsk(
-      IsakmpProfile isakmpProfile, Warnings w, Map<String, IkePhase1Key> ikePhase1Keys) {
-    IkePhase1Key ikePhase1Key = null;
+  static List<IkePhase1Key> getMatchingPsks(
+      IsakmpProfile isakmpProfile, Warnings w, Map<String, List<IkePhase1Key>> keyringKeys) {
     String isakmpProfileName = isakmpProfile.getName();
     if (isakmpProfile.getLocalInterfaceName().equals(INVALID_LOCAL_INTERFACE)) {
       w.redFlagf(
           "Invalid local address interface configured for ISAKMP profile %s", isakmpProfileName);
     } else if (isakmpProfile.getKeyring() == null) {
       w.redFlagf("Keyring not set for ISAKMP profile %s", isakmpProfileName);
-    } else if (!ikePhase1Keys.containsKey(isakmpProfile.getKeyring())) {
+    } else if (!keyringKeys.containsKey(isakmpProfile.getKeyring())) {
       w.redFlagf(
           "Cannot find keyring %s for ISAKMP profile %s",
           isakmpProfile.getKeyring(), isakmpProfileName);
     } else {
-      IkePhase1Key tempIkePhase1Key = ikePhase1Keys.get(isakmpProfile.getKeyring());
-      if (tempIkePhase1Key.getLocalInterface().equals(INVALID_LOCAL_INTERFACE)) {
+      List<IkePhase1Key> keys = keyringKeys.get(isakmpProfile.getKeyring());
+      if (keys.stream().anyMatch(key -> key.getLocalInterface().equals(INVALID_LOCAL_INTERFACE))) {
         w.redFlagf(
             "Invalid local address interface configured for keyring %s",
             isakmpProfile.getKeyring());
-      } else if (tempIkePhase1Key.match(
-          isakmpProfile.getLocalInterfaceName(), isakmpProfile.getMatchIdentity())) {
-        // found a matching keyring
-        ikePhase1Key = tempIkePhase1Key;
+      } else {
+        return keys.stream()
+            .filter(key ->
+                isakmpProfile.getMatchIdentities().stream()
+                    .anyMatch(
+                        identity -> key.match(isakmpProfile.getLocalInterfaceName(), identity)))
+            .collect(ImmutableList.toImmutableList());
       }
     }
-    return ikePhase1Key;
+    return ImmutableList.of();
+  }
+
+  /**
+   * Returns the name of the policy that the given ISAKMP profile uses toward {@code peer}, or null
+   * if the profile has several policies and none is for that peer.
+   */
+  private static @Nullable String getIsakmpProfilePolicy(
+      String isakmpProfileName,
+      @Nullable Ip peer,
+      Map<String, List<IkePhase1Policy>> isakmpProfilePolicies) {
+    List<IkePhase1Policy> policies =
+        isakmpProfilePolicies.getOrDefault(isakmpProfileName, ImmutableList.of());
+    if (policies.size() <= 1) {
+      return isakmpProfileName;
+    }
+    return policies.stream()
+        .filter(policy ->
+            peer != null && policy.getRemoteIdentity().containsIp(peer, ImmutableMap.of()))
+        .map(IkePhase1Policy::getName)
+        .findFirst()
+        .orElse(null);
   }
 
   static IkePhase1Proposal toIkePhase1Proposal(IsakmpPolicy isakmpPolicy) {
@@ -950,6 +1060,7 @@ public class CiscoConversions {
       String tunnelIfaceName,
       CiscoConfiguration oldConfig,
       Configuration newConfig,
+      Map<String, List<IkePhase1Policy>> isakmpProfilePolicies,
       Warnings w) {
     Ip localAddress = tunnel.getSourceAddress();
     if (localAddress == null) {
@@ -973,7 +1084,9 @@ public class CiscoConversions {
     }
 
     if (ipsecProfile != null && ipsecProfile.getIsakmpProfile() != null) {
-      ipsecStaticPeerConfigBuilder.setIkePhase1Policy(ipsecProfile.getIsakmpProfile());
+      ipsecStaticPeerConfigBuilder.setIkePhase1Policy(
+          getIsakmpProfilePolicy(
+              ipsecProfile.getIsakmpProfile(), tunnel.getDestination(), isakmpProfilePolicies));
     } else if (tunnel.getDestination() != null) {
       // Try to infer policy from destination IP and source interface name.
       ipsecStaticPeerConfigBuilder.setIkePhase1Policy(
@@ -996,6 +1109,7 @@ public class CiscoConversions {
       String cryptoMapNameSeqNumber,
       String cryptoMapName,
       String ipsecPhase2Policy,
+      Map<String, List<IkePhase1Policy>> isakmpProfilePolicies,
       Warnings w) {
 
     List<org.batfish.datamodel.Interface> referencingInterfaces =
@@ -1017,7 +1131,7 @@ public class CiscoConversions {
       // add one IPSec peer config per interface for the crypto map entry
       String peerName =
           String.format("~IPSEC_PEER_CONFIG:%s_%s~", cryptoMapNameSeqNumber, iface.getName());
-      toIpsecPeerConfig(c, cryptoMapEntry, iface, ipsecPhase2Policy, w)
+      toIpsecPeerConfig(c, cryptoMapEntry, iface, ipsecPhase2Policy, isakmpProfilePolicies, w)
           .ifPresent(config -> ipsecPeerConfigsBuilder.put(peerName, config));
     }
     return ipsecPeerConfigsBuilder.build();
@@ -1028,6 +1142,7 @@ public class CiscoConversions {
       CryptoMapEntry cryptoMapEntry,
       org.batfish.datamodel.Interface iface,
       String ipsecPhase2Policy,
+      Map<String, List<IkePhase1Policy>> isakmpProfilePolicies,
       Warnings w) {
     Ip localAddress =
         Optional.ofNullable(iface.getConcreteAddress())
@@ -1041,14 +1156,16 @@ public class CiscoConversions {
 
     IpsecPeerConfig.Builder<?, ?> newIpsecPeerConfigBuilder;
 
-    String ikePhase1Policy = cryptoMapEntry.getIsakmpProfile();
+    String isakmpProfile = cryptoMapEntry.getIsakmpProfile();
 
     // static crypto maps
     if (cryptoMapEntry.getPeer() != null) {
-      if (ikePhase1Policy == null) {
-        ikePhase1Policy =
-            getIkePhase1Policy(c.getIkePhase1Policies(), cryptoMapEntry.getPeer(), iface.getName());
-      }
+      String ikePhase1Policy =
+          isakmpProfile == null
+              ? getIkePhase1Policy(
+                  c.getIkePhase1Policies(), cryptoMapEntry.getPeer(), iface.getName())
+              : getIsakmpProfilePolicy(
+                  isakmpProfile, cryptoMapEntry.getPeer(), isakmpProfilePolicies);
       newIpsecPeerConfigBuilder =
           IpsecStaticPeerConfig.builder()
               .setDestinationAddress(cryptoMapEntry.getPeer())
@@ -1056,8 +1173,15 @@ public class CiscoConversions {
     } else {
       // dynamic crypto maps
       List<String> ikePhase1Policies;
-      if (ikePhase1Policy != null) {
-        ikePhase1Policies = ImmutableList.of(ikePhase1Policy);
+      if (isakmpProfile != null) {
+        List<IkePhase1Policy> profilePolicies =
+            isakmpProfilePolicies.getOrDefault(isakmpProfile, ImmutableList.of());
+        ikePhase1Policies =
+            profilePolicies.size() <= 1
+                ? ImmutableList.of(isakmpProfile)
+                : profilePolicies.stream()
+                    .map(IkePhase1Policy::getName)
+                    .collect(ImmutableList.toImmutableList());
       } else {
         ikePhase1Policies = getMatchingIKePhase1Policies(c.getIkePhase1Policies(), iface.getName());
       }

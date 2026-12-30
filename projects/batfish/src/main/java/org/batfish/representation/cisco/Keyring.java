@@ -3,7 +3,8 @@ package org.batfish.representation.cisco;
 import static org.batfish.datamodel.Interface.UNSET_LOCAL_INTERFACE;
 
 import java.io.Serializable;
-import java.util.Objects;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.Ip;
@@ -15,9 +16,7 @@ public class Keyring implements Serializable {
 
   private @Nonnull String _localInterfaceName;
 
-  private IpWildcard _remoteIdentity;
-
-  private String _key;
+  private final Map<IpWildcard, String> _preSharedKeys;
 
   private final String _name;
   private @Nullable String _vrf;
@@ -25,10 +24,12 @@ public class Keyring implements Serializable {
   public Keyring(String name) {
     _name = name;
     _localInterfaceName = UNSET_LOCAL_INTERFACE;
+    _preSharedKeys = new LinkedHashMap<>();
   }
 
-  public String getKey() {
-    return _key;
+  /** Pre-shared key hashes, by the remote peers that each is for. */
+  public @Nonnull Map<IpWildcard, String> getPreSharedKeys() {
+    return _preSharedKeys;
   }
 
   public @Nullable Ip getLocalAddress() {
@@ -43,27 +44,8 @@ public class Keyring implements Serializable {
     return _name;
   }
 
-  public IpWildcard getRemoteIdentity() {
-    return _remoteIdentity;
-  }
-
-  /**
-   * Returns true if this {@link Keyring} can be used with the given localInterface and
-   * matchIdentity
-   *
-   * @param localAddress {@link org.batfish.datamodel.Interface} {@link Ip} on which this {@link
-   *     Keyring} is intended to be used
-   * @param matchIdentity {@link IpWildcard} for the remote peers with which this {@link Keyring} is
-   *     intended to be used
-   * @return true if this {@link Keyring} can be used with the given localAddress and matchIdentity
-   */
-  public boolean match(Ip localAddress, IpWildcard matchIdentity) {
-    return _remoteIdentity.supersetOf(matchIdentity)
-        && (_localAddress == null || Objects.equals(localAddress, _localAddress));
-  }
-
-  public void setKey(String key) {
-    _key = key;
+  public void addPreSharedKey(IpWildcard remoteIdentity, String keyHash) {
+    _preSharedKeys.put(remoteIdentity, keyHash);
   }
 
   public void setLocalAddress(Ip address) {
@@ -72,10 +54,6 @@ public class Keyring implements Serializable {
 
   public void setLocalInterfaceName(@Nonnull String localInterfaceName) {
     _localInterfaceName = localInterfaceName;
-  }
-
-  public void setRemoteIdentity(IpWildcard remoteIdentity) {
-    _remoteIdentity = remoteIdentity;
   }
 
   public @Nullable String getVrf() {

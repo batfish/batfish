@@ -8,7 +8,7 @@ import static org.batfish.representation.cisco.CiscoConversions.DEFAULT_OSPF_HEL
 import static org.batfish.representation.cisco.CiscoConversions.DEFAULT_OSPF_HELLO_INTERVAL_P2P_AND_BROADCAST;
 import static org.batfish.representation.cisco.CiscoConversions.OSPF_DEAD_INTERVAL_HELLO_MULTIPLIER;
 import static org.batfish.representation.cisco.CiscoConversions.createAclWithSymmetricalLines;
-import static org.batfish.representation.cisco.CiscoConversions.getMatchingPsk;
+import static org.batfish.representation.cisco.CiscoConversions.getMatchingPsks;
 import static org.batfish.representation.cisco.CiscoConversions.sanityCheckDistributeList;
 import static org.batfish.representation.cisco.CiscoConversions.sanityCheckEigrpDistributeList;
 import static org.batfish.representation.cisco.CiscoConversions.toCommunitySetAclLine;
@@ -17,14 +17,16 @@ import static org.batfish.representation.cisco.CiscoConversions.toOspfDeadInterv
 import static org.batfish.representation.cisco.CiscoConversions.toOspfHelloInterval;
 import static org.batfish.representation.cisco.CiscoConversions.toRouteFilterList;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Iterables;
+import java.util.List;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
@@ -113,10 +115,13 @@ class CiscoConversionsTest {
     ikePhase1Key.setKeyType(IkeKeyType.PRE_SHARED_KEY_UNENCRYPTED);
     ikePhase1Key.setLocalInterface("local_interface");
 
-    IkePhase1Key matchingKey =
-        getMatchingPsk(isakmpProfile, _warnings, ImmutableMap.of(IKE_PHASE1_KEY, ikePhase1Key));
+    List<IkePhase1Key> matchingKeys =
+        getMatchingPsks(
+            isakmpProfile,
+            _warnings,
+            ImmutableMap.of(IKE_PHASE1_KEY, ImmutableList.of(ikePhase1Key)));
 
-    assertThat(matchingKey, is(nullValue()));
+    assertThat(matchingKeys, empty());
     assertThat(
         Iterables.getOnlyElement(_warnings.getRedFlagWarnings()).getText(),
         equalTo(
@@ -135,10 +140,13 @@ class CiscoConversionsTest {
     ikePhase1Key.setKeyType(IkeKeyType.PRE_SHARED_KEY_UNENCRYPTED);
     ikePhase1Key.setLocalInterface("local_interface");
 
-    IkePhase1Key matchingKey =
-        getMatchingPsk(isakmpProfile, _warnings, ImmutableMap.of(IKE_PHASE1_KEY, ikePhase1Key));
+    List<IkePhase1Key> matchingKeys =
+        getMatchingPsks(
+            isakmpProfile,
+            _warnings,
+            ImmutableMap.of(IKE_PHASE1_KEY, ImmutableList.of(ikePhase1Key)));
 
-    assertThat(matchingKey, is(nullValue()));
+    assertThat(matchingKeys, empty());
     assertThat(
         Iterables.getOnlyElement(_warnings.getRedFlagWarnings()).getText(),
         equalTo("Keyring not set for ISAKMP profile Null_Keyring"));
@@ -156,10 +164,13 @@ class CiscoConversionsTest {
     ikePhase1Key.setKeyType(IkeKeyType.PRE_SHARED_KEY_UNENCRYPTED);
     ikePhase1Key.setLocalInterface("local_interface");
 
-    IkePhase1Key matchingKey =
-        getMatchingPsk(isakmpProfile, _warnings, ImmutableMap.of(IKE_PHASE1_KEY, ikePhase1Key));
+    List<IkePhase1Key> matchingKeys =
+        getMatchingPsks(
+            isakmpProfile,
+            _warnings,
+            ImmutableMap.of(IKE_PHASE1_KEY, ImmutableList.of(ikePhase1Key)));
 
-    assertThat(matchingKey, is(nullValue()));
+    assertThat(matchingKeys, empty());
     assertThat(
         Iterables.getOnlyElement(_warnings.getRedFlagWarnings()).getText(),
         equalTo("Cannot find keyring Unknown_Key for ISAKMP profile Missing_Keyring"));
@@ -177,10 +188,13 @@ class CiscoConversionsTest {
     ikePhase1Key.setKeyType(IkeKeyType.PRE_SHARED_KEY_UNENCRYPTED);
     ikePhase1Key.setLocalInterface(INVALID_LOCAL_INTERFACE);
 
-    IkePhase1Key matchingKey =
-        getMatchingPsk(isakmpProfile, _warnings, ImmutableMap.of(IKE_PHASE1_KEY, ikePhase1Key));
+    List<IkePhase1Key> matchingKeys =
+        getMatchingPsks(
+            isakmpProfile,
+            _warnings,
+            ImmutableMap.of(IKE_PHASE1_KEY, ImmutableList.of(ikePhase1Key)));
 
-    assertThat(matchingKey, is(nullValue()));
+    assertThat(matchingKeys, empty());
     assertThat(
         Iterables.getOnlyElement(_warnings.getRedFlagWarnings()).getText(),
         equalTo("Invalid local address interface configured for keyring IKE_Phase1_Key"));
@@ -192,7 +206,7 @@ class CiscoConversionsTest {
     // Empty interfaceName value represents incorrect local-address value
     isakmpProfile.setLocalInterfaceName("local_interface");
     isakmpProfile.setKeyring("IKE_Phase1_Key");
-    isakmpProfile.setMatchIdentity(IpWildcard.parse("1.2.3.4:0.0.0.0"));
+    isakmpProfile.addMatchIdentity(IpWildcard.parse("1.2.3.4:0.0.0.0"));
 
     IkePhase1Key ikePhase1Key = new IkePhase1Key();
     ikePhase1Key.setKeyHash("test_key");
@@ -200,10 +214,13 @@ class CiscoConversionsTest {
     ikePhase1Key.setLocalInterface("local_interface");
     ikePhase1Key.setRemoteIdentity(IpWildcard.parse("1.2.3.4:0.0.0.0").toIpSpace());
 
-    IkePhase1Key matchingKey =
-        getMatchingPsk(isakmpProfile, _warnings, ImmutableMap.of(IKE_PHASE1_KEY, ikePhase1Key));
+    List<IkePhase1Key> matchingKeys =
+        getMatchingPsks(
+            isakmpProfile,
+            _warnings,
+            ImmutableMap.of(IKE_PHASE1_KEY, ImmutableList.of(ikePhase1Key)));
 
-    assertThat(matchingKey, IkePhase1KeyMatchers.hasKeyHash("test_key"));
+    assertThat(matchingKeys, contains(IkePhase1KeyMatchers.hasKeyHash("test_key")));
   }
 
   @Test
@@ -212,7 +229,7 @@ class CiscoConversionsTest {
     // Empty interfaceName value represents incorrect local-address value
     isakmpProfile.setLocalInterfaceName("local_interface");
     isakmpProfile.setKeyring("IKE_Phase1_Key");
-    isakmpProfile.setMatchIdentity(IpWildcard.parse("2.4.3.4:255.255.0.0"));
+    isakmpProfile.addMatchIdentity(IpWildcard.parse("2.4.3.4:255.255.0.0"));
 
     IkePhase1Key ikePhase1Key = new IkePhase1Key();
     ikePhase1Key.setKeyHash("test_key");
@@ -220,10 +237,13 @@ class CiscoConversionsTest {
     ikePhase1Key.setLocalInterface("local_interface");
     ikePhase1Key.setRemoteIdentity(IpWildcard.parse("1.2.3.5:0.0.0.0").toIpSpace());
 
-    IkePhase1Key matchingKey =
-        getMatchingPsk(isakmpProfile, _warnings, ImmutableMap.of(IKE_PHASE1_KEY, ikePhase1Key));
+    List<IkePhase1Key> matchingKeys =
+        getMatchingPsks(
+            isakmpProfile,
+            _warnings,
+            ImmutableMap.of(IKE_PHASE1_KEY, ImmutableList.of(ikePhase1Key)));
 
-    assertThat(matchingKey, is(nullValue()));
+    assertThat(matchingKeys, empty());
   }
 
   @Test
