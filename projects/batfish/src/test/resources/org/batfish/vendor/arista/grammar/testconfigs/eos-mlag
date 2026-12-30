@@ -8,6 +8,8 @@ mlag configuration
   peer-address 1.1.1.3
   peer-address heartbeat 1.1.1.4
   peer-link Port-Channel1
+  reload-delay mode lacp standby
+  reload-delay mlag 300
 !
 !
 interface Port-Channel1

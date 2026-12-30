@@ -2202,6 +2202,8 @@ class AristaGrammarTest {
     assertThat(mlag.getPeerAddress(), equalTo(Ip.parse("1.1.1.3")));
     assertThat(mlag.getPeerAddressHeartbeat(), equalTo(Ip.parse("1.1.1.4")));
     assertThat(mlag.getPeerLink(), equalTo("Port-Channel1"));
+    assertTrue(mlag.isReloadDelayStandbyMode());
+    assertThat(mlag.getReloadDelayMlag(), equalTo(300));
   }
 
   @Test
