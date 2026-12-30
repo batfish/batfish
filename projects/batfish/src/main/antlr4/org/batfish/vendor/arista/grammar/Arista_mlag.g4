@@ -48,7 +48,7 @@ eos_mlag_reload_delay
 
 eos_mlag_reload_mode
 :
-   MODE LACP STANDBY NEWLINE
+   RELOAD_DELAY MODE LACP STANDBY NEWLINE
 ;
 
 eos_mlag_shutdown
@@ -65,6 +65,7 @@ s_eos_mlag
       | eos_mlag_peer_address
       | eos_mlag_peer_link
       | eos_mlag_reload_delay
+      | eos_mlag_reload_mode
       | eos_mlag_shutdown
    )*
 ;

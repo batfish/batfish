@@ -385,6 +385,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Eos_mlag_domainContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_mlag_local_interfaceContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_mlag_peer_linkContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_mlag_reload_delayContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Eos_mlag_reload_modeContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_mlag_shutdownContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_mpa_heartbeatContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Eos_mpa_ipContext;
@@ -6322,6 +6323,11 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
       _configuration.getEosMlagConfiguration().setReloadDelayMlag(period);
       _configuration.getEosMlagConfiguration().setReloadDelayNonMlag(period);
     }
+  }
+
+  @Override
+  public void exitEos_mlag_reload_mode(Eos_mlag_reload_modeContext ctx) {
+    _configuration.getEosMlagConfiguration().setReloadDelayStandbyMode(true);
   }
 
   @Override
