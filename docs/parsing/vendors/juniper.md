@@ -39,6 +39,23 @@ The Juniper grammar is split into several files:
 - `FlatJuniper_protocols.g4`: Protocol-specific grammar
 - And many other feature-specific grammar files
 
+## Write Rules for the Printed Form
+
+The grammar is written for the configuration as Junos prints it, not for every form Junos accepts as input. Junos accepts some statements with several options on one line and prints them normalized. For example, a device given this static ARP entry:
+
+```
+arp 10.0.0.1 l2-interface ge-0/0/0.0 mac 00:00:5e:00:53:02;
+```
+
+prints it in `show configuration | display set` as two lines:
+
+```
+set interfaces irb unit 10 family inet address 10.0.0.0/31 arp 10.0.0.1 l2-interface ge-0/0/0.0
+set interfaces irb unit 10 family inet address 10.0.0.0/31 arp 10.0.0.1 mac 00:00:5e:00:53:02
+```
+
+The `ifia_arp` rule accepts `l2-interface` or `mac`, not both on one line. In brace-format input, [JuniperFlattener](../../../projects/batfish/src/main/java/org/batfish/grammar/juniper/JuniperFlattener.java) does not split options: the words of one statement stay on one `set` line.
+
 ## Common Juniper Parsing Patterns
 
 ### null_filler Pattern
