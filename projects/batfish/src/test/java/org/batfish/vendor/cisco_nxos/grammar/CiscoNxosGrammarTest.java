@@ -2209,6 +2209,10 @@ final class CiscoNxosGrammarTest {
     assertTrue(
         acceptsEvpnRoute(c, peer.getEvpnAddressFamily(), ExtendedCommunity.target(65000, 999)));
 
+    assertThat(
+        c.getVrfs().get(tenantVrfName).getRouteDistinguisher(),
+        equalTo(RouteDistinguisher.from(routerId, tenantVrfPosition)));
+
     // check leak configs
     {
       // bgpv4 -> evpn

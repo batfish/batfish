@@ -1,0 +1,55 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos-bgp-l3vni-vrf-ibgp-2
+!
+nv overlay evpn
+feature bgp
+feature interface-vlan
+feature vn-segment-vlan-based
+feature nv overlay
+!
+vlan 100
+  vn-segment 15001
+!
+route-map ALL permit 10
+!
+vrf context RED
+  vni 15001
+  rd 192.168.255.2:1
+  address-family ipv4 unicast
+    route-target import 1:1 evpn
+    route-target export 1:1 evpn
+!
+interface Vlan100
+  no shutdown
+  vrf member RED
+  ip forward
+!
+interface nve1
+  no shutdown
+  host-reachability protocol bgp
+  source-interface loopback0
+  member vni 15001 associate-vrf
+!
+interface Ethernet1/1
+  no switchport
+  vrf member RED
+  ip address 10.1.12.1/31
+  no shutdown
+!
+interface loopback0
+  ip address 192.168.255.2/32
+!
+interface loopback1
+  vrf member RED
+  ip address 10.9.0.2/32
+!
+router bgp 65102
+  router-id 192.168.255.2
+  vrf RED
+    address-family ipv4 unicast
+      redistribute direct route-map ALL
+    neighbor 10.1.12.0
+      remote-as 65102
+      address-family ipv4 unicast
+!
