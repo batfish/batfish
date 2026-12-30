@@ -1,0 +1,38 @@
+!
+hostname ios-eigrp-redistribute-no-metric
+!
+interface Loopback0
+ ip address 10.1.0.1 255.255.255.0
+!
+interface Ethernet0
+ bandwidth 2000
+ delay 30
+ ip address 10.0.0.1 255.255.255.0
+ no shutdown
+!
+interface Ethernet1
+ channel-group 1 mode active
+ no shutdown
+!
+interface Port-channel1
+ ip address 10.2.0.1 255.255.255.0
+!
+interface Port-channel2
+ ip address 10.3.0.1 255.255.255.0
+!
+router eigrp 1
+ network 10.0.0.0 0.0.0.255
+ network 10.2.0.0 0.0.0.255
+ redistribute connected
+ redistribute static
+!
+router eigrp 2
+ redistribute connected route-map SET_METRIC
+!
+route-map SET_METRIC permit 10
+ set metric 100 200 255 1 1500
+!
+ip route 192.0.2.0 255.255.255.0 Null0
+ip route 198.51.100.0 255.255.255.0 Ethernet0 10.0.0.2
+ip route 203.0.113.0 255.255.255.0 10.0.0.2
+!

@@ -1850,6 +1850,89 @@ final class CiscoGrammarTest {
   }
 
   /**
+   * Without a configured metric, redistributed connected routes and static routes that name an
+   * interface get the metric of that interface.
+   */
+  @Test
+  void testIosEigrpRedistributeNoMetric() throws IOException {
+    String hostname = "ios-eigrp-redistribute-no-metric";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    EigrpMetricValues loopback =
+        EigrpMetricValues.builder().setBandwidth(8_000_000).setDelay(5_000_000_000L).build();
+    EigrpMetricValues ethernet =
+        EigrpMetricValues.builder().setBandwidth(2000).setDelay(300_000_000).build();
+
+    assertThat(
+        redistributedMetric(c, 1L, new ConnectedRoute(Prefix.parse("10.1.0.0/24"), "Loopback0")),
+        equalTo(Optional.of(loopback)));
+    assertThat(
+        redistributedMetric(c, 1L, new ConnectedRoute(Prefix.parse("10.0.0.0/24"), "Ethernet0")),
+        equalTo(Optional.of(ethernet)));
+    // Port-channel bandwidth is only known after post-processing
+    assertThat(
+        redistributedMetric(
+            c, 1L, new ConnectedRoute(Prefix.parse("10.2.0.0/24"), "Port-channel1")),
+        equalTo(
+            Optional.of(
+                c.getAllInterfaces().get("Port-channel1").getEigrp().getMetric().getValues())));
+    // The bandwidth of a port-channel without EIGRP is not known at conversion time
+    assertThat(
+        redistributedMetric(
+            c, 1L, new ConnectedRoute(Prefix.parse("10.3.0.0/24"), "Port-channel2")),
+        equalTo(Optional.empty()));
+
+    Map<Prefix, StaticRoute> statics =
+        c.getDefaultVrf().getStaticRoutes().stream()
+            .collect(ImmutableMap.toImmutableMap(StaticRoute::getNetwork, Function.identity()));
+    assertThat(
+        redistributedMetric(c, 1L, statics.get(Prefix.parse("192.0.2.0/24"))),
+        equalTo(
+            Optional.of(EigrpMetricValues.builder().setBandwidth(10_000_000).setDelay(0).build())));
+    assertThat(
+        redistributedMetric(c, 1L, statics.get(Prefix.parse("198.51.100.0/24"))),
+        equalTo(Optional.of(ethernet)));
+    // The outgoing interface of this route is only known in the data plane
+    assertThat(
+        redistributedMetric(c, 1L, statics.get(Prefix.parse("203.0.113.0/24"))),
+        equalTo(Optional.empty()));
+
+    // A metric set by the route-map takes precedence
+    assertThat(
+        redistributedMetric(c, 2L, new ConnectedRoute(Prefix.parse("10.1.0.0/24"), "Loopback0")),
+        equalTo(
+            Optional.of(
+                EigrpMetricValues.builder().setBandwidth(100).setDelay(2_000_000_000L).build())));
+
+    assertThat(
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot()),
+        hasRedFlagWarning(
+            hostname,
+            containsString(
+                "Unable to redistribute STATIC routes with only a next-hop address into EIGRP proc"
+                    + " 1 - no metric")));
+  }
+
+  /** Returns the EIGRP metric that the process redistributes {@code route} with, if it does. */
+  private static Optional<EigrpMetricValues> redistributedMetric(
+      Configuration c, long asn, AbstractRoute route) {
+    org.batfish.datamodel.eigrp.EigrpProcess process =
+        c.getDefaultVrf().getEigrpProcesses().get(asn);
+    EigrpExternalRoute.Builder outputRoute =
+        EigrpExternalRoute.testBuilder()
+            .setEigrpMetricVersion(EigrpMetricVersion.V1)
+            .setDestinationAsn(asn)
+            .setNetwork(route.getNetwork())
+            .setProcessAsn(asn);
+    if (!c.getRoutingPolicies()
+        .get(process.getRedistributionPolicy())
+        .process(route, outputRoute, process, Direction.OUT)) {
+      return Optional.empty();
+    }
+    return Optional.of(outputRoute.build().getEigrpMetric().getValues());
+  }
+
+  /**
    * Test EIGRP route redistribution. Redistributes a connected route and checks if routing policy
    * accepts OSPF routes given "redistribute ospf 1"
    */
