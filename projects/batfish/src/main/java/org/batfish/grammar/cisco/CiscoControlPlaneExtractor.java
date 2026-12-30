@@ -983,6 +983,7 @@ import org.batfish.grammar.cisco.CiscoParser.S_ip_name_serverContext;
 import org.batfish.grammar.cisco.CiscoParser.S_ip_source_routeContext;
 import org.batfish.grammar.cisco.CiscoParser.S_ip_sshContext;
 import org.batfish.grammar.cisco.CiscoParser.S_ip_tacacs_source_interfaceContext;
+import org.batfish.grammar.cisco.CiscoParser.S_ip_vrfContext;
 import org.batfish.grammar.cisco.CiscoParser.S_l2tp_classContext;
 import org.batfish.grammar.cisco.CiscoParser.S_lineContext;
 import org.batfish.grammar.cisco.CiscoParser.S_loggingContext;
@@ -3919,6 +3920,19 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
       username = unquote(ctx.quoted_user.getText());
     }
     _currentCiscoUser = _configuration.getUsers().computeIfAbsent(username, CiscoUser::new);
+  }
+
+  @Override
+  public void enterS_ip_vrf(S_ip_vrfContext ctx) {
+    _currentVrf = ctx.name.getText();
+    // `ip vrf` is IPv4-only: everything under it belongs to the IPv4 unicast address family.
+    _currentVrfAddressFamily = currentVrf().getOrCreateIpv4UnicastAddressFamily();
+  }
+
+  @Override
+  public void exitS_ip_vrf(S_ip_vrfContext ctx) {
+    _currentVrf = Configuration.DEFAULT_VRF_NAME;
+    _currentVrfAddressFamily = null;
   }
 
   @Override
@@ -9410,7 +9424,10 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
 
   @Override
   public void exitVrfd_rd(Vrfd_rdContext ctx) {
-    currentVrf().setRouteDistinguisher(toRouteDistinguisher(ctx.rd));
+    // rd is absent for `rd auto`
+    if (ctx.rd != null) {
+      currentVrf().setRouteDistinguisher(toRouteDistinguisher(ctx.rd));
+    }
   }
 
   @Override

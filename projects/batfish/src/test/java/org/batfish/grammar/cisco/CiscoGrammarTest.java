@@ -4393,6 +4393,47 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testIosIpVrf() {
+    CiscoConfiguration vc = parseCiscoConfig("ios-ip-vrf", ConfigurationFormat.CISCO_IOS);
+    {
+      org.batfish.representation.cisco.Vrf vrf = vc.getVrfs().get("SRC");
+      assertThat(vrf.getDescription(), equalTo("source of routes"));
+      assertThat(vrf.getRouteDistinguisher(), equalTo(RouteDistinguisher.from(65000, 1L)));
+      VrfAddressFamily ipv4 = vrf.getIpv4UnicastAddressFamily();
+      assertThat(ipv4.getRouteTargetExport(), contains(ExtendedCommunity.target(65000, 1)));
+      assertThat(ipv4.getRouteTargetImport(), empty());
+    }
+    {
+      org.batfish.representation.cisco.Vrf vrf = vc.getVrfs().get("DST");
+      VrfAddressFamily ipv4 = vrf.getIpv4UnicastAddressFamily();
+      assertThat(ipv4.getRouteTargetExport(), contains(ExtendedCommunity.target(65000, 2)));
+      assertThat(
+          ipv4.getRouteTargetImport(),
+          containsInAnyOrder(
+              ExtendedCommunity.target(65000, 1), ExtendedCommunity.target(65000, 2)));
+      assertThat(ipv4.getImportMap(), equalTo("IMPORT_MAP"));
+      assertThat(ipv4.getExportMap(), equalTo("EXPORT_MAP"));
+    }
+    assertThat(vc.getVrfs().get("AUTO_RD").getRouteDistinguisher(), nullValue());
+  }
+
+  @Test
+  void testIosIpVrfLeaking() throws IOException {
+    Configuration c = parseConfig("ios-ip-vrf");
+    assertThat(
+        c.getVrfs().get("DST").getVrfLeakConfig().getBgpVrfLeakConfigs(),
+        contains(
+            BgpVrfLeakConfig.builder()
+                .setAdmin(
+                    RoutingProtocol.BGP.getDefaultAdministrativeCost(ConfigurationFormat.CISCO_IOS))
+                .setAttachRouteTargets(ExtendedCommunity.target(65000, 1))
+                .setImportFromVrf("SRC")
+                .setImportPolicy(computeVrfImportPolicyName("DST"))
+                .setWeight(BGP_VRF_LEAK_IGP_WEIGHT)
+                .build()));
+  }
+
+  @Test
   void testIosZoneInspectSession() throws IOException {
     Configuration c = parseConfig("ios-zone-inspect-session");
     Set<String> outside = ImmutableSet.of("GigabitEthernet2", "GigabitEthernet3");
