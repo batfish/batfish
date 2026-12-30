@@ -114,13 +114,29 @@ _RUNNER_RUNTIME_DEPS = [
 _TEST_JVM_FLAGS = [
     "-ea",
     "-XX:TieredStopAtLevel=1",
-    "-XX:+UseSerialGC",
 ]
+
+def _execution_jvm_flags(parallelism):
+    """Returns the JVM flags that select the collector and JUnit's concurrency."""
+    if parallelism == 1:
+        return ["-XX:+UseSerialGC"]
+    return [
+        # One collector thread cannot keep up with several test threads.
+        "-XX:+UseParallelGC",
+        "-XX:ParallelGCThreads=%d" % parallelism,
+        "-Djunit.jupiter.execution.parallel.enabled=true",
+        # Classes run concurrently. The methods of a class run one at a time
+        # unless the class has @Execution(ExecutionMode.CONCURRENT).
+        "-Djunit.jupiter.execution.parallel.mode.default=same_thread",
+        "-Djunit.jupiter.execution.parallel.mode.classes.default=concurrent",
+        "-Djunit.jupiter.execution.parallel.config.strategy=fixed",
+        "-Djunit.jupiter.execution.parallel.config.fixed.parallelism=%d" % parallelism,
+    ]
 
 def _merge(a, b):
     return list(a) + [x for x in b if x not in a]
 
-def junit_tests(name, srcs, skip_pmd = False, **kwargs):
+def junit_tests(name, srcs, skip_pmd = False, parallelism = 1, **kwargs):
     """Create a java_test that runs the given test sources on the JUnit Platform.
 
     The tests run under //tools/junit/org/batfish/tools/junit:runner, which does not
@@ -130,6 +146,10 @@ def junit_tests(name, srcs, skip_pmd = False, **kwargs):
       name: the name of the generated test.
       srcs: the source code of the tests.
       skip_pmd: if True, PMD does not analyze the test sources.
+      parallelism: the number of threads JUnit runs the tests on. Above 1, test classes run
+        concurrently in one JVM, so they must not share mutable state. The methods of a class
+        still run one at a time unless the class has @Execution(ExecutionMode.CONCURRENT). The
+        test reserves that many CPUs unless it has a cpu tag of its own.
       **kwargs: other arguments that may be used in the generated java_test. The most common
         value is deps.
     """
@@ -137,6 +157,10 @@ def junit_tests(name, srcs, skip_pmd = False, **kwargs):
         fail("junit_tests does not support shard_count: the JUnit Platform runner does not implement test sharding")
     if len(srcs) == 0:
         return
+    if parallelism > 1:
+        tags = kwargs.get("tags", [])
+        if not [tag for tag in tags if tag.startswith("cpu:")]:
+            kwargs["tags"] = tags + ["cpu:%d" % parallelism]
 
     # Create a java library containing all the test sources
     lib_kwargs = dict(**kwargs)
@@ -174,7 +198,7 @@ def junit_tests(name, srcs, skip_pmd = False, **kwargs):
         use_testrunner = False,
         args = ["$(rootpath :%s)" % classes_name] + test_kwargs.pop("args", []),
         data = [":" + classes_name] + test_kwargs.pop("data", []),
-        jvm_flags = _TEST_JVM_FLAGS + test_kwargs.pop("jvm_flags", []),
+        jvm_flags = _TEST_JVM_FLAGS + _execution_jvm_flags(parallelism) + test_kwargs.pop("jvm_flags", []),
         runtime_deps = runtime_deps,
         **test_kwargs,
     )

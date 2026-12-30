@@ -339,8 +339,11 @@ import org.batfish.representation.cisco_xr.XrWildcardCommunitySetElem;
 import org.batfish.vendor.VendorStructureId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
 /** Tests for {@link CiscoXrParser} and {@link CiscoXrControlPlaneExtractor}. */
+@Execution(ExecutionMode.CONCURRENT)
 final class XrGrammarTest {
   private final BddTestbed _bddTestbed = new BddTestbed(ImmutableMap.of(), ImmutableMap.of());
   private final IpAccessListToBdd _aclToBdd = _bddTestbed.getAclToBdd();

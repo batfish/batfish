@@ -22,6 +22,7 @@ junit_tests(
     srcs = glob([
         "**/*Test.java",
     ]),
+    parallelism = 4,
     resources = [
         "//projects/batfish/src/test/resources/org/batfish/grammar/juniper/testconfigs",
         "//projects/batfish/src/test/resources/org/batfish/grammar/juniper/testrigs",

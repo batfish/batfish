@@ -302,8 +302,11 @@ import org.batfish.vendor.arista.representation.eos.AristaRedistributeType;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
 @ParametersAreNonnullByDefault
+@Execution(ExecutionMode.CONCURRENT)
 class AristaGrammarTest {
   private static final String DEFAULT_VRF_NAME = "default";
   private static final String TESTCONFIGS_PREFIX = "org/batfish/vendor/arista/grammar/testconfigs/";

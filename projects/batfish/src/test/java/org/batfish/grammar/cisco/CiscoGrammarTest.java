@@ -496,8 +496,11 @@ import org.hamcrest.Matcher;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
 /** Tests for {@link CiscoParser} and {@link CiscoControlPlaneExtractor}. */
+@Execution(ExecutionMode.CONCURRENT)
 final class CiscoGrammarTest {
 
   // TODO: confirm, link
