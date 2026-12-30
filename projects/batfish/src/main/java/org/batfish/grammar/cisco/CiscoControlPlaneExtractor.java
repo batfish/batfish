@@ -47,6 +47,7 @@ import static org.batfish.representation.cisco.CiscoStructureType.ICMP_TYPE_OBJE
 import static org.batfish.representation.cisco.CiscoStructureType.INSPECT_CLASS_MAP;
 import static org.batfish.representation.cisco.CiscoStructureType.INSPECT_POLICY_MAP;
 import static org.batfish.representation.cisco.CiscoStructureType.INTERFACE;
+import static org.batfish.representation.cisco.CiscoStructureType.INTERFACE_TEMPLATE;
 import static org.batfish.representation.cisco.CiscoStructureType.IPSEC_PROFILE;
 import static org.batfish.representation.cisco.CiscoStructureType.IPSEC_TRANSFORM_SET;
 import static org.batfish.representation.cisco.CiscoStructureType.IPV4_ACCESS_LIST;
@@ -200,6 +201,7 @@ import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_POL
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_SELF_REF;
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_SERVICE_INSTANCE_SERVICE_POLICY;
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_SERVICE_POLICY;
+import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_SOURCE_TEMPLATE;
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_STANDBY_TRACK;
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_SUMMARY_ADDRESS_EIGRP_LEAK_MAP;
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_TRAFFIC_ZONE_MEMBER;
@@ -316,9 +318,11 @@ import static org.batfish.representation.cisco.CiscoStructureUsage.ZONE_PAIR_INS
 import static org.batfish.representation.cisco.CiscoStructureUsage.ZONE_PAIR_SOURCE_ZONE;
 
 import com.google.common.annotations.VisibleForTesting;
+import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedSet;
+import com.google.common.collect.ListMultimap;
 import com.google.common.collect.Range;
 import java.util.AbstractMap.SimpleEntry;
 import java.util.ArrayList;
@@ -610,6 +614,7 @@ import org.batfish.grammar.cisco.CiscoParser.If_crypto_mapContext;
 import org.batfish.grammar.cisco.CiscoParser.If_delayContext;
 import org.batfish.grammar.cisco.CiscoParser.If_descriptionContext;
 import org.batfish.grammar.cisco.CiscoParser.If_encapsulation_dot1qContext;
+import org.batfish.grammar.cisco.CiscoParser.If_innerContext;
 import org.batfish.grammar.cisco.CiscoParser.If_ip_access_groupContext;
 import org.batfish.grammar.cisco.CiscoParser.If_ip_addressContext;
 import org.batfish.grammar.cisco.CiscoParser.If_ip_address_secondaryContext;
@@ -645,6 +650,7 @@ import org.batfish.grammar.cisco.CiscoParser.If_mtuContext;
 import org.batfish.grammar.cisco.CiscoParser.If_service_policyContext;
 import org.batfish.grammar.cisco.CiscoParser.If_shutdownContext;
 import org.batfish.grammar.cisco.CiscoParser.If_si_service_policyContext;
+import org.batfish.grammar.cisco.CiscoParser.If_source_templateContext;
 import org.batfish.grammar.cisco.CiscoParser.If_spanning_treeContext;
 import org.batfish.grammar.cisco.CiscoParser.If_speed_iosContext;
 import org.batfish.grammar.cisco.CiscoParser.If_st_portfastContext;
@@ -1003,6 +1009,7 @@ import org.batfish.grammar.cisco.CiscoParser.S_spanning_treeContext;
 import org.batfish.grammar.cisco.CiscoParser.S_switchportContext;
 import org.batfish.grammar.cisco.CiscoParser.S_system_service_policyContext;
 import org.batfish.grammar.cisco.CiscoParser.S_tacacs_serverContext;
+import org.batfish.grammar.cisco.CiscoParser.S_templateContext;
 import org.batfish.grammar.cisco.CiscoParser.S_trackContext;
 import org.batfish.grammar.cisco.CiscoParser.S_usernameContext;
 import org.batfish.grammar.cisco.CiscoParser.S_vrf_definitionContext;
@@ -1068,6 +1075,7 @@ import org.batfish.grammar.cisco.CiscoParser.Standby_group_timersContext;
 import org.batfish.grammar.cisco.CiscoParser.Standby_group_trackContext;
 import org.batfish.grammar.cisco.CiscoParser.Standby_versionContext;
 import org.batfish.grammar.cisco.CiscoParser.Standby_version_numberContext;
+import org.batfish.grammar.cisco.CiscoParser.StanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.SubrangeContext;
 import org.batfish.grammar.cisco.CiscoParser.Summary_address_is_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Suppressed_iis_stanzaContext;
@@ -1075,8 +1083,10 @@ import org.batfish.grammar.cisco.CiscoParser.Switching_mode_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Switchport_trunk_encapsulationContext;
 import org.batfish.grammar.cisco.CiscoParser.T_serverContext;
 import org.batfish.grammar.cisco.CiscoParser.T_source_interfaceContext;
+import org.batfish.grammar.cisco.CiscoParser.Template_innerContext;
 import org.batfish.grammar.cisco.CiscoParser.Template_peer_policy_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Template_peer_session_rb_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Template_spanning_treeContext;
 import org.batfish.grammar.cisco.CiscoParser.Tip_slaContext;
 import org.batfish.grammar.cisco.CiscoParser.Tlb_objectContext;
 import org.batfish.grammar.cisco.CiscoParser.Tltp_objectContext;
@@ -1505,6 +1515,10 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   private ExtendedIpv6AccessList _currentExtendedIpv6Acl;
 
   private List<Interface> _currentInterfaces;
+
+  /** The lines of each interface template, by template name. */
+  private final ListMultimap<String, Template_innerContext> _templateLines =
+      ArrayListMultimap.create();
 
   private IsakmpPolicy _currentIsakmpPolicy;
 
@@ -3463,6 +3477,7 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
     if (ctx.MULTIPOINT() != null) {
       todo(ctx);
     }
+    applySourceTemplate(ctx);
   }
 
   @Override
@@ -3639,6 +3654,8 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
     if (ctx.variable_policy_map_header() != null) {
       String name = ctx.variable_policy_map_header().getText();
       _configuration.defineStructure(POLICY_MAP, name, ctx);
+    } else if (ctx.control_subscriber_name != null) {
+      _configuration.defineStructure(POLICY_MAP, ctx.control_subscriber_name.getText(), ctx);
     }
   }
 
@@ -5866,6 +5883,55 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
     for (Interface currentInterface : _currentInterfaces) {
       currentInterface.setVrf(name);
       initVrf(name);
+    }
+  }
+
+  @Override
+  public void exitIf_source_template(If_source_templateContext ctx) {
+    _configuration.referenceStructure(
+        INTERFACE_TEMPLATE,
+        ctx.name.getText(),
+        INTERFACE_SOURCE_TEMPLATE,
+        ctx.name.getStart().getLine());
+  }
+
+  @Override
+  public void enterS_template(S_templateContext ctx) {
+    // The template's own lines are read into a scratch interface, which records the references they
+    // make even if no interface sources the template.
+    _currentInterfaces = ImmutableList.of(new Interface("template", _configuration));
+    if (ctx.name != null) {
+      _configuration.defineStructure(INTERFACE_TEMPLATE, ctx.name.getText(), ctx);
+    }
+  }
+
+  @Override
+  public void exitS_template(S_templateContext ctx) {
+    _currentInterfaces = ImmutableList.of();
+  }
+
+  @Override
+  public void enterTemplate_spanning_tree(Template_spanning_treeContext ctx) {
+    _no = false;
+  }
+
+  /**
+   * Applies the lines of the template that this interface stanza sources to its interfaces. This
+   * happens before the stanza's own lines are read, so those take precedence.
+   */
+  private void applySourceTemplate(S_interface_definitionContext ctx) {
+    String name = null;
+    for (If_innerContext inner : ctx.if_inner()) {
+      if (inner.if_source_template() != null) {
+        name = inner.if_source_template().name.getText();
+      }
+    }
+    if (name == null) {
+      return;
+    }
+    ParseTreeWalker walker = new BatfishParseTreeWalker(_parser);
+    for (Template_innerContext line : _templateLines.get(name)) {
+      walker.walk(this, line);
     }
   }
 
@@ -10261,8 +10327,19 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
     _inIpv6BgpPeer = false;
   }
 
+  /** A template may be defined after the interfaces that source it. */
+  private void collectTemplates(ParserRuleContext tree) {
+    for (StanzaContext stanza : ((Cisco_configurationContext) tree).stanza()) {
+      S_templateContext template = stanza.s_template();
+      if (template != null && template.name != null) {
+        _templateLines.putAll(template.name.getText(), template.template_inner());
+      }
+    }
+  }
+
   @Override
   public void processParseTree(NetworkSnapshot snapshot, ParserRuleContext tree) {
+    collectTemplates(tree);
     ParseTreeWalker walker = new BatfishParseTreeWalker(_parser);
     walker.walk(this, tree);
   }

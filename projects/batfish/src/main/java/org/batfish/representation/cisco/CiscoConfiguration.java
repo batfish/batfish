@@ -3688,6 +3688,10 @@ public final class CiscoConfiguration extends VendorConfiguration {
         CiscoStructureUsage.CLASS_MAP_ACTIVATED_SERVICE_TEMPLATE,
         CiscoStructureUsage.POLICY_MAP_EVENT_CLASS_ACTIVATE);
 
+    // interface template
+    markConcreteStructure(
+        CiscoStructureType.INTERFACE_TEMPLATE, CiscoStructureUsage.INTERFACE_SOURCE_TEMPLATE);
+
     // track
     markConcreteStructure(CiscoStructureType.TRACK);
 
