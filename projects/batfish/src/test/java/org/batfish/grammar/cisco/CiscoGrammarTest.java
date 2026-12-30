@@ -6276,6 +6276,95 @@ final class CiscoGrammarTest {
         .process(route, Bgpv4Route.testBuilder().setNetwork(route.getNetwork()), direction);
   }
 
+  /** Returns the local preference a route with 100 has after {@code policyName} accepts it. */
+  private static long localPreferenceAfter(
+      Configuration c, String policyName, String prefix, RoutingProtocol protocol) {
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse(prefix))
+            .setProtocol(protocol)
+            .setLocalPreference(100)
+            .build();
+    Bgpv4Route.Builder builder = route.toBuilder();
+    assertTrue(c.getRoutingPolicies().get(policyName).process(route, builder, Direction.IN));
+    return builder.build().getLocalPreference();
+  }
+
+  @Test
+  void testIosBgpDefaultLocalPreference() throws IOException {
+    CiscoConfiguration vc =
+        parseCiscoConfig("ios-bgp-default-local-preference", ConfigurationFormat.CISCO_IOS);
+    assertThat(vc.getDefaultVrf().getBgpProcess().getDefaultLocalPreference(), equalTo(200L));
+    assertThat(vc.getVrfs().get("VRF1").getBgpProcess().getDefaultLocalPreference(), equalTo(200L));
+
+    Configuration c = parseConfig("ios-bgp-default-local-preference");
+    org.batfish.datamodel.BgpProcess proc = c.getDefaultVrf().getBgpProcess();
+    Map<Ip, BgpActivePeerConfig> peers = proc.getActiveNeighbors();
+    String p = "10.10.0.0/16";
+
+    // Routes received from an eBGP peer get the default, unless the inbound route-map sets one.
+    assertThat(
+        localPreferenceAfter(c, importPolicy(peers, "10.0.0.2"), p, RoutingProtocol.BGP),
+        equalTo(200L));
+    assertThat(
+        localPreferenceAfter(c, importPolicy(peers, "10.0.0.3"), p, RoutingProtocol.BGP),
+        equalTo(300L));
+    assertThat(
+        localPreferenceAfter(
+            c,
+            importPolicy(c.getVrfs().get("VRF1").getBgpProcess().getActiveNeighbors(), "10.0.1.2"),
+            p,
+            RoutingProtocol.BGP),
+        equalTo(200L));
+    // Routes from iBGP and confederation peers keep the sender's local preference.
+    assertThat(importPolicy(peers, "10.0.0.1"), nullValue());
+    assertThat(importPolicy(peers, "10.0.0.9"), nullValue());
+
+    // Locally originated routes get the default, unless a route-map sets one.
+    String redist = proc.getRedistributionPolicy();
+    assertThat(redistributedLocalPreference(c, redist, "192.168.1.0/24"), equalTo(200L));
+    assertThat(redistributedLocalPreference(c, redist, "192.168.2.0/24"), equalTo(300L));
+    Map<Prefix, BgpAggregate> aggregates = proc.getAggregates();
+    assertThat(
+        localPreferenceAfter(
+            c,
+            aggregates.get(Prefix.parse("172.16.0.0/16")).getAttributePolicy(),
+            "172.16.0.0/16",
+            RoutingProtocol.AGGREGATE),
+        equalTo(200L));
+    assertThat(
+        localPreferenceAfter(
+            c,
+            aggregates.get(Prefix.parse("172.17.0.0/16")).getAttributePolicy(),
+            "172.17.0.0/16",
+            RoutingProtocol.AGGREGATE),
+        equalTo(300L));
+    assertThat(
+        localPreferenceAfter(
+            c,
+            peers.get(Ip.parse("10.0.0.1")).getIpv4UnicastAddressFamily().getExportPolicy(),
+            "0.0.0.0/0",
+            RoutingProtocol.AGGREGATE),
+        equalTo(200L));
+  }
+
+  /** Returns the local preference of a connected route redistributed by {@code policyName}. */
+  private static long redistributedLocalPreference(
+      Configuration c, String policyName, String prefix) {
+    ConnectedRoute route = new ConnectedRoute(Prefix.parse(prefix), "Loopback1");
+    Bgpv4Route.Builder builder =
+        Bgpv4Route.testBuilder()
+            .setNetwork(route.getNetwork())
+            .setProtocol(RoutingProtocol.BGP)
+            .setLocalPreference(100);
+    assertTrue(c.getRoutingPolicies().get(policyName).process(route, builder, Direction.OUT));
+    return builder.build().getLocalPreference();
+  }
+
+  private static String importPolicy(Map<Ip, BgpActivePeerConfig> peers, String peer) {
+    return peers.get(Ip.parse(peer)).getIpv4UnicastAddressFamily().getImportPolicy();
+  }
+
   @Test
   void testIosBgpMaxasLimit() throws IOException {
     CiscoConfiguration vc = parseCiscoConfig("ios-bgp-maxas-limit", ConfigurationFormat.CISCO_IOS);

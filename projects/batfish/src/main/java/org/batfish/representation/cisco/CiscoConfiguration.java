@@ -198,6 +198,7 @@ import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.expr.RouteIsClassful;
 import org.batfish.datamodel.routing_policy.statement.CallStatement;
 import org.batfish.datamodel.routing_policy.statement.If;
+import org.batfish.datamodel.routing_policy.statement.SetLocalPreference;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
 import org.batfish.datamodel.routing_policy.statement.SetOspfMetricType;
@@ -1218,7 +1219,8 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
     // Populate process-level BGP aggregates
     proc.getAggregateNetworks().values().stream()
-        .map(ipv4Aggregate -> toBgpAggregate(ipv4Aggregate, c))
+        .map(ipv4Aggregate ->
+            toBgpAggregate(ipv4Aggregate, proc.getDefaultLocalPreference(), vrfName, c))
         .forEach(newBgpProcess::addAggregate);
 
     /*
@@ -1250,6 +1252,11 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
     // For IOS, local routes have a default weight of 32768.
     redistributionPolicy.addStatement(new SetWeight(new LiteralInt(DEFAULT_LOCAL_BGP_WEIGHT)));
+    Long defaultLocalPreference = proc.getDefaultLocalPreference();
+    if (defaultLocalPreference != null) {
+      redistributionPolicy.addStatement(
+          new SetLocalPreference(new LiteralLong(defaultLocalPreference)));
+    }
 
     // Redistribute routes
     Stream.of(
@@ -1331,9 +1338,16 @@ public final class CiscoConfiguration extends VendorConfiguration {
       }
 
       // Generate import and export policies
+      long localAs = firstNonNull(lpg.getLocalAs(), proc.getProcnum());
       String peerImportPolicyName =
-          generateBgpImportPolicy(lpg, proc.getMaxasLimit(), vrfName, c, _w);
-      generateBgpExportPolicy(lpg, vrfName, c, _w);
+          generateBgpImportPolicy(
+              lpg,
+              proc.getMaxasLimit(),
+              hasEbgpSessions(lpg, localAs, proc) ? defaultLocalPreference : null,
+              vrfName,
+              c,
+              _w);
+      generateBgpExportPolicy(lpg, defaultLocalPreference, vrfName, c, _w);
 
       // If defaultOriginate is set, create default route for this peer group
       GeneratedRoute.Builder defaultRoute = null;
@@ -1354,9 +1368,6 @@ public final class CiscoConfiguration extends VendorConfiguration {
         clusterId = bgpRouterId;
       }
       String description = lpg.getDescription();
-      Long pgLocalAs = lpg.getLocalAs();
-      long localAs = pgLocalAs != null ? pgLocalAs : proc.getProcnum();
-
       BgpPeerConfig.Builder<?, ?> newNeighborBuilder;
       if (lpg instanceof IpBgpPeerGroup ipg) {
         newNeighborBuilder =
@@ -1415,6 +1426,19 @@ public final class CiscoConfiguration extends VendorConfiguration {
       newNeighborBuilder.build();
     }
     return newBgpProcess;
+  }
+
+  /**
+   * Whether the neighbor can have an eBGP session outside of the confederation. Sessions within a
+   * confederation keep the local preference of the sender.
+   */
+  private static boolean hasEbgpSessions(LeafBgpPeerGroup lpg, long localAs, BgpProcess proc) {
+    Stream<Long> remoteAsns = Stream.of(lpg.getRemoteAs());
+    if (lpg instanceof DynamicIpBgpPeerGroup dpg && dpg.getAlternateAs() != null) {
+      remoteAsns = Stream.concat(remoteAsns, dpg.getAlternateAs().stream());
+    }
+    return remoteAsns.anyMatch(
+        asn -> asn != localAs && !proc.getConfederationMembers().contains(asn));
   }
 
   /**

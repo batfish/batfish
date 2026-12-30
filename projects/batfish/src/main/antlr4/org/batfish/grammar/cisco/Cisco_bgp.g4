@@ -279,11 +279,11 @@ bgp_default_rb_stanza
 :
   DEFAULT
   (
-    bgp_default_local_preference_rb_stanza_null
+    bgp_default_local_preference_rb_stanza
   )
 ;
 
-bgp_default_local_preference_rb_stanza_null: LOCAL_PREFERENCE null_rest_of_line;
+bgp_default_local_preference_rb_stanza: LOCAL_PREFERENCE pref = uint32 NEWLINE;
 
 bgp_dynamic_med_interval_rb_stanza_null: DYNAMIC_MED_INTERVAL null_rest_of_line;
 
