@@ -107,6 +107,16 @@ _RUNNER_RUNTIME_DEPS = [
     "@maven//:org_junit_jupiter_junit_jupiter_engine",
 ]
 
+# Test JVMs are short-lived and run mostly cold code, so C2 compilation and a
+# multi-threaded collector cost more CPU than they save: without them most
+# targets use about half the CPU at the same wall time. A target's own
+# jvm_flags follow these on the command line.
+_TEST_JVM_FLAGS = [
+    "-ea",
+    "-XX:TieredStopAtLevel=1",
+    "-XX:+UseSerialGC",
+]
+
 def _merge(a, b):
     return list(a) + [x for x in b if x not in a]
 
@@ -162,7 +172,7 @@ def junit_tests(name, srcs, skip_pmd = False, **kwargs):
         use_testrunner = False,
         args = ["$(rootpath :%s)" % classes_name] + test_kwargs.pop("args", []),
         data = [":" + classes_name] + test_kwargs.pop("data", []),
-        jvm_flags = ["-ea"] + test_kwargs.pop("jvm_flags", []),
+        jvm_flags = _TEST_JVM_FLAGS + test_kwargs.pop("jvm_flags", []),
         runtime_deps = runtime_deps,
         **test_kwargs,
     )

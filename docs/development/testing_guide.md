@@ -184,6 +184,19 @@ Note that some packages are excluded from coverage instrumentation to prevent cr
 
 ## Testing Tools
 
+### Bazel test targets
+
+Declare JUnit tests with the `junit_tests` macro from `//skylark:junit.bzl`, not with a bare
+`java_test`. The macro runs the tests on the JUnit Platform, adds a PMD check of the test sources,
+and sets the JVM flags below.
+
+Test JVMs run with `-XX:TieredStopAtLevel=1 -XX:+UseSerialGC`. A test JVM lasts seconds and runs
+mostly cold code, so C2 compilation and a multi-threaded garbage collector cost more CPU than they
+save. A target that spends most of its time in long-running computation can restore C2 with
+`jvm_flags = ["-XX:TieredStopAtLevel=4"]`, which follows the macro's flags on the command line;
+`--jvmopt` precedes them and has no effect. Measure the target both ways with
+`bazel test --cache_test_results=no` before keeping an override.
+
 ### JUnit with Hamcrest matchers
 
 - Use JUnit Jupiter for new tests
