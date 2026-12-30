@@ -69,6 +69,9 @@ siip_ospf
     | siipo_message_digest_key
     | siipo_network_p2p
     | siipo_cost
+    | siipo_dead_interval
+    | siipo_hello_interval
+    | siipo_passive
   )
   NEWLINE
 ;
@@ -96,6 +99,27 @@ siipo_network_p2p
 siipo_cost
 :
   COST interface_ospf_cost
+;
+
+siipo_dead_interval
+:
+  DEAD_INTERVAL interval = ospf_interval
+;
+
+siipo_hello_interval
+:
+  HELLO_INTERVAL interval = ospf_interval
+;
+
+siipo_passive
+:
+  PASSIVE
+;
+
+ospf_interval
+:
+  // 1-65535
+  uint16
 ;
 
 interface_ospf_cost

@@ -141,6 +141,8 @@ CRITICAL: 'critical';
 
 DATACENTER: 'datacenter';
 
+DEAD_INTERVAL: 'dead-interval';
+
 DEBUGGING: 'debugging';
 
 DEFAULT: 'default';
@@ -210,6 +212,8 @@ GE: 'ge';
 GLOBAL: 'global';
 
 GOTO: 'goto';
+
+HELLO_INTERVAL: 'hello-interval';
 
 HOSTNAME
 :
@@ -367,6 +371,8 @@ ON_STARTUP: 'on-startup';
 OSPF: 'ospf';
 
 OUT: 'out';
+
+PASSIVE: 'passive';
 
 PASSIVE_INTERFACE
 :
