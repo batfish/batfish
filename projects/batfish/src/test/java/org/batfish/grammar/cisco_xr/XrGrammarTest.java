@@ -2092,6 +2092,18 @@ final class XrGrammarTest {
         : null;
   }
 
+  @Test
+  void testRoutePolicyApplyOrder() {
+    Configuration c = parseConfig("route-policy-apply-order");
+    BgpActivePeerConfig peer =
+        c.getDefaultVrf().getBgpProcess().getActiveNeighbors().get(Ip.parse("172.16.1.1"));
+    Set<Prefix> permitted = ImmutableSet.of(Prefix.parse("10.0.0.0/8"));
+
+    // apply of a route-policy whose name sorts after the caller's
+    assertPeerPolicy(c, peer, true, permitted, ImmutableSet.of());
+    assertPeerPolicy(c, peer, false, permitted, ImmutableSet.of());
+  }
+
   private static void assertPeerPolicy(
       Configuration c,
       BgpActivePeerConfig peer,
