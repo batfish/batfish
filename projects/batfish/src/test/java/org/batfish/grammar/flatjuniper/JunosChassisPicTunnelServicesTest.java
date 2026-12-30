@@ -34,7 +34,7 @@ final class JunosChassisPicTunnelServicesTest {
   }
 
   @Test
-  void testLogicalTunnelBandwidth() throws IOException {
+  void testTunnelInterfaceBandwidth() throws IOException {
     String hostname = "chassis-pic-tunnel-services-lt";
     Batfish batfish = getBatfish(_folder, hostname);
     Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
@@ -46,5 +46,9 @@ final class JunosChassisPicTunnelServicesTest {
     assertThat(c.getAllInterfaces().get("lt-0/0/10.1"), hasBandwidth(5E8));
     // FPC 0 PIC 1 has none.
     assertThat(c.getAllInterfaces().get("lt-0/1/10.0"), hasBandwidth(1E12));
+    // GRE tunnel interfaces follow their PIC too.
+    assertThat(c.getAllInterfaces().get("gr-0/0/10"), hasBandwidth(1E9));
+    assertThat(c.getAllInterfaces().get("gr-0/0/10.0"), hasBandwidth(1E9));
+    assertThat(c.getAllInterfaces().get("gr-0/1/10.0"), hasBandwidth(1E12));
   }
 }

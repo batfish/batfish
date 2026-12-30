@@ -4914,16 +4914,19 @@ public final class JuniperConfiguration extends VendorConfiguration {
   }
 
   /**
-   * Applies the {@code tunnel-services bandwidth} of a PIC to its logical tunnel interfaces and
-   * units. A {@code bandwidth} configured on an interface or unit is kept.
+   * Applies the {@code tunnel-services bandwidth} of a PIC to its logical tunnel ({@code lt-}) and
+   * GRE ({@code gr-}) interfaces and units. A {@code bandwidth} configured on an interface or unit
+   * is kept.
    */
   private void applyTunnelServicesBandwidths() {
     _masterLogicalSystem
         .getChassisPicTunnelServiceBandwidths()
         .forEach((picId, bandwidth) -> {
-          String prefix = "lt-" + picId + "/";
+          String ltPrefix = "lt-" + picId + "/";
+          String grPrefix = "gr-" + picId + "/";
           _masterLogicalSystem.getInterfaces().values().stream()
-              .filter(iface -> iface.getName().startsWith(prefix))
+              .filter(iface ->
+                  iface.getName().startsWith(ltPrefix) || iface.getName().startsWith(grPrefix))
               .flatMap(iface -> Stream.concat(Stream.of(iface), iface.getUnits().values().stream()))
               .filter(i -> i.getBandwidth() == Interface.getDefaultBandwidthByName(i.getName()))
               .forEach(i -> i.setBandwidth(bandwidth));
