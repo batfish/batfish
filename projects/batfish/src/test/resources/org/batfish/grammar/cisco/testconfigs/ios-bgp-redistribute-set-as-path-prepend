@@ -1,0 +1,26 @@
+!
+hostname ios-bgp-redistribute-set-as-path-prepend
+!
+interface GigabitEthernet1
+ ip address 10.0.0.1 255.255.255.0
+!
+router bgp 65001
+ neighbor 10.0.0.2 remote-as 65002
+ !
+ address-family ipv4
+  redistribute connected route-map CONTINUE
+  redistribute static route-map PREPEND
+  neighbor 10.0.0.2 activate
+  neighbor 10.0.0.2 route-map PREPEND out
+ exit-address-family
+!
+route-map PREPEND permit 10
+ set as-path prepend 65009
+ set metric 200
+!
+route-map CONTINUE permit 10
+ set as-path prepend 65009
+ continue 20
+route-map CONTINUE permit 20
+ set tag 7
+!

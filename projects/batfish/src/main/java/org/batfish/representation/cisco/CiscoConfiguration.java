@@ -1523,7 +1523,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
     boolean differs =
         map.getClauses().values().stream()
             .flatMap(clause -> clause.getSetList().stream())
-            .anyMatch(line -> type.adapt(line) != line);
+            .anyMatch(line -> type.adapt(line).orElse(null) != line);
     if (!differs) {
       return RouteMapPolicyType.DEFAULT.policyName(map.getName());
     }
@@ -2665,6 +2665,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
                   .filter(l -> !(l instanceof RouteMapSetAsPathPrependLine)),
               rmClause.getSetList().stream().filter(RouteMapSetAsPathPrependLine.class::isInstance))
           .map(type::adapt)
+          .flatMap(Optional::stream)
           .forEach(rmSet -> rmSet.applyTo(matchStatements, this, c, _w));
       switch (rmClause.getAction()) {
         case PERMIT -> matchStatements.add(Statements.ReturnTrue.toStaticStatement());
@@ -2729,7 +2730,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
       ifStatement.setGuard(conj);
       List<Statement> onMatchStatements = ifStatement.getTrueStatements();
       for (RouteMapSetLine rmSet : rmClause.getSetList()) {
-        type.adapt(rmSet).applyTo(onMatchStatements, this, c, _w);
+        type.adapt(rmSet).ifPresent(set -> set.applyTo(onMatchStatements, this, c, _w));
       }
       RouteMapContinue continueStatement = rmClause.getContinueLine();
       Integer continueTarget = null;

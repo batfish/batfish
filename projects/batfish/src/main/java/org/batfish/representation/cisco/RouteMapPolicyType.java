@@ -1,5 +1,6 @@
 package org.batfish.representation.cisco;
 
+import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /**
@@ -33,16 +34,19 @@ enum RouteMapPolicyType {
 
   /**
    * Returns the line that has the effect of {@code line} in this use. Returns {@code line} itself
-   * if the use does not change it.
+   * if the use does not change it, and empty if the use ignores it.
    */
   @Nonnull
-  RouteMapSetLine adapt(RouteMapSetLine line) {
+  Optional<RouteMapSetLine> adapt(RouteMapSetLine line) {
     return switch (this) {
-      case DEFAULT -> line;
-      case BGP_REDISTRIBUTION ->
-          line instanceof RouteMapSetMetricLine routeMapSetMetricLine
-              ? routeMapSetMetricLine.toBgpRedistributionLine()
-              : line;
+      case DEFAULT -> Optional.of(line);
+      case BGP_REDISTRIBUTION -> {
+        if (line instanceof RouteMapSetAsPathPrependLine) {
+          yield Optional.empty();
+        }
+        yield Optional.of(
+            line instanceof RouteMapSetMetricLine metric ? metric.toBgpRedistributionLine() : line);
+      }
     };
   }
 }
