@@ -46096,7 +46096,7 @@
                     "class" : "org.batfish.datamodel.routing_policy.statement.SetMetric",
                     "metric" : {
                       "class" : "org.batfish.datamodel.routing_policy.expr.LiteralLong",
-                      "value" : 11
+                      "value" : 20
                     }
                   },
                   {

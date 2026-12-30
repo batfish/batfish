@@ -83,4 +83,34 @@ class CiscoOspfRedistributionTest {
     policy = _config.convertOspfRedistributionPolicy(rp, _proc, Configuration.DEFAULT_VRF_NAME);
     assertThat(policy.getTrueStatements(), hasItem(new SetMetric(new LiteralLong(5L))));
   }
+
+  @Test
+  void testConvertRedistributionPolicyDefaultMetricSkipsConnected() {
+    _proc.setDefaultMetric(100L);
+    OspfRedistributionPolicy connected =
+        new OspfRedistributionPolicy(RoutingProtocolInstance.connected());
+    connected.setOspfMetricType(OspfMetricType.E2);
+    OspfRedistributionPolicy staticRp =
+        new OspfRedistributionPolicy(RoutingProtocolInstance.staticRoutingProtocol());
+    staticRp.setOspfMetricType(OspfMetricType.E2);
+
+    If policy =
+        _config.convertOspfRedistributionPolicy(connected, _proc, Configuration.DEFAULT_VRF_NAME);
+    assertThat(policy.getTrueStatements(), hasItem(new SetMetric(new LiteralLong(20L))));
+    policy =
+        _config.convertOspfRedistributionPolicy(staticRp, _proc, Configuration.DEFAULT_VRF_NAME);
+    assertThat(policy.getTrueStatements(), hasItem(new SetMetric(new LiteralLong(100L))));
+
+    // Other formats apply the process default to connected routes.
+    _config.setVendor(ConfigurationFormat.FORCE10);
+    policy =
+        _config.convertOspfRedistributionPolicy(connected, _proc, Configuration.DEFAULT_VRF_NAME);
+    assertThat(policy.getTrueStatements(), hasItem(new SetMetric(new LiteralLong(100L))));
+
+    // RedistributionPolicy metric configured wins for connected routes.
+    connected.setMetric(5L);
+    policy =
+        _config.convertOspfRedistributionPolicy(connected, _proc, Configuration.DEFAULT_VRF_NAME);
+    assertThat(policy.getTrueStatements(), hasItem(new SetMetric(new LiteralLong(5L))));
+  }
 }
