@@ -6314,6 +6314,34 @@ final class CiscoGrammarTest {
     assertThat(exported.getMetric(), equalTo(900L));
   }
 
+  /** In BGP redistribution, IOS does not apply {@code set as-path prepend}. */
+  @Test
+  void testBgpRedistributionSetAsPathPrepend() throws IOException {
+    Configuration c = parseConfig("ios-bgp-redistribute-set-as-path-prepend");
+    RoutingPolicy redistribution =
+        c.getRoutingPolicies().get(c.getDefaultVrf().getBgpProcess().getRedistributionPolicy());
+
+    StaticRoute staticRoute =
+        StaticRoute.testBuilder().setNetwork(Prefix.parse("192.0.2.0/24")).build();
+    Bgpv4Route.Builder fromStatic = Bgpv4Route.testBuilder().setNetwork(Prefix.ZERO);
+    assertTrue(redistribution.process(staticRoute, fromStatic, Direction.OUT));
+    assertThat(fromStatic.getAsPath(), equalTo(AsPath.empty()));
+    assertThat(fromStatic.getMetric(), equalTo(200L));
+
+    // Route-map with "continue"
+    ConnectedRoute connected = new ConnectedRoute(Prefix.parse("10.0.0.0/24"), "GigabitEthernet1");
+    Bgpv4Route.Builder fromConnected = Bgpv4Route.testBuilder().setNetwork(Prefix.ZERO);
+    assertTrue(redistribution.process(connected, fromConnected, Direction.OUT));
+    assertThat(fromConnected.getAsPath(), equalTo(AsPath.empty()));
+    assertThat(fromConnected.getTag(), equalTo(7L));
+
+    // Outside redistribution, the prepend applies.
+    Bgpv4Route route = Bgpv4Route.testBuilder().setNetwork(Prefix.parse("192.0.2.0/24")).build();
+    Bgpv4Route.Builder exported = route.toBuilder();
+    assertTrue(c.getRoutingPolicies().get("PREPEND").process(route, exported, Direction.OUT));
+    assertThat(exported.getAsPath(), equalTo(AsPath.ofSingletonAsSets(65009L)));
+  }
+
   private Configuration parseConfig(String hostname) throws IOException {
     Map<String, Configuration> configs = parseTextConfigs(hostname);
     assertThat(configs, hasKey(hostname.toLowerCase()));
