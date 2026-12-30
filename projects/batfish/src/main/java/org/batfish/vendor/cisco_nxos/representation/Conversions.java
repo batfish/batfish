@@ -1147,7 +1147,8 @@ public final class Conversions {
     // must be the RD the VRF exports with. It is not the configured RD, which other devices may
     // share.
     newVrf.setRouteDistinguisher(rd);
-    if (exportRtOrAuto != null) {
+    // Without an l2vpn evpn neighbor, NX-OS has no EVPN routes for this VRF.
+    if (exportRtOrAuto != null && hasEvpnNeighbor(newDefaultVrfBgpProcess)) {
       // This VRF exports BGPv4 into default VRF's EVPN. Create VRF leak config for default VRF
       ExtendedCommunity exportRt =
           exportRtOrAuto.isAuto()
@@ -1188,6 +1189,13 @@ public final class Conversions {
                   .setImportPolicy(importPolicy.getName())
                   .build());
     }
+  }
+
+  private static boolean hasEvpnNeighbor(BgpProcess proc) {
+    return Stream.concat(
+            proc.getActiveNeighbors().values().stream(),
+            proc.getPassiveNeighbors().values().stream())
+        .anyMatch(neighbor -> neighbor.getEvpnAddressFamily() != null);
   }
 
   private static VrfLeakConfig getOrInitVrfLeakConfig(Vrf vrf) {

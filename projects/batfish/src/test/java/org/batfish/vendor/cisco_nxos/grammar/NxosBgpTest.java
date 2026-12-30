@@ -493,4 +493,16 @@ class NxosBgpTest {
             allOf(hasPrefix(Prefix.parse("10.9.0.1/32")), hasProtocol(RoutingProtocol.BGP)),
             allOf(hasPrefix(Prefix.parse("10.9.0.2/32")), hasProtocol(RoutingProtocol.IBGP))));
   }
+
+  // Without an l2vpn evpn neighbor, VRF routes do not enter the EVPN table
+  @Test
+  void testL3VniNoEvpnNeighbor() throws Exception {
+    String hostname = "nxos-bgp-l3vni-no-evpn-neighbor";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    batfish.computeDataPlane(batfish.getSnapshot());
+    DataPlane dp = batfish.loadDataPlane(batfish.getSnapshot());
+
+    assertThat(dp.getBgpRoutes().get(hostname, "RED"), not(empty()));
+    assertThat(dp.getEvpnRoutes().get(hostname, "default"), empty());
+  }
 }
