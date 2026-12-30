@@ -22,6 +22,13 @@ ip_prefix
   | prefix = IP_PREFIX
 ;
 
+// A prefix, or an address that stands for its /32.
+ip_prefix_default_32
+:
+  address = IP_ADDRESS
+  | prefix = IP_PREFIX
+;
+
 ipv6_prefix
 :
   prefix = IPV6_PREFIX

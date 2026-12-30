@@ -6,5 +6,5 @@ options {
 
 if_ip_virtual_router
 :
-   VIRTUAL_ROUTER ADDRESS (address = IP_ADDRESS | prefix = IP_PREFIX) NEWLINE
+   VIRTUAL_ROUTER ADDRESS addr = ip_prefix_default_32 NEWLINE
 ;

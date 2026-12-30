@@ -113,6 +113,7 @@ import org.batfish.datamodel.IkePhase1Proposal;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Interface.Dependency;
 import org.batfish.datamodel.Interface.DependencyType;
+import org.batfish.datamodel.InterfaceAddress;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpAccessList;
@@ -417,6 +418,8 @@ public final class AristaConfiguration extends VendorConfiguration {
 
   private boolean _spanningTreePortfastDefault;
 
+  private boolean _virtualRouterMacAddressConfigured;
+
   private final Map<String, StandardAccessList> _standardAccessLists;
 
   private final Map<String, StandardCommunityList> _standardCommunityLists;
@@ -655,6 +658,14 @@ public final class AristaConfiguration extends VendorConfiguration {
 
   public String getSnmpSourceInterface() {
     return _snmpSourceInterface;
+  }
+
+  public boolean getVirtualRouterMacAddressConfigured() {
+    return _virtualRouterMacAddressConfigured;
+  }
+
+  public void setVirtualRouterMacAddressConfigured(boolean virtualRouterMacAddressConfigured) {
+    _virtualRouterMacAddressConfigured = virtualRouterMacAddressConfigured;
   }
 
   public boolean getSpanningTreePortfastDefault() {
@@ -1275,6 +1286,52 @@ public final class AristaConfiguration extends VendorConfiguration {
     }
   }
 
+  /**
+   * Adds the VARP addresses of {@code iface} to the addresses {@code newIface} owns. EOS adds no
+   * connected or local route for them, and they are never the primary address.
+   */
+  private void addVirtualRouterAddresses(
+      Interface iface, org.batfish.datamodel.Interface newIface) {
+    if (iface.getVirtualRouterAddresses().isEmpty()) {
+      return;
+    }
+    if (!_virtualRouterMacAddressConfigured) {
+      _w.redFlag(
+          "Ignoring 'ip virtual-router address' because no 'ip virtual-router mac-address' is"
+              + " configured");
+      return;
+    }
+    ConnectedRouteMetadata metadata =
+        ConnectedRouteMetadata.builder()
+            .setGenerateConnectedRoute(false)
+            .setGenerateLocalRoute(false)
+            .build();
+    Set<ConcreteInterfaceAddress> realAddresses = newIface.getAllConcreteAddresses();
+    ImmutableSortedMap.Builder<ConcreteInterfaceAddress, ConnectedRouteMetadata> allMetadata =
+        ImmutableSortedMap.<ConcreteInterfaceAddress, ConnectedRouteMetadata>naturalOrder()
+            .putAll(newIface.getAddressMetadata());
+    ImmutableSet.Builder<InterfaceAddress> allAddresses =
+        ImmutableSet.<InterfaceAddress>builder().addAll(realAddresses);
+    for (ConcreteInterfaceAddress virtual : iface.getVirtualRouterAddresses()) {
+      Ip ip = virtual.getIp();
+      if (realAddresses.stream().anyMatch(a -> a.getIp().equals(ip))) {
+        continue;
+      }
+      // The address takes the length of the interface subnet it is in.
+      int length =
+          realAddresses.stream()
+              .filter(a -> a.getPrefix().containsIp(ip))
+              .map(ConcreteInterfaceAddress::getNetworkBits)
+              .findFirst()
+              .orElse(virtual.getNetworkBits());
+      ConcreteInterfaceAddress address = ConcreteInterfaceAddress.create(ip, length);
+      allAddresses.add(address);
+      allMetadata.put(address, metadata);
+    }
+    newIface.setAllAddresses(allAddresses.build());
+    newIface.setAddressMetadata(allMetadata.build());
+  }
+
   private org.batfish.datamodel.Interface toInterface(
       String ifaceName, Interface iface, Map<String, IpAccessList> ipAccessLists, Configuration c) {
     org.batfish.datamodel.Interface newIface =
@@ -1380,6 +1437,7 @@ public final class AristaConfiguration extends VendorConfiguration {
         newIface.setAddressMetadata(
             allPrefixes.stream()
                 .collect(toImmutableSortedMap(Function.identity(), addr -> metadata)));
+        addVirtualRouterAddresses(iface, newIface);
 
         break;
 
@@ -1817,6 +1875,12 @@ public final class AristaConfiguration extends VendorConfiguration {
     }
     ospfSettings.setHelloInterval(toOspfHelloInterval(vsIface, networkType));
     ospfSettings.setDeadInterval(toOspfDeadInterval(vsIface, networkType));
+    // OSPF uses the interface's own addresses, not its VARP addresses.
+    if (!vsIface.getVirtualRouterAddresses().isEmpty()) {
+      ospfSettings.setOspfAddresses(
+          OspfAddresses.of(
+              vsIface.getAllAddresses().stream().collect(ImmutableList.toImmutableList())));
+    }
     // For unnumbered interfaces, set explicit OSPF addresses so neighbor init can find the IP.
     if (vsIface.getUnnumberedSourceInterface() != null) {
       Interface sourceIface = _interfaces.get(vsIface.getUnnumberedSourceInterface());

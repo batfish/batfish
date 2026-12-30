@@ -556,10 +556,81 @@ class AristaGrammarTest {
   }
 
   @Test
-  void testIpVirtualRouterParsing() {
-    // TODO: change to extraction and conversion tests for the two cases
-    parseVendorConfig("arista_ip_virtual_router");
-    parseVendorConfig("arista_ip_virtual_router_no_mac");
+  void testVarpExtraction() {
+    AristaConfiguration config = parseVendorConfig("arista_varp");
+    assertTrue(config.getVirtualRouterMacAddressConfigured());
+    assertThat(
+        config.getInterfaces().get("Vlan20").getVirtualRouterAddresses(),
+        contains(
+            ConcreteInterfaceAddress.parse("10.0.21.1/32"),
+            ConcreteInterfaceAddress.parse("10.0.20.2/32")));
+    assertThat(
+        config.getInterfaces().get("Vlan30").getVirtualRouterAddresses(),
+        contains(ConcreteInterfaceAddress.parse("10.0.30.1/24")));
+  }
+
+  @Test
+  void testVarpConversion() {
+    Configuration c = parseConfig("arista_varp");
+    ConnectedRouteMetadata real =
+        ConnectedRouteMetadata.builder().setGenerateLocalRoute(false).build();
+    ConnectedRouteMetadata virtual =
+        ConnectedRouteMetadata.builder()
+            .setGenerateConnectedRoute(false)
+            .setGenerateLocalRoute(false)
+            .build();
+
+    Interface vlan10 = c.getAllInterfaces().get("Vlan10");
+    assertThat(vlan10.getAddress(), equalTo(ConcreteInterfaceAddress.parse("10.0.0.2/24")));
+    assertThat(
+        vlan10.getAddressMetadata(),
+        equalTo(
+            ImmutableSortedMap.of(
+                ConcreteInterfaceAddress.parse("10.0.0.1/24"), virtual,
+                ConcreteInterfaceAddress.parse("10.0.0.2/24"), real)));
+
+    // The virtual address takes the length of the subnet containing it. One equal to an address of
+    // the interface adds nothing.
+    assertThat(
+        c.getAllInterfaces().get("Vlan20").getAllAddresses(),
+        containsInAnyOrder(
+            ConcreteInterfaceAddress.parse("10.0.20.2/24"),
+            ConcreteInterfaceAddress.parse("10.0.21.1/24"),
+            ConcreteInterfaceAddress.parse("10.0.21.2/24")));
+
+    // Without an address of its own, the interface has only the virtual one.
+    Interface vlan30 = c.getAllInterfaces().get("Vlan30");
+    assertThat(vlan30.getAddress(), nullValue());
+    assertThat(vlan30, hasAllAddresses(contains(ConcreteInterfaceAddress.parse("10.0.30.1/24"))));
+
+    // Neither BGP nor OSPF uses the virtual address as the router's own.
+    assertThat(
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("10.0.0.10"))
+            .getLocalIp(),
+        equalTo(Ip.parse("10.0.0.2")));
+    assertThat(
+        vlan10.getOspfSettings().getOspfAddresses().getAddresses(),
+        contains(ConcreteInterfaceAddress.parse("10.0.0.2/24")));
+  }
+
+  @Test
+  void testVarpWithoutVirtualMac() throws IOException {
+    String hostname = "arista_ip_virtual_router_no_mac";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    assertThat(
+        c.getAllInterfaces().get("Ethernet1"),
+        hasAllAddresses(contains(ConcreteInterfaceAddress.parse("10.0.0.1/24"))));
+    assertThat(
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot()),
+        hasRedFlagWarning(
+            hostname,
+            equalTo(
+                "Ignoring 'ip virtual-router address' because no 'ip virtual-router mac-address'"
+                    + " is configured")));
   }
 
   @Test
