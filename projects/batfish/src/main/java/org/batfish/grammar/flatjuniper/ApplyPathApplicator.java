@@ -44,6 +44,13 @@ public class ApplyPathApplicator extends FlatJuniperParserBaseListener {
     HierarchyPath applyPathPath = new HierarchyPath();
     String pathQuoted = ctx.path.getText();
     int line = ctx.path.getLine();
+    // An apply-path overridden by a higher-priority one is not expanded.
+    _currentPath.addNode("apply-path", line);
+    boolean effective = _hierarchy.isEffectiveValue(_currentPath, pathQuoted);
+    _currentPath.removeLastNode();
+    if (!effective) {
+      return;
+    }
     String pathWithoutQuotes = pathQuoted.substring(1, pathQuoted.length() - 1);
     String[] pathComponents = pathWithoutQuotes.split("\\s+");
     for (String pathComponent : pathComponents) {

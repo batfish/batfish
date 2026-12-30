@@ -1,0 +1,40 @@
+#
+set system host-name apply-path-group-precedence
+#
+set groups G1 protocols bgp group A local-address 10.0.0.1
+set groups G1 protocols bgp group B local-address 10.0.1.1
+set groups G2 protocols bgp group B local-address 10.0.1.2
+set groups G1 protocols bgp group B neighbor 10.0.2.1 local-address 10.0.3.1
+set groups G1 routing-instances VRF protocols bgp group C local-address 10.0.4.1
+set groups G1 policy-options prefix-list ADDRS apply-path "interfaces lo0 unit <*> family inet address <*>"
+set groups G1 policy-options prefix-list NEIGHBORS apply-path "protocols bgp group <*> neighbor <*>"
+set groups G1 protocols bgp local-address 10.0.5.1
+set groups G1 routing-options router-id 10.0.6.1
+set groups G1 protocols bgp group A cluster 10.0.7.1
+set groups G1 interfaces gr-0/0/0 unit 0 tunnel source 10.0.8.1
+set groups G1 interfaces gr-0/0/0 unit 0 tunnel destination 10.0.9.1
+set apply-groups G1
+set apply-groups G2
+#
+set interfaces lo0 unit 0 family inet address 192.0.2.1/32
+set interfaces ge-0/0/0 unit 0 family inet address 198.51.100.1/24
+#
+set protocols bgp local-address 10.0.5.2
+set routing-options router-id 10.0.6.2
+set protocols bgp group A cluster 10.0.7.2
+set interfaces gr-0/0/0 unit 0 tunnel source 10.0.8.2
+set interfaces gr-0/0/0 unit 0 tunnel destination 10.0.9.2
+set protocols bgp group A local-address 10.0.0.2
+set protocols bgp group A neighbor 10.0.2.0
+set protocols bgp group B neighbor 10.0.2.1 local-address 10.0.3.2
+set routing-instances VRF protocols bgp group C local-address 10.0.4.2
+#
+set policy-options prefix-list ADDRS apply-path "interfaces ge-0/0/0 unit <*> family inet address <*>"
+set policy-options prefix-list LOCAL apply-path "protocols bgp group <*> local-address <*>"
+set policy-options prefix-list NEIGHBOR_LOCAL apply-path "protocols bgp group <*> neighbor <*> local-address <*>"
+set policy-options prefix-list VRF_LOCAL apply-path "routing-instances <*> protocols bgp group <*> local-address <*>"
+set policy-options prefix-list GLOBAL_LOCAL apply-path "protocols bgp local-address <*>"
+set policy-options prefix-list ROUTER_ID apply-path "routing-options router-id <*>"
+set policy-options prefix-list CLUSTER apply-path "protocols bgp group <*> cluster <*>"
+set policy-options prefix-list TUNNEL_SOURCE apply-path "interfaces <*> unit <*> tunnel source <*>"
+set policy-options prefix-list TUNNEL_DESTINATION apply-path "interfaces <*> unit <*> tunnel destination <*>"

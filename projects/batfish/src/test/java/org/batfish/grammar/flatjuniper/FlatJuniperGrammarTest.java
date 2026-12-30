@@ -522,6 +522,7 @@ import org.batfish.representation.juniper.PathSelectionMode;
 import org.batfish.representation.juniper.Policer;
 import org.batfish.representation.juniper.PolicerThen;
 import org.batfish.representation.juniper.PolicyStatement;
+import org.batfish.representation.juniper.PrefixList;
 import org.batfish.representation.juniper.PsFromColor;
 import org.batfish.representation.juniper.PsFromCondition;
 import org.batfish.representation.juniper.PsFromExternal;
@@ -11351,6 +11352,34 @@ final class FlatJuniperGrammarTest {
         vc.getMasterLogicalSystem().getPrefixLists().get("pl1").getPrefixes(),
         contains(Prefix.strict("192.0.2.1/32")));
     assertFalse(vc.getMasterLogicalSystem().getPrefixLists().get("pl1").getHasIpv6());
+  }
+
+  @Test
+  void testApplyPathGroupPrecedenceExtraction() {
+    JuniperConfiguration vc = parseJuniperConfig("apply-path-group-precedence");
+    Map<String, PrefixList> prefixLists = vc.getMasterLogicalSystem().getPrefixLists();
+    // Group A's own local-address overrides G1's, and G1's overrides G2's for group B.
+    assertThat(
+        prefixLists.get("LOCAL").getPrefixes(),
+        containsInAnyOrder(Prefix.strict("10.0.0.2/32"), Prefix.strict("10.0.1.1/32")));
+    assertThat(
+        prefixLists.get("NEIGHBOR_LOCAL").getPrefixes(), contains(Prefix.strict("10.0.3.2/32")));
+    assertThat(prefixLists.get("VRF_LOCAL").getPrefixes(), contains(Prefix.strict("10.0.4.2/32")));
+    assertThat(
+        prefixLists.get("GLOBAL_LOCAL").getPrefixes(), contains(Prefix.strict("10.0.5.2/32")));
+    assertThat(prefixLists.get("ROUTER_ID").getPrefixes(), contains(Prefix.strict("10.0.6.2/32")));
+    assertThat(prefixLists.get("CLUSTER").getPrefixes(), contains(Prefix.strict("10.0.7.2/32")));
+    assertThat(
+        prefixLists.get("TUNNEL_SOURCE").getPrefixes(), contains(Prefix.strict("10.0.8.2/32")));
+    assertThat(
+        prefixLists.get("TUNNEL_DESTINATION").getPrefixes(),
+        contains(Prefix.strict("10.0.9.2/32")));
+    // The main configuration's apply-path overrides G1's.
+    assertThat(prefixLists.get("ADDRS").getPrefixes(), contains(Prefix.parse("198.51.100.1/24")));
+    // An apply-path set only in a group still applies, and keeps every neighbor.
+    assertThat(
+        prefixLists.get("NEIGHBORS").getPrefixes(),
+        containsInAnyOrder(Prefix.strict("10.0.2.0/32"), Prefix.strict("10.0.2.1/32")));
   }
 
   @Test
