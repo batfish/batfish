@@ -14,7 +14,9 @@ else
 fi
 
 
-bazel build //projects/allinone:allinone_main
+# The launcher is run from bazel-bin, so it needs the runfiles tree that
+# .bazelrc otherwise leaves out.
+bazel build --build_runfile_links //projects/allinone:allinone_main
 
 # Listen on loopback only. To reach the service from another machine, forward
 # its ports over SSH.
