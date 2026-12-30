@@ -134,6 +134,13 @@ CUSTOM_LANGUAGE: 'custom-language' {
   }
 };
 
+DUPLICATION: 'duplication' {
+  // ignore config duplication inside config system sdwan
+  if (lastTokenType() == CONFIG) {
+    setType(IGNORED_CONFIG_BLOCK);
+    pushMode(M_IgnoredConfigBlock);
+  }
+};
 DEAD_INTERVAL: 'dead-interval' -> pushMode(M_Str);
 DDNS: 'ddns';
 DEFAULT: 'default';
@@ -235,6 +242,13 @@ ICMPCODE: 'icmpcode';
 ICMPTYPE: 'icmptype';
 ICMP_LOWER: 'icmp';
 ID: 'id';
+HEALTH_CHECK: 'health-check' {
+  // ignore config health-check inside config system sdwan
+  if (lastTokenType() == CONFIG) {
+    setType(IGNORED_CONFIG_BLOCK);
+    pushMode(M_IgnoredConfigBlock);
+  }
+};
 INTERFACE: 'interface' -> pushMode(M_Str);
 INTERFACE_SUBNET: 'interface-subnet';
 INTERNET_SERVICE_ID: 'internet-service-id' -> pushMode(M_Str);
@@ -267,6 +281,8 @@ MAPPEDIP: 'mappedip' -> pushMode(M_Str);
 MAPPEDPORT: 'mappedport';
 MATCH_IP_ADDRESS: 'match-ip-address' -> pushMode(M_Str);
 MEMBER: 'member' -> pushMode(M_Str);
+MEMBERS: 'members';
+MINIMUM_SLA_MEET_MEMBERS: 'minimum-sla-meet-members' -> pushMode(M_Str);
 MOVE: 'move' -> pushMode(M_SingleStr);
 METRIC: 'metric' -> pushMode(M_Str);
 METRIC_TYPE: 'metric-type' -> pushMode(M_Str);
@@ -286,7 +302,13 @@ NAC_QUAR: 'nac-quar' {
 };
 NAME: 'name' -> pushMode(M_Str);
 NAT_SOURCE_VIP: 'nat-source-vip';
-NEIGHBOR: 'neighbor';
+NEIGHBOR: 'neighbor' {
+  // ignore config neighbor inside config system sdwan. In config router bgp, it is parsed.
+  if (lastTokenType() == CONFIG && inSdwan()) {
+    setType(IGNORED_CONFIG_BLOCK);
+    pushMode(M_IgnoredConfigBlock);
+  }
+};
 NETWORK: 'network';
 NETWORK_TYPE: 'network-type';
 NON_BROADCAST: 'non-broadcast';
@@ -364,15 +386,25 @@ RULE: 'rule';
 SCTP: 'sctp';
 SCTP_PORTRANGE: 'sctp-portrange';
 SDN: 'sdn';
-SDWAN: 'sdwan';
+SDWAN: 'sdwan' {
+  if (lastTokenType() == SYSTEM && secondToLastTokenType() == CONFIG) {
+    sdwanOpened();
+  }
+};
+SDWAN_ZONE: 'sdwan-zone' -> pushMode(M_Str);
 SECONDARY_IP: 'secondary-IP';
 SECONDARYIP: 'secondaryip';
 SELECT: 'select';
+SERVICE_SLA_TIE_BREAK: 'service-sla-tie-break' -> pushMode(M_Str);
 SERVICE:
   'service'
   {
-    // After `firewall service`, we expect keywords, not strings
-    if (lastTokenType() != FIREWALL) {
+    if (lastTokenType() == CONFIG) {
+      // ignore config service (SD-WAN rules) inside config system sdwan
+      setType(IGNORED_CONFIG_BLOCK);
+      pushMode(M_IgnoredConfigBlock);
+    } else if (lastTokenType() != FIREWALL) {
+      // After `firewall service`, we expect keywords, not strings
       pushMode(M_Str);
     }
   }
@@ -497,7 +529,12 @@ WILDCARD_FQDN: 'wildcard-fqdn' {
   }
 };
 WL_MESH: 'wl-mesh';
-ZONE: 'zone';
+ZONE: 'zone' {
+  // `set zone <name>` in an SD-WAN member
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 
 // Numeric tokens
 TEN_FULL: '10full';

@@ -29,6 +29,10 @@ public enum FortiosStructureUsage implements StructureUsage {
   ROUTE_MAP_MATCH_IP_ADDRESS("route-map match-ip-address"),
   VIP_EXTINTF("firewall vip extintf"),
   STATIC_ROUTE_DEVICE("router static device"),
+  STATIC_ROUTE_SDWAN_ZONE("router static sdwan-zone"),
+  SDWAN_MEMBER_INTERFACE("system sdwan members interface"),
+  SDWAN_MEMBER_ZONE("system sdwan members zone"),
+  SDWAN_ZONE_SELF_REF("system sdwan zone"),
   SERVICE_GROUP_MEMBER("service group member"),
   ZONE_INTERFACE("system zone interface"),
   ZONE_SELF_REF("system zone");

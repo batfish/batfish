@@ -2,7 +2,9 @@ package org.batfish.representation.fortios;
 
 import static com.google.common.base.MoreObjects.firstNonNull;
 
+import com.google.common.collect.ImmutableSet;
 import java.io.Serializable;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.Ip;
@@ -20,6 +22,7 @@ public class StaticRoute implements Serializable {
   private @Nullable Prefix _dst;
   private @Nullable Ip _gateway;
   private @Nullable Boolean _sdwanEnabled;
+  private @Nonnull Set<String> _sdwanZones = ImmutableSet.of();
   private final @Nonnull String _seqNum;
   private @Nullable Status _status;
 
@@ -53,7 +56,10 @@ public class StaticRoute implements Serializable {
   /** Effective administrative distance, even if not explicitly configured. */
   public int getDistanceEffective() {
     return firstNonNull(
-        _distance, getSdwanEnabledEffective() ? DEFAULT_DISTANCE_SDWAN : DEFAULT_DISTANCE);
+        _distance,
+        getSdwanEnabledEffective() || !_sdwanZones.isEmpty()
+            ? DEFAULT_DISTANCE_SDWAN
+            : DEFAULT_DISTANCE);
   }
 
   public @Nullable Prefix getDst() {
@@ -74,6 +80,11 @@ public class StaticRoute implements Serializable {
 
   public boolean getSdwanEnabledEffective() {
     return firstNonNull(_sdwanEnabled, DEFAULT_SDWAN_ENABLED);
+  }
+
+  /** SD-WAN zones whose members the route is through ({@code set sdwan-zone}). */
+  public @Nonnull Set<String> getSdwanZones() {
+    return _sdwanZones;
   }
 
   public @Nonnull String getSeqNum() {
@@ -111,6 +122,10 @@ public class StaticRoute implements Serializable {
 
   public void setSdwanEnabled(Boolean sdwanEnabled) {
     _sdwanEnabled = sdwanEnabled;
+  }
+
+  public void setSdwanZones(Set<String> sdwanZones) {
+    _sdwanZones = ImmutableSet.copyOf(sdwanZones);
   }
 
   public void setStatus(Status status) {

@@ -135,6 +135,7 @@ import org.batfish.datamodel.bgp.AddressFamily;
 import org.batfish.datamodel.ospf.OspfInterfaceSettings;
 import org.batfish.datamodel.ospf.OspfMetricType;
 import org.batfish.datamodel.ospf.OspfNetworkType;
+import org.batfish.datamodel.route.nh.NextHop;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
 import org.batfish.datamodel.routing_policy.Environment;
@@ -171,6 +172,8 @@ import org.batfish.representation.fortios.PrefixList;
 import org.batfish.representation.fortios.PrefixListRule;
 import org.batfish.representation.fortios.RouteMap;
 import org.batfish.representation.fortios.RouteMapRule;
+import org.batfish.representation.fortios.Sdwan;
+import org.batfish.representation.fortios.SdwanMember;
 import org.batfish.representation.fortios.SecondaryIp;
 import org.batfish.representation.fortios.Service;
 import org.batfish.representation.fortios.Service.Protocol;
@@ -2743,6 +2746,110 @@ final class FortiosGrammarTest {
         conversionWarnings,
         hasRedFlags(
             contains(WarningMatchers.hasText("Ignoring policy 3: Action IPSEC is not supported"))));
+  }
+
+  @Test
+  void testSdwanExtraction() {
+    FortiosConfiguration vc = parseVendorConfig("sdwan");
+
+    Map<String, Zone> zones = vc.getZones();
+    assertThat(zones, hasKeys("virtual-wan-link", "overlay", "empty"));
+    assertThat(
+        zones.get("virtual-wan-link").getInterface(),
+        containsInAnyOrder("port2", "port3", "port5"));
+    assertThat(zones.get("overlay").getInterface(), contains("port4"));
+    assertThat(zones.get("empty").getInterface(), empty());
+
+    Sdwan sdwan = vc.getSdwans().get("root");
+    assertTrue(sdwan.getStatusEffective());
+    assertThat(sdwan.getMembers(), hasKeys("1", "2", "3", "4"));
+    SdwanMember m1 = sdwan.getMembers().get("1");
+    assertThat(m1.getInterface(), equalTo("port2"));
+    assertThat(m1.getZoneEffective(), equalTo("virtual-wan-link"));
+    assertThat(m1.getGateway(), equalTo(Ip.parse("10.0.2.1")));
+    assertTrue(m1.getStatusEffective());
+    assertThat(sdwan.getMembers().get("3").getZoneEffective(), equalTo("overlay"));
+    assertFalse(sdwan.getMembers().get("4").getStatusEffective());
+
+    Map<String, StaticRoute> routes = vc.getStaticRoutes().get("root");
+    assertThat(routes, hasKeys("1", "2"));
+    assertThat(routes.get("1").getSdwanZones(), contains("virtual-wan-link"));
+    assertThat(routes.get("1").getDistanceEffective(), equalTo(StaticRoute.DEFAULT_DISTANCE_SDWAN));
+    assertThat(routes.get("2").getSdwanZones(), contains("virtual-wan-link", "overlay"));
+
+    // Policies name SD-WAN zones
+    assertThat(vc.getPolicies().get("1").getDstIntfZones(), contains("virtual-wan-link"));
+    assertThat(vc.getPolicies().get("2").getSrcIntfZones(), contains("empty"));
+  }
+
+  @Test
+  void testSdwanWarnings() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("sdwan");
+    Warnings warnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    assertThat(
+        warnings,
+        hasParseWarnings(
+            containsInAnyOrder(
+                hasComment("Interface port9 is undefined and cannot be added to SD-WAN member 5"),
+                hasComment("SD-WAN member edit block ignored: interface must be set"),
+                hasComment("SD-WAN zone nonexistent is undefined"),
+                hasComment("SD-WAN zone nonexistent is undefined"),
+                hasComment(
+                    "Interface port2 is already in a zone or SD-WAN member and cannot be added to"
+                        + " SD-WAN member 6"),
+                hasComment("SD-WAN member edit block ignored: interface must be set"),
+                hasComment("Zone edit block ignored: name conflicts with an SD-WAN zone name"),
+                hasComment("Static route edit block ignored: device must be set"))));
+  }
+
+  @Test
+  void testSdwanConversion() throws IOException {
+    Configuration c = parseConfig("sdwan");
+
+    org.batfish.datamodel.StaticRoute.Builder route1 =
+        org.batfish.datamodel.StaticRoute.builder()
+            .setNetwork(Prefix.parse("10.9.1.0/24"))
+            .setAdmin(StaticRoute.DEFAULT_DISTANCE_SDWAN);
+    org.batfish.datamodel.StaticRoute.Builder route2 =
+        org.batfish.datamodel.StaticRoute.builder()
+            .setNetwork(Prefix.parse("10.9.2.0/24"))
+            .setAdmin(5);
+    NextHop port2 = NextHopInterface.of("port2", Ip.parse("10.0.2.1"));
+    NextHop port3 = NextHopInterface.of("port3", Ip.parse("10.0.3.1"));
+    // The disabled member port5 has no route
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", Interface.DEFAULT_VRF)).getStaticRoutes(),
+        containsInAnyOrder(
+            route1.setNextHop(port2).build(),
+            route1.setNextHop(port3).build(),
+            route2.setNextHop(port2).build(),
+            route2.setNextHop(port3).build(),
+            route2.setNextHop(NextHopInterface.of("port4")).build()));
+
+    // The zone without members is not converted
+    assertThat(c.getZones(), hasKeys("virtual-wan-link", "overlay"));
+    assertThat(
+        c.getZones().get("virtual-wan-link").getInterfaces(),
+        containsInAnyOrder("port2", "port3", "port5"));
+    assertThat(c.getAllInterfaces().get("port2").getZoneName(), equalTo("virtual-wan-link"));
+    assertThat(c.getIpAccessLists(), hasKey(Names.zoneToZoneFilter("port1", "virtual-wan-link")));
+  }
+
+  @Test
+  void testSdwanDisabled() throws IOException {
+    FortiosConfiguration vc = parseVendorConfig("sdwan_disabled");
+    assertThat(vc.getZones().get("virtual-wan-link").getInterface(), empty());
+
+    Configuration c = parseConfig("sdwan_disabled");
+    assertThat(c.getZones(), anEmptyMap());
+    // A route on a zone without members is not installed
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", Interface.DEFAULT_VRF)).getStaticRoutes(), empty());
   }
 
   @Test
