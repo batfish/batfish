@@ -933,10 +933,13 @@ public final class JuniperConfiguration extends VendorConfiguration {
                     : forwardingContext));
       }
       neighbor.setBgpProcess(proc);
-      neighbor.setIpv4UnicastAddressFamily(
-          ipv4AfBuilder.setAddressFamilyCapabilities(ipv4AfSettingsBuilder.build()).build());
+      // IPv4 unicast is active unless 'family' statements apply and none of them includes it
+      if (!Boolean.FALSE.equals(ig.getInetUnicastAf())) {
+        neighbor.setIpv4UnicastAddressFamily(
+            ipv4AfBuilder.setAddressFamilyCapabilities(ipv4AfSettingsBuilder.build()).build());
+      }
 
-      // EVPN address family — set when 'family evpn signaling' is configured on the group
+      // EVPN address family — set when 'family evpn signaling' applies to the neighbor
       if (Boolean.TRUE.equals(ig.getEvpnAf())) {
         EvpnAddressFamily.Builder evpnAfBuilder =
             EvpnAddressFamily.builder()

@@ -44,6 +44,7 @@ public class BgpGroup implements Serializable {
   protected String _groupName;
   private final List<String> _importPolicies;
   protected transient boolean _inherited;
+  private @Nullable Boolean _inetUnicastAf;
   private boolean _ipv6;
   private @Nullable BgpKeepType _keep;
   private Ip _localAddress;
@@ -126,7 +127,10 @@ public class BgpGroup implements Serializable {
       if (_errorTolerance == null) {
         _errorTolerance = _parent._errorTolerance;
       }
-      if (_evpnAf == null) {
+      // A level with any family statement replaces every family of the levels above it. Such a
+      // level has a non-null _inetUnicastAf.
+      if (_inetUnicastAf == null) {
+        _inetUnicastAf = _parent._inetUnicastAf;
         _evpnAf = _parent._evpnAf;
       }
       if (_forwardingContext == null) {
@@ -294,6 +298,18 @@ public class BgpGroup implements Serializable {
 
   public void setEvpnAf(@Nullable Boolean evpnAf) {
     _evpnAf = evpnAf;
+  }
+
+  /**
+   * Whether the {@code family} statements that apply include IPv4 unicast. {@code null} if there
+   * are no {@code family} statements, in which case IPv4 unicast is active.
+   */
+  public @Nullable Boolean getInetUnicastAf() {
+    return _inetUnicastAf;
+  }
+
+  public void setInetUnicastAf(@Nullable Boolean inetUnicastAf) {
+    _inetUnicastAf = inetUnicastAf;
   }
 
   public @Nullable String getForwardingContext() {

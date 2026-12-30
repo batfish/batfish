@@ -123037,22 +123037,6 @@
                     "routeReflectorClient" : false
                   },
                   "group" : "overlay",
-                  "ipv4UnicastAddressFamily" : {
-                    "addressFamilyCapabilities" : {
-                      "additionalPathsReceive" : false,
-                      "additionalPathsSelectAll" : false,
-                      "additionalPathsSend" : false,
-                      "advertiseExternal" : false,
-                      "advertiseInactive" : false,
-                      "allowLocalAsIn" : false,
-                      "allowRemoteAsOut" : "EXCEPT_FIRST",
-                      "sendCommunity" : true,
-                      "sendExtendedCommunity" : true
-                    },
-                    "exportPolicy" : "~BGP_PEER_EXPORT_POLICY:default:192.168.1.1/32~",
-                    "importPolicy" : "~BGP_PEER_IMPORT_POLICY:default:192.168.1.1/32~",
-                    "routeReflectorClient" : false
-                  },
                   "localAs" : 65500,
                   "localIp" : "192.168.1.2",
                   "peerAddress" : "192.168.1.1",
@@ -123086,22 +123070,6 @@
                     "routeReflectorClient" : false
                   },
                   "group" : "overlay",
-                  "ipv4UnicastAddressFamily" : {
-                    "addressFamilyCapabilities" : {
-                      "additionalPathsReceive" : false,
-                      "additionalPathsSelectAll" : false,
-                      "additionalPathsSend" : false,
-                      "advertiseExternal" : false,
-                      "advertiseInactive" : false,
-                      "allowLocalAsIn" : false,
-                      "allowRemoteAsOut" : "EXCEPT_FIRST",
-                      "sendCommunity" : true,
-                      "sendExtendedCommunity" : true
-                    },
-                    "exportPolicy" : "~BGP_PEER_EXPORT_POLICY:default:192.168.1.3/32~",
-                    "importPolicy" : "~BGP_PEER_IMPORT_POLICY:default:192.168.1.3/32~",
-                    "routeReflectorClient" : false
-                  },
                   "localAs" : 65500,
                   "localIp" : "192.168.1.2",
                   "peerAddress" : "192.168.1.3",
@@ -123135,22 +123103,6 @@
                     "routeReflectorClient" : false
                   },
                   "group" : "overlay",
-                  "ipv4UnicastAddressFamily" : {
-                    "addressFamilyCapabilities" : {
-                      "additionalPathsReceive" : false,
-                      "additionalPathsSelectAll" : false,
-                      "additionalPathsSend" : false,
-                      "advertiseExternal" : false,
-                      "advertiseInactive" : false,
-                      "allowLocalAsIn" : false,
-                      "allowRemoteAsOut" : "EXCEPT_FIRST",
-                      "sendCommunity" : true,
-                      "sendExtendedCommunity" : true
-                    },
-                    "exportPolicy" : "~BGP_PEER_EXPORT_POLICY:default:192.168.1.5/32~",
-                    "importPolicy" : "~BGP_PEER_IMPORT_POLICY:default:192.168.1.5/32~",
-                    "routeReflectorClient" : false
-                  },
                   "localAs" : 65500,
                   "localIp" : "192.168.1.2",
                   "peerAddress" : "192.168.1.5",
@@ -123184,22 +123136,6 @@
                     "routeReflectorClient" : false
                   },
                   "group" : "overlay",
-                  "ipv4UnicastAddressFamily" : {
-                    "addressFamilyCapabilities" : {
-                      "additionalPathsReceive" : false,
-                      "additionalPathsSelectAll" : false,
-                      "additionalPathsSend" : false,
-                      "advertiseExternal" : false,
-                      "advertiseInactive" : false,
-                      "allowLocalAsIn" : false,
-                      "allowRemoteAsOut" : "EXCEPT_FIRST",
-                      "sendCommunity" : true,
-                      "sendExtendedCommunity" : true
-                    },
-                    "exportPolicy" : "~BGP_PEER_EXPORT_POLICY:default:192.168.1.44/32~",
-                    "importPolicy" : "~BGP_PEER_IMPORT_POLICY:default:192.168.1.44/32~",
-                    "routeReflectorClient" : false
-                  },
                   "localAs" : 65500,
                   "localIp" : "192.168.1.2",
                   "peerAddress" : "192.168.1.44",

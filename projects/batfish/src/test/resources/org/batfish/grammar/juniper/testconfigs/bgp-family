@@ -1,0 +1,19 @@
+#
+set system host-name bgp-family
+set routing-options autonomous-system 65000
+set routing-options router-id 192.0.2.1
+set protocols bgp local-address 192.0.2.1
+set protocols bgp group NONE type internal
+set protocols bgp group NONE neighbor 10.0.0.1
+set protocols bgp group NONE neighbor 10.0.0.2 family evpn signaling
+set protocols bgp group EVPN type internal
+set protocols bgp group EVPN family evpn signaling
+set protocols bgp group EVPN neighbor 10.0.1.1
+set protocols bgp group EVPN neighbor 10.0.1.2 family inet unicast
+set protocols bgp group EVPN neighbor 10.0.1.3 family inet any
+set protocols bgp group EVPN neighbor 10.0.1.4 family inet labeled-unicast
+set protocols bgp group BOTH type internal
+set protocols bgp group BOTH family inet unicast
+set protocols bgp group BOTH family evpn signaling
+set protocols bgp group BOTH neighbor 10.0.2.1
+set protocols bgp group BOTH neighbor 10.0.2.2 family inet-vpn unicast

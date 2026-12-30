@@ -404,6 +404,7 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.B_dynamic_neighborConte
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.B_enableContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.B_enforce_first_asContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.B_exportContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.B_familyContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.B_forwarding_contextContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.B_groupContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.B_importContext;
@@ -429,6 +430,9 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bd_vlan_idContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bf_evpnContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bf_route_targetContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bfi6u_rib_groupContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bfi_anyContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bfi_labeled_unicastContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bfi_unicastContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bfiu_add_pathContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bfiu_loopsContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bfiu_rib_groupContext;
@@ -12387,6 +12391,29 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
     _configuration.referenceStructure(
         INTERFACE, iface, BRIDGE_DOMAINS_ROUTING_INTERFACE, getLine(ctx.getStart()));
     _currentBridgeDomain.setRoutingInterface(iface);
+  }
+
+  @Override
+  public void enterB_family(B_familyContext ctx) {
+    if (_currentBgpGroup.getInetUnicastAf() == null) {
+      _currentBgpGroup.setInetUnicastAf(false);
+    }
+  }
+
+  @Override
+  public void enterBfi_any(Bfi_anyContext ctx) {
+    _currentBgpGroup.setInetUnicastAf(true);
+  }
+
+  @Override
+  public void enterBfi_labeled_unicast(Bfi_labeled_unicastContext ctx) {
+    // Labeled unicast is not modeled; its routes are exchanged as IPv4 unicast.
+    _currentBgpGroup.setInetUnicastAf(true);
+  }
+
+  @Override
+  public void enterBfi_unicast(Bfi_unicastContext ctx) {
+    _currentBgpGroup.setInetUnicastAf(true);
   }
 
   @Override
