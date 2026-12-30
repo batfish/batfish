@@ -295,6 +295,9 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
   /** On NX-OS, management VRF has id 2. */
   public static final int MANAGEMENT_VRF_ID = 2;
 
+  /** NX-OS 10 has a built-in VRF "egress-loadbalance-resolution-" with this id. */
+  private static final int EGRESS_LOADBALANCE_RESOLUTION_VRF_ID = 3;
+
   /** Locally-generated BGP routes have a default weight of 32768. */
   public static final int BGP_LOCAL_WEIGHT = 32768;
 
@@ -2037,7 +2040,16 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
   }
 
   public @Nonnull Vrf getOrCreateVrf(String name) {
-    return _vrfs.computeIfAbsent(name, n -> new Vrf(n, ++_currentContextVrfId));
+    return _vrfs.computeIfAbsent(name, n -> new Vrf(n, nextVrfId()));
+  }
+
+  private int nextVrfId() {
+    ++_currentContextVrfId;
+    if (_majorVersion == NxosMajorVersion.NXOS10
+        && _currentContextVrfId == EGRESS_LOADBALANCE_RESOLUTION_VRF_ID) {
+      ++_currentContextVrfId;
+    }
+    return _currentContextVrfId;
   }
 
   /** Returns a read-only copy of the VRFs. */

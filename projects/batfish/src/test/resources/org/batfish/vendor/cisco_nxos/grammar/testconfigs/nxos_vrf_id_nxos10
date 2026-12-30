@@ -1,0 +1,7 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+version 10.3(9) Bios:version
+hostname nxos_vrf_id_nxos10
+!
+vrf context Vrf1
+vrf context vrf2
