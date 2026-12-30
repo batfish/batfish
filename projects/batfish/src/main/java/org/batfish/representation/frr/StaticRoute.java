@@ -6,7 +6,7 @@ import static org.batfish.representation.frr.FrrConversions.DEFAULT_STATIC_ROUTE
 import com.google.common.base.MoreObjects;
 import java.io.Serializable;
 import java.util.Objects;
-import java.util.regex.Matcher;
+import java.util.Set;
 import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -73,9 +73,26 @@ public class StaticRoute implements Serializable {
     return Objects.hash(_network, _nextHopIp, _nextHopInterface, _distance);
   }
 
+  /**
+   * Returns whether FRR treats {@code other} as the same route as this one, so that configuring one
+   * replaces the other. The distance is not part of a route's identity, and all the discard next
+   * hops are the same next hop.
+   */
+  private boolean isSameRoute(StaticRoute other) {
+    return _network.equals(other._network)
+        && Objects.equals(_nextHopIp, other._nextHopIp)
+        && Objects.equals(getCanonicalNextHopInterface(), other.getCanonicalNextHopInterface());
+  }
+
+  /** Adds {@code route} to {@code routes}, replacing any route that FRR treats as the same one. */
+  public static void addOrReplace(Set<StaticRoute> routes, StaticRoute route) {
+    routes.removeIf(route::isSameRoute);
+    routes.add(route);
+  }
+
   /** Convert this static route to a VI static route */
   public @Nonnull org.batfish.datamodel.StaticRoute convert() {
-    String nhInt = _nextHopInterface != null ? canonicalizeInterfaceName(_nextHopInterface) : null;
+    String nhInt = getCanonicalNextHopInterface();
     return org.batfish.datamodel.StaticRoute.builder()
         .setAdmin(_distance != null ? _distance : DEFAULT_STATIC_ROUTE_ADMINISTRATIVE_DISTANCE)
         .setMetric(DEFAULT_STATIC_ROUTE_METRIC)
@@ -88,15 +105,14 @@ public class StaticRoute implements Serializable {
   }
 
   /**
-   * Canonicalizes the many FRR discard interface names into just the standard one supported by the
-   * Batfish VI model - "null_interface"
+   * Returns the next hop interface, with the many FRR discard interface names canonicalized into
+   * just the standard one supported by the Batfish VI model - "null_interface"
    */
-  private String canonicalizeInterfaceName(String nextHopInterface) {
-    Matcher matcher = NULL_INTERFACE_PATTERN.matcher(nextHopInterface);
-    if (matcher.matches()) {
+  private @Nullable String getCanonicalNextHopInterface() {
+    if (_nextHopInterface != null && NULL_INTERFACE_PATTERN.matcher(_nextHopInterface).matches()) {
       return org.batfish.datamodel.Interface.NULL_INTERFACE_NAME;
     }
-    return nextHopInterface;
+    return _nextHopInterface;
   }
 
   @Override

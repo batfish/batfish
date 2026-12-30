@@ -1506,9 +1506,9 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
 
     final Integer distance = ctx.distance != null ? Integer.parseInt(ctx.distance.getText()) : null;
 
-    _currentVrf
-        .getStaticRoutes()
-        .add(new StaticRoute(network, next_hop_ip, next_hop_interface, distance));
+    StaticRoute.addOrReplace(
+        _currentVrf.getStaticRoutes(),
+        new StaticRoute(network, next_hop_ip, next_hop_interface, distance));
   }
 
   @Override
@@ -1957,14 +1957,14 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
         new StaticRoute(
             Prefix.parse(ctx.network.getText()), next_hop_ip, next_hop_interface, distance);
     if (ctx.vrf == null) {
-      _frr.getStaticRoutes().add(route);
+      StaticRoute.addOrReplace(_frr.getStaticRoutes(), route);
     } else {
       String vrfName = ctx.vrf.getText();
       if (!_vc.hasVrf(vrfName) && !_frr.getVrfs().containsKey(vrfName)) {
         _w.redFlagf("the static route is ignored since vrf %s is not defined", vrfName);
         return;
       }
-      _frr.getOrCreateVrf(vrfName).getStaticRoutes().add(route);
+      StaticRoute.addOrReplace(_frr.getOrCreateVrf(vrfName).getStaticRoutes(), route);
       _vc.referenceStructure(
           VRF, vrfName, FrrStructureUsage.STATIC_ROUTE_VRF, ctx.vrf.getStart().getLine());
     }

@@ -3537,6 +3537,57 @@ class FrrGrammarTest {
   }
 
   @Test
+  void testStaticRoute_sameNextHopReplaces() {
+    parseLines(
+        "ip route 1.0.0.0/8 1.1.1.1",
+        "ip route 1.0.0.0/8 1.1.1.1 250",
+        "ip route 2.0.0.0/8 Null0 250",
+        "ip route 2.0.0.0/8 Null0",
+        "ip route 3.0.0.0/8 blackhole",
+        "ip route 3.0.0.0/8 Null0 250",
+        "ip route 4.0.0.0/8 reject",
+        "ip route 4.0.0.0/8 blackhole 250",
+        "ip route 5.0.0.0/8 eth0",
+        "ip route 5.0.0.0/8 eth0 250");
+
+    assertThat(
+        _frr.getStaticRoutes(),
+        containsInAnyOrder(
+            new StaticRoute(Prefix.parse("1.0.0.0/8"), Ip.parse("1.1.1.1"), null, 250),
+            new StaticRoute(Prefix.parse("2.0.0.0/8"), null, "Null0", null),
+            new StaticRoute(Prefix.parse("3.0.0.0/8"), null, "Null0", 250),
+            new StaticRoute(Prefix.parse("4.0.0.0/8"), null, "blackhole", 250),
+            new StaticRoute(Prefix.parse("5.0.0.0/8"), null, "eth0", 250)));
+  }
+
+  @Test
+  void testStaticRoute_differentNextHopsKept() {
+    parseLines(
+        "ip route 1.0.0.0/8 1.1.1.1",
+        "ip route 1.0.0.0/8 2.2.2.2 250",
+        "ip route 1.0.0.0/8 Null0 250",
+        "ip route 1.0.0.0/8 eth0 250");
+
+    assertThat(_frr.getStaticRoutes(), hasSize(4));
+  }
+
+  @Test
+  void testStaticRoute_vrf_sameNextHopReplaces() {
+    _frr.getVrfs().put("VRF", new Vrf("VRF"));
+    parse(
+        "vrf VRF\n ip route 1.0.0.0/8 1.1.1.1 10\n exit-vrf\n"
+            + "ip route 1.0.0.0/8 1.1.1.1 20 vrf VRF\n"
+            + "ip route 1.0.0.0/8 1.1.1.1\n");
+
+    assertThat(
+        _frr.getVrfs().get("VRF").getStaticRoutes(),
+        contains(new StaticRoute(Prefix.parse("1.0.0.0/8"), Ip.parse("1.1.1.1"), null, 20)));
+    assertThat(
+        _frr.getStaticRoutes(),
+        contains(new StaticRoute(Prefix.parse("1.0.0.0/8"), Ip.parse("1.1.1.1"), null, null)));
+  }
+
+  @Test
   void testStaticRouteNull0_defaultVrf() {
     parseLines("ip route 1.2.3.4/24 Null0");
     assertThat(
