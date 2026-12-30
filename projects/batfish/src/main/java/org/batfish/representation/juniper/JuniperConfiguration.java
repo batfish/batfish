@@ -2124,7 +2124,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
             .build();
     newIface.setDeclaredNames(ImmutableSortedSet.of(name));
     newIface.setDescription(iface.getDescription());
-    Integer mtu = iface.getMtu();
+    Integer mtu = iface.getProtocolMtu();
     if (mtu != null) {
       newIface.setMtu(mtu);
     }

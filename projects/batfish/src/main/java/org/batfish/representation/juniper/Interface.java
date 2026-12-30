@@ -403,6 +403,37 @@ public class Interface implements Serializable {
     return _mtu;
   }
 
+  /**
+   * Returns the protocol MTU of this unit: its own {@code mtu} if set, and otherwise one derived
+   * from the {@code mtu} of its port, if set.
+   *
+   * <p>The {@code mtu} of an Ethernet port counts the Ethernet header and VLAN tags, which the
+   * protocol MTU of a layer-3 unit does not.
+   */
+  public @Nullable Integer getProtocolMtu() {
+    if (_mtu != null || _parent == null || _parent._mtu == null) {
+      return _mtu;
+    }
+    boolean ethernet =
+        _parent._type == InterfaceType.PHYSICAL
+            || _parent._type == InterfaceType.AGGREGATED
+            || _parent._type == InterfaceType.REDUNDANT
+            || _parent._type == InterfaceType.MANAGEMENT;
+    if (!ethernet || _ethernetSwitching != null || _bridgeSwitching != null) {
+      return _parent._mtu;
+    }
+    return _parent._mtu - getEthernetOverhead(_parent._vlanTagging);
+  }
+
+  private static int getEthernetOverhead(VlanTaggingMode vlanTagging) {
+    return switch (vlanTagging) {
+      case NONE -> 14;
+      case VLAN_TAGGING -> 18;
+      // Room for two tags.
+      case FLEXIBLE_VLAN_TAGGING -> 22;
+    };
+  }
+
   public @Nullable Boolean getMultipoint() {
     return _multipoint;
   }
@@ -560,7 +591,8 @@ public class Interface implements Serializable {
     if (_description == null) {
       _description = _parent._description;
     }
-    if (_mtu == null) {
+    // A unit's MTU is a protocol MTU, which differs from its port's MTU: see getProtocolMtu.
+    if (_mtu == null && !isUnit()) {
       _mtu = _parent._mtu;
     }
   }
