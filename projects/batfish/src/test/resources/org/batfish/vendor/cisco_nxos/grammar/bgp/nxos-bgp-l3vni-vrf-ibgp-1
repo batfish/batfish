@@ -46,6 +46,11 @@ interface loopback1
 !
 router bgp 65102
   router-id 192.168.255.1
+  neighbor 192.168.255.2
+    remote-as 65102
+    update-source loopback0
+    address-family l2vpn evpn
+      send-community extended
   vrf RED
     address-family ipv4 unicast
       redistribute direct route-map ALL
