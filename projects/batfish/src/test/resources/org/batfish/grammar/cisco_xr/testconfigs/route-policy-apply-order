@@ -1,0 +1,28 @@
+!! IOS XR Configuration 6.0.1
+hostname route-policy-apply-order
+!
+route-policy Z_PASS
+  pass
+end-policy
+!
+route-policy A_STATEMENT
+  apply Z_PASS
+end-policy
+!
+route-policy B_CONDITION
+  if apply Z_PASS then
+    pass
+  endif
+end-policy
+!
+router bgp 65000
+ address-family ipv4 unicast
+ !
+ neighbor 172.16.1.1
+  remote-as 65001
+  address-family ipv4 unicast
+   route-policy A_STATEMENT in
+   route-policy B_CONDITION out
+  !
+ !
+!

@@ -691,10 +691,11 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
   @Nullable
   String toCalledPolicyName(Configuration c, RoutePolicyCall call) {
     RoutePolicy policy = _routePolicies.get(call.getName());
-    if (call.getArguments().isEmpty()) {
-      return c.getRoutingPolicies().containsKey(call.getName()) ? call.getName() : null;
-    } else if (policy == null) {
+    if (policy == null) {
       return null;
+    } else if (call.getArguments().isEmpty()) {
+      // The callee may not be converted yet.
+      return call.getName();
     }
     // An argument may itself be a parameter of the calling policy.
     List<String> arguments =
