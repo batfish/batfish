@@ -10,7 +10,8 @@ ro_bmp
 :
    BMP
    (
-      rob_station_address_null
+      apply_groups
+      | rob_station_address_null
       | rob_station_null
       | rob_station_port_null
    )
