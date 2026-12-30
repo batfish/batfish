@@ -1,5 +1,6 @@
 package org.batfish.representation.cisco_xr;
 
+import javax.annotation.Nullable;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.routing_policy.expr.IntExpr;
@@ -15,7 +16,9 @@ public class RoutePolicySetWeight extends RoutePolicySetStatement {
   }
 
   @Override
-  protected Statement toSetStatement(CiscoXrConfiguration cc, Configuration c, Warnings w) {
-    return new SetWeight(_weight);
+  protected @Nullable Statement toSetStatement(
+      CiscoXrConfiguration cc, Configuration c, Warnings w) {
+    IntExpr weight = cc.resolveIntExpr(_weight);
+    return weight == null ? null : new SetWeight(weight);
   }
 }

@@ -1,6 +1,7 @@
 package org.batfish.representation.cisco_xr;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.Configuration;
@@ -22,7 +23,8 @@ public final class RoutePolicySetLocalPref extends RoutePolicySetStatement {
   }
 
   @Override
-  public Statement toSetStatement(CiscoXrConfiguration cc, Configuration c, Warnings w) {
-    return new SetLocalPreference(_pref);
+  public @Nullable Statement toSetStatement(CiscoXrConfiguration cc, Configuration c, Warnings w) {
+    LongExpr pref = cc.resolveLongExpr(_pref);
+    return pref == null ? null : new SetLocalPreference(pref);
   }
 }

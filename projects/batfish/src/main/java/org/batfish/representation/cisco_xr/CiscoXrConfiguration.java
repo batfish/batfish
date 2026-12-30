@@ -58,6 +58,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedMap;
 import com.google.common.collect.ImmutableSortedSet;
 import com.google.common.primitives.Ints;
+import com.google.common.primitives.Longs;
 import java.util.AbstractMap.SimpleImmutableEntry;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -146,17 +147,24 @@ import org.batfish.datamodel.packet_policy.IngressInterfaceVrf;
 import org.batfish.datamodel.packet_policy.PacketPolicy;
 import org.batfish.datamodel.packet_policy.Return;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.expr.AsExpr;
 import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
+import org.batfish.datamodel.routing_policy.expr.ExplicitAs;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.IntExpr;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
+import org.batfish.datamodel.routing_policy.expr.LongExpr;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.Not;
+import org.batfish.datamodel.routing_policy.expr.VarAs;
+import org.batfish.datamodel.routing_policy.expr.VarInt;
+import org.batfish.datamodel.routing_policy.expr.VarLong;
 import org.batfish.datamodel.routing_policy.statement.If;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
@@ -435,15 +443,26 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
 
   /*
    * State used while converting parameterized route-policies. For each converted instance of a
-   * policy, the names of the prefix-sets its parameters resolved to.
+   * policy, the arguments that its parameters bound.
    */
-  private transient Map<String, Set<String>> _routePolicyInstancePrefixSets;
+  private transient Map<String, BoundArguments> _routePolicyInstanceArguments;
 
   /** Parameter values of the instance being converted. */
   private transient Map<String, String> _routePolicyArguments;
 
-  /** Prefix-sets resolved from parameters of the instance being converted. */
-  private transient Set<String> _routePolicyPrefixSets;
+  /** Arguments bound so far in the instance being converted. */
+  private transient BoundArguments _routePolicyBoundArguments;
+
+  /** The arguments of a route-policy call that its parameters bound, by how they were used. */
+  private record BoundArguments(Set<String> prefixSets, Set<String> numbers) {
+    BoundArguments() {
+      this(new TreeSet<>(), new TreeSet<>());
+    }
+
+    boolean contains(String argument) {
+      return prefixSets.contains(argument) || numbers.contains(argument);
+    }
+  }
 
   private SnmpServer _snmpServer;
 
@@ -686,7 +705,7 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
    * if the called route-policy is not defined. A call with arguments gets its own copy of the
    * policy, with the arguments bound to the parameters; it is converted here if needed.
    *
-   * <p>Only parameters that name a prefix-set are bound.
+   * <p>Only parameters that name a prefix-set or a number are bound.
    */
   @Nullable
   String toCalledPolicyName(Configuration c, RoutePolicyCall call) {
@@ -706,32 +725,36 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
       return call.getName();
     }
     String instanceName = RoutePolicyCall.instanceName(call.getName(), arguments);
-    Set<String> prefixSets = _routePolicyInstancePrefixSets.get(instanceName);
-    if (prefixSets == null) {
-      prefixSets = new TreeSet<>();
-      _routePolicyInstancePrefixSets.put(instanceName, prefixSets);
+    BoundArguments bound = _routePolicyInstanceArguments.get(instanceName);
+    if (bound == null) {
+      bound = new BoundArguments();
+      _routePolicyInstanceArguments.put(instanceName, bound);
       Map<String, String> callerArguments = _routePolicyArguments;
-      Set<String> callerPrefixSets = _routePolicyPrefixSets;
+      BoundArguments callerBound = _routePolicyBoundArguments;
       Map<String, String> bindings = new HashMap<>();
       List<String> parameters = policy.getParameters();
       for (int i = 0; i < Math.min(parameters.size(), arguments.size()); ++i) {
         bindings.put(parameters.get(i), arguments.get(i));
       }
       _routePolicyArguments = bindings;
-      _routePolicyPrefixSets = prefixSets;
+      _routePolicyBoundArguments = bound;
       c.getRoutingPolicies().put(instanceName, toRoutingPolicy(c, policy, instanceName));
       _routePolicyArguments = callerArguments;
-      _routePolicyPrefixSets = callerPrefixSets;
-      if (!prefixSets.containsAll(arguments)) {
+      _routePolicyBoundArguments = callerBound;
+      if (!arguments.stream().allMatch(bound::contains)) {
         _w.redFlagf(
-            "Unsupported: route-policy %s uses parameters other than as prefix-sets", instanceName);
+            "Unsupported: route-policy %s uses parameters other than as prefix-sets or numbers",
+            instanceName);
       }
     }
     for (int i = 0; i < arguments.size(); ++i) {
-      if (!prefixSets.contains(arguments.get(i))) {
+      if (bound.numbers().contains(arguments.get(i))) {
+        _routePolicyBoundArguments.numbers().add(arguments.get(i));
+      }
+      if (!bound.prefixSets().contains(arguments.get(i))) {
         continue;
       }
-      _routePolicyPrefixSets.add(arguments.get(i));
+      _routePolicyBoundArguments.prefixSets().add(arguments.get(i));
       String written = call.getArguments().get(i);
       if (!written.startsWith("$")) {
         referenceStructure(
@@ -751,7 +774,53 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
     if (value == null) {
       return name;
     }
-    _routePolicyPrefixSets.add(value);
+    _routePolicyBoundArguments.prefixSets().add(value);
+    return value;
+  }
+
+  /**
+   * Returns {@code expr} with a route-policy parameter replaced by the number passed for it, or
+   * {@code null} if it is a parameter with no number to bind.
+   */
+  @Nullable
+  LongExpr resolveLongExpr(LongExpr expr) {
+    if (!(expr instanceof VarLong var)) {
+      return expr;
+    }
+    Long value = resolveNumber(var.getVar());
+    return value == null ? null : new LiteralLong(value);
+  }
+
+  /** Like {@link #resolveLongExpr}, for an {@link IntExpr}. */
+  @Nullable
+  IntExpr resolveIntExpr(IntExpr expr) {
+    if (!(expr instanceof VarInt var)) {
+      return expr;
+    }
+    Long value = resolveNumber(var.getVar());
+    return value == null || value > Integer.MAX_VALUE ? null : new LiteralInt(value.intValue());
+  }
+
+  /** Like {@link #resolveLongExpr}, for an {@link AsExpr}. */
+  @Nullable
+  AsExpr resolveAsExpr(AsExpr expr) {
+    if (!(expr instanceof VarAs var)) {
+      return expr;
+    }
+    Long value = resolveNumber(var.getVar());
+    return value == null ? null : new ExplicitAs(value);
+  }
+
+  private @Nullable Long resolveNumber(String parameter) {
+    String argument = _routePolicyArguments.get(parameter);
+    if (argument == null) {
+      return null;
+    }
+    Long value = Longs.tryParse(argument);
+    if (value == null || value < 0 || value > 0xFFFFFFFFL) {
+      return null;
+    }
+    _routePolicyBoundArguments.numbers().add(argument);
     return value;
   }
 
@@ -2190,9 +2259,9 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
                         name, CiscoXrStructureType.NETWORK_OBJECT_GROUP.getDescription(), null)));
 
     // convert RoutePolicy to RoutingPolicy
-    _routePolicyInstancePrefixSets = new HashMap<>();
+    _routePolicyInstanceArguments = new HashMap<>();
     _routePolicyArguments = ImmutableMap.of();
-    _routePolicyPrefixSets = new TreeSet<>();
+    _routePolicyBoundArguments = new BoundArguments();
     for (RoutePolicy routePolicy : _routePolicies.values()) {
       RoutingPolicy routingPolicy = toRoutingPolicy(c, routePolicy, routePolicy.getName());
       c.getRoutingPolicies().put(routingPolicy.getName(), routingPolicy);

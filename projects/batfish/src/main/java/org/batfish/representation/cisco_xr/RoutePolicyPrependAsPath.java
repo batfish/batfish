@@ -24,8 +24,13 @@ public class RoutePolicyPrependAsPath extends RoutePolicySetStatement {
   }
 
   @Override
-  public Statement toSetStatement(CiscoXrConfiguration cc, Configuration c, Warnings w) {
+  public @Nullable Statement toSetStatement(CiscoXrConfiguration cc, Configuration c, Warnings w) {
     // prepend once by default, unless number modifier is present. TODO: verify this is correct
-    return new PrependAsPath(new MultipliedAs(_expr, firstNonNull(_number, new LiteralInt(1))));
+    AsExpr expr = cc.resolveAsExpr(_expr);
+    IntExpr number = cc.resolveIntExpr(firstNonNull(_number, new LiteralInt(1)));
+    if (expr == null || number == null) {
+      return null;
+    }
+    return new PrependAsPath(new MultipliedAs(expr, number));
   }
 }

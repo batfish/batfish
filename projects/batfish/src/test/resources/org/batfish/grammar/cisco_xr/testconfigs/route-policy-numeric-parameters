@@ -1,0 +1,81 @@
+!! IOS XR Configuration 6.0.1
+hostname route-policy-numeric-parameters
+!
+route-policy SET($LP, $N)
+  set local-preference $LP
+  set med $N
+  set tag $N
+  set weight $N
+  pass
+end-policy
+!
+route-policy SET_ISIS($N)
+  set isis-metric $N
+  pass
+end-policy
+!
+route-policy PREPEND($AS, $N)
+  prepend as-path $AS $N
+  pass
+end-policy
+!
+route-policy MATCH_LP($N)
+  if local-preference ge $N then
+    pass
+  endif
+end-policy
+!
+route-policy MATCH_MED($N)
+  if med eq $N then
+    pass
+  endif
+end-policy
+!
+route-policy MATCH_TAG($N)
+  if tag is $N then
+    pass
+  endif
+end-policy
+!
+route-policy APPLY_SET($X)
+  apply SET($X, 7)
+end-policy
+!
+router bgp 65000
+ address-family ipv4 unicast
+ !
+ neighbor 172.16.1.1
+  remote-as 65001
+  address-family ipv4 unicast
+   route-policy SET(50, 60) in
+   route-policy SET(200, 70) out
+  !
+ !
+ neighbor 172.16.2.1
+  remote-as 65002
+  address-family ipv4 unicast
+   route-policy APPLY_SET(300) in
+   route-policy SET_ISIS(40) out
+  !
+ !
+ neighbor 172.16.3.1
+  remote-as 65003
+  address-family ipv4 unicast
+   route-policy PREPEND(65100, 2) in
+   route-policy MATCH_LP(150) out
+  !
+ !
+ neighbor 172.16.4.1
+  remote-as 65004
+  address-family ipv4 unicast
+   route-policy MATCH_MED(5) in
+   route-policy MATCH_TAG(9) out
+  !
+ !
+ neighbor 172.16.5.1
+  remote-as 65005
+  address-family ipv4 unicast
+   route-policy SET(NOT_A_NUMBER, 8) in
+  !
+ !
+!

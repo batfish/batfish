@@ -184,6 +184,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.BatfishLogger;
@@ -2013,12 +2014,82 @@ final class XrGrammarTest {
     assertThat(ccae, hasUndefinedReference(filename, PREFIX_SET, "PS_UNDEFINED"));
     assertThat(ccae, not(hasUndefinedReference(filename, PREFIX_SET, "$PFX")));
     assertThat(ccae, hasUndefinedReference(filename, ROUTE_POLICY, "UNDEFINED_POLICY"));
-    // Parameters of other types are not bound.
+  }
+
+  @Test
+  void testRoutePolicyNumericParameters() throws IOException {
+    String hostname = "route-policy-numeric-parameters";
+    Configuration c = parseConfig(hostname);
+
+    Bgpv4Route route = processNumeric(c, "SET(50,60)", 100, 0, 0);
+    assertThat(route.getLocalPreference(), equalTo(50L));
+    assertThat(route.getMetric(), equalTo(60L));
+    assertThat(route.getTag(), equalTo(60L));
+    assertThat(route.getWeight(), equalTo(60));
+
+    // Each call binds its own arguments.
+    route = processNumeric(c, "SET(200,70)", 100, 0, 0);
+    assertThat(route.getLocalPreference(), equalTo(200L));
+    assertThat(route.getMetric(), equalTo(70L));
+
+    // A number is passed on through apply.
+    route = processNumeric(c, "APPLY_SET(300)", 100, 0, 0);
+    assertThat(route.getLocalPreference(), equalTo(300L));
+    assertThat(route.getMetric(), equalTo(7L));
+
+    assertThat(processNumeric(c, "SET_ISIS(40)", 100, 0, 0).getMetric(), equalTo(40L));
+    assertThat(
+        processNumeric(c, "PREPEND(65100,2)", 100, 0, 0).getAsPath(),
+        equalTo(AsPath.ofSingletonAsSets(65100L, 65100L)));
+
+    assertThat(processNumeric(c, "MATCH_LP(150)", 150, 0, 0), notNullValue());
+    assertThat(processNumeric(c, "MATCH_LP(150)", 149, 0, 0), nullValue());
+    assertThat(processNumeric(c, "MATCH_MED(5)", 100, 5, 0), notNullValue());
+    assertThat(processNumeric(c, "MATCH_MED(5)", 100, 6, 0), nullValue());
+    assertThat(processNumeric(c, "MATCH_TAG(9)", 100, 0, 9), notNullValue());
+    assertThat(processNumeric(c, "MATCH_TAG(9)", 100, 0, 8), nullValue());
+
+    // Without a number to bind, a set does nothing and a comparison does not match.
+    assertThat(
+        processNumeric(c, "SET(NOT_A_NUMBER,8)", 100, 0, 0).getLocalPreference(), equalTo(100L));
+    assertThat(processNumeric(c, "SET", 100, 0, 0).getLocalPreference(), equalTo(100L));
+    assertThat(processNumeric(c, "PREPEND", 100, 0, 0).getAsPath(), equalTo(AsPath.empty()));
+    assertThat(processNumeric(c, "MATCH_LP", 100, 0, 0), nullValue());
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
     assertThat(
         ccae,
         hasRedFlagWarning(
             hostname,
-            containsString("route-policy SET_LP(200) uses parameters other than as prefix-sets")));
+            containsString(
+                "route-policy SET(NOT_A_NUMBER,8) uses parameters other than as prefix-sets or"
+                    + " numbers")));
+    assertThat(
+        ccae.getWarnings().get(hostname).getRedFlagWarnings().stream()
+            .filter(w -> w.getText().contains("uses parameters"))
+            .count(),
+        equalTo(1L));
+  }
+
+  /** Returns the output of the named policy on a route, or {@code null} if it is denied. */
+  private static @Nullable Bgpv4Route processNumeric(
+      Configuration c, String policyName, long localPreference, long metric, long tag) {
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("10.0.0.0/8"))
+            .setProtocol(RoutingProtocol.BGP)
+            .setOriginatorIp(Ip.ZERO)
+            .setOriginType(OriginType.IGP)
+            .setLocalPreference(localPreference)
+            .setMetric(metric)
+            .setTag(tag)
+            .build();
+    Bgpv4Route.Builder output = route.toBuilder();
+    return c.getRoutingPolicies().get(policyName).process(route, output, Direction.IN)
+        ? output.build()
+        : null;
   }
 
   private static void assertPeerPolicy(
