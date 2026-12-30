@@ -263,7 +263,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
+@Execution(ExecutionMode.CONCURRENT)
 final class F5BigipStructuredGrammarTest {
   private static final String SNAPSHOTS_PREFIX =
       "org/batfish/grammar/f5_bigip_structured/snapshots/";

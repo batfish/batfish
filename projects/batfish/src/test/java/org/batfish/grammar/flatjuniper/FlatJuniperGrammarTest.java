@@ -578,8 +578,11 @@ import org.batfish.representation.juniper.Zone;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
 /** Tests for {@link FlatJuniperParser} and {@link FlatJuniperControlPlaneExtractor}. */
+@Execution(ExecutionMode.CONCURRENT)
 final class FlatJuniperGrammarTest {
 
   private static final String TESTRIGS_PREFIX = "org/batfish/grammar/juniper/testrigs/";

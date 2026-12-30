@@ -231,8 +231,11 @@ import org.batfish.representation.cisco_asa.SyslogTransportProtocol;
 import org.batfish.representation.cisco_asa.WildcardAddressSpecifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
 /** Tests for {@link AsaParser} and {@link AsaControlPlaneExtractor}. */
+@Execution(ExecutionMode.CONCURRENT)
 final class CiscoAsaGrammarTest {
 
   private static final String TESTCONFIGS_PREFIX = "org/batfish/grammar/cisco_asa/testconfigs/";

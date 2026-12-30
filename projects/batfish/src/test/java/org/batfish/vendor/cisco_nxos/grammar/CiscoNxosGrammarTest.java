@@ -468,8 +468,11 @@ import org.batfish.vendor.cisco_nxos.representation.Vrf;
 import org.batfish.vendor.cisco_nxos.representation.VrfAddressFamily;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
 @ParametersAreNonnullByDefault
+@Execution(ExecutionMode.CONCURRENT)
 final class CiscoNxosGrammarTest {
 
   private final BddTestbed _bddTestbed = new BddTestbed(ImmutableMap.of(), ImmutableMap.of());

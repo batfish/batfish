@@ -196,6 +196,30 @@ save. A target that spends most of its time in long-running computation can rest
 `--jvmopt` precedes them and has no effect. Measure the target both ways with
 `bazel test --cache_test_results=no` before keeping an override.
 
+#### Parallel test targets
+
+`junit_tests(parallelism = N)` runs the target's test classes concurrently on N threads in one JVM,
+with a parallel garbage collector in place of the serial one. The methods of a class still run one
+at a time. In such a target:
+
+- Classes must not share mutable state with each other: no static field that another class writes,
+  no fixed file name or port.
+- A class that changes global state, such as a system property, can run alone with `@Isolated`.
+
+A class with most of a target's tests can also run its own methods concurrently, with
+`@Execution(ExecutionMode.CONCURRENT)`. The large vendor grammar classes do, which cut
+`flatjuniper:tests` from 20s to 5s. JUnit creates a new instance of the class for each test method,
+so instance fields, including ones a `@BeforeEach` method sets and `@TempDir` fields, are not
+shared. Static fields are: do not add the annotation to a class whose methods share a fixture built
+in `@BeforeAll`, or to one that uses `@TestInstance(PER_CLASS)`.
+
+Before adding `parallelism` to a target or the annotation to a class, and after adding a test to a
+class that has the annotation, run the target repeatedly:
+
+```bash
+bazel test --runs_per_test=20 --cache_test_results=no //path/to:tests
+```
+
 ### PMD
 
 PMD checks every `java_library` that has sources of its own. `bazel test` runs the check on the
