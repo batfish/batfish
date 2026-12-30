@@ -87,6 +87,7 @@ import javax.annotation.Nullable;
 import org.batfish.common.BatfishException;
 import org.batfish.common.VendorConversionException;
 import org.batfish.common.util.CollectionUtil;
+import org.batfish.datamodel.AclAclLine;
 import org.batfish.datamodel.AclIpSpace;
 import org.batfish.datamodel.AclLine;
 import org.batfish.datamodel.AsPathAccessList;
@@ -471,6 +472,9 @@ public final class AsaConfiguration extends VendorConfiguration {
 
   private String _failoverStatefulSignalingInterfaceAlias;
 
+  /** Name of the access-list of {@code access-group <name> global}. */
+  private @Nullable String _globalIncomingFilter;
+
   private String _hostname;
   private String _rawHostname;
 
@@ -778,6 +782,10 @@ public final class AsaConfiguration extends VendorConfiguration {
 
   public Map<String, ExtendedIpv6AccessList> getExtendedIpv6Acls() {
     return _extendedIpv6AccessLists;
+  }
+
+  public void setGlobalIncomingFilter(@Nullable String accessListName) {
+    _globalIncomingFilter = accessListName;
   }
 
   public boolean getFailover() {
@@ -1830,10 +1838,7 @@ public final class AsaConfiguration extends VendorConfiguration {
       }
     }
 
-    String incomingFilterName = iface.getIncomingFilter();
-    if (incomingFilterName != null) {
-      newIface.setIncomingFilter(c.getIpAccessLists().get(incomingFilterName));
-    }
+    newIface.setIncomingFilter(toIncomingFilter(iface.getIncomingFilter(), newIface.getName(), c));
     String outgoingFilterName = iface.getOutgoingFilter();
     if (outgoingFilterName != null) {
       newIface.setOutgoingFilter(c.getIpAccessLists().get(outgoingFilterName));
@@ -1863,6 +1868,31 @@ public final class AsaConfiguration extends VendorConfiguration {
         new FirewallSessionInterfaceInfo(
             Action.POST_NAT_FIB_LOOKUP, ImmutableSet.of(newIface.getName()), null, null));
     return newIface;
+  }
+
+  /**
+   * The ASA applies the interface's access-list to incoming packets first, then the global
+   * access-list, then the implicit deny.
+   */
+  private @Nullable IpAccessList toIncomingFilter(
+      @Nullable String interfaceAclName, String ifaceName, Configuration c) {
+    IpAccessList interfaceAcl =
+        interfaceAclName == null ? null : c.getIpAccessLists().get(interfaceAclName);
+    IpAccessList globalAcl =
+        _globalIncomingFilter == null ? null : c.getIpAccessLists().get(_globalIncomingFilter);
+    if (interfaceAcl == null) {
+      return globalAcl;
+    }
+    if (globalAcl == null) {
+      return interfaceAcl;
+    }
+    return IpAccessList.builder()
+        .setOwner(c)
+        .setName(computeCombinedIncomingAclName(ifaceName))
+        .setLines(
+            new AclAclLine(interfaceAcl.getName(), interfaceAcl.getName()),
+            new AclAclLine(globalAcl.getName(), globalAcl.getName()))
+        .build();
   }
 
   public static String eigrpNeighborImportPolicyName(String ifaceName, String vrfName, Long asn) {
@@ -2061,7 +2091,7 @@ public final class AsaConfiguration extends VendorConfiguration {
         .map(l -> {
           List<String> denySrcInterfaces =
               _interfacesBySecurityLevel.get(l).stream()
-                  .filter(inIface -> inIface.getIncomingFilter() == null)
+                  .filter(inIface -> !hasIncomingFilter(inIface))
                   .map(this::getNewInterfaceName)
                   .collect(Collectors.toList());
           if (denySrcInterfaces.isEmpty()) {
@@ -2138,6 +2168,10 @@ public final class AsaConfiguration extends VendorConfiguration {
     }
 
     return or(exprs.build()); // no trace element for the or
+  }
+
+  public static String computeCombinedIncomingAclName(String interfaceName) {
+    return String.format("~COMBINED_INCOMING_ACL~%s~", interfaceName);
   }
 
   public static String computeCombinedOutgoingAclName(String interfaceName) {
@@ -3828,6 +3862,10 @@ public final class AsaConfiguration extends VendorConfiguration {
         String.format("Matched filtered traffic from a lower security level %d", level));
   }
 
+  private boolean hasIncomingFilter(Interface iface) {
+    return iface.getIncomingFilter() != null || _globalIncomingFilter != null;
+  }
+
   private List<ExprAclLine> createSecurityLevelAcl(String zoneName) {
     Integer level = _securityLevels.get(zoneName);
     if (level == null) {
@@ -3862,7 +3900,7 @@ public final class AsaConfiguration extends VendorConfiguration {
                     .setMatchCondition(
                         new MatchSrcInterface(
                             _interfacesBySecurityLevel.get(l).stream()
-                                .filter(iface -> iface.getIncomingFilter() != null)
+                                .filter(this::hasIncomingFilter)
                                 .map(this::getNewInterfaceName)
                                 .collect(Collectors.toList())))
                     .build())
