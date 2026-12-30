@@ -295,6 +295,7 @@ import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.BatfishLogger;
@@ -325,6 +326,7 @@ import org.batfish.datamodel.Edge;
 import org.batfish.datamodel.EigrpExternalRoute;
 import org.batfish.datamodel.EigrpInternalRoute;
 import org.batfish.datamodel.EigrpRoute;
+import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.EncryptionAlgorithm;
 import org.batfish.datamodel.FinalMainRib;
 import org.batfish.datamodel.FirewallSessionInterfaceInfo;
@@ -342,6 +344,7 @@ import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.IpProtocol;
+import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.IpsecAuthenticationAlgorithm;
@@ -6913,6 +6916,39 @@ final class CiscoGrammarTest {
     // ip nat outside source static 11.11.11.11 4.4.4.4 vrf vrf1 add-route
     Set<StaticRoute> vrf1StaticRoutes = c.getVrfs().get("vrf1").getStaticRoutes();
     assertThat(vrf1StaticRoutes, not(hasItem(hasPrefix(Prefix.parse("4.4.4.4/32")))));
+  }
+
+  @Test
+  void testIosNatStaticAliasArp() throws IOException {
+    Configuration c = parseConfig("ios-nat-static-alias");
+    IpSpace arpIps = c.getAllInterfaces().get("GigabitEthernet2").getAdditionalArpIps();
+    Set<Ip> answered =
+        Stream.of(
+                "203.0.113.2",
+                "198.51.100.3",
+                "203.0.113.4",
+                "203.0.113.5",
+                "203.0.113.6",
+                "100.64.0.7",
+                "203.0.113.8",
+                "203.0.113.16",
+                "172.16.0.9",
+                "203.0.113.9",
+                "192.0.2.10")
+            .map(Ip::parse)
+            .filter(ip -> arpIps.containsIp(ip, ImmutableMap.of()))
+            .collect(ImmutableSet.toImmutableSet());
+    assertThat(
+        answered,
+        containsInAnyOrder(
+            Ip.parse("203.0.113.2"), Ip.parse("198.51.100.3"), Ip.parse("203.0.113.4")));
+    // Only the NAT outside interface answers.
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet1").getAdditionalArpIps(),
+        equalTo(EmptyIpSpace.INSTANCE));
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet3").getAdditionalArpIps(),
+        equalTo(EmptyIpSpace.INSTANCE));
   }
 
   /** Tests for the syntactic variants we parse and that we link references. */

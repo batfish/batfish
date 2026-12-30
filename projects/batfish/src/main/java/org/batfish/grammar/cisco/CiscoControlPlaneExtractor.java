@@ -6717,6 +6717,9 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
           ROUTE_MAP, rmName, IP_NAT_INSIDE_SOURCE_STATIC, ctx.getStart().getLine());
       _currentIosSourceNat.setRouteMap(rmName);
     }
+    CiscoIosStaticNat staticNat = (CiscoIosStaticNat) _currentIosSourceNat;
+    staticNat.setNoAlias(ctx.ipnioss_modifiers().stream().anyMatch(m -> m.NO_ALIAS() != null));
+    staticNat.setRedundancy(ctx.ipnioss_modifiers().stream().anyMatch(m -> m.REDUNDANCY() != null));
     _currentIosSourceNat = null;
   }
 
