@@ -994,8 +994,18 @@ ifia_arp
 :
    ARP ip = ip_address
    (
-      L2_INTERFACE interface_id
-   )?
+      ifiaa_l2_interface
+      | ifiaa_mac
+   )
+;
+
+ifiaa_l2_interface
+:
+   L2_INTERFACE interface_id
+;
+
+ifiaa_mac
+:
    (
       MAC
       | MULTICAST_MAC
