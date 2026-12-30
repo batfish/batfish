@@ -3349,6 +3349,52 @@ final class CiscoNxosGrammarTest {
   }
 
   @Test
+  void testSpanningTreePortTypeConversion() throws IOException {
+    Configuration c = parseConfig("nxos_spanning_tree_port_type");
+
+    Map<String, Boolean> portfast =
+        c.getAllInterfaces().values().stream()
+            .collect(
+                ImmutableMap.toImmutableMap(
+                    org.batfish.datamodel.Interface::getName,
+                    org.batfish.datamodel.Interface::getSpanningTreePortfast));
+    assertThat(
+        portfast,
+        equalTo(
+            ImmutableMap.builder()
+                .put("Ethernet1/1", true) // edge, access
+                .put("Ethernet1/2", true) // edge trunk, trunk
+                .put("Ethernet1/3", false) // edge, trunk
+                .put("Ethernet1/4", false) // network
+                .put("Ethernet1/5", false) // normal
+                .put("Ethernet1/6", false) // removed
+                .put("Ethernet1/7", false) // unset
+                .put("Ethernet1/8", false) // routed
+                .build()));
+  }
+
+  @Test
+  void testSpanningTreePortTypeEdgeDefaultConversion() throws IOException {
+    Configuration c = parseConfig("nxos_spanning_tree_port_type_edge_default");
+
+    Map<String, Boolean> portfast =
+        c.getAllInterfaces().values().stream()
+            .collect(
+                ImmutableMap.toImmutableMap(
+                    org.batfish.datamodel.Interface::getName,
+                    org.batfish.datamodel.Interface::getSpanningTreePortfast));
+    assertThat(
+        portfast,
+        equalTo(
+            ImmutableMap.of(
+                "Ethernet1/1", true, // access
+                "Ethernet1/2", false, // trunk
+                "Ethernet1/3", false, // network
+                "Ethernet1/4", false, // normal
+                "Ethernet1/5", false))); // routed
+  }
+
+  @Test
   void testInterfaceRuntimeSpeedConversion() throws IOException {
     String snapshotName = "runtime_data";
     String hostname = "c1";

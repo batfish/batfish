@@ -175,6 +175,7 @@ public final class Interface implements Serializable {
   private @Nullable String _pbrPolicy;
   private final @Nonnull Set<InterfaceAddressWithAttributes> _secondaryAddresses;
   private @Nullable Boolean _shutdown;
+  private @Nullable SpanningTreePortType _spanningTreePortType;
   private @Nullable Integer _speedMbps;
   private @Nullable SwitchportMode _switchportMode;
   private boolean _switchportMonitor;
@@ -441,6 +442,14 @@ public final class Interface implements Serializable {
 
   public @Nullable Integer getSpeedMbps() {
     return _speedMbps;
+  }
+
+  public @Nullable SpanningTreePortType getSpanningTreePortType() {
+    return _spanningTreePortType;
+  }
+
+  public void setSpanningTreePortType(@Nullable SpanningTreePortType spanningTreePortType) {
+    _spanningTreePortType = spanningTreePortType;
   }
 
   public void setSpeed(@Nullable Integer speedMbps) {

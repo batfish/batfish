@@ -88,7 +88,7 @@ statement
   | s_router
   | s_service_null
   | s_snmp_server
-  | s_spanning_tree_null
+  | s_spanning_tree
   | s_ssh_null
   | s_system
   | s_tacacs_server
@@ -438,9 +438,40 @@ s_ssh_null
 :
    SSH null_rest_of_line
 ;
+s_spanning_tree
+:
+   SPANNING_TREE
+   (
+      s_spanning_tree_port_type
+      | s_spanning_tree_null
+   )
+;
+
 s_spanning_tree_null
 :
-   SPANNING_TREE null_rest_of_line
+   ~( PORT | NEWLINE ) null_rest_of_line
+;
+
+s_spanning_tree_port_type
+:
+   PORT TYPE
+   (
+      st_port_type_edge_default
+      | st_port_type_null
+   )
+;
+
+st_port_type_edge_default
+:
+   EDGE DEFAULT NEWLINE
+;
+
+st_port_type_null
+:
+   (
+      EDGE ( BPDUFILTER | BPDUGUARD )
+      | NETWORK
+   ) DEFAULT NEWLINE
 ;
 s_username_null
 :

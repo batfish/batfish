@@ -73,7 +73,7 @@ s_interface_regular
     | i_service_policy
     | i_shutdown
     | i_snmp_null
-    | i_spanning_tree_null
+    | i_spanning_tree
     | i_speed
     | i_storm_control_null
     | i_switchport
@@ -1394,7 +1394,7 @@ i_no
     | i_no_port_channel_null
     | i_no_shutdown
     | i_no_snmp_null
-    | i_no_spanning_tree_null
+    | i_no_spanning_tree
     | i_no_storm_control_null
     | i_no_switchport
     | i_no_udld_null
@@ -1563,9 +1563,26 @@ i_no_snmp_null
 :
    SNMP null_rest_of_line
 ;
+i_no_spanning_tree
+:
+   SPANNING_TREE
+   (
+      i_no_spanning_tree_port_type
+      | i_no_spanning_tree_null
+   )
+;
 i_no_spanning_tree_null
 :
-   SPANNING_TREE null_rest_of_line
+   ~( PORT | NEWLINE ) null_rest_of_line
+;
+i_no_spanning_tree_port_type
+:
+   PORT TYPE
+   (
+      EDGE TRUNK?
+      | NETWORK
+      | NORMAL
+   )? NEWLINE
 ;
 i_no_storm_control_null
 :
@@ -1723,9 +1740,26 @@ i_snmp_null
 :
    SNMP null_rest_of_line
 ;
+i_spanning_tree
+:
+   SPANNING_TREE
+   (
+      i_spanning_tree_port_type
+      | i_spanning_tree_null
+   )
+;
 i_spanning_tree_null
 :
-   SPANNING_TREE null_rest_of_line
+   ~( PORT | NEWLINE ) null_rest_of_line
+;
+i_spanning_tree_port_type
+:
+   PORT TYPE
+   (
+      EDGE TRUNK?
+      | NETWORK
+      | NORMAL
+   ) NEWLINE
 ;
 i_storm_control_null
 :
