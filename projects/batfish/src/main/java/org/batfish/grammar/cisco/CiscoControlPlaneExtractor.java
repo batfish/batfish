@@ -47,6 +47,7 @@ import static org.batfish.representation.cisco.CiscoStructureType.ICMP_TYPE_OBJE
 import static org.batfish.representation.cisco.CiscoStructureType.INSPECT_CLASS_MAP;
 import static org.batfish.representation.cisco.CiscoStructureType.INSPECT_POLICY_MAP;
 import static org.batfish.representation.cisco.CiscoStructureType.INTERFACE;
+import static org.batfish.representation.cisco.CiscoStructureType.INTERFACE_TEMPLATE;
 import static org.batfish.representation.cisco.CiscoStructureType.IPSEC_PROFILE;
 import static org.batfish.representation.cisco.CiscoStructureType.IPSEC_TRANSFORM_SET;
 import static org.batfish.representation.cisco.CiscoStructureType.IPV4_ACCESS_LIST;
@@ -200,6 +201,7 @@ import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_POL
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_SELF_REF;
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_SERVICE_INSTANCE_SERVICE_POLICY;
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_SERVICE_POLICY;
+import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_SOURCE_TEMPLATE;
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_STANDBY_TRACK;
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_SUMMARY_ADDRESS_EIGRP_LEAK_MAP;
 import static org.batfish.representation.cisco.CiscoStructureUsage.INTERFACE_TRAFFIC_ZONE_MEMBER;
@@ -644,6 +646,7 @@ import org.batfish.grammar.cisco.CiscoParser.If_mtuContext;
 import org.batfish.grammar.cisco.CiscoParser.If_service_policyContext;
 import org.batfish.grammar.cisco.CiscoParser.If_shutdownContext;
 import org.batfish.grammar.cisco.CiscoParser.If_si_service_policyContext;
+import org.batfish.grammar.cisco.CiscoParser.If_source_templateContext;
 import org.batfish.grammar.cisco.CiscoParser.If_spanning_treeContext;
 import org.batfish.grammar.cisco.CiscoParser.If_speed_iosContext;
 import org.batfish.grammar.cisco.CiscoParser.If_st_portfastContext;
@@ -1002,6 +1005,7 @@ import org.batfish.grammar.cisco.CiscoParser.S_spanning_treeContext;
 import org.batfish.grammar.cisco.CiscoParser.S_switchportContext;
 import org.batfish.grammar.cisco.CiscoParser.S_system_service_policyContext;
 import org.batfish.grammar.cisco.CiscoParser.S_tacacs_serverContext;
+import org.batfish.grammar.cisco.CiscoParser.S_templateContext;
 import org.batfish.grammar.cisco.CiscoParser.S_trackContext;
 import org.batfish.grammar.cisco.CiscoParser.S_usernameContext;
 import org.batfish.grammar.cisco.CiscoParser.S_vrf_definitionContext;
@@ -1074,8 +1078,13 @@ import org.batfish.grammar.cisco.CiscoParser.Switching_mode_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Switchport_trunk_encapsulationContext;
 import org.batfish.grammar.cisco.CiscoParser.T_serverContext;
 import org.batfish.grammar.cisco.CiscoParser.T_source_interfaceContext;
+import org.batfish.grammar.cisco.CiscoParser.Template_descriptionContext;
 import org.batfish.grammar.cisco.CiscoParser.Template_peer_policy_rb_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Template_peer_session_rb_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Template_service_policyContext;
+import org.batfish.grammar.cisco.CiscoParser.Template_spanning_treeContext;
+import org.batfish.grammar.cisco.CiscoParser.Template_switchportContext;
+import org.batfish.grammar.cisco.CiscoParser.Template_vrf_forwardingContext;
 import org.batfish.grammar.cisco.CiscoParser.Tip_slaContext;
 import org.batfish.grammar.cisco.CiscoParser.Tlb_objectContext;
 import org.batfish.grammar.cisco.CiscoParser.Tltp_objectContext;
@@ -1174,6 +1183,7 @@ import org.batfish.representation.cisco.InspectClassMapProtocol;
 import org.batfish.representation.cisco.InspectPolicyMap;
 import org.batfish.representation.cisco.InspectPolicyMapInspectClass;
 import org.batfish.representation.cisco.Interface;
+import org.batfish.representation.cisco.InterfaceTemplate;
 import org.batfish.representation.cisco.IpAsPathAccessList;
 import org.batfish.representation.cisco.IpAsPathAccessListLine;
 import org.batfish.representation.cisco.IpBgpPeerGroup;
@@ -1504,6 +1514,8 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   private ExtendedIpv6AccessList _currentExtendedIpv6Acl;
 
   private List<Interface> _currentInterfaces;
+
+  private @Nullable InterfaceTemplate _currentInterfaceTemplate;
 
   private IsakmpPolicy _currentIsakmpPolicy;
 
@@ -5864,6 +5876,60 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
       currentInterface.setVrf(name);
       initVrf(name);
     }
+  }
+
+  @Override
+  public void exitIf_source_template(If_source_templateContext ctx) {
+    String name = ctx.name.getText();
+    _currentInterfaces.forEach(iface -> iface.setSourceTemplate(name));
+    _configuration.referenceStructure(
+        INTERFACE_TEMPLATE, name, INTERFACE_SOURCE_TEMPLATE, ctx.name.getStart().getLine());
+  }
+
+  @Override
+  public void enterS_template(S_templateContext ctx) {
+    if (ctx.name == null) {
+      _currentInterfaceTemplate = null;
+      return;
+    }
+    String name = ctx.name.getText();
+    _currentInterfaceTemplate =
+        _configuration.getInterfaceTemplates().computeIfAbsent(name, n -> new InterfaceTemplate());
+    _configuration.defineStructure(INTERFACE_TEMPLATE, name, ctx);
+  }
+
+  @Override
+  public void exitS_template(S_templateContext ctx) {
+    _currentInterfaceTemplate = null;
+  }
+
+  @Override
+  public void exitTemplate_description(Template_descriptionContext ctx) {
+    if (_currentInterfaceTemplate != null) {
+      _currentInterfaceTemplate.setDescription(getDescription(ctx.description_line()));
+    }
+  }
+
+  @Override
+  public void exitTemplate_vrf_forwarding(Template_vrf_forwardingContext ctx) {
+    if (_currentInterfaceTemplate != null) {
+      _currentInterfaceTemplate.setVrf(ctx.vrf.getText());
+    }
+  }
+
+  @Override
+  public void exitTemplate_service_policy(Template_service_policyContext ctx) {
+    todo(ctx);
+  }
+
+  @Override
+  public void exitTemplate_spanning_tree(Template_spanning_treeContext ctx) {
+    todo(ctx);
+  }
+
+  @Override
+  public void exitTemplate_switchport(Template_switchportContext ctx) {
+    todo(ctx);
   }
 
   @Override

@@ -2791,13 +2791,26 @@ s_telephony_service
 
 s_template
 :
-  TEMPLATE null_rest_of_line
+  TEMPLATE
+  (
+    name = variable NEWLINE
+    | null_rest_of_line
+  )
   (
     template_access_session_null
     | template_authentication_null
+    | template_carrier_delay_null
+    | template_description
     | template_dot1x_null
+    | template_hold_queue_null
+    | template_keepalive_null
+    | template_load_interval_null
     | template_mab_null
     | template_radius_server_null
+    | template_service_policy
+    | template_spanning_tree
+    | template_switchport
+    | template_vrf_forwarding
   )*
 ;
 
@@ -3670,9 +3683,29 @@ telephony_service_transfer_system_null: NO? TRANSFER_SYSTEM null_rest_of_line;
 
 template_access_session_null: NO? ACCESS_SESSION null_rest_of_line;
 template_authentication_null: NO? AUTHENTICATION null_rest_of_line;
+template_carrier_delay_null: NO? CARRIER_DELAY null_rest_of_line;
+template_description: description_line;
 template_dot1x_null: NO? DOT1X null_rest_of_line;
+template_hold_queue_null: NO? HOLD_QUEUE null_rest_of_line;
+template_keepalive_null: NO? KEEPALIVE null_rest_of_line;
+template_load_interval_null: NO? LOAD_INTERVAL null_rest_of_line;
 template_mab_null: NO? MAB null_rest_of_line;
 template_radius_server_null: NO? RADIUS_SERVER null_rest_of_line;
+// The forms below exclude the global commands that begin with the same words.
+template_service_policy: NO? SERVICE_POLICY (INPUT | OUTPUT | TYPE) null_rest_of_line;
+template_spanning_tree
+:
+  NO? SPANNING_TREE
+  (
+    BPDUGUARD (DISABLE | ENABLE) NEWLINE
+    | PORTFAST (DISABLE | EDGE TRUNK? | TRUNK)? NEWLINE
+  )
+;
+template_switchport
+:
+  NO? SWITCHPORT (ACCESS | MODE | NONEGOTIATE | PORT_SECURITY | TRUNK | VOICE) null_rest_of_line
+;
+template_vrf_forwarding: IP? VRF FORWARDING vrf = variable NEWLINE;
 
 tg_accounting_server_group_null: NO? ACCOUNTING_SERVER_GROUP null_rest_of_line;
 tg_address_pool_null: NO? ADDRESS_POOL null_rest_of_line;

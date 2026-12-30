@@ -43360,11 +43360,11 @@
             "      VARIABLE:'ios_template'",
             "      NEWLINE:'\\n'))",
             "  (stanza*",
-            "    (s_template*",
+            "    (s_template",
             "      TEMPLATE:'template'",
-            "      (null_rest_of_line*",
-            "        VARIABLE:'TEMPLATE_NAME'",
-            "        NEWLINE:'\\n')",
+            "      name = (variable*",
+            "        VARIABLE:'TEMPLATE_NAME')",
+            "      NEWLINE:'\\n'",
             "      (template_access_session_null*",
             "        ACCESS_SESSION:'access-session'",
             "        (null_rest_of_line*",
@@ -75124,7 +75124,14 @@
             }
           }
         },
-        "configs/ios_template" : { },
+        "configs/ios_template" : {
+          "template" : {
+            "TEMPLATE_NAME" : {
+              "definitionLines" : "4-10",
+              "numReferrers" : 0
+            }
+          }
+        },
         "configs/ios_track" : {
           "track" : {
             "1" : {

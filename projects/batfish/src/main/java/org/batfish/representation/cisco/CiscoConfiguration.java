@@ -486,6 +486,8 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
   private final Map<String, Interface> _interfaces;
 
+  private final Map<String, InterfaceTemplate> _interfaceTemplates;
+
   private final Map<String, IpsecProfile> _ipsecProfiles;
 
   private final Map<String, IpsecTransformSet> _ipsecTransformSets;
@@ -601,6 +603,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
     _inspectClassMaps = new TreeMap<>();
     _inspectPolicyMaps = new TreeMap<>();
     _interfaces = new TreeMap<>();
+    _interfaceTemplates = new TreeMap<>();
     _ipsecTransformSets = new TreeMap<>();
     _ipsecProfiles = new TreeMap<>();
     _keyrings = new TreeMap<>();
@@ -800,6 +803,35 @@ public final class CiscoConfiguration extends VendorConfiguration {
 
   public Map<String, Interface> getInterfaces() {
     return _interfaces;
+  }
+
+  public Map<String, InterfaceTemplate> getInterfaceTemplates() {
+    return _interfaceTemplates;
+  }
+
+  /**
+   * Copies template settings to the interfaces that {@code source template}. Settings configured on
+   * the interface itself take precedence.
+   */
+  private void applyInterfaceTemplates() {
+    for (Interface iface : _interfaces.values()) {
+      String templateName = iface.getSourceTemplate();
+      if (templateName == null) {
+        continue;
+      }
+      InterfaceTemplate template = _interfaceTemplates.get(templateName);
+      if (template == null) {
+        continue;
+      }
+      if (iface.getDescription() == null) {
+        iface.setDescription(template.getDescription());
+      }
+      String vrf = template.getVrf();
+      if (vrf != null && Configuration.DEFAULT_VRF_NAME.equals(iface.getVrf())) {
+        iface.setVrf(vrf);
+        _vrfs.computeIfAbsent(vrf, Vrf::new);
+      }
+    }
   }
 
   public Map<String, IpsecProfile> getIpsecProfiles() {
@@ -2935,6 +2967,9 @@ public final class CiscoConfiguration extends VendorConfiguration {
                     ImmutableList.of(Statements.ReturnTrue.toStaticStatement()))))
         .build();
 
+    // may add VRFs, so must precede VRF initialization
+    applyInterfaceTemplates();
+
     // initialize vrfs
     for (String vrfName : _vrfs.keySet()) {
       c.getVrfs()
@@ -3674,6 +3709,10 @@ public final class CiscoConfiguration extends VendorConfiguration {
         CiscoStructureUsage.CLASS_MAP_SERVICE_TEMPLATE,
         CiscoStructureUsage.CLASS_MAP_ACTIVATED_SERVICE_TEMPLATE,
         CiscoStructureUsage.POLICY_MAP_EVENT_CLASS_ACTIVATE);
+
+    // interface template
+    markConcreteStructure(
+        CiscoStructureType.INTERFACE_TEMPLATE, CiscoStructureUsage.INTERFACE_SOURCE_TEMPLATE);
 
     // track
     markConcreteStructure(CiscoStructureType.TRACK);

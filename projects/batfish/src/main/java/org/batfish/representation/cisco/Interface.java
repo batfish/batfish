@@ -133,6 +133,8 @@ public class Interface implements Serializable {
 
   private String _description;
 
+  private @Nullable String _sourceTemplate;
+
   private SortedSet<Ip> _dhcpRelayAddresses;
 
   private boolean _dhcpRelayClient;
@@ -522,6 +524,15 @@ public class Interface implements Serializable {
 
   public void setDescription(String description) {
     _description = description;
+  }
+
+  /** The name of the template this interface inherits from with {@code source template}. */
+  public @Nullable String getSourceTemplate() {
+    return _sourceTemplate;
+  }
+
+  public void setSourceTemplate(@Nullable String sourceTemplate) {
+    _sourceTemplate = sourceTemplate;
   }
 
   public void setDhcpRelayAddress(SortedSet<Ip> dhcpRelayAddress) {

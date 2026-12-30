@@ -1,0 +1,50 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-interface-template
+!
+ip vrf BLUE
+ip vrf RED
+!
+! Lines before "ip vrf forwarding" must not end the template.
+template TPL-BLUE
+ dot1x pae authenticator
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ switchport access vlan 10
+ switchport mode access
+ mab
+ access-session port-control auto
+ service-policy type control subscriber POLICY
+ carrier-delay 10
+ hold-queue 100 in
+ keepalive 10
+ load-interval 30
+ description from TPL-BLUE
+ ip vrf forwarding BLUE
+!
+! Global commands after a template are not part of it.
+spanning-tree portfast default
+switchport default mode access
+!
+template TPL-UNUSED
+ ip vrf forwarding RED
+!
+interface GigabitEthernet1
+ ip address 10.0.1.1 255.255.255.0
+ source template TPL-BLUE
+!
+interface GigabitEthernet2
+ description own description
+ ip vrf forwarding RED
+ source template TPL-BLUE
+!
+interface GigabitEthernet3
+ source template TPL-LATER
+!
+interface GigabitEthernet4
+ source template TPL-MISSING
+!
+! A template may be defined after the interface that uses it.
+template TPL-LATER
+ vrf forwarding LATER
+!
