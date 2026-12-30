@@ -1302,6 +1302,37 @@ final class CiscoNxosGrammarTest {
   }
 
   @Test
+  void testBgpRedistFromOspfConversion() throws IOException {
+    // BGP redistributes OSPF with route-map redist_ospf, which permits 5.5.5.0/24
+    Configuration c = parseConfig("nxos_bgp_ospf_redistribution");
+    RoutingPolicy bgpRedistPolicy =
+        c.getRoutingPolicies().get(generatedBgpRedistributionPolicyName(DEFAULT_VRF_NAME));
+    Prefix matchRm = Prefix.parse("5.5.5.0/24");
+    Prefix noMatchRm = Prefix.parse("6.6.6.0/24");
+
+    for (Prefix prefix : ImmutableList.of(matchRm, noMatchRm)) {
+      for (AbstractRoute route :
+          ImmutableList.of(
+              ospfRouteBuilder().setNetwork(prefix).setAdmin(110).setMetric(1).build(),
+              ospfIARouteBuilder().setNetwork(prefix).setAdmin(110).setMetric(1).build(),
+              ospfExternalRouteBuilder()
+                  .setNetwork(prefix)
+                  .setAdmin(110)
+                  .setOspfMetricType(OspfMetricType.E1)
+                  .build(),
+              ospfExternalRouteBuilder()
+                  .setNetwork(prefix)
+                  .setAdmin(110)
+                  .setOspfMetricType(OspfMetricType.E2)
+                  .build())) {
+        assertThat(
+            bgpRedistPolicy.process(route, Bgpv4Route.testBuilder(), Direction.OUT),
+            equalTo(prefix.equals(matchRm)));
+      }
+    }
+  }
+
+  @Test
   void testBgpRedistFromEigrpConversion() throws IOException {
     // BGP redistributes EIGRP with route-map redist_eigrp, which permits 5.5.5.0/24
     Configuration c = parseConfig("nxos_bgp_eigrp_redistribution");

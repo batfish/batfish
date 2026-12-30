@@ -880,7 +880,11 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
       String routeMap = ospfPolicy.getRouteMap();
       List<BooleanExpr> conditions =
           Stream.of(
-                  new MatchProtocol(RoutingProtocol.OSPF),
+                  new MatchProtocol(
+                      RoutingProtocol.OSPF,
+                      RoutingProtocol.OSPF_IA,
+                      RoutingProtocol.OSPF_E1,
+                      RoutingProtocol.OSPF_E2),
                   redistributeDefaultRoute,
                   redistributionRouteMapCondition(routeMap))
               .filter(Objects::nonNull)
