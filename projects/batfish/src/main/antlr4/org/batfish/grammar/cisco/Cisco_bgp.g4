@@ -377,6 +377,7 @@ bgp_tail
    | default_originate_bgp_tail
    | default_shutdown_bgp_tail
    | description_bgp_tail
+   | distance_tail
    | distribute_list_bgp_tail
    | ebgp_multihop_bgp_tail
    | filter_list_bgp_tail
@@ -445,6 +446,32 @@ default_shutdown_bgp_tail
 description_bgp_tail
 :
    description_line
+;
+
+distance_bgp_tail
+:
+   BGP external = dec internal = dec local = dec NEWLINE
+;
+
+distance_mbgp_tail_null
+:
+   MBGP null_rest_of_line
+;
+
+// distance <distance> <source> <wildcard> [<access-list>]
+distance_source_tail_null
+:
+   distance = dec null_rest_of_line
+;
+
+distance_tail
+:
+   DISTANCE
+   (
+      distance_bgp_tail
+      | distance_mbgp_tail_null
+      | distance_source_tail_null
+   )
 ;
 
 distribute_list_bgp_tail
@@ -748,7 +775,6 @@ null_bgp_tail
       | DAMPENING
       | DESCRIPTION
       | DISABLE_CONNECTED_CHECK
-      | DISTANCE
       | DONT_CAPABILITY_NEGOTIATE
       | DYNAMIC_CAPABILITY
       | ENFORCE_FIRST_AS

@@ -3361,6 +3361,8 @@ MAXPOLL: 'maxpoll';
 
 MAXSTARTUPS: 'maxstartups';
 
+MBGP: 'mbgp';
+
 MBPS: 'Mbps';
 
 MBSSID: 'mbssid';

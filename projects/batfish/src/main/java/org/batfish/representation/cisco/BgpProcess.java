@@ -82,6 +82,12 @@ public class BgpProcess implements Serializable {
 
   private Ip _routerId;
 
+  private @Nullable Integer _ebgpAdminCost;
+
+  private @Nullable Integer _ibgpAdminCost;
+
+  private @Nullable Integer _localAdminCost;
+
   private BgpTieBreaker _tieBreaker;
 
   public BgpProcess(long procnum) {
@@ -321,6 +327,33 @@ public class BgpProcess implements Serializable {
 
   public void setRedistributeInternal(boolean redistributeInternal) {
     _redistributeInternal = redistributeInternal;
+  }
+
+  /** The distance of eBGP routes set by {@code distance bgp}. */
+  public @Nullable Integer getEbgpAdminCost() {
+    return _ebgpAdminCost;
+  }
+
+  public void setEbgpAdminCost(int ebgpAdminCost) {
+    _ebgpAdminCost = ebgpAdminCost;
+  }
+
+  /** The distance of iBGP routes set by {@code distance bgp}. */
+  public @Nullable Integer getIbgpAdminCost() {
+    return _ibgpAdminCost;
+  }
+
+  public void setIbgpAdminCost(int ibgpAdminCost) {
+    _ibgpAdminCost = ibgpAdminCost;
+  }
+
+  /** The distance of locally generated BGP routes set by {@code distance bgp}. */
+  public @Nullable Integer getLocalAdminCost() {
+    return _localAdminCost;
+  }
+
+  public void setLocalAdminCost(int localAdminCost) {
+    _localAdminCost = localAdminCost;
   }
 
   public Map<RoutingProtocolInstance, BgpRedistributionPolicy> getRedistributionPolicies() {
