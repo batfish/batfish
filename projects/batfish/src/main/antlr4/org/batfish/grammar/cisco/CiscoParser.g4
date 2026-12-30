@@ -2791,14 +2791,8 @@ s_telephony_service
 
 s_template
 :
-  TEMPLATE null_rest_of_line
-  (
-    template_access_session_null
-    | template_authentication_null
-    | template_dot1x_null
-    | template_mab_null
-    | template_radius_server_null
-  )*
+  TEMPLATE name = variable NEWLINE
+  template_inner*
 ;
 
 s_time_range
@@ -3684,11 +3678,88 @@ telephony_service_max_ephones_null: NO? MAX_EPHONES null_rest_of_line;
 telephony_service_srst_null: NO? SRST null_rest_of_line;
 telephony_service_transfer_system_null: NO? TRANSFER_SYSTEM null_rest_of_line;
 
-template_access_session_null: NO? ACCESS_SESSION null_rest_of_line;
-template_authentication_null: NO? AUTHENTICATION null_rest_of_line;
-template_dot1x_null: NO? DOT1X null_rest_of_line;
-template_mab_null: NO? MAB null_rest_of_line;
-template_radius_server_null: NO? RADIUS_SERVER null_rest_of_line;
+// A template holds interface commands, which are read with the interface rules. Global commands can
+// follow a template, so only forms that are specific to interfaces are accepted here.
+template_inner
+:
+  if_description
+  | if_ip_access_group
+  | if_ip_vrf_forwarding
+  | if_service_policy
+  | if_switchport_access
+  | if_switchport_mode
+  | if_switchport_trunk_allowed
+  | if_switchport_trunk_encapsulation
+  | if_switchport_trunk_native
+  | template_access_session_null
+  | template_authentication_null
+  | template_carrier_delay_null
+  | template_dot1x_null
+  | template_hold_queue_null
+  | template_ip_flow_null
+  | template_keepalive_null
+  | template_load_interval_null
+  | template_mab_null
+  | template_no
+  | template_radius_server_null
+  | template_spanning_tree_null
+  | template_spanning_tree_portfast
+  | template_storm_control_null
+  | template_switchport
+  | template_switchport_null
+;
+
+template_no
+:
+  NO
+  (
+    template_no_access_session_null
+    | template_no_authentication_null
+    | template_no_dot1x_null
+    | template_no_keepalive_null
+    | template_no_mab_null
+    | template_no_radius_server_null
+    | template_no_spanning_tree_portfast_null
+    | template_no_switchport
+  )
+;
+
+template_no_access_session_null: ACCESS_SESSION null_rest_of_line;
+template_no_authentication_null: AUTHENTICATION null_rest_of_line;
+template_no_dot1x_null: DOT1X null_rest_of_line;
+template_no_keepalive_null: KEEPALIVE null_rest_of_line;
+template_no_mab_null: MAB null_rest_of_line;
+template_no_radius_server_null: RADIUS_SERVER null_rest_of_line;
+template_no_spanning_tree_portfast_null: SPANNING_TREE PORTFAST null_rest_of_line;
+template_no_switchport: SWITCHPORT NEWLINE;
+
+template_access_session_null: ACCESS_SESSION null_rest_of_line;
+template_authentication_null: AUTHENTICATION null_rest_of_line;
+template_carrier_delay_null: CARRIER_DELAY null_rest_of_line;
+template_dot1x_null: DOT1X null_rest_of_line;
+template_hold_queue_null: HOLD_QUEUE null_rest_of_line;
+template_ip_flow_null: IP FLOW null_rest_of_line;
+template_keepalive_null: KEEPALIVE null_rest_of_line;
+template_load_interval_null: LOAD_INTERVAL null_rest_of_line;
+template_mab_null: MAB null_rest_of_line;
+template_radius_server_null: RADIUS_SERVER null_rest_of_line;
+template_spanning_tree_null
+:
+  SPANNING_TREE
+  (
+    BPDUFILTER
+    | BPDUGUARD
+    | GUARD
+    | LINK_TYPE
+  ) null_rest_of_line
+;
+template_spanning_tree_portfast: SPANNING_TREE PORTFAST (DISABLE | EDGE | NETWORK | TRUNK)* NEWLINE;
+template_storm_control_null: STORM_CONTROL null_rest_of_line;
+template_switchport: SWITCHPORT NEWLINE;
+template_switchport_null
+:
+  SWITCHPORT (NONEGOTIATE | PORT_SECURITY | TRUNK PRUNING | VOICE) null_rest_of_line
+;
 
 tg_accounting_server_group_null: NO? ACCOUNTING_SERVER_GROUP null_rest_of_line;
 tg_address_pool_null: NO? ADDRESS_POOL null_rest_of_line;
