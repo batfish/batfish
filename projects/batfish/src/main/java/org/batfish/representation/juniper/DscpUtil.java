@@ -1,12 +1,16 @@
 package org.batfish.representation.juniper;
 
 import com.google.common.collect.ImmutableMap;
+import com.google.common.primitives.Ints;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.datamodel.DscpType;
+import org.batfish.datamodel.SubRange;
 
 /**
  * A helper class for DSCP related functionality. Currently, converts named-aliases to their values.
@@ -52,6 +56,39 @@ public final class DscpUtil {
   /** Returns the set of built-in DSCP alias names. */
   public static @Nonnull Set<String> builtinNames() {
     return DEFAULT_VALUES.keySet();
+  }
+
+  // Decimal (leading zeros included), 0x hexadecimal, or b binary
+  private static final String NUMBER = "[0-9]+|0[xX][0-9a-fA-F]+|b[01]+";
+  private static final Pattern NUMERIC_SPEC =
+      Pattern.compile(String.format("(?<low>%1$s)(-(?<high>%1$s))?", NUMBER));
+
+  /**
+   * Parses a firewall filter's numeric {@code dscp} value: a number or a range of numbers. Returns
+   * empty if {@code spec} is not numeric, in which case it may be an alias. The result is not
+   * checked against the 6-bit DSCP limit, and is an empty range if its ends are reversed.
+   */
+  public static @Nonnull Optional<SubRange> parseNumericSpec(String spec) {
+    Matcher m = NUMERIC_SPEC.matcher(spec);
+    if (!m.matches()) {
+      return Optional.empty();
+    }
+    int low = parseNumber(m.group("low"));
+    String high = m.group("high");
+    return Optional.of(new SubRange(low, high == null ? low : parseNumber(high)));
+  }
+
+  /** Parses a string matching {@link #NUMBER}, saturating at {@link Integer#MAX_VALUE}. */
+  private static int parseNumber(String number) {
+    Integer value;
+    if (number.startsWith("0x") || number.startsWith("0X")) {
+      value = Ints.tryParse(number.substring(2), 16);
+    } else if (number.startsWith("b")) {
+      value = Ints.tryParse(number.substring(1), 2);
+    } else {
+      value = Ints.tryParse(number);
+    }
+    return value == null ? Integer.MAX_VALUE : value;
   }
 
   private DscpUtil() {}

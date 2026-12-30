@@ -5588,9 +5588,14 @@ final class FlatJuniperGrammarTest {
   }
 
   @Test
-  void testFirewallFilterDscp() {
+  void testFirewallFilterDscp() throws IOException {
     String hostname = "firewall-filter-dscp";
     Configuration c = parseConfig(hostname);
+    // Numeric forms are not references to code-point aliases
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    assertThat(ccae.getUndefinedReferences().get("configs/" + hostname), anEmptyMap());
 
     Flow.Builder flowBuilder = Flow.builder().setIngressNode(c.getHostname());
 
@@ -5613,6 +5618,24 @@ final class FlatJuniperGrammarTest {
     assertThat(c, hasIpAccessList("FILTER3", accepts(flowBuilder.setDscp(3).build(), null, c)));
     assertThat(
         c, hasIpAccessList("FILTER3", rejects(flowBuilder.setDscp(0b111111).build(), null, c)));
+
+    // Hexadecimal and binary values
+    for (String filter : new String[] {"HEX", "BINARY"}) {
+      assertThat(c, hasIpAccessList(filter, accepts(flowBuilder.setDscp(10).build(), null, c)));
+      assertThat(c, hasIpAccessList(filter, rejects(flowBuilder.setDscp(0).build(), null, c)));
+    }
+
+    // Range
+    assertThat(c, hasIpAccessList("RANGE", accepts(flowBuilder.setDscp(40).build(), null, c)));
+    assertThat(c, hasIpAccessList("RANGE", accepts(flowBuilder.setDscp(42).build(), null, c)));
+    assertThat(c, hasIpAccessList("RANGE", rejects(flowBuilder.setDscp(39).build(), null, c)));
+    assertThat(c, hasIpAccessList("RANGE", rejects(flowBuilder.setDscp(43).build(), null, c)));
+
+    // dscp-except excludes every listed value
+    assertThat(c, hasIpAccessList("EXCEPT", rejects(flowBuilder.setDscp(0).build(), null, c)));
+    assertThat(c, hasIpAccessList("EXCEPT", rejects(flowBuilder.setDscp(8).build(), null, c)));
+    assertThat(c, hasIpAccessList("EXCEPT", rejects(flowBuilder.setDscp(9).build(), null, c)));
+    assertThat(c, hasIpAccessList("EXCEPT", accepts(flowBuilder.setDscp(10).build(), null, c)));
   }
 
   @Test

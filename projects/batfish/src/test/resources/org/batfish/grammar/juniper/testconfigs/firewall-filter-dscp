@@ -12,3 +12,16 @@ set firewall family inet filter FILTER2 term BUILTIN_ALIAS then accept
 set firewall family inet filter FILTER3 term CONSTANT_VALUE from dscp 3
 set firewall family inet filter FILTER3 term CONSTANT_VALUE then accept
 #
+set firewall family inet filter HEX term T from dscp 0x0A
+set firewall family inet filter HEX term T then accept
+#
+set firewall family inet filter BINARY term T from dscp b001010
+set firewall family inet filter BINARY term T then accept
+#
+set firewall family inet filter RANGE term T from dscp 40-42
+set firewall family inet filter RANGE term T then accept
+#
+set firewall family inet filter EXCEPT term T from dscp-except be
+set firewall family inet filter EXCEPT term T from dscp-except 0x8-0x9
+set firewall family inet filter EXCEPT term T then accept
+#

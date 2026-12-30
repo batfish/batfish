@@ -3318,6 +3318,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
                       .collect(ImmutableList.toImmutableList());
               switch (field) {
                 case DESTINATION_EXCEPT:
+                case DSCP_EXCEPT:
                 case FRAGMENT_OFFSET_EXCEPT:
                 case ICMP_CODE_EXCEPT:
                 case ICMP_TYPE_EXCEPT:

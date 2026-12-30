@@ -149,6 +149,7 @@ fft_from
       | fftf_destination_port_range_optimize
       | fftf_destination_prefix_list
       | fftf_dscp
+      | fftf_dscp_except
       | fftf_ether_type_null
       | fftf_exp
       | fftf_extension_header
@@ -259,6 +260,11 @@ fftf_destination_prefix_list
 fftf_dscp
 :
    DSCP name = junos_name
+;
+
+fftf_dscp_except
+:
+   DSCP_EXCEPT name = junos_name
 ;
 
 fftf_exp

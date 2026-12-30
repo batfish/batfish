@@ -487,6 +487,7 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_destination_portCo
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_destination_port_exceptContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_destination_prefix_listContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_dscpContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_dscp_exceptContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_first_fragmentContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_fragment_offsetContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_fragment_offset_exceptContext;
@@ -1385,6 +1386,7 @@ import org.batfish.representation.juniper.Condition;
 import org.batfish.representation.juniper.DampingProfile;
 import org.batfish.representation.juniper.DhcpRelayGroup;
 import org.batfish.representation.juniper.DhcpRelayServerGroup;
+import org.batfish.representation.juniper.DscpUtil;
 import org.batfish.representation.juniper.DynamicTunnel;
 import org.batfish.representation.juniper.DynamicTunnelDestination;
 import org.batfish.representation.juniper.Evpn;
@@ -1406,6 +1408,7 @@ import org.batfish.representation.juniper.FwFromDestinationPort;
 import org.batfish.representation.juniper.FwFromDestinationPrefixList;
 import org.batfish.representation.juniper.FwFromDestinationPrefixListExcept;
 import org.batfish.representation.juniper.FwFromDscp;
+import org.batfish.representation.juniper.FwFromDscpExcept;
 import org.batfish.representation.juniper.FwFromFragmentOffset;
 import org.batfish.representation.juniper.FwFromHopLimit;
 import org.batfish.representation.juniper.FwFromIcmpCode;
@@ -6489,14 +6492,21 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitFftf_dscp(Fftf_dscpContext ctx) {
-    String dscpSpec = toString(ctx.name);
-    FwFromDscp from = new FwFromDscp(dscpSpec);
-    Integer value = Ints.tryParse(dscpSpec);
-    if (value == null) {
-      // not a number, so must be an alias
-      referenceBuiltIn(ctx.name, CLASS_OF_SERVICE_DSCP_CODE_POINT_ALIAS, FIREWALL_FILTER_DSCP);
+    referenceDscpAlias(ctx.name);
+    _currentFwTerm.getFroms().add(new FwFromDscp(toString(ctx.name)));
+  }
+
+  @Override
+  public void exitFftf_dscp_except(Fftf_dscp_exceptContext ctx) {
+    referenceDscpAlias(ctx.name);
+    _currentFwTerm.getFroms().add(new FwFromDscpExcept(toString(ctx.name)));
+  }
+
+  /** Records a reference to a code-point alias if a firewall filter's dscp value is not numeric. */
+  private void referenceDscpAlias(Junos_nameContext name) {
+    if (DscpUtil.parseNumericSpec(toString(name)).isEmpty()) {
+      referenceBuiltIn(name, CLASS_OF_SERVICE_DSCP_CODE_POINT_ALIAS, FIREWALL_FILTER_DSCP);
     }
-    _currentFwTerm.getFroms().add(from);
   }
 
   @Override
