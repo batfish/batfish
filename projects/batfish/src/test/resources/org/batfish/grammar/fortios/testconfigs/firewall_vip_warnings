@@ -1,0 +1,51 @@
+config system global
+    set hostname "firewall_vip_warnings"
+end
+config firewall vip
+    edit "no_extip"
+        set mappedip "10.0.3.2"
+    next
+    edit "bad_extip"
+        set extip 10.0.2.999
+    next
+    edit "backwards_extip"
+        set extip 10.0.2.2-10.0.2.1
+    next
+    edit "no_extport"
+        set extip 10.0.2.99
+        set portforward enable
+    next
+    edit "load_balancer"
+        set type server-load-balance
+        set extip 10.0.2.99
+        set server-type http
+        config realservers
+            edit 1
+                set ip 10.0.3.2
+                set port 80
+            next
+        end
+    next
+    edit "filtered"
+        set extip 10.0.2.100
+        set src-filter "10.0.0.0/24"
+    next
+    edit "disabled"
+        set extip 10.0.2.101
+        set status disable
+    next
+end
+config firewall vipgrp
+    edit "group"
+        set member "filtered"
+    next
+end
+config firewall vip6
+    edit "v6"
+        set extip 2001:db8::1
+    next
+end
+config firewall address
+    edit "after"
+    next
+end

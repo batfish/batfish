@@ -46,6 +46,17 @@ public final class FortiosTraceElementCreators {
     return te.build();
   }
 
+  /** Creates {@link TraceElement} for specified {@link Vip}. */
+  static TraceElement matchVipTraceElement(Vip vip, String filename) {
+    return TraceElement.builder()
+        .add("Matched virtual IP ")
+        .add(
+            vip.getName(),
+            new VendorStructureId(
+                filename, FortiosStructureType.VIP.getDescription(), vip.getName()))
+        .build();
+  }
+
   /** Creates {@link TraceElement} for specified {@link Policy}. */
   static TraceElement matchPolicyTraceElement(Policy policy, String filename) {
     TraceElement.Builder te = TraceElement.builder().add("Matched policy ");
