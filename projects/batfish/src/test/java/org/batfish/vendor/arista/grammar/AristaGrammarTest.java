@@ -635,6 +635,20 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testIpAddressVirtualSourceNatParsing() {
+    AristaConfiguration config = parseVendorConfig("arista_ip_address_virtual_source_nat");
+    assertThat(
+        config.getWarnings().getParseWarnings(),
+        contains(
+            allOf(isTodo(), hasText("address virtual source-nat vrf BLUE address 10.255.1.1")),
+            allOf(
+                isTodo(), hasText("address virtual source-nat vrf BLUE address 2001:db8:ff:1::1")),
+            allOf(isTodo(), hasText("address virtual source-nat vrf RED address 10.255.2.1")),
+            allOf(isTodo(), hasText("address virtual source-nat address 10.255.0.1")),
+            allOf(isTodo(), hasText("address virtual source-nat address 2001:db8:ff::1"))));
+  }
+
+  @Test
   void testBgpAlwaysCompareMedConversion() {
     Configuration c = parseConfig("arista_bgp_always_compare_med");
     assertThat(

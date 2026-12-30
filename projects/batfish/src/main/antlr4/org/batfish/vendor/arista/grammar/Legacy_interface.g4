@@ -655,7 +655,7 @@ if_ipv6
 :
    IPV6
    (
-     if_ipv6_address_null
+     if_ipv6_address
      | if_ipv6_attached_routes_null
      | if_ipv6_enable
      | if_ipv6_nd_null
@@ -669,10 +669,37 @@ if_ipv6_enable
    ENABLE NEWLINE
 ;
 
-if_ipv6_address_null
+if_ipv6_address
 :
-   ADDRESS null_rest_of_line
+   ADDRESS
+   (
+      if_ipv6_address_auto_config_null
+      | if_ipv6_address_dhcp_null
+      | if_ipv6_address_prefix_null
+      | if_ipv6_address_virtual_null
+   )
 ;
+
+if_ipv6_address_auto_config_null
+:
+   AUTO_CONFIG NEWLINE
+;
+
+if_ipv6_address_dhcp_null
+:
+   DHCP NEWLINE
+;
+
+if_ipv6_address_prefix_null
+:
+   IPV6_PREFIX LINK_LOCAL? NEWLINE
+;
+
+if_ipv6_address_virtual_null
+:
+   VIRTUAL IPV6_PREFIX NEWLINE
+;
+
 if_ipv6_attached_routes_null
 :
    ATTACHED_ROUTES null_rest_of_line

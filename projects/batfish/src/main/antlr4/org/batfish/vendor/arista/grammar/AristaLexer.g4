@@ -427,6 +427,8 @@ AUTHORIZED: 'authorized';
 
 AUTO: 'auto';
 
+AUTO_CONFIG: 'auto-config';
+
 AUTO_CERT_ALLOW_ALL: 'auto-cert-allow-all';
 
 AUTO_CERT_ALLOWED_ADDRS: 'auto-cert-allowed-addrs';
@@ -2379,6 +2381,8 @@ LINECODE: 'linecode';
 
 LINK: 'link';
 
+LINK_LOCAL: 'link-local';
+
 LINK_BANDWIDTH: 'link-bandwidth';
 
 LINK_CHANGE: 'link-change';
@@ -4219,6 +4223,8 @@ SOURCE_INTERFACE
 ;
 
 SOURCE_IP_ADDRESS: 'source-ip-address';
+
+SOURCE_NAT: 'source-nat';
 
 SOURCE_PROTOCOL: 'source-protocol';
 
