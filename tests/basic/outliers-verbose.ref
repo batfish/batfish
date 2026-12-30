@@ -36,6 +36,7 @@
           "hmm" : false,
           "inactiveReason" : "ADMIN_DOWN",
           "lineUp" : true,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "proxyArp" : true,
           "ripEnabled" : false,
@@ -1774,6 +1775,7 @@
           "hmm" : false,
           "incomingFilter" : "filter::INPUT",
           "lineUp" : true,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "outgoingFilter" : "filter::OUTPUT",
           "prefix" : "2.128.0.101/24",
@@ -2934,6 +2936,7 @@
           "hmm" : false,
           "incomingFilter" : "blocktelnet",
           "lineUp" : true,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "ospfSettings" : {
             "area" : 1,
@@ -3307,6 +3310,7 @@
           ],
           "hmm" : false,
           "lineUp" : true,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "prefix" : "10.14.22.1/24",
           "proxyArp" : true,
@@ -3360,6 +3364,7 @@
           ],
           "hmm" : false,
           "lineUp" : true,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "ospfSettings" : {
             "area" : 1,
@@ -3424,6 +3429,7 @@
           ],
           "hmm" : false,
           "lineUp" : true,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "prefix" : "10.12.11.1/24",
           "proxyArp" : true,
@@ -3475,6 +3481,7 @@
             "Loopback0"
           ],
           "hmm" : false,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "ospfSettings" : {
             "area" : 1,
