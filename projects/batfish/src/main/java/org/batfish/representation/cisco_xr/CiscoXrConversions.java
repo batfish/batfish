@@ -243,12 +243,12 @@ public class CiscoXrConversions {
       return firstProcVrfLoopbackIp.get();
     }
 
-    // No valid loopback interfaces. Use the first interface in the process.
+    // No valid loopback interfaces. Use the first interface in the process by name, whatever its
+    // area.
     Optional<Ip> firstProcIfaceIp =
-        // TODO Source router-id from all areas? In area ID order?
-        proc.getAreas().entrySet().stream()
-            .sorted(Map.Entry.comparingByKey())
-            .flatMap(e -> e.getValue().getInterfaceSettings().keySet().stream().sorted())
+        proc.getAreas().values().stream()
+            .flatMap(area -> area.getInterfaceSettings().keySet().stream())
+            .sorted()
             .map(allInterfaces::get)
             .filter(iface -> iface != null && iface.getActive() && iface.getAddress() != null)
             .map(iface -> iface.getAddress().getIp())

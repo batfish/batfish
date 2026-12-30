@@ -1,0 +1,19 @@
+!RANCID-CONTENT-TYPE: cisco-xr
+hostname first-interface-across-areas
+!
+interface GigabitEthernet0/0/0/0
+ ipv4 address 10.0.0.2 255.255.255.254
+!
+interface GigabitEthernet0/0/0/1
+ ipv4 address 10.0.0.4 255.255.255.254
+!
+router ospf 1
+ area 0
+  interface GigabitEthernet0/0/0/1
+  !
+ !
+ area 1
+  interface GigabitEthernet0/0/0/0
+  !
+ !
+!

@@ -4487,6 +4487,16 @@ final class XrGrammarTest {
   }
 
   @Test
+  void testOspfRouterId_firstInterfaceAcrossAreas() {
+    String hostname = "first-interface-across-areas";
+    Batfish batfish = getBatfishForConfigurationNames("ospf-router-id/" + hostname);
+
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    // GigabitEthernet0/0/0/0 is first by name, although its area is not the lowest
+    assertEquals(Ip.parse("10.0.0.2"), c.getDefaultVrf().getOspfProcesses().get("1").getRouterId());
+  }
+
+  @Test
   void testOspfRouterId_shutOutprocessInterfaceIgnored() {
     String hostname = "shut-outprocess-interface-ignored";
     Batfish batfish = getBatfishForConfigurationNames("ospf-router-id/" + hostname);
