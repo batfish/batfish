@@ -209,7 +209,14 @@ public class CiscoXrConversions {
     return loopbackInterfaces.build();
   }
 
-  static Ip getOspfRouterId(OspfProcess proc, String vrf, Map<String, Interface> allInterfaces) {
+  /**
+   * Returns the router ID that {@code proc} infers when it has none configured, or 0.0.0.0 if it
+   * has no active addressed interface.
+   *
+   * @param takenIds router IDs inferred by other processes in the same VRF
+   */
+  static Ip getOspfRouterId(
+      OspfProcess proc, String vrf, Map<String, Interface> allInterfaces, Set<Ip> takenIds) {
     // If none of the interfaces in this process are active and addressed, this process does
     // nothing. Return 0.0.0.0; this prevents creation of a VI OSPF process.
     if (proc.getAreas().values().stream()
@@ -228,7 +235,10 @@ public class CiscoXrConversions {
             .sorted(Map.Entry.comparingByKey())
             .map(e -> e.getValue().getAddress().getIp())
             .findFirst();
-    if (firstDefaultVrfLoopbackIp.isPresent()) {
+    // A loopback address that another process has taken is not reused; the process then uses one of
+    // its own interfaces.
+    if (firstDefaultVrfLoopbackIp.isPresent()
+        && !takenIds.contains(firstDefaultVrfLoopbackIp.get())) {
       return firstDefaultVrfLoopbackIp.get();
     }
 
@@ -239,16 +249,16 @@ public class CiscoXrConversions {
             .sorted(Map.Entry.comparingByKey())
             .map(e -> e.getValue().getAddress().getIp())
             .findFirst();
-    if (firstProcVrfLoopbackIp.isPresent()) {
+    if (firstProcVrfLoopbackIp.isPresent() && !takenIds.contains(firstProcVrfLoopbackIp.get())) {
       return firstProcVrfLoopbackIp.get();
     }
 
-    // No valid loopback interfaces. Use the first interface in the process.
+    // No valid loopback interfaces. Use the first interface in the process by name, whatever its
+    // area.
     Optional<Ip> firstProcIfaceIp =
-        // TODO Source router-id from all areas? In area ID order?
-        proc.getAreas().entrySet().stream()
-            .sorted(Map.Entry.comparingByKey())
-            .flatMap(e -> e.getValue().getInterfaceSettings().keySet().stream().sorted())
+        proc.getAreas().values().stream()
+            .flatMap(area -> area.getInterfaceSettings().keySet().stream())
+            .sorted()
             .map(allInterfaces::get)
             .filter(iface -> iface != null && iface.getActive() && iface.getAddress() != null)
             .map(iface -> iface.getAddress().getIp())
