@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.datamodel.bgp.community.Community;
+import org.batfish.datamodel.bgp.community.LargeCommunity;
 
 /**
  * Detects overlap between {@link NamedCommunity} structures used in same-term {@code then community
@@ -52,7 +53,11 @@ final class CommunityActionOverlap {
    * the community's match string.
    */
   private static boolean deleterMatches(NamedCommunity deleter, Community c) {
-    String matchString = c.matchString();
+    // Java regexes for large communities are written without the "large:" prefix.
+    String matchString =
+        c instanceof LargeCommunity
+            ? c.matchString().substring("large:".length())
+            : c.matchString();
     for (CommunityMember m : deleter.getMembers()) {
       if (m instanceof LiteralCommunityMember literal) {
         if (literal.getCommunity().equals(c)) {

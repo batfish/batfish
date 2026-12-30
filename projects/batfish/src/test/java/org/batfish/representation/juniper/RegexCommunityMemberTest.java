@@ -58,6 +58,32 @@ class RegexCommunityMemberTest {
     assertNoMatch("65001:*0", "65001:10");
   }
 
+  /**
+   * Junos large-community regexes, matched against {@code GA:LD1:LD2}. Device results are from
+   * vJunos-router 25.4R1.12.
+   */
+  @Test
+  void testLargeCommunity() {
+    assertMatches("large:*:*:*", "65000:1:2");
+    assertMatches("large:*:*:*", "650:100:100");
+    assertNoMatch("large:*:*:*", "65000:100");
+    assertMatches("large:65000:*:*", "65000:10:20");
+    assertNoMatch("large:65000:*:*", "65001:1:2");
+    assertMatches("large:*:1:2", "65001:1:2");
+    assertNoMatch("large:*:1:2", "65000:10:20");
+    assertMatches("large:65000:*:2", "65000:1:2");
+    assertNoMatch("large:65000:*:2", "65000:10:20");
+    assertNoMatch("large:65000:*:2$", "65000:10:20");
+    assertMatches("large:.*:1:2", "65001:1:2");
+    assertMatches("large:65000:1.:2.", "65000:10:20");
+    assertNoMatch("large:65000:1.:2.", "65000:1:2");
+    assertNoMatch("large:65000:*0:2", "65000:1:2");
+    assertNoMatch("large:65000:*0:2", "65000:10:20");
+    assertMatches("large:65000:*:2|20", "65000:10:20");
+    assertMatches("^large:65000:1:.*$", "65000:1:2");
+    assertNoMatch("large:65000:1|10:5", "65000:1:2");
+  }
+
   @Test
   void testIsRiskyCommunityRegex() {
     assertThat(getUnintendedCommunityMatches("^1:2$"), empty());

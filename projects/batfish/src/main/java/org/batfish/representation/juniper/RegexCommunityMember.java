@@ -8,6 +8,7 @@ import dk.brics.automaton.Automaton;
 import dk.brics.automaton.RegExp;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -22,7 +23,8 @@ public final class RegexCommunityMember implements CommunityMember {
           .build(RegexCommunityMember::getUnintendedCommunityMatchesImpl);
 
   /**
-   * Converts a Junos community regex to a Java regex to be searched for in the community string.
+   * Converts a Junos community regex to a Java regex to be searched for in the community string,
+   * which for a large community is {@code GA:LD1:LD2}, without the {@code large:} prefix.
    *
    * <p>A standalone {@code *} stands for any value in Junos:
    *
@@ -43,6 +45,10 @@ public final class RegexCommunityMember implements CommunityMember {
    * documentation</a>}
    */
   private static String communityRegexToJavaRegex(String regex) {
+    Matcher large = LARGE_REGEX.matcher(regex);
+    if (large.matches()) {
+      return largeCommunityRegexToJavaRegex(large);
+    }
     String out = STANDALONE_STAR_AFTER_COLON.matcher(regex).replaceAll(":.*");
     if (out.startsWith("*:")) {
       String value = out.substring("*:".length());
@@ -56,6 +62,38 @@ public final class RegexCommunityMember implements CommunityMember {
     }
     return out.replaceFirst("^\\*", ".*");
   }
+
+  /**
+   * Converts a match of {@link #LARGE_REGEX}. A standalone {@code *} stands for one field, and the
+   * fields after it must match whole: {@code large:65000:*:2} does not match 65000:10:20. Without
+   * one, the regex is searched for anywhere.
+   *
+   * <p>A field that is otherwise a {@code *} repetition of the colon, as in {@code
+   * large:65000:*0:2}, is left unconverted and so matches nothing.
+   */
+  private static String largeCommunityRegexToJavaRegex(Matcher large) {
+    String[] fields = {large.group("ga"), large.group("ld1"), large.group("ld2")};
+    boolean anchorEnd = false;
+    if (fields[2].endsWith("$")) {
+      fields[2] = fields[2].substring(0, fields[2].length() - 1);
+      anchorEnd = true;
+    }
+    for (int i = 0; i < fields.length; i++) {
+      if (fields[i].equals("*")) {
+        fields[i] = "[0-9]+";
+        anchorEnd |= i < fields.length - 1;
+      } else if (fields[i].startsWith("*")) {
+        return large.group();
+      } else if (fields[i].contains("|")) {
+        fields[i] = "(" + fields[i] + ")";
+      }
+    }
+    return large.group("start") + String.join(":", fields) + (anchorEnd ? "$" : "");
+  }
+
+  /** A regex over large communities: {@code large:GA:LD1:LD2}. */
+  private static final Pattern LARGE_REGEX =
+      Pattern.compile("(?<start>\\^?)large:(?<ga>[^:]+):(?<ld1>[^:]+):(?<ld2>[^:]+)");
 
   private static final Pattern STANDALONE_STAR_AFTER_COLON = Pattern.compile(":\\*(?=$|[$|):])");
 

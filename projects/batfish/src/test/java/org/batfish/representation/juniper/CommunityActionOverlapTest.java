@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 
+import org.batfish.datamodel.bgp.community.LargeCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.junit.jupiter.api.Test;
 
@@ -93,6 +94,14 @@ class CommunityActionOverlapTest {
     adder.getMembers().add(new RegexCommunityMember("^65001:"));
     NamedCommunity deleter = regexCommunity("DEL", ".*:.*");
     assertThat(overlappingCommunities(adder, deleter), contains("65000:1"));
+  }
+
+  @Test
+  void testLargeLiteralAddVsLargeRegexDelete() {
+    NamedCommunity adder = new NamedCommunity("ADD");
+    adder.getMembers().add(new LiteralCommunityMember(LargeCommunity.of(65000, 1, 2)));
+    NamedCommunity deleter = regexCommunity("DEL", "large:65000:*:*");
+    assertThat(overlappingCommunities(adder, deleter), contains("large:65000:1:2"));
   }
 
   @Test
