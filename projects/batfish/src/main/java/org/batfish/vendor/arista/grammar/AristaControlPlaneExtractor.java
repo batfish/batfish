@@ -702,6 +702,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Ipap_originContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ipsec_authenticationContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ipsec_encryptionContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ipsec_encryption_arubaContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Ipv6_address_virtual_source_natContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ipv6_prefix_list_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ipv6_prefix_list_tailContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Is_type_is_stanzaContext;
@@ -801,6 +802,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.S_eos_mlagContext;
 import org.batfish.vendor.arista.grammar.AristaParser.S_eos_vxlan_interfaceContext;
 import org.batfish.vendor.arista.grammar.AristaParser.S_hostnameContext;
 import org.batfish.vendor.arista.grammar.AristaParser.S_interfaceContext;
+import org.batfish.vendor.arista.grammar.AristaParser.S_ip_address_virtual_source_natContext;
 import org.batfish.vendor.arista.grammar.AristaParser.S_ip_default_gatewayContext;
 import org.batfish.vendor.arista.grammar.AristaParser.S_ip_dhcpContext;
 import org.batfish.vendor.arista.grammar.AristaParser.S_ip_domainContext;
@@ -7026,6 +7028,16 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   @Override
   public void exitS_interface(S_interfaceContext ctx) {
     _currentInterfaces = null;
+  }
+
+  @Override
+  public void exitS_ip_address_virtual_source_nat(S_ip_address_virtual_source_natContext ctx) {
+    todo(ctx);
+  }
+
+  @Override
+  public void exitIpv6_address_virtual_source_nat(Ipv6_address_virtual_source_natContext ctx) {
+    todo(ctx);
   }
 
   @Override
