@@ -1,6 +1,10 @@
 package org.batfish.vendor.cisco_nxos.representation;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 
@@ -23,8 +27,14 @@ public final class EvpnVni implements Serializable {
     return _importRt;
   }
 
-  public void setImportRt(@Nullable ExtendedCommunityOrAuto importRt) {
+  /** Every configured import route target, of which {@link #getImportRt()} is the last. */
+  public @Nonnull List<ExtendedCommunityOrAuto> getImportRts() {
+    return Collections.unmodifiableList(_importRts);
+  }
+
+  public void addImportRt(ExtendedCommunityOrAuto importRt) {
     _importRt = importRt;
+    _importRts.add(importRt);
   }
 
   public @Nullable RouteDistinguisherOrAuto getRd() {
@@ -48,4 +58,5 @@ public final class EvpnVni implements Serializable {
   private @Nullable RouteDistinguisherOrAuto _rd;
   private @Nullable ExtendedCommunityOrAuto _exportRt;
   private @Nullable ExtendedCommunityOrAuto _importRt;
+  private final @Nonnull List<ExtendedCommunityOrAuto> _importRts = new ArrayList<>();
 }

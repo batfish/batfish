@@ -1,6 +1,10 @@
 package org.batfish.vendor.cisco_nxos.representation;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 
@@ -38,8 +42,14 @@ public final class VrfAddressFamily implements Serializable {
     return _importRtEvpn;
   }
 
-  public void setImportRtEvpn(@Nullable ExtendedCommunityOrAuto importRtEvpn) {
+  /** Every configured EVPN import route target, of which {@link #getImportRtEvpn()} is the last. */
+  public @Nonnull List<ExtendedCommunityOrAuto> getImportRtsEvpn() {
+    return Collections.unmodifiableList(_importRtsEvpn);
+  }
+
+  public void addImportRtEvpn(ExtendedCommunityOrAuto importRtEvpn) {
     _importRtEvpn = importRtEvpn;
+    _importRtsEvpn.add(importRtEvpn);
   }
 
   public AddressFamily getType() {
@@ -56,4 +66,5 @@ public final class VrfAddressFamily implements Serializable {
   private @Nullable ExtendedCommunityOrAuto _exportRtEvpn;
   private @Nullable ExtendedCommunityOrAuto _importRt;
   private @Nullable ExtendedCommunityOrAuto _importRtEvpn;
+  private final @Nonnull List<ExtendedCommunityOrAuto> _importRtsEvpn = new ArrayList<>();
 }

@@ -1,0 +1,45 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_evpn_route_reflector
+!
+nv overlay evpn
+feature bgp
+feature vn-segment-vlan-based
+feature nv overlay
+!
+vlan 10
+  vn-segment 10010
+!
+vrf context tenant
+  vni 50000
+  rd auto
+  address-family ipv4 unicast
+    route-target both auto evpn
+    route-target import 65000:700 evpn
+!
+interface loopback0
+  ip address 2.2.2.2/32
+!
+interface nve1
+  no shutdown
+  host-reachability protocol bgp
+  source-interface loopback0
+  member vni 10010
+    ingress-replication protocol bgp
+  member vni 50000 associate-vrf
+!
+router bgp 65000
+  router-id 2.2.2.2
+  neighbor 1.1.1.1
+    remote-as 65000
+    address-family l2vpn evpn
+      send-community extended
+      route-reflector-client
+!
+evpn
+  vni 10010 l2
+    rd auto
+    route-target import auto
+    route-target import 65000:100
+    route-target import 65000:200
+    route-target export auto
