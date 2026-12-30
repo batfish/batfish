@@ -31,6 +31,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
@@ -87,6 +88,7 @@ import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.IntComparator;
+import org.batfish.datamodel.routing_policy.expr.IpNextHop;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
@@ -395,6 +397,28 @@ final class AristaConversions {
     return null;
   }
 
+  /**
+   * The {@code ip address virtual source-nat} address to source the session from, if the neighbor
+   * has no update-source and {@code interfaceAddress}, the address otherwise used, is on an
+   * interface with such an address. Null if not.
+   */
+  private static @Nullable Ip computeVirtualSourceNatAddress(
+      AristaConfiguration vsConfig,
+      Map<String, Interface> vrfInterfaces,
+      AristaBgpNeighbor neighbor,
+      @Nullable Ip interfaceAddress) {
+    if (neighbor.getUpdateSource() != null || interfaceAddress == null) {
+      return null;
+    }
+    return vrfInterfaces.values().stream()
+        .filter(i ->
+            i.getAllConcreteAddresses().stream().anyMatch(a -> a.getIp().equals(interfaceAddress)))
+        .map(i -> vsConfig.getVirtualSourceNatAddress(i.getName()))
+        .filter(Objects::nonNull)
+        .findFirst()
+        .orElse(null);
+  }
+
   /** Whether {@code address} is a VARP address, the only kind with no connected route. */
   private static boolean isVirtual(Interface iface, ConcreteInterfaceAddress address) {
     ConnectedRouteMetadata metadata = iface.getAddressMetadata().get(address);
@@ -508,17 +532,21 @@ final class AristaConversions {
     MatchAsSession exportSession = MatchAsSession.out(remoteAsns, localAs, routerAs);
     newNeighborBuilder.setConfederation(vrfConfig.getConfederationIdentifier());
 
+    // Set when the session is sourced from a source-nat address: EOS still uses the interface's own
+    // address as the next hop.
+    Ip sourceNattedInterfaceAddress = null;
     if (neighbor instanceof AristaBgpInterfaceNeighbor) {
       newNeighborBuilder.setLocalIp(ARISTA_BGP_UNNUMBERED_IP);
     } else {
-      newNeighborBuilder.setLocalIp(
-          computeUpdateSource(
-              vrf.getName(),
-              c.getAllInterfaces(vrf.getName()),
-              prefix,
-              neighbor,
-              dynamic,
-              warnings));
+      Map<String, Interface> vrfInterfaces = c.getAllInterfaces(vrf.getName());
+      Ip localIp =
+          computeUpdateSource(vrf.getName(), vrfInterfaces, prefix, neighbor, dynamic, warnings);
+      Ip sourceNatIp = computeVirtualSourceNatAddress(vsConfig, vrfInterfaces, neighbor, localIp);
+      if (sourceNatIp != null) {
+        sourceNattedInterfaceAddress = localIp;
+        localIp = sourceNatIp;
+      }
+      newNeighborBuilder.setLocalIp(localIp);
     }
 
     @Nullable AristaBgpVrfIpv4UnicastAddressFamily af4 = vrfConfig.getV4UnicastAf();
@@ -635,6 +663,12 @@ final class AristaConversions {
     }
     if (firstNonNull(neighbor.getNextHopSelf(), Boolean.FALSE)) {
       exportStatements.add(new SetNextHop(SelfNextHop.getInstance()));
+    }
+    boolean ebgp = !remoteAsns.contains(localAs);
+    if (sourceNattedInterfaceAddress != null
+        && (ebgp || firstNonNull(neighbor.getNextHopSelf(), Boolean.FALSE))) {
+      exportStatements.add(
+          new SetNextHop(new IpNextHop(ImmutableList.of(sourceNattedInterfaceAddress))));
     }
     if (firstNonNull(neighbor.getRemovePrivateAsMode(), RemovePrivateAsMode.NONE)
         != RemovePrivateAsMode.NONE) {

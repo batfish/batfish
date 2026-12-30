@@ -140,6 +140,7 @@ public class Interface implements Serializable {
   private String _outgoingFilter;
 
   private ConcreteInterfaceAddress _address;
+  private boolean _addressVirtual;
 
   private @Nullable String _unnumberedSourceInterface;
 
@@ -239,6 +240,15 @@ public class Interface implements Serializable {
 
   public @Nullable IntegerSpace getAllowedVlans() {
     return _allowedVlans;
+  }
+
+  /** Whether the primary address is from {@code ip address virtual}. */
+  public boolean getAddressVirtual() {
+    return _addressVirtual;
+  }
+
+  public void setAddressVirtual(boolean addressVirtual) {
+    _addressVirtual = addressVirtual;
   }
 
   public Set<ConcreteInterfaceAddress> getAllAddresses() {
