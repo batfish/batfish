@@ -857,6 +857,37 @@ final class CiscoAsaGrammarTest {
   }
 
   @Test
+  void testAsaFiltersInterfaceAndGlobal() throws IOException {
+    Configuration c = parseConfig("asa-filters-interface-and-global");
+
+    Flow interfaceDenies = createFlow(IpProtocol.TCP, 1, 80);
+    Flow interfacePermits = createFlow(IpProtocol.TCP, 1, 443);
+    Flow globalPermits = createFlow(IpProtocol.TCP, 1, 8443);
+    Flow noMatch = createFlow(IpProtocol.TCP, 1, 22);
+
+    // The interface access-list is applied first, then the global one, then the implicit deny.
+    IpAccessList outside =
+        c.getAllInterfaces().get("outside").getPostTransformationIncomingFilter();
+    assertThat(outside, rejects(interfaceDenies, null, c));
+    assertThat(outside, accepts(interfacePermits, null, c));
+    assertThat(outside, accepts(globalPermits, null, c));
+    assertThat(outside, rejects(noMatch, null, c));
+
+    // An interface without its own access-list has the global one only.
+    IpAccessList dmz = c.getAllInterfaces().get("dmz").getPostTransformationIncomingFilter();
+    assertThat(dmz, accepts(interfaceDenies, null, c));
+    assertThat(dmz, rejects(interfacePermits, null, c));
+    assertThat(dmz, accepts(globalPermits, null, c));
+    assertThat(dmz, rejects(noMatch, null, c));
+
+    // Both lower security level interfaces are filtered, so may send to the higher level one.
+    IpAccessList insideOut =
+        c.getAllInterfaces().get("inside").getPreTransformationOutgoingFilter();
+    assertThat(insideOut, accepts(globalPermits, "outside", c));
+    assertThat(insideOut, accepts(globalPermits, "dmz", c));
+  }
+
+  @Test
   void testAsaFiltersGlobalReference() throws IOException {
     String hostname = "asa-filters-global";
     String filename = "configs/" + hostname;

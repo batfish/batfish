@@ -5202,9 +5202,7 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
   @Override
   public void exitAsa_ag_global(Asa_ag_globalContext ctx) {
     String aclName = ctx.name.getText();
-    for (Interface iface : _configuration.getInterfaces().values()) {
-      iface.setIncomingFilter(aclName);
-    }
+    _configuration.setGlobalIncomingFilter(aclName);
     _configuration.referenceStructure(
         IP_ACCESS_LIST, aclName, ACCESS_GROUP_GLOBAL_FILTER, ctx.name.getStart().getLine());
   }

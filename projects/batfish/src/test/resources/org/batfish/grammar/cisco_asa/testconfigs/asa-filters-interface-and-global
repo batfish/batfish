@@ -1,0 +1,27 @@
+! This is an ASA device.
+ASA Version 9.9
+!
+hostname asa-filters-interface-and-global
+!
+interface GigabitEthernet0/1
+ nameif outside
+ security-level 0
+ ip address 192.168.1.1 255.255.255.0
+!
+interface GigabitEthernet0/2
+ nameif dmz
+ security-level 0
+ ip address 192.168.2.1 255.255.255.0
+!
+interface GigabitEthernet0/3
+ nameif inside
+ security-level 100
+ ip address 192.168.3.1 255.255.255.0
+!
+access-list OUTSIDE_IN extended deny tcp any any eq 80
+access-list OUTSIDE_IN extended permit tcp any any eq 443
+access-list GLOBAL_IN extended permit tcp any any eq 80
+access-list GLOBAL_IN extended permit tcp any any eq 8443
+!
+access-group OUTSIDE_IN in interface outside
+access-group GLOBAL_IN global
