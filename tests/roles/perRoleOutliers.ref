@@ -32,6 +32,7 @@
           "hmm" : false,
           "incomingFilter" : "blocktelnet",
           "lineUp" : true,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "ospfSettings" : {
             "area" : 1,
@@ -89,6 +90,7 @@
           "hmm" : false,
           "incomingFilter" : "blocktelnet",
           "lineUp" : true,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "ospfSettings" : {
             "area" : 1,
