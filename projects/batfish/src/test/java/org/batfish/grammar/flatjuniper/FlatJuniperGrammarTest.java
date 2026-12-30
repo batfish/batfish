@@ -11529,6 +11529,15 @@ final class FlatJuniperGrammarTest {
   }
 
   @Test
+  void testBmpApplyGroups() {
+    Configuration c = parseConfig("bmp-apply-groups");
+
+    // Station S1 is inherited from group BMP, so apply-path sees its address.
+    assertThat(c, hasRouteFilterList("BMP-STATIONS", permits(Prefix.parse("192.0.2.10/32"))));
+    assertThat(c, hasRouteFilterList("BMP-STATIONS", permits(Prefix.parse("192.0.2.20/32"))));
+  }
+
+  @Test
   void testMultipathResolve() {
     // Should not crash.
     parseConfig("multipath-resolve");

@@ -1,0 +1,7 @@
+#
+set system host-name bmp-apply-groups
+#
+set groups BMP routing-options bmp station S1 station-address 192.0.2.10
+set routing-options bmp apply-groups BMP
+set routing-options bmp station S2 station-address 192.0.2.20
+set policy-options prefix-list BMP-STATIONS apply-path "routing-options bmp station <*> station-address <*>"
