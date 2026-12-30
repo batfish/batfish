@@ -19,6 +19,7 @@ import static org.batfish.datamodel.acl.AclLineMatchExprs.matchDst;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrc;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.permittedByAcl;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.ALWAYS;
+import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasNextHopIp;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasProtocol;
 import static org.batfish.datamodel.matchers.AddressFamilyCapabilitiesMatchers.hasAllowRemoteAsOut;
@@ -637,15 +638,76 @@ class AristaGrammarTest {
   @Test
   void testIpAddressVirtualSourceNatParsing() {
     AristaConfiguration config = parseVendorConfig("arista_ip_address_virtual_source_nat");
+    // Only the IPv6 form is unsupported.
     assertThat(
         config.getWarnings().getParseWarnings(),
         contains(
-            allOf(isTodo(), hasText("address virtual source-nat vrf BLUE address 10.255.1.1")),
             allOf(
                 isTodo(), hasText("address virtual source-nat vrf BLUE address 2001:db8:ff:1::1")),
-            allOf(isTodo(), hasText("address virtual source-nat vrf RED address 10.255.2.1")),
-            allOf(isTodo(), hasText("address virtual source-nat address 10.255.0.1")),
             allOf(isTodo(), hasText("address virtual source-nat address 2001:db8:ff::1"))));
+    assertThat(
+        config.getVirtualSourceNatAddresses(),
+        equalTo(
+            ImmutableMap.of(
+                "BLUE",
+                Ip.parse("10.255.1.1"),
+                "RED",
+                Ip.parse("10.255.2.1"),
+                DEFAULT_VRF_NAME,
+                Ip.parse("10.255.0.1"))));
+  }
+
+  @Test
+  void testIpAddressVirtualSourceNatConversion() {
+    Configuration c = parseConfig("arista_source_nat_bgp_r1");
+    org.batfish.datamodel.Interface vlan10 = c.getAllInterfaces().get("Vlan10");
+    ConcreteInterfaceAddress sourceNat = ConcreteInterfaceAddress.parse("10.255.1.1/32");
+    // The SVI with only a virtual address also owns the VRF's source-nat address, with no routes.
+    assertThat(vlan10.getConcreteAddress(), equalTo(ConcreteInterfaceAddress.parse("10.0.0.1/24")));
+    assertThat(
+        vlan10.getAllConcreteAddresses(),
+        containsInAnyOrder(ConcreteInterfaceAddress.parse("10.0.0.1/24"), sourceNat));
+    assertThat(
+        vlan10.getAddressMetadata().get(sourceNat),
+        equalTo(
+            ConnectedRouteMetadata.builder()
+                .setGenerateConnectedRoute(false)
+                .setGenerateLocalRoute(false)
+                .build()));
+    // OSPF does not advertise it.
+    assertThat(
+        vlan10.getOspfSettings().getOspfAddresses().getAddresses(),
+        contains(ConcreteInterfaceAddress.parse("10.0.0.1/24")));
+    // Not for an SVI with its own address, or in a VRF without a source-nat address.
+    assertThat(c.getAllInterfaces().get("Vlan20").getAllConcreteAddresses(), hasSize(1));
+    assertThat(c.getAllInterfaces().get("Vlan30").getAllConcreteAddresses(), hasSize(1));
+
+    Map<Ip, BgpActivePeerConfig> neighbors =
+        c.getVrfs().get("BLUE").getBgpProcess().getActiveNeighbors();
+    assertThat(neighbors.get(Ip.parse("10.0.0.10")).getLocalIp(), equalTo(sourceNat.getIp()));
+    assertThat(neighbors.get(Ip.parse("10.0.0.11")).getLocalIp(), equalTo(sourceNat.getIp()));
+    assertThat(neighbors.get(Ip.parse("10.0.20.10")).getLocalIp(), equalTo(Ip.parse("10.0.20.1")));
+  }
+
+  @Test
+  void testIpAddressVirtualSourceNatBgp() throws IOException {
+    String r1 = "arista_source_nat_bgp_r1";
+    String r2 = "arista_source_nat_bgp_r2";
+    String r3 = "arista_source_nat_bgp_r3";
+    Batfish batfish = getBatfishForConfigurationNames(r1, r2, r3);
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+    batfish.computeDataPlane(snapshot);
+    Table<String, String, FinalMainRib> ribs = batfish.loadDataPlane(snapshot).getRibs();
+
+    // The eBGP peer and the iBGP next-hop-self peer learn the route, with the SVI's address as
+    // next hop.
+    Prefix loopback = Prefix.parse("192.0.2.1/32");
+    for (String peer : ImmutableList.of(r2, r3)) {
+      assertThat(
+          peer,
+          ribs.get(peer, DEFAULT_VRF_NAME).getRoutes(loopback),
+          contains(hasNextHopIp(equalTo(Ip.parse("10.0.0.1")))));
+    }
   }
 
   @Test

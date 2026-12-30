@@ -436,6 +436,9 @@ public final class AristaConfiguration extends VendorConfiguration {
 
   private final Map<String, Vrf> _vrfs;
 
+  /** VRF name to its {@code ip address virtual source-nat} address. */
+  private final Map<String, Ip> _virtualSourceNatAddresses;
+
   private final SortedMap<String, VrrpInterface> _vrrpGroups;
 
   private final Map<String, TrackMethod> _trackingGroups;
@@ -470,6 +473,7 @@ public final class AristaConfiguration extends VendorConfiguration {
     _trackingGroups = new TreeMap<>();
     _vlans = new HashMap<>();
     _vrfs = new TreeMap<>();
+    _virtualSourceNatAddresses = new TreeMap<>();
     _vrrpGroups = new TreeMap<>();
 
     // Initialize default vlan.
@@ -706,6 +710,10 @@ public final class AristaConfiguration extends VendorConfiguration {
 
   public void removeVlan(int i) {
     _vlans.remove(i);
+  }
+
+  public Map<String, Ip> getVirtualSourceNatAddresses() {
+    return _virtualSourceNatAddresses;
   }
 
   public Map<String, Vrf> getVrfs() {
@@ -1342,6 +1350,51 @@ public final class AristaConfiguration extends VendorConfiguration {
     newIface.setAddressMetadata(allMetadata.build());
   }
 
+  /**
+   * The address the switch sources its own traffic from out of {@code iface}: the VRF's {@code ip
+   * address virtual source-nat} address if the interface has only {@code ip address virtual}, else
+   * null.
+   */
+  @Nullable
+  Ip getVirtualSourceNatAddress(String ifaceName) {
+    Interface iface = _interfaces.get(ifaceName);
+    if (iface == null || !iface.getAddressVirtual()) {
+      return null;
+    }
+    return _virtualSourceNatAddresses.get(iface.getVrf());
+  }
+
+  /**
+   * Makes {@code newIface} own its source-nat address, if it has one, so that sessions from and to
+   * that address come up. EOS has no route for the address.
+   */
+  private void addVirtualSourceNatAddress(org.batfish.datamodel.Interface newIface) {
+    Ip ip = getVirtualSourceNatAddress(newIface.getName());
+    if (ip == null) {
+      return;
+    }
+    ConcreteInterfaceAddress address =
+        ConcreteInterfaceAddress.create(ip, Prefix.MAX_PREFIX_LENGTH);
+    if (newIface.getAllConcreteAddresses().stream().anyMatch(a -> a.getIp().equals(ip))) {
+      return;
+    }
+    ConnectedRouteMetadata metadata =
+        ConnectedRouteMetadata.builder()
+            .setGenerateConnectedRoute(false)
+            .setGenerateLocalRoute(false)
+            .build();
+    newIface.setAllAddresses(
+        ImmutableSet.<InterfaceAddress>builder()
+            .addAll(newIface.getAllConcreteAddresses())
+            .add(address)
+            .build());
+    newIface.setAddressMetadata(
+        ImmutableSortedMap.<ConcreteInterfaceAddress, ConnectedRouteMetadata>naturalOrder()
+            .putAll(newIface.getAddressMetadata())
+            .put(address, metadata)
+            .build());
+  }
+
   private org.batfish.datamodel.Interface toInterface(
       String ifaceName, Interface iface, Map<String, IpAccessList> ipAccessLists, Configuration c) {
     org.batfish.datamodel.Interface newIface =
@@ -1448,6 +1501,7 @@ public final class AristaConfiguration extends VendorConfiguration {
             allPrefixes.stream()
                 .collect(toImmutableSortedMap(Function.identity(), addr -> metadata)));
         addVirtualRouterAddresses(iface, newIface);
+        addVirtualSourceNatAddress(newIface);
 
         break;
 
@@ -1885,8 +1939,9 @@ public final class AristaConfiguration extends VendorConfiguration {
     }
     ospfSettings.setHelloInterval(toOspfHelloInterval(vsIface, networkType));
     ospfSettings.setDeadInterval(toOspfDeadInterval(vsIface, networkType));
-    // OSPF uses the interface's own addresses, not its VARP addresses.
-    if (!vsIface.getVirtualRouterAddresses().isEmpty()) {
+    // OSPF uses the interface's own addresses, not its VARP or source-nat addresses.
+    if (!vsIface.getVirtualRouterAddresses().isEmpty()
+        || getVirtualSourceNatAddress(iface.getName()) != null) {
       ospfSettings.setOspfAddresses(
           OspfAddresses.of(
               vsIface.getAllAddresses().stream().collect(ImmutableList.toImmutableList())));

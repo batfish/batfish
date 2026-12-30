@@ -5244,6 +5244,7 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
         i.getSecondaryAddresses().add(addr);
       } else {
         i.setAddress(addr);
+        i.setAddressVirtual(false);
       }
     });
   }
@@ -5268,6 +5269,7 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
         i.getSecondaryAddresses().add(addr);
       } else {
         i.setAddress(addr);
+        i.setAddressVirtual(true);
       }
     });
   }
@@ -7069,7 +7071,8 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   @Override
   public void exitS_ip_address_virtual_source_nat(S_ip_address_virtual_source_natContext ctx) {
-    todo(ctx);
+    String vrf = ctx.name == null ? AristaConfiguration.DEFAULT_VRF_NAME : toString(ctx.name);
+    _configuration.getVirtualSourceNatAddresses().put(vrf, toIp(ctx.ip));
   }
 
   @Override

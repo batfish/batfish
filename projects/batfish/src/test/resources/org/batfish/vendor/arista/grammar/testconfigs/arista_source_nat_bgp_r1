@@ -1,0 +1,54 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_source_nat_bgp_r1
+!
+vlan 10,20,30
+!
+vrf instance BLUE
+!
+interface Ethernet1
+   switchport access vlan 10
+!
+interface Ethernet2
+   switchport access vlan 10
+!
+interface Ethernet3
+   switchport access vlan 20
+!
+interface Ethernet4
+   switchport access vlan 30
+!
+interface Loopback1
+   vrf BLUE
+   ip address 192.0.2.1/32
+!
+interface Vlan10
+   vrf BLUE
+   ip address virtual 10.0.0.1/24
+!
+interface Vlan20
+   vrf BLUE
+   ip address 10.0.20.1/24
+!
+interface Vlan30
+   ip address virtual 10.0.30.1/24
+!
+ip virtual-router mac-address 00:1c:73:00:09:99
+ip address virtual source-nat vrf BLUE address 10.255.1.1
+!
+ip routing
+ip routing vrf BLUE
+!
+router ospf 1 vrf BLUE
+   network 10.0.0.0/8 area 0.0.0.0
+!
+router bgp 65001
+   vrf BLUE
+      router-id 192.0.2.1
+      neighbor 10.0.0.10 remote-as 65002
+      neighbor 10.0.0.11 remote-as 65001
+      neighbor 10.0.0.11 next-hop-self
+      neighbor 10.0.20.10 remote-as 65002
+      network 192.0.2.1/32
+!
+end
