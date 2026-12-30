@@ -1,0 +1,44 @@
+ASA Version 9.5(2)204
+!
+hostname asa-aaa-server
+!
+aaa-server TACACS+ protocol tacacs+
+ reactivation-mode depletion deadtime 10
+ max-failed-attempts 3
+ accounting-mode simultaneous
+aaa-server TACACS+ (inside) host 10.0.10.10
+ key *****
+aaa-server TACACS+ (inside) host 10.0.10.11
+ timeout 5
+ server-port 49
+ key *****
+aaa-server TAC_2 protocol tacacs+
+aaa-server TAC_2 host 10.0.10.12 s3cret timeout 5
+aaa-server RAD protocol radius
+ merge-dacl before-avpair
+ interim-accounting-update
+ dynamic-authorization
+aaa-server RAD (inside) host 10.0.10.20
+ retry-interval 5
+ key *****
+ authentication-port 1812
+ accounting-port 1813
+ radius-common-pw *****
+ mschapv2-capable
+aaa-server LDAP_SRV protocol ldap
+aaa-server LDAP_SRV (inside) host 10.0.10.30
+ ldap-base-dn DC=example,DC=com
+ ldap-group-base-dn DC=example,DC=com
+ ldap-scope subtree
+ ldap-naming-attribute sAMAccountName
+ ldap-login-password *****
+ ldap-login-dn CN=admin,DC=example,DC=com
+ ldap-over-ssl enable
+ ldap-attribute-map MAP
+ server-type microsoft
+no aaa-server OLD
+!
+timeout xlate 3:00:00
+key chain KC
+ key 1
+  key-string abc

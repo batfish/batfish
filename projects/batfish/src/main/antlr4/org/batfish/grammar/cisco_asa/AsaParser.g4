@@ -1,6 +1,7 @@
 parser grammar AsaParser;
 
 import
+Asa_aaa,
 Asa_common,
 Asa_community_list,
 Asa_dns,
@@ -3550,6 +3551,7 @@ stanza
    | ipv6_prefix_list_stanza
    | multicast_routing_stanza
    | no_aaa_group_server_stanza
+   | no_aaa_server
    | no_failover
    | no_ip_access_list_stanza
    | no_ip_prefix_list_stanza
@@ -3561,6 +3563,7 @@ stanza
    | router_multicast_stanza
    | rsvp_stanza
    | s_aaa
+   | s_aaa_server
    | s_access_line
    | s_airgroupservice
    | s_ap

@@ -75,6 +75,8 @@ ACCOUNTING: 'accounting';
 
 ACCOUNTING_LIST: 'accounting-list';
 
+ACCOUNTING_MODE: 'accounting-mode';
+
 ACCOUNTING_PORT: 'accounting-port';
 
 ACCOUNTING_SERVER_GROUP: 'accounting-server-group';
@@ -1625,6 +1627,8 @@ DYNAMIC_ACCESS_POLICY_RECORD: 'dynamic-access-policy-record';
 
 DYNAMIC_AUTHOR: 'dynamic-author';
 
+DYNAMIC_AUTHORIZATION: 'dynamic-authorization';
+
 DYNAMIC_CAPABILITY: 'dynamic-capability';
 
 DYNAMIC_EXTENDED: 'dynamic-extended';
@@ -2639,6 +2643,8 @@ INSTANCE: 'instance';
 
 INTEGRITY: 'integrity';
 
+INTERIM_ACCOUNTING_UPDATE: 'interim-accounting-update';
+
 INTER_INTERFACE: 'inter-interface';
 
 INTER_AREA: 'inter-area';
@@ -2881,6 +2887,14 @@ LCD_MENU: 'lcd-menu';
 LDAP: 'ldap';
 
 LDAPS: 'ldaps';
+
+LDAP_ATTRIBUTE_MAP: 'ldap-attribute-map';
+
+LDAP_GROUP_BASE_DN: 'ldap-group-base-dn';
+
+LDAP_LOGIN_PASSWORD: 'ldap-login-password';
+
+LDAP_OVER_SSL: 'ldap-over-ssl';
 
 LDP: 'ldp';
 
@@ -3254,6 +3268,8 @@ MAX_DN: 'max-dn';
 
 MAX_EPHONES: 'max-ephones';
 
+MAX_FAILED_ATTEMPTS: 'max-failed-attempts';
+
 MAX_IFINDEX_PER_MODULE: 'max-ifindex-per-module';
 
 MAX_LSA: 'max-lsa';
@@ -3326,6 +3342,8 @@ MEMORY: 'memory';
 MEMORY_SIZE: 'memory-size';
 
 MENU: 'menu';
+
+MERGE_DACL: 'merge-dacl';
 
 MESH_CLUSTER_PROFILE: 'mesh-cluster-profile';
 
@@ -3482,6 +3500,8 @@ MPLS_LABEL: 'mpls-label';
 MROUTE: 'mroute';
 
 MROUTE_CACHE: 'mroute-cache';
+
+MSCHAPV2_CAPABLE: 'mschapv2-capable';
 
 MS_SQL_M: 'ms-sql-m';
 
@@ -4448,6 +4468,10 @@ RCV_QUEUE: 'rcv-queue';
 
 RD: 'rd';
 
+REACTIVATION_MODE: 'reactivation-mode';
+
+RETRY_INTERVAL: 'retry-interval';
+
 RE_MAIL_CK: 're-mail-ck';
 
 REACHABLE_VIA: 'reachable-via';
@@ -4936,6 +4960,8 @@ SERIAL: 'serial';
 SERIAL_NUMBER: 'serial-number';
 
 SERVE: 'serve';
+
+SERVER_PORT: 'server-port';
 
 SERVE_ONLY: 'serve-only';
 
