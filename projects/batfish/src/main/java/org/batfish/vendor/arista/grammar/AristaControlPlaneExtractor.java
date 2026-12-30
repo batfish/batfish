@@ -7621,12 +7621,16 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   @Override
   public void exitIf_ip_virtual_router(If_ip_virtual_routerContext ctx) {
-    todo(ctx);
+    ConcreteInterfaceAddress address =
+        ctx.address != null
+            ? ConcreteInterfaceAddress.create(toIp(ctx.address), Prefix.MAX_PREFIX_LENGTH)
+            : ConcreteInterfaceAddress.parse(ctx.prefix.getText());
+    _currentInterfaces.forEach(i -> i.getVirtualRouterAddresses().add(address));
   }
 
   @Override
   public void exitS_ip_virtual_router(S_ip_virtual_routerContext ctx) {
-    todo(ctx);
+    _configuration.setVirtualRouterMacAddressConfigured(true);
   }
 
   private String getCanonicalInterfaceName(String ifaceName) {
