@@ -990,12 +990,18 @@ ifi_tunnel_termination
    TUNNEL_TERMINATION
 ;
 
+// The device prints l2-interface and (mac | multicast-mac) on separate lines.
 ifia_arp
 :
    ARP ip = ip_address
    (
-      L2_INTERFACE interface_id
-   )?
+      L2_INTERFACE interface_id ifia_arp_mac?
+      | ifia_arp_mac
+   )
+;
+
+ifia_arp_mac
+:
    (
       MAC
       | MULTICAST_MAC

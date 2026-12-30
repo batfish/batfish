@@ -5192,6 +5192,7 @@ final class FlatJuniperGrammarTest {
 
     /* The additional ARP IP set for irb.0 should appear in the data model */
     assertThat(c, hasInterface("irb.0", hasAdditionalArpIps(containsIp(Ip.parse("1.0.0.2")))));
+    assertThat(c, hasInterface("irb.1", hasAdditionalArpIps(containsIp(Ip.parse("2.0.0.2")))));
   }
 
   @Test
