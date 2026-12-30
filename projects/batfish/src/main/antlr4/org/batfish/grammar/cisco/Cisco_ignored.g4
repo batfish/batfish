@@ -105,7 +105,14 @@ null_block
             | SYSLOG
             |
             (
-               VRF ~NEWLINE
+               VRF
+               (
+                  AUTOCLASSIFY
+                  | FORWARDING
+                  | RECEIVE
+                  | SELECT
+                  | SITEMAP
+               )
             )
          )
       )

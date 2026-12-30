@@ -1,0 +1,39 @@
+!
+hostname ios-ip-vrf
+!
+ip vrf SRC
+ description source of routes
+ rd 65000:1
+ route-target export 65000:1
+ maximum routes 100 80
+!
+ip vrf DST
+ rd 65000:2
+ route-target both 65000:2
+ route-target import 65000:1
+ import map IMPORT_MAP
+ export map EXPORT_MAP
+!
+ip vrf AUTO_RD
+ rd auto
+!
+interface Loopback1
+ ip vrf forwarding SRC
+ ip address 10.1.1.1 255.255.255.255
+!
+interface Loopback2
+ ip vrf forwarding DST
+ ip address 10.2.2.2 255.255.255.255
+!
+router bgp 65000
+ address-family ipv4 vrf SRC
+  redistribute connected
+ exit-address-family
+ address-family ipv4 vrf DST
+  redistribute connected
+ exit-address-family
+!
+route-map IMPORT_MAP permit 10
+!
+route-map EXPORT_MAP permit 10
+!

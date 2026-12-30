@@ -2966,6 +2966,21 @@ s_vpn_dialer
    )*
 ;
 
+// the older, IPv4-only way to define a VRF on IOS
+s_ip_vrf
+:
+   IP VRF name = variable NEWLINE
+   (
+      vrfd_af_export
+      | vrfd_af_import
+      | vrfd_af_maximum_null
+      | vrfd_af_mdt_null
+      | vrfd_af_route_target
+      | vrfd_description
+      | vrfd_rd
+   )*
+;
+
 // a way to define a VRF on IOS
 s_vrf_definition
 :
@@ -3487,6 +3502,7 @@ stanza
    | s_vpdn_group
    | s_vpn
    | s_vpn_dialer
+   | s_ip_vrf
    | s_vrf_definition
    | s_web_server
    | s_webvpn
