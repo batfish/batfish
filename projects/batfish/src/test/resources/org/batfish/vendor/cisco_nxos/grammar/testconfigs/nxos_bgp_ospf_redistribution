@@ -1,0 +1,17 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_bgp_ospf_redistribution
+!
+feature bgp
+feature ospf
+!
+ip prefix-list OSPF_PREFIXES seq 5 permit 5.5.5.0/24
+!
+route-map redist_ospf permit 10
+  match ip address prefix-list OSPF_PREFIXES
+!
+router ospf 1
+!
+router bgp 1
+  address-family ipv4 unicast
+    redistribute ospf 1 route-map redist_ospf
