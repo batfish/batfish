@@ -4,8 +4,9 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /**
- * The use a route-map is converted for. IOS applies some {@code set} lines differently depending on
- * the use, so one route-map may convert to a different routing policy for each.
+ * The use a route-map is converted for. IOS applies some {@code match} and {@code set} lines
+ * differently depending on the use, so one route-map may convert to a different routing policy for
+ * each.
  */
 enum RouteMapPolicyType {
   /** Any use without its own type, such as a BGP neighbor's inbound or outbound route-map. */
@@ -29,6 +30,19 @@ enum RouteMapPolicyType {
     return switch (this) {
       case DEFAULT -> name;
       case BGP_REDISTRIBUTION -> "~BGP_REDISTRIBUTION" + name;
+    };
+  }
+
+  /**
+   * Returns whether IOS ignores {@code line} in this use, so that a clause is decided by its other
+   * {@code match} lines.
+   */
+  boolean ignores(RouteMapMatchLine line) {
+    return switch (this) {
+      case DEFAULT -> false;
+      case BGP_REDISTRIBUTION ->
+          line instanceof RouteMapMatchAsPathAccessListLine
+              || line instanceof RouteMapMatchCommunityListLine;
     };
   }
 

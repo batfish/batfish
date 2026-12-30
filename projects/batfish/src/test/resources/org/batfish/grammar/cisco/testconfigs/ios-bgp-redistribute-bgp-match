@@ -1,0 +1,36 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-bgp-redistribute-bgp-match
+!
+ip community-list standard CL_ANY permit 65099:1
+ip as-path access-list 10 permit _65099_
+!
+ip prefix-list PL_DENY seq 5 permit 192.0.2.0/24
+ip prefix-list PL_PERMIT seq 5 permit 192.0.2.0/24
+ip prefix-list PL_PERMIT seq 10 permit 198.51.100.0/24
+!
+route-map RM_COMMUNITY permit 10
+ match community CL_ANY
+!
+route-map RM_AS_PATH deny 10
+ match ip address prefix-list PL_DENY
+ match as-path 10
+route-map RM_AS_PATH permit 20
+ match ip address prefix-list PL_PERMIT
+ match as-path 10
+!
+route-map RM_CONTINUE permit 10
+ match community CL_ANY
+ continue 20
+ set tag 7
+route-map RM_CONTINUE permit 20
+ match as-path 10
+ set metric 5
+!
+router bgp 65001
+ address-family ipv4
+  redistribute static route-map RM_COMMUNITY
+  redistribute connected route-map RM_AS_PATH
+  redistribute rip route-map RM_CONTINUE
+ exit-address-family
+!
