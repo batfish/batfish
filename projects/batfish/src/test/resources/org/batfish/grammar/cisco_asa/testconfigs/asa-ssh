@@ -1,0 +1,10 @@
+!
+ASA Version 9.5(2)204
+!
+hostname asa-ssh
+!
+ssh 10.0.1.0 255.255.255.0 inside
+ssh 2001:db8:1::/64 inside
+ssh 2001:db8:1::2/128 inside
+ssh ::/0 management
+!

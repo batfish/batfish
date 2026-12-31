@@ -2946,6 +2946,7 @@ s_ssh
       ssh_access_group
       | ssh_client
       | ssh_ip_address_null
+      | ssh_ipv6_prefix_null
       | ssh_key_exchange_null
       | ssh_key_null
       | ssh_login_attempts_null
@@ -3482,6 +3483,12 @@ ssh_ip_address_null
 :
    IP_ADDRESS null_rest_of_line
 ;
+
+ssh_ipv6_prefix_null
+:
+   IPV6_PREFIX null_rest_of_line
+;
+
 ssh_key_null
 :
    KEY null_rest_of_line
