@@ -14,13 +14,11 @@ import org.batfish.grammar.BatfishParseException;
 import org.batfish.grammar.GrammarSettings;
 import org.batfish.grammar.PreprocessExtractor;
 import org.batfish.grammar.VendorConfigurationFormatDetector;
-import org.batfish.grammar.flatjuniper.FlatJuniperCombinedParser;
-import org.batfish.grammar.flatjuniper.PreprocessJuniperExtractor;
 import org.batfish.grammar.flattener.Flattener;
 import org.batfish.grammar.flattener.FlattenerLineMap;
-import org.batfish.grammar.palo_alto.PaloAltoCombinedParser;
-import org.batfish.grammar.palo_alto.PreprocessPaloAltoExtractor;
 import org.batfish.main.Batfish;
+import org.batfish.vendor.VendorParsers;
+import org.batfish.vendor.VendorPreprocess;
 
 @ParametersAreNonnullByDefault
 public final class Preprocessor {
@@ -53,27 +51,17 @@ public final class Preprocessor {
     }
 
     logger.debugf("Preprocessing config: \"%s\"...", inputFile);
-    BatfishCombinedParser<?, ?> parser = null;
-    PreprocessExtractor extractor = null;
-    switch (format) {
-      case JUNIPER:
-      case FLAT_JUNIPER:
-        FlatJuniperCombinedParser juniperParser =
-            new FlatJuniperCombinedParser(flatConfigText, settings, lineMap);
-        extractor = new PreprocessJuniperExtractor(juniperParser, warnings);
-        parser = juniperParser;
-        break;
-      case PALO_ALTO:
-      case PALO_ALTO_NESTED:
-        PaloAltoCombinedParser paloAltoParser =
-            new PaloAltoCombinedParser(flatConfigText, settings, lineMap);
-        extractor = new PreprocessPaloAltoExtractor(paloAltoParser, warnings);
-        parser = paloAltoParser;
-        break;
-      default:
-        logger.debugf("Skipping: \"%s\"\n", inputFile);
-        return fileText;
+    VendorPreprocess preprocess =
+        VendorParsers.forFormat(format)
+            .map(vendorParser ->
+                vendorParser.preprocess(format, flatConfigText, settings, lineMap, warnings))
+            .orElse(null);
+    if (preprocess == null) {
+      logger.debugf("Skipping: \"%s\"\n", inputFile);
+      return fileText;
     }
+    BatfishCombinedParser<?, ?> parser = preprocess.getParser();
+    PreprocessExtractor extractor = preprocess.getExtractor();
     logger.info("\tParsing...");
     // Parse the flat text
     ParserRuleContext tree = Batfish.parse(parser, logger, settings);

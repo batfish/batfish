@@ -20,10 +20,12 @@ java_library(
         ["*.java"],
         exclude = ["SrosBaseLexer.java"],
     ),
+    plugins = ["//:auto_service_plugin"],
     deps = [
         "//projects/batfish/src/main/antlr4/org/batfish/vendor/sros/grammar",
         "//projects/batfish/src/main/java/org/batfish/vendor/sros/representation",
         "//projects/common",
+        "@maven//:com_google_auto_service_auto_service_annotations",
         "@maven//:com_google_code_findbugs_jsr305",
         "@maven//:com_google_errorprone_error_prone_annotations",
         "@maven//:com_google_guava_guava",

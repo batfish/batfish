@@ -184,10 +184,6 @@ import org.batfish.grammar.NopFlattener;
 import org.batfish.grammar.ParseTreePrettyPrinter;
 import org.batfish.grammar.VendorConfigurationFormatDetector;
 import org.batfish.grammar.flattener.Flattener;
-import org.batfish.grammar.juniper.JuniperCombinedParser;
-import org.batfish.grammar.juniper.JuniperFlattener;
-import org.batfish.grammar.palo_alto_nested.PaloAltoNestedCombinedParser;
-import org.batfish.grammar.palo_alto_nested.PaloAltoNestedFlattener;
 import org.batfish.grammar.vyos.VyosCombinedParser;
 import org.batfish.grammar.vyos.VyosFlattener;
 import org.batfish.identifiers.AnswerId;
@@ -235,6 +231,7 @@ import org.batfish.symbolic.IngressLocation;
 import org.batfish.topology.TopologyProviderImpl;
 import org.batfish.vendor.ConversionContext;
 import org.batfish.vendor.VendorConfiguration;
+import org.batfish.vendor.VendorParsers;
 import org.batfish.vendor.check_point_management.CheckpointManagementConfiguration;
 import org.batfish.version.BatfishVersion;
 
@@ -285,42 +282,6 @@ public class Batfish extends PluginConsumer implements IBatfish {
       ConfigurationFormat format,
       String header) {
     switch (format) {
-      case PALO_ALTO_NESTED:
-        {
-          PaloAltoNestedCombinedParser parser = new PaloAltoNestedCombinedParser(input, settings);
-          ParserRuleContext tree = parse(parser, logger, settings);
-          PaloAltoNestedFlattener flattener =
-              new PaloAltoNestedFlattener(
-                  VendorConfigurationFormatDetector.BATFISH_FLATTENED_PALO_ALTO_HEADER);
-          ParseTreeWalker walker = new BatfishParseTreeWalker(parser);
-          try {
-            walker.walk(flattener, tree);
-          } catch (BatfishParseException e) {
-            warnings.setErrorDetails(e.getErrorDetails());
-            throw new BatfishException(
-                String.format("Error flattening %s config", format.getVendorString()), e);
-          }
-          return flattener;
-        }
-
-      case JUNIPER:
-        {
-          JuniperCombinedParser parser = new JuniperCombinedParser(input, settings);
-          ParserRuleContext tree = parse(parser, logger, settings);
-          JuniperFlattener flattener =
-              new JuniperFlattener(
-                  VendorConfigurationFormatDetector.BATFISH_FLATTENED_JUNIPER_HEADER, input);
-          ParseTreeWalker walker = new BatfishParseTreeWalker(parser);
-          try {
-            walker.walk(flattener, tree);
-          } catch (BatfishParseException e) {
-            warnings.setErrorDetails(e.getErrorDetails());
-            throw new BatfishException(
-                String.format("Error flattening %s config", format.getVendorString()), e);
-          }
-          return flattener;
-        }
-
       case VYOS:
         {
           VyosCombinedParser parser = new VyosCombinedParser(input, settings);
@@ -340,7 +301,19 @@ public class Batfish extends PluginConsumer implements IBatfish {
 
       // $CASES-OMITTED$
       default:
-        return new NopFlattener(input);
+        {
+          Flattener flattener =
+              VendorParsers.forFormat(format)
+                  .map(vendorParser ->
+                      vendorParser.flatten(
+                          format,
+                          input,
+                          settings,
+                          warnings,
+                          parser -> parse(parser, logger, settings)))
+                  .orElse(null);
+          return flattener != null ? flattener : new NopFlattener(input);
+        }
     }
   }
 

@@ -110,6 +110,8 @@ The pipeline is designed to be extensible in several ways:
 
 - `NetworkSnapshot`: Represents a snapshot of the network configuration
 - `ParseVendorConfigurationJob`: Handles parsing of configuration files
+- `VendorParser`: Parses the formats of one vendor. The core finds implementations at runtime
+  through `VendorParsers`, and does not depend on any vendor
 - `Warnings`: Collects warnings and errors during processing
 - `Configuration`: Represents a vendor-independent device configuration
 - `DataPlane`: Represents the computed data plane
