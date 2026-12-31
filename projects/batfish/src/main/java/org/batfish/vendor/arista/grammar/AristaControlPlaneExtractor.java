@@ -762,6 +762,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Protocol_distanceContext;
 import org.batfish.vendor.arista.grammar.AristaParser.RangeContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Redistribute_connected_is_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Redistribute_static_is_stanzaContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Rm_route_targetContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rms_distanceContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmsap_prependContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmsapmar_listContext;
@@ -846,6 +847,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.S_vlan_internalContext;
 import org.batfish.vendor.arista.grammar.AristaParser.S_vrf_definitionContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Sd_switchport_blankContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Sd_switchport_shutdownContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Set_extcommunity_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Set_local_preference_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Set_metric_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Set_metric_type_rm_stanzaContext;
@@ -962,6 +964,7 @@ import org.batfish.vendor.arista.representation.RouteMapSetCommunityList;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityListDelete;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityNone;
 import org.batfish.vendor.arista.representation.RouteMapSetDistanceLine;
+import org.batfish.vendor.arista.representation.RouteMapSetExtcommunityRtLine;
 import org.batfish.vendor.arista.representation.RouteMapSetLine;
 import org.batfish.vendor.arista.representation.RouteMapSetLocalPreferenceLine;
 import org.batfish.vendor.arista.representation.RouteMapSetMetricLine;
@@ -7304,6 +7307,45 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
         extractSetCommunityList(ctx, names);
       }
     }
+  }
+
+  @Override
+  public void exitSet_extcommunity_rm_stanza(Set_extcommunity_rm_stanzaContext ctx) {
+    if (ctx.rts.isEmpty()) {
+      return;
+    }
+    ImmutableList.Builder<ExtendedCommunity> rts = ImmutableList.builder();
+    for (Rm_route_targetContext rt : ctx.rts) {
+      toRouteTarget(ctx, rt).ifPresent(rts::add);
+    }
+    List<ExtendedCommunity> routeTargets = rts.build();
+    if (routeTargets.isEmpty()) {
+      return;
+    }
+    RouteMapSetExtcommunityRtLine.Mode mode =
+        ctx.ADDITIVE() != null
+            ? RouteMapSetExtcommunityRtLine.Mode.ADDITIVE
+            : ctx.DELETE() != null
+                ? RouteMapSetExtcommunityRtLine.Mode.DELETE
+                : RouteMapSetExtcommunityRtLine.Mode.REPLACE;
+    _currentRouteMapClause.addSetExtcommunityRt(
+        new RouteMapSetExtcommunityRtLine(routeTargets, mode));
+  }
+
+  private @Nonnull Optional<ExtendedCommunity> toRouteTarget(
+      ParserRuleContext messageCtx, Rm_route_targetContext ctx) {
+    long ga = ctx.IP_ADDRESS() != null ? toIp(ctx.IP_ADDRESS()).asLong() : toAsNum(ctx.bgp_asn());
+    long la = toLong(ctx.uint32());
+    // One of the two numbers is at most 2 bytes long.
+    if (ga > 0xFFFFL && la > 0xFFFFL) {
+      warn(
+          messageCtx,
+          String.format(
+              "Invalid route target: %s (the number after the colon is at most 65535 here)",
+              ctx.getText()));
+      return Optional.empty();
+    }
+    return Optional.of(ExtendedCommunity.target(ga, la));
   }
 
   private void extractSetCommunityListAdditive(Rmsc_community_listContext ctx, List<String> names) {

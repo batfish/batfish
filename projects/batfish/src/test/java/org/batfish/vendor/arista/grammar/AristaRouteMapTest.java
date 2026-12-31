@@ -2,11 +2,14 @@ package org.batfish.vendor.arista.grammar;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.batfish.common.util.Resources.readResource;
+import static org.batfish.datamodel.Names.generatedBgpPeerEvpnExportPolicyName;
 import static org.batfish.datamodel.matchers.ConfigurationMatchers.hasConfigurationFormat;
 import static org.batfish.datamodel.matchers.MapMatchers.hasKeys;
 import static org.batfish.main.BatfishTestUtils.DUMMY_SNAPSHOT_1;
 import static org.batfish.main.BatfishTestUtils.configureBatfishTestSettings;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasKey;
@@ -15,10 +18,12 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.common.collect.ImmutableSet;
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -40,6 +45,9 @@ import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RoutingProtocol;
+import org.batfish.datamodel.bgp.community.Community;
+import org.batfish.datamodel.bgp.community.ExtendedCommunity;
+import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.routing_policy.Environment;
 import org.batfish.datamodel.routing_policy.Environment.Direction;
@@ -253,5 +261,98 @@ class AristaRouteMapTest {
       // Loop does not happen (continue 10), nor does term 40 get applied.
       assertRoutingPolicyDeniesRoute(rp, testRoute.toBuilder().setTag(0L).build());
     }
+  }
+
+  @Test
+  void testSetExtcommunityRt() {
+    Configuration c = parseConfig("arista_route_map_set_extcommunity_rt");
+    Community marker = StandardCommunity.of(100, 1);
+    Community rt1 = ExtendedCommunity.target(1L, 1L);
+    Community rt2 = ExtendedCommunity.target(2L, 2L);
+    Community rt20 = ExtendedCommunity.target(20L, 20L);
+    Community rt30 = ExtendedCommunity.target(30L, 30L);
+    Community soo = ExtendedCommunity.of(0x0003, 3L, 3L);
+    Community encapsulation = ExtendedCommunity.encapsulation(8);
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setOriginatorIp(Ip.ZERO)
+            .setOriginType(OriginType.INCOMPLETE)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHop(NextHopDiscard.instance())
+            .setNetwork(Prefix.ZERO)
+            .setCommunities(ImmutableSet.of(marker, rt1, rt2, soo, encapsulation))
+            .build();
+
+    assertThat(
+        communitiesAfter(c, "REPLACE", route), containsInAnyOrder(marker, encapsulation, rt20));
+    assertThat(
+        communitiesAfter(c, "REPLACE_TWO", route),
+        containsInAnyOrder(marker, encapsulation, rt20, rt30));
+    assertThat(
+        communitiesAfter(c, "ADDITIVE", route),
+        containsInAnyOrder(marker, encapsulation, soo, rt1, rt2, rt20));
+    assertThat(
+        communitiesAfter(c, "DELETE", route), containsInAnyOrder(marker, encapsulation, soo, rt2));
+    assertThat(
+        communitiesAfter(c, "FORMS", route),
+        containsInAnyOrder(
+            marker,
+            encapsulation,
+            ExtendedCommunity.target(Ip.parse("10.0.0.1").asLong(), 2L),
+            ExtendedCommunity.target((1L << 16) + 2, 3L),
+            ExtendedCommunity.target(4200000000L, 4L),
+            ExtendedCommunity.target(5L, 100000L)));
+    assertThat(
+        communitiesAfter(c, "WITH_COMMUNITY", route),
+        containsInAnyOrder(StandardCommunity.of(100, 2), encapsulation, rt20));
+    assertThat(
+        communitiesAfter(c, "TWO_LINES", route),
+        containsInAnyOrder(marker, encapsulation, soo, rt2, rt20));
+    assertThat(
+        communitiesAfter(c, "OUT_OF_RANGE", route),
+        containsInAnyOrder(marker, encapsulation, rt20));
+  }
+
+  private static @Nonnull Set<Community> communitiesAfter(
+      Configuration c, String routeMap, Bgpv4Route route) {
+    return processRouteIn(c.getRoutingPolicies().get(routeMap), route)
+        .getCommunities()
+        .getCommunities();
+  }
+
+  @Test
+  void testSetExtcommunityRtWarnings() {
+    AristaConfiguration vc = parseVendorConfig("arista_route_map_set_extcommunity_rt");
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        contains(
+            ParseWarningMatchers.hasComment(
+                "Invalid route target: 4200000000:100000 (the number after the colon is at most"
+                    + " 65535 here)")));
+  }
+
+  @Test
+  void testEvpnNeighborRouteMapOut() {
+    Configuration c = parseConfig("arista_bgp_evpn_route_map_out");
+    RoutingPolicy policy =
+        c.getRoutingPolicies().get(generatedBgpPeerEvpnExportPolicyName("default", "10.255.0.2"));
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setOriginatorIp(Ip.ZERO)
+            .setOriginType(OriginType.INCOMPLETE)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHop(NextHopDiscard.instance())
+            .setNetwork(Prefix.ZERO)
+            .setCommunities(
+                ImmutableSet.of(StandardCommunity.of(100, 1), ExtendedCommunity.target(1L, 1L)))
+            .build();
+    Bgpv4Route.Builder builder = route.toBuilder();
+    assertTrue(policy.process(route, builder, Direction.OUT));
+    assertThat(
+        builder.build().getCommunities().getCommunities(),
+        containsInAnyOrder(StandardCommunity.of(100, 1), ExtendedCommunity.target(20L, 20L)));
+    // RT-OUT denies what it does not match.
+    assertRoutingPolicyDeniesRoute(
+        policy, route.toBuilder().setCommunities(ImmutableSet.of()).build());
   }
 }

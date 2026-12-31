@@ -210,9 +210,15 @@ set_extcommunity_rm_stanza
 :
    EXTCOMMUNITY
    (
-      COST
-      | RT
-   ) extended_community NEWLINE
+      COST extended_community
+      | (RT rts += rm_route_target)+ (ADDITIVE | DELETE)?
+   ) NEWLINE
+;
+
+// Unlike route_target, allows a 4-byte number after the colon. The extractor checks the range.
+rm_route_target
+:
+   (IP_ADDRESS | bgp_asn) COLON uint32
 ;
 
 set_interface_rm_stanza
