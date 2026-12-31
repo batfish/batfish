@@ -16,12 +16,13 @@ junit_tests(
         "//projects/batfish/src/test/resources/org/batfish/representation/aws",
     ],
     runtime_deps = [
+        "//projects/batfish/src/main/java/org/batfish/grammar/cisco",
         "@maven//:org_apache_logging_log4j_log4j_core",
         "@maven//:org_apache_logging_log4j_log4j_slf4j_impl",
         "@maven//:org_mockito_mockito_inline",
     ],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/batfish/src/main/java/org/batfish/representation/aws",
         "//projects/common",

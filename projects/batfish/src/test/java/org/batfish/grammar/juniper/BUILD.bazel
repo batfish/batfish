@@ -14,8 +14,9 @@ junit_tests(
         "//projects/batfish/src/test/resources/org/batfish/grammar/juniper/testconfigs",
     ],
     tags = ["cpu:4"],
+    runtime_deps = ["//projects/batfish/src/main/java/org/batfish/grammar/flatjuniper"],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish/src/main/java/org/batfish/grammar/juniper",
         "//projects/common",
         "@maven//:com_google_code_findbugs_jsr305",

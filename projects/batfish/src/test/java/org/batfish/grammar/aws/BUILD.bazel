@@ -15,8 +15,9 @@ junit_tests(
         "//projects/batfish/src/test/resources/org/batfish/grammar/aws/testrigs",
     ],
     tags = ["cpu:4"],
+    runtime_deps = ["//projects/batfish/src/main/java/org/batfish/grammar/cisco"],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/batfish/src/main/java/org/batfish/representation/aws",
         "//projects/common",

@@ -12,8 +12,12 @@ junit_tests(
         "//projects/allinone/src/test/resources/org/batfish/e2e/bgp/withdrawals",
         "//projects/allinone/src/test/resources/org/batfish/e2e/bgp/withdrawals_add_path",
     ],
+    runtime_deps = [
+        "//projects/batfish/src/main/java/org/batfish/grammar/cisco",
+        "//projects/batfish/src/main/java/org/batfish/grammar/flatjuniper",
+    ],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/common",
         "//projects/common/src/test/java/org/batfish/datamodel/matchers",

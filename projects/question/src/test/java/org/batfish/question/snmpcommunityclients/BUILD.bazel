@@ -12,6 +12,10 @@ junit_tests(
     ]),
     resources = ["//projects/question/src/test/resources/org/batfish/question/snmpcommunityclients"],
     runtime_deps = [
+        "//projects/batfish/src/main/java/org/batfish/grammar/cisco",
+        "//projects/batfish/src/main/java/org/batfish/grammar/flatjuniper",
+        "//projects/batfish/src/main/java/org/batfish/vendor/arista/grammar",
+        "//projects/batfish/src/main/java/org/batfish/vendor/cisco_nxos/grammar",
         "@maven//:org_apache_logging_log4j_log4j_core",
         "@maven//:org_apache_logging_log4j_log4j_slf4j_impl",
     ],

@@ -7,8 +7,9 @@ junit_tests(
         ":A10VirtualServerConfigurationAnswererTest.java",
     ],
     resources = ["//projects/allinone/src/test/resources/org/batfish/allinone/testconfigs"],
+    runtime_deps = ["//projects/batfish/src/main/java/org/batfish/vendor/a10/grammar"],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/common",
         "//projects/common/src/test/java/org/batfish/datamodel/matchers",
