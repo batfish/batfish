@@ -1,0 +1,47 @@
+# TiMOS-B-26.3.R1 both/x86_64 Nokia 7750 SR-1
+# Configuration format version 26.3 revision 0
+configure {
+    lag "lag-1" {
+        admin-state enable
+        port 1/1/c3/1 {
+        }
+    }
+    router "Base" {
+        interface "tagged" {
+            port 1/1/c1/1:100
+            ipv4 {
+                primary {
+                    address 10.0.0.0
+                    prefix-length 31
+                }
+            }
+        }
+        interface "tag-zero" {
+            port 1/1/c2/1:0
+            ipv4 {
+                primary {
+                    address 10.0.0.2
+                    prefix-length 31
+                }
+            }
+        }
+        interface "lag-tagged" {
+            port lag-1:200
+            ipv4 {
+                primary {
+                    address 10.0.0.4
+                    prefix-length 31
+                }
+            }
+        }
+        interface "qinq" {
+            port 1/1/c4/1:10.20
+            ipv4 {
+                primary {
+                    address 10.0.0.6
+                    prefix-length 31
+                }
+            }
+        }
+    }
+}

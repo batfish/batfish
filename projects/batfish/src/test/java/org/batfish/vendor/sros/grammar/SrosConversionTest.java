@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.SortedMap;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Configuration;
@@ -512,6 +513,27 @@ final class SrosConversionTest {
     assertNull(c.getAllInterfaces().get("RED.tag-zero").getEncapsulationVlan());
     assertNull(c.getAllInterfaces().get("RED.qinq").getEncapsulationVlan());
     assertNull(c.getAllInterfaces().get("1/1/c2/1").getEncapsulationVlan());
+  }
+
+  /** A router interface's {@code port <port>:<tag>} is the port with a dot1q tag. */
+  @Test
+  void testPortEncapsulationConversion() throws IOException {
+    Configuration c = parseConfig("port_encap.txt");
+
+    assertPortBinding(c, "tagged", "1/1/c1/1", 100);
+    assertPortBinding(c, "tag-zero", "1/1/c2/1", null);
+    assertPortBinding(c, "lag-tagged", "lag-1", 200);
+    assertPortBinding(c, "qinq", "1/1/c4/1", null);
+  }
+
+  private static void assertPortBinding(
+      Configuration c, String name, String port, @Nullable Integer encapsulationVlan) {
+    Interface iface = c.getAllInterfaces().get(name);
+    assertThat(
+        iface.getDependencies(),
+        contains(new Interface.Dependency(port, Interface.DependencyType.BIND)));
+    assertThat(iface.getEncapsulationVlan(), equalTo(encapsulationVlan));
+    assertThat(c.getAllInterfaces(), hasKey(port));
   }
 
   /** Route-reflector conversion: an RR-client neighbor gets cluster-id + route-reflector-client. */
