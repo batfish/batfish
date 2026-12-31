@@ -14,6 +14,24 @@ public final class BridgeDomain implements Serializable {
     _routingInterface = routingInterface;
   }
 
+  /** Whether any {@code interface} is listed directly under the bridge domain. */
+  public boolean getHasInterface() {
+    return _hasInterface;
+  }
+
+  public void setHasInterface(boolean hasInterface) {
+    _hasInterface = hasInterface;
+  }
+
+  /** Whether {@code vxlan} is configured under the bridge domain. */
+  public boolean getHasVxlan() {
+    return _hasVxlan;
+  }
+
+  public void setHasVxlan(boolean hasVxlan) {
+    _hasVxlan = hasVxlan;
+  }
+
   public @Nullable BridgeDomainVlanId getVlanId() {
     return _vlanId;
   }
@@ -22,6 +40,8 @@ public final class BridgeDomain implements Serializable {
     _vlanId = vlanId;
   }
 
+  private boolean _hasInterface;
+  private boolean _hasVxlan;
   private @Nullable String _routingInterface;
   private @Nullable BridgeDomainVlanId _vlanId;
 }
