@@ -6,6 +6,11 @@ alias(
 )
 
 alias(
+    name = "batfish_core",
+    actual = "//projects/batfish/src/main/java/org/batfish:batfish_core",
+)
+
+alias(
     name = "batfish_testlib",
     actual = "//projects/batfish/src/test/java:batfish_testlib",
 )

@@ -2,8 +2,37 @@ load("@rules_java//java:defs.bzl", "java_library")
 
 package(default_visibility = ["//visibility:public"])
 
+# Vendor parsers register with org.batfish.vendor.VendorParsers at runtime. A vendor is supported
+# exactly when its library is listed here.
+VENDOR_PARSERS = [
+    "//projects/batfish/src/main/java/org/batfish/grammar/cisco",
+    "//projects/batfish/src/main/java/org/batfish/grammar/cisco_asa",
+    "//projects/batfish/src/main/java/org/batfish/grammar/cisco_xr",
+    "//projects/batfish/src/main/java/org/batfish/grammar/cumulus_concatenated",
+    "//projects/batfish/src/main/java/org/batfish/grammar/cumulus_nclu",
+    "//projects/batfish/src/main/java/org/batfish/grammar/f5_bigip_structured",
+    "//projects/batfish/src/main/java/org/batfish/grammar/flatjuniper",
+    "//projects/batfish/src/main/java/org/batfish/grammar/fortios",
+    "//projects/batfish/src/main/java/org/batfish/grammar/palo_alto",
+    "//projects/batfish/src/main/java/org/batfish/vendor/a10/grammar",
+    "//projects/batfish/src/main/java/org/batfish/vendor/arista/grammar",
+    "//projects/batfish/src/main/java/org/batfish/vendor/check_point_gateway/grammar",
+    "//projects/batfish/src/main/java/org/batfish/vendor/cisco_nxos/grammar",
+    "//projects/batfish/src/main/java/org/batfish/vendor/fastpath/grammar",
+    "//projects/batfish/src/main/java/org/batfish/vendor/sonic/grammar",
+    "//projects/batfish/src/main/java/org/batfish/vendor/sros/grammar",
+]
+
+# Batfish with every vendor parser. Tests of one vendor depend on :batfish_core and that vendor
+# instead, so that a change to another vendor does not rebuild or rerun them.
 java_library(
     name = "batfish",
+    exports = [":batfish_core"],
+    runtime_deps = VENDOR_PARSERS,
+)
+
+java_library(
+    name = "batfish_core",
     srcs = glob([
         "**/*.java",
     ]),
@@ -24,34 +53,14 @@ java_library(
         "//projects/batfish/src/main/antlr4/org/batfish/grammar/routing_table/ios",
         "//projects/batfish/src/main/antlr4/org/batfish/grammar/routing_table/nxos",
         "//projects/batfish/src/main/antlr4/org/batfish/grammar/vyos",
-        "//projects/batfish/src/main/java/org/batfish/grammar/cisco",
-        "//projects/batfish/src/main/java/org/batfish/grammar/cisco_asa",
-        "//projects/batfish/src/main/java/org/batfish/grammar/cisco_xr",
-        "//projects/batfish/src/main/java/org/batfish/grammar/cumulus_concatenated",
-        "//projects/batfish/src/main/java/org/batfish/grammar/cumulus_nclu",
-        "//projects/batfish/src/main/java/org/batfish/grammar/f5_bigip_structured",
-        "//projects/batfish/src/main/java/org/batfish/grammar/flatjuniper",
         "//projects/batfish/src/main/java/org/batfish/grammar/flatvyos",
-        "//projects/batfish/src/main/java/org/batfish/grammar/fortios",
-        "//projects/batfish/src/main/java/org/batfish/grammar/frr",
         "//projects/batfish/src/main/java/org/batfish/grammar/iptables",
-        "//projects/batfish/src/main/java/org/batfish/grammar/juniper",
-        "//projects/batfish/src/main/java/org/batfish/grammar/palo_alto",
-        "//projects/batfish/src/main/java/org/batfish/grammar/palo_alto_nested",
         "//projects/batfish/src/main/java/org/batfish/representation/aws",
         "//projects/batfish/src/main/java/org/batfish/representation/azure",
         "//projects/batfish/src/main/java/org/batfish/representation/host",
         "//projects/batfish/src/main/java/org/batfish/representation/iptables",
-        "//projects/batfish/src/main/java/org/batfish/vendor/a10/grammar",
-        "//projects/batfish/src/main/java/org/batfish/vendor/arista/grammar",
-        "//projects/batfish/src/main/java/org/batfish/vendor/check_point_gateway/grammar",
         "//projects/batfish/src/main/java/org/batfish/vendor/check_point_management",
         "//projects/batfish/src/main/java/org/batfish/vendor/check_point_management/parsing",
-        "//projects/batfish/src/main/java/org/batfish/vendor/cisco_nxos/grammar",
-        "//projects/batfish/src/main/java/org/batfish/vendor/fastpath/grammar",
-        "//projects/batfish/src/main/java/org/batfish/vendor/sonic/grammar",
-        "//projects/batfish/src/main/java/org/batfish/vendor/sros/grammar",
-        "//projects/batfish/src/main/java/org/batfish/vendor/sros/representation",
         "//projects/bdd",
         "//projects/common",
         "//projects/symbolic",

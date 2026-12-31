@@ -1030,16 +1030,24 @@ private @Nullable ConfigurationFormat checkCoolNos() {
 }
 ```
 
-#### Adding cases for your new format
+#### Registering the parser for your new format
 
-In the `ParseVendorConfigurationJob.java`, add a case for your new format.
+The Batfish core does not depend on any vendor. `ParseVendorConfigurationJob` asks
+`VendorParsers` for the `VendorParser` of a file's format, and `VendorParsers` finds the
+implementations on the classpath with `ServiceLoader`.
 
 For the example, you can:
 
-- copy the block for `case CISCO_NX` block, changing `CISCO_NX` to `COOL_NOS`
+- copy `CiscoNxosVendorParser` to `CoolNosVendorParser` in the Cool NOS grammar package, changing
+  `CISCO_NX` to `COOL_NOS`
 - Change `CiscoNxosCombinedParser` to `CoolNosCombinedParser`
 - Change `NxosControlPlaneExtractor` to `CoolNosControlPlaneExtractor`
   (see [extraction](../extraction/README.md)).
+- in the grammar library's `BUILD.bazel`, add `plugins = ["//:auto_service_plugin"]` and the dep
+  `@maven//:com_google_auto_service_auto_service_annotations`
+- add the grammar library to `VENDOR_PARSERS` in
+  `projects/batfish/src/main/java/org/batfish/BUILD.bazel` and `COOL_NOS` to the expected set in
+  `AllVendorParsersTest`
 
 ### Parser testing
 
@@ -1352,31 +1360,36 @@ public class CheckpointManagementControlPlaneExtractor {
 }
 ```
 
-#### Step 7: Wire Up in ParseVendorConfigurationJob
+#### Step 7: Register a VendorParser
 
-Add a case in `ParseVendorConfigurationJob.java`:
-
-```java
-case F5_NEW_FORMAT:
-  vendorConfiguration = parseF5NewFormat(fileTexts, fileResults);
-  break;
-```
-
-And implement the parsing method:
+Add a `VendorParser` to the format's grammar library. See
+[Registering the parser for your new format](#registering-the-parser-for-your-new-format) for
+the `BUILD.bazel` changes.
 
 ```java
-private VendorConfiguration parseF5NewFormat(
-    Map<String, String> fileTexts,
-    Map<String, FileCopyResult> fileResults) {
+@AutoService(VendorParser.class)
+public final class F5NewFormatVendorParser implements VendorParser {
 
-  String filename = getCfgFile(fileTexts);
-  F5NewFormatCombinedParser parser =
-      new F5NewFormatCombinedParser(filename, fileTexts, warnings);
-  F5NewFormatControlPlaneExtractor extractor =
-      new F5NewFormatControlPlaneExtractor(filename, fileTexts, fileResults, warnings);
+  @Override
+  public Set<ConfigurationFormat> getFormats() {
+    return ImmutableSet.of(ConfigurationFormat.F5_NEW_FORMAT);
+  }
 
-  extractor.processParseTree(wraps._snapshot, parser.parse());
-  return extractor.getVendorConfiguration();
+  @Override
+  public VendorConfiguration parse(VendorParseContext context) {
+    Entry<String, String> file = Iterables.getOnlyElement(context.getFileTexts().entrySet());
+    String filename = file.getKey();
+    String text = file.getValue();
+    FileParseResult result = context.getFileResults().get(filename);
+    F5NewFormatCombinedParser parser = new F5NewFormatCombinedParser(text, context.getSettings());
+    ControlPlaneExtractor extractor =
+        new F5NewFormatControlPlaneExtractor(
+            text, parser, result.getWarnings(), result.getSilentSyntax());
+    context.parseFile(filename, parser, extractor);
+    VendorConfiguration vc = extractor.getVendorConfiguration();
+    vc.setFilename(filename);
+    return vc;
+  }
 }
 ```
 
