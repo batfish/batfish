@@ -1,0 +1,124 @@
+!! IOS XR Configuration 6.0.1
+hostname route-policy-community-as-path-parameters
+!
+community-set CS
+  65000:1
+end-set
+!
+community-set CS2
+  65000:2
+end-set
+!
+community-set CS_PASSED
+  65000:3
+end-set
+!
+as-path-set AP
+  ios-regex '_65001_'
+end-set
+!
+route-policy SET_NUMBERS($AS, $V)
+  set community ($AS:$V)
+  pass
+end-policy
+!
+route-policy SET_NAME($S)
+  set community $S
+  pass
+end-policy
+!
+route-policy MATCH_ANY($S)
+  if community matches-any $S then
+    pass
+  endif
+end-policy
+!
+route-policy MATCH_EVERY($S)
+  if community matches-every $S then
+    pass
+  endif
+end-policy
+!
+route-policy MATCH_INLINE($AS)
+  if community matches-any ($AS:*) then
+    pass
+  endif
+end-policy
+!
+route-policy DELETE_NAME($S)
+  delete community in $S
+  pass
+end-policy
+!
+route-policy DELETE_INLINE($AS)
+  delete community in ($AS:*)
+  pass
+end-policy
+!
+route-policy MATCH_AP($S)
+  if as-path in $S then
+    pass
+  endif
+end-policy
+!
+route-policy SET_MIXED($V)
+  set community (65000:2, 65000:$V)
+  pass
+end-policy
+!
+route-policy MATCH_EVERY_MIXED($V)
+  if community matches-every (65000:2, 65000:$V) then
+    pass
+  endif
+end-policy
+!
+route-policy APPLY_SET_NAME($X)
+  apply SET_NAME($X)
+end-policy
+!
+router bgp 65000
+ address-family ipv4 unicast
+ !
+ neighbor 172.16.1.1
+  remote-as 65001
+  address-family ipv4 unicast
+   route-policy SET_NUMBERS(65000, 7) in
+   route-policy SET_NAME(CS) out
+  !
+ !
+ neighbor 172.16.2.1
+  remote-as 65002
+  address-family ipv4 unicast
+   route-policy MATCH_ANY(CS) in
+   route-policy MATCH_EVERY(CS2) out
+  !
+ !
+ neighbor 172.16.3.1
+  remote-as 65003
+  address-family ipv4 unicast
+   route-policy MATCH_INLINE(65000) in
+   route-policy DELETE_NAME(CS) out
+  !
+ !
+ neighbor 172.16.4.1
+  remote-as 65004
+  address-family ipv4 unicast
+   route-policy DELETE_INLINE(65000) in
+   route-policy MATCH_AP(AP) out
+  !
+ !
+ neighbor 172.16.5.1
+  remote-as 65005
+  address-family ipv4 unicast
+   route-policy APPLY_SET_NAME(CS_PASSED) in
+   route-policy SET_NAME(CS_UNDEFINED) out
+  !
+ !
+ neighbor 172.16.6.1
+  remote-as 65006
+  address-family ipv4 unicast
+   route-policy SET_NUMBERS(70000, 7) in
+   route-policy MATCH_AP(AP_UNDEFINED) out
+  !
+ !
+!

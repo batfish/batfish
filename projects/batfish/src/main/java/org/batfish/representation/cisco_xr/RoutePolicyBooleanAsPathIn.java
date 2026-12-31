@@ -28,7 +28,10 @@ public class RoutePolicyBooleanAsPathIn extends RoutePolicyBoolean {
 
   @Override
   public BooleanExpr toBooleanExpr(CiscoXrConfiguration cc, Configuration c, Warnings w) {
-    if (_asExpr instanceof AsPathSetReference asPathSetReference) {
+    AsPathSetExpr asExpr = cc.resolveAsPathSetExpr(_asExpr);
+    if (asExpr == null) {
+      return BooleanExprs.FALSE;
+    } else if (asExpr instanceof AsPathSetReference asPathSetReference) {
       String name = asPathSetReference.getName();
       if (!cc.getAsPathSets().containsKey(name)) {
         // Undefined, return false.
@@ -41,7 +44,8 @@ public class RoutePolicyBooleanAsPathIn extends RoutePolicyBoolean {
           MatchAsPath.of(
               InputAsPath.instance(),
               AsPathMatchExprReference.of(computeOriginalAsPathMatchExprName(name))));
-    } else if (_asExpr instanceof InlineAsPathSet inlineAsPathSet) {
+    } else {
+      InlineAsPathSet inlineAsPathSet = (InlineAsPathSet) asExpr;
       BooleanExpr dedupedMatches =
           MatchAsPath.of(
               DedupedAsPath.of(InputAsPath.instance()),
@@ -50,10 +54,6 @@ public class RoutePolicyBooleanAsPathIn extends RoutePolicyBoolean {
           MatchAsPath.of(
               InputAsPath.instance(), toAsPathMatchExpr(inlineAsPathSet.getAsPathSet(), false));
       return new Disjunction(dedupedMatches, originalMatches);
-    } else {
-      assert _asExpr instanceof AsPathSetVariable;
-      // TODO: implement route-policy variables
-      return BooleanExprs.FALSE;
     }
   }
 }

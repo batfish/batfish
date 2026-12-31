@@ -62,8 +62,10 @@ import static org.batfish.representation.cisco_xr.CiscoXrConfiguration.computeCo
 import static org.batfish.representation.cisco_xr.CiscoXrConfiguration.computeExtcommunitySetRtName;
 import static org.batfish.representation.cisco_xr.CiscoXrConversions.aclLineName;
 import static org.batfish.representation.cisco_xr.CiscoXrConversions.generatedVrrpOrHsrpTrackInterfaceDownName;
+import static org.batfish.representation.cisco_xr.CiscoXrStructureType.AS_PATH_SET;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureType.BGP_NEIGHBOR;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureType.CLASS_MAP;
+import static org.batfish.representation.cisco_xr.CiscoXrStructureType.COMMUNITY_SET;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureType.DYNAMIC_TEMPLATE;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureType.ETHERNET_SERVICES_ACCESS_LIST;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureType.FLOW_EXPORTER_MAP;
@@ -188,6 +190,7 @@ import javax.annotation.Nullable;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.BatfishLogger;
+import org.batfish.common.Warning;
 import org.batfish.common.Warnings;
 import org.batfish.common.WellKnownCommunity;
 import org.batfish.common.bdd.IpAccessListToBdd;
@@ -230,6 +233,7 @@ import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.MedComparisonScope;
+import org.batfish.datamodel.bgp.community.Community;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.ospf.OspfMetricType;
@@ -2064,13 +2068,113 @@ final class XrGrammarTest {
         hasRedFlagWarning(
             hostname,
             containsString(
-                "route-policy SET(NOT_A_NUMBER,8) uses parameters other than as prefix-sets or"
-                    + " numbers")));
+                "route-policy SET(NOT_A_NUMBER,8) uses parameters other than as prefix-sets,"
+                    + " community-sets, as-path-sets, or numbers")));
     assertThat(
         ccae.getWarnings().get(hostname).getRedFlagWarnings().stream()
             .filter(w -> w.getText().contains("uses parameters"))
             .count(),
         equalTo(1L));
+  }
+
+  @Test
+  void testRoutePolicyCommunityAndAsPathParameters() throws IOException {
+    String hostname = "route-policy-community-as-path-parameters";
+    Configuration c = parseConfig(hostname);
+    StandardCommunity c1 = StandardCommunity.of(65000, 1);
+    StandardCommunity c2 = StandardCommunity.of(65000, 2);
+    StandardCommunity other = StandardCommunity.of(65001, 1);
+
+    assertThat(
+        processCommunities(c, "SET_NUMBERS(65000,7)", other).getCommunities().getCommunities(),
+        contains(StandardCommunity.of(65000, 7)));
+    assertThat(
+        processCommunities(c, "SET_NAME(CS)", other).getCommunities().getCommunities(),
+        contains(c1));
+    // A community-set name is passed on through apply.
+    assertThat(
+        processCommunities(c, "APPLY_SET_NAME(CS_PASSED)", other).getCommunities().getCommunities(),
+        contains(StandardCommunity.of(65000, 3)));
+
+    assertThat(processCommunities(c, "MATCH_ANY(CS)", c1), notNullValue());
+    assertThat(processCommunities(c, "MATCH_ANY(CS)", c2), nullValue());
+    assertThat(processCommunities(c, "MATCH_EVERY(CS2)", c2), notNullValue());
+    assertThat(processCommunities(c, "MATCH_EVERY(CS2)", c1), nullValue());
+    assertThat(processCommunities(c, "MATCH_INLINE(65000)", c2), notNullValue());
+    assertThat(processCommunities(c, "MATCH_INLINE(65000)", other), nullValue());
+
+    assertThat(
+        processCommunities(c, "DELETE_NAME(CS)", c1, c2).getCommunities().getCommunities(),
+        contains(c2));
+    assertThat(
+        processCommunities(c, "DELETE_INLINE(65000)", c1, other).getCommunities().getCommunities(),
+        contains(other));
+
+    assertThat(processAsPath(c, "MATCH_AP(AP)", 65001L), notNullValue());
+    assertThat(processAsPath(c, "MATCH_AP(AP)", 65002L), nullValue());
+    assertThat(processAsPath(c, "MATCH_AP(AP_UNDEFINED)", 65001L), nullValue());
+
+    // Without a value to bind, a set or delete does nothing and a comparison does not match.
+    for (String policy :
+        ImmutableList.of(
+            "SET_NUMBERS(70000,7)", "SET_NUMBERS", "SET_NAME", "DELETE_NAME", "DELETE_INLINE")) {
+      assertThat(
+          policy,
+          processCommunities(c, policy, c1).getCommunities().getCommunities(),
+          contains(c1));
+    }
+    // Only the element with nothing to bind is dropped, except from matches-every.
+    assertThat(
+        processCommunities(c, "SET_MIXED", other).getCommunities().getCommunities(), contains(c2));
+    assertThat(processCommunities(c, "MATCH_EVERY_MIXED", c2), nullValue());
+
+    assertThat(processCommunities(c, "MATCH_ANY", c1), nullValue());
+    assertThat(processCommunities(c, "MATCH_INLINE", c1), nullValue());
+    assertThat(processAsPath(c, "MATCH_AP", 65001L), nullValue());
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    String filename = "configs/" + hostname;
+    assertThat(ccae, hasNumReferrers(filename, COMMUNITY_SET, "CS", 3));
+    assertThat(ccae, hasNumReferrers(filename, COMMUNITY_SET, "CS2", 1));
+    assertThat(ccae, hasNumReferrers(filename, COMMUNITY_SET, "CS_PASSED", 1));
+    assertThat(ccae, hasNumReferrers(filename, AS_PATH_SET, "AP", 1));
+    assertThat(ccae, hasUndefinedReference(filename, COMMUNITY_SET, "CS_UNDEFINED"));
+    assertThat(ccae, hasUndefinedReference(filename, AS_PATH_SET, "AP_UNDEFINED"));
+    assertThat(
+        ccae.getWarnings().get(hostname).getRedFlagWarnings().stream()
+            .map(Warning::getText)
+            .filter(w -> w.contains("uses parameters"))
+            .collect(ImmutableList.toImmutableList()),
+        contains(containsString("route-policy SET_NUMBERS(70000,7) uses parameters")));
+  }
+
+  private static @Nullable Bgpv4Route processCommunities(
+      Configuration c, String policyName, Community... communities) {
+    return processRoute(c, policyName, AsPath.empty(), ImmutableSet.copyOf(communities));
+  }
+
+  private static @Nullable Bgpv4Route processAsPath(Configuration c, String policyName, long as) {
+    return processRoute(c, policyName, AsPath.ofSingletonAsSets(as), ImmutableSet.of());
+  }
+
+  /** Returns the output of the named policy on a route, or {@code null} if it is denied. */
+  private static @Nullable Bgpv4Route processRoute(
+      Configuration c, String policyName, AsPath asPath, Set<Community> communities) {
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("10.0.0.0/8"))
+            .setProtocol(RoutingProtocol.BGP)
+            .setOriginatorIp(Ip.ZERO)
+            .setOriginType(OriginType.IGP)
+            .setAsPath(asPath)
+            .setCommunities(communities)
+            .build();
+    Bgpv4Route.Builder builder = route.toBuilder();
+    boolean permitted =
+        c.getRoutingPolicies().get(policyName).process(route, builder, Direction.IN);
+    return permitted ? builder.build() : null;
   }
 
   /** Returns the output of the named policy on a route, or {@code null} if it is denied. */

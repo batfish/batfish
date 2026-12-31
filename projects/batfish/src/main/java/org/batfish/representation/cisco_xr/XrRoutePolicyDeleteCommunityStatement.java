@@ -39,8 +39,8 @@ public final class XrRoutePolicyDeleteCommunityStatement extends RoutePolicySetS
 
   @Override
   public Statement toSetStatement(CiscoXrConfiguration cc, Configuration c, Warnings w) {
-    return _expr
-        .accept(CommunitySetExprToCommunityMatchExpr.INSTANCE, c)
+    return cc.resolveCommunitySetExpr(_expr, CiscoXrStructureUsage.ROUTE_POLICY_DELETE_COMMUNITY_IN)
+        .flatMap(expr -> expr.accept(CommunitySetExprToCommunityMatchExpr.INSTANCE, c))
         .map(communityMatchExpr ->
             _negated ? CommunityNot.not(communityMatchExpr) : communityMatchExpr)
         .<Statement>map(communityMatchExpr ->
@@ -57,7 +57,7 @@ public final class XrRoutePolicyDeleteCommunityStatement extends RoutePolicySetS
     @Override
     public Optional<CommunityMatchExpr> visitCommunitySetParameterReference(
         XrCommunitySetParameterReference xrCommunitySetParameterReference) {
-      // TODO: implement route-policy parameters
+      // Bound by CiscoXrConfiguration#resolveCommunitySetExpr before conversion.
       return Optional.empty();
     }
 

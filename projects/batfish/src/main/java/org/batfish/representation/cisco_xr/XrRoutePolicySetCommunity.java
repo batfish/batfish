@@ -37,8 +37,8 @@ public final class XrRoutePolicySetCommunity extends RoutePolicySetStatement {
 
   @Override
   public @Nonnull Statement toSetStatement(CiscoXrConfiguration cc, Configuration c, Warnings w) {
-    return _expr
-        .accept(XrToViCommunitySetExpr.INSTANCE, c)
+    return cc.resolveCommunitySetExpr(_expr, CiscoXrStructureUsage.ROUTE_POLICY_SET_COMMUNITY)
+        .flatMap(expr -> expr.accept(XrToViCommunitySetExpr.INSTANCE, c))
         .map(communitySetExpr ->
             _additive
                 ? CommunitySetUnion.of(InputCommunities.instance(), communitySetExpr)
@@ -59,7 +59,7 @@ public final class XrRoutePolicySetCommunity extends RoutePolicySetStatement {
     @Override
     public Optional<CommunitySetExpr> visitCommunitySetParameterReference(
         XrCommunitySetParameterReference xrCommunitySetParameterReference) {
-      // TODO: implement route-policy parameters
+      // Bound by CiscoXrConfiguration#resolveCommunitySetExpr before conversion.
       return Optional.empty();
     }
 
