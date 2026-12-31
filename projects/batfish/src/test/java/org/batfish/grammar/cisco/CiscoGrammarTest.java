@@ -4775,6 +4775,18 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testIosPolicyMapInspectClassOrder() throws IOException {
+    Configuration c = parseConfig("ios-zone-inspect-class-order");
+    String policyMapAclName = computeInspectPolicyMapAclName("PM");
+    Flow.Builder tcp =
+        builder().setIngressNode(c.getHostname()).setIpProtocol(IpProtocol.TCP).setSrcPort(50000);
+
+    // Telnet matches both classes: Z-TELNET is configured first.
+    assertThat(c, hasIpAccessList(policyMapAclName, rejects(tcp.setDstPort(23).build(), null, c)));
+    assertThat(c, hasIpAccessList(policyMapAclName, accepts(tcp.setDstPort(80).build(), null, c)));
+  }
+
+  @Test
   void testIosXePolicyMapInspectClassInspectActions() throws IOException {
     Configuration c = parseConfig("ios-xe-policy-map-inspect-class-inspect-actions");
 
