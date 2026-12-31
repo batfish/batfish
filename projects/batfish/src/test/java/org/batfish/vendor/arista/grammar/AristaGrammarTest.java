@@ -2496,6 +2496,33 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testEosPortChannelMemberVlan() throws IOException {
+    String hostname = "eos_portchannel_member_vlan";
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+
+    assertThat(
+        c,
+        hasInterface(
+            "Ethernet1",
+            allOf(hasSwitchPortMode(SwitchportMode.ACCESS), hasAccessVlan(nullValue()))));
+    assertThat(c, hasInterface("Vlan1", isActive(false)));
+    assertThat(c, hasInterface("Vlan10", isActive(true)));
+  }
+
+  @Test
+  void testEosVlan1Autostate() throws IOException {
+    String hostname = "eos_vlan1_autostate";
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+
+    // Ethernet1 is in VLAN 1 by default.
+    assertThat(c, hasInterface("Vlan1", isActive(true)));
+  }
+
+  @Test
   void testEosVxlan() throws IOException {
     String hostnameBase = "eos-vxlan";
     String hostnameNoLoopbackAddr = "eos-vxlan-no-loopback-address";
