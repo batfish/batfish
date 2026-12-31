@@ -3280,6 +3280,24 @@ class AristaGrammarTest {
     assertTrue(blue.process(other, otherOutput, Direction.OUT));
     assertThat(otherOutput.build(), equalTo(other));
 
+    // set ip next-hop is ignored on export.
+    Bgpv4Route nextHop = builder.setNetwork(Prefix.parse("10.0.4.0/24")).build();
+    Bgpv4Route.Builder nextHopOutput = nextHop.toBuilder();
+    assertTrue(blue.process(nextHop, nextHopOutput, Direction.OUT));
+    assertThat(nextHopOutput.build(), equalTo(nextHop));
+
+    // set extcommunity rt replaces the VRF's export route target.
+    Bgpv4Route exportRt =
+        builder
+            .setNetwork(Prefix.parse("10.0.5.0/24"))
+            .setCommunities(ImmutableSet.of(ExtendedCommunity.target(10L, 10L)))
+            .build();
+    Bgpv4Route.Builder exportRtOutput = exportRt.toBuilder();
+    assertTrue(blue.process(exportRt, exportRtOutput, Direction.OUT));
+    assertThat(
+        exportRtOutput.build().getCommunities().getCommunities(),
+        contains(ExtendedCommunity.target(20L, 20L)));
+
     // An undefined route map permits everything.
     assertThat(leaks.get("GREEN").getExportPolicy(), nullValue());
   }

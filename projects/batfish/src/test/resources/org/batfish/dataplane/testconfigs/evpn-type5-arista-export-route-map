@@ -33,6 +33,7 @@ route-map RM-EXPORT deny 10
 !
 route-map RM-EXPORT permit 20
    set local-preference 300
+   set extcommunity rt 20:20 additive
 !
 router bgp 65002
    router-id 10.10.10.1

@@ -142,7 +142,8 @@ class EvpnType5AristaTest {
   void testType5ExportRouteMap() throws IOException {
     /*
     Setup: Single node. vrf1 originates 12.12.12.0/24 and 14.14.14.0/24 and exports EVPN with a
-    route map that denies 14.14.14.0/24 and sets local preference 300 on the rest.
+    route map that denies 14.14.14.0/24. On the rest it sets local preference 300 and adds a route
+    target to the VRF's export route target.
      */
     String hostname = "evpn-type5-arista-export-route-map";
     Batfish batfish =
@@ -157,6 +158,8 @@ class EvpnType5AristaTest {
     assertThat(evpnRoute.getLocalPreference(), equalTo(300L));
     assertThat(
         evpnRoute.getCommunities(),
-        equalTo(CommunitySet.of(ExtendedCommunity.target(15004, 15004))));
+        equalTo(
+            CommunitySet.of(
+                ExtendedCommunity.target(15004, 15004), ExtendedCommunity.target(20, 20))));
   }
 }

@@ -2446,8 +2446,9 @@ public final class AristaConfiguration extends VendorConfiguration {
 
   /**
    * Returns the name of the routing policy that applies {@code routeMap} to a VRF's routes as they
-   * are exported to EVPN, converting it first. EOS ignores {@code set metric} and {@code set
-   * as-path} there: the EVPN route keeps the VRF route's MED and AS path.
+   * are exported to EVPN, converting it first. EOS ignores {@code set metric}, {@code set as-path},
+   * and {@code set ip next-hop} there: the EVPN route keeps the VRF route's MED and AS path, and
+   * has the VTEP as its next hop.
    */
   private @Nonnull String toEvpnExportRoutingPolicy(Configuration c, RouteMap routeMap) {
     String policyName = String.format("~%s~EVPN_EXPORT~", routeMap.getName());
@@ -2460,7 +2461,9 @@ public final class AristaConfiguration extends VendorConfiguration {
           set ->
               !(set instanceof RouteMapSetMetricLine)
                   && !(set instanceof RouteMapSetAsPathPrependLine)
-                  && !(set instanceof RouteMapSetAsPathReplacementLine));
+                  && !(set instanceof RouteMapSetAsPathReplacementLine)
+                  && !(set instanceof RouteMapSetNextHopLine)
+                  && !(set instanceof RouteMapSetNextHopPeerAddress));
     }
     return policyName;
   }

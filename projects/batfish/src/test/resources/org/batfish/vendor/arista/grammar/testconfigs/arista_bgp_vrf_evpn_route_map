@@ -11,6 +11,12 @@ ip prefix-list PL-DENY
 ip prefix-list PL-SET
    seq 10 permit 10.0.2.0/24
 !
+ip prefix-list PL-NEXT-HOP
+   seq 10 permit 10.0.4.0/24
+!
+ip prefix-list PL-RT
+   seq 10 permit 10.0.5.0/24
+!
 route-map RM-IMPORT deny 10
    match ip address prefix-list PL-DENY
 !
@@ -32,6 +38,14 @@ route-map RM-EXPORT permit 20
    set as-path prepend 65113
 !
 route-map RM-EXPORT permit 30
+   match ip address prefix-list PL-NEXT-HOP
+   set ip next-hop 10.99.99.99
+!
+route-map RM-EXPORT permit 40
+   match ip address prefix-list PL-RT
+   set extcommunity rt 20:20
+!
+route-map RM-EXPORT permit 50
    set as-path match all replacement 65115
 !
 router bgp 65000
