@@ -79,6 +79,7 @@ import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -1084,12 +1085,17 @@ public final class AristaConfiguration extends VendorConfiguration {
     v.setRouteDistinguisher(bgpVrf.getRouteDistinguisher());
     if (!bgpVrf.getExportRouteTargets().isEmpty() && bgpVrf.getRouteDistinguisher() != null) {
       // This VRF exports BGPv4 into default VRF's EVPN. Create VRF leak config for default VRF.
-      // All export route targets are attached to the exported EVPN routes.
+      // All export route targets are attached to the exported EVPN routes, before the export route
+      // map runs. An undefined route map permits every route.
+      RouteMap exportRouteMap =
+          Optional.ofNullable(bgpVrf.getExportRouteMap()).map(_routeMaps::get).orElse(null);
       Bgpv4ToEvpnVrfLeakConfig leakConfig =
           Bgpv4ToEvpnVrfLeakConfig.builder()
               .setImportFromVrf(vrfName)
               .setSrcVrfRouteDistinguisher(bgpVrf.getRouteDistinguisher())
               .setAttachRouteTargets(bgpVrf.getExportRouteTargets())
+              .setExportPolicy(
+                  exportRouteMap == null ? null : toEvpnExportRoutingPolicy(c, exportRouteMap))
               .build();
       org.batfish.datamodel.Vrf defaultVrf = c.getVrfs().get(DEFAULT_VRF_NAME);
       getOrInitVrfLeakConfig(defaultVrf).addBgpv4ToEvpnVrfLeakConfig(leakConfig);
@@ -2187,6 +2193,20 @@ public final class AristaConfiguration extends VendorConfiguration {
 
   private void convertRouteMap(
       Configuration c, RouteMap routeMap, @Nullable MatchAsSession session) {
+    convertRouteMap(
+        c, routeMap, toRoutingPolicyName(routeMap.getName(), session), session, set -> true);
+  }
+
+  /**
+   * Converts {@code routeMap} to the routing policy {@code policyName}, applying only the set lines
+   * that {@code appliesSet} accepts.
+   */
+  private void convertRouteMap(
+      Configuration c,
+      RouteMap routeMap,
+      String policyName,
+      @Nullable MatchAsSession session,
+      Predicate<RouteMapSetLine> appliesSet) {
     /*
      * High-level overview:
      * - Group route-map entries into disjoint intervals, where each entry that is the target of a
@@ -2201,7 +2221,6 @@ public final class AristaConfiguration extends VendorConfiguration {
      *   interval and does a context-appropriate return based on that result.
      */
     String routeMapName = routeMap.getName();
-    String policyName = toRoutingPolicyName(routeMapName, session);
 
     // sequence -> next sequence if no match, or null if last sequence
     ImmutableMap.Builder<Integer, Integer> noMatchNextBySeqBuilder = ImmutableMap.builder();
@@ -2292,7 +2311,9 @@ public final class AristaConfiguration extends VendorConfiguration {
           toStatement(
               c,
               routeMapName,
+              policyName,
               session,
+              appliesSet,
               currentEntry,
               noMatchNextBySeq,
               continues,
@@ -2313,7 +2334,9 @@ public final class AristaConfiguration extends VendorConfiguration {
   Statement toStatement(
       Configuration c,
       String routeMapName,
+      String policyName,
       @Nullable MatchAsSession session,
+      Predicate<RouteMapSetLine> appliesSet,
       RouteMapClause entry,
       Map<Integer, Integer> noMatchNextBySeq,
       Map<Integer, Integer> continues,
@@ -2323,7 +2346,9 @@ public final class AristaConfiguration extends VendorConfiguration {
     // sets
     List<Statement> trueStatements = new LinkedList<>();
     for (RouteMapSetLine rmSet : entry.getSetList()) {
-      rmSet.applyTo(trueStatements, this, c, _w);
+      if (appliesSet.test(rmSet)) {
+        rmSet.applyTo(trueStatements, this, c, _w);
+      }
     }
 
     LineAction action = entry.getAction();
@@ -2345,18 +2370,14 @@ public final class AristaConfiguration extends VendorConfiguration {
         assert action == LineAction.DENY;
         trueStatements.add(Statements.SetLocalDefaultActionReject.toStaticStatement());
       }
-      trueStatements.add(
-          call(computeRoutingPolicyName(toRoutingPolicyName(routeMapName, session), continueSeq)));
+      trueStatements.add(call(computeRoutingPolicyName(policyName, continueSeq)));
     }
 
     // final action if not matched
     Integer noMatchNext = noMatchNextBySeq.get(entry.getSeqNum());
     List<Statement> noMatchStatements =
         noMatchNext != null && continueTargets.contains(noMatchNext)
-            ? ImmutableList.of(
-                call(
-                    computeRoutingPolicyName(
-                        toRoutingPolicyName(routeMapName, session), noMatchNext)))
+            ? ImmutableList.of(call(computeRoutingPolicyName(policyName, noMatchNext)))
             : ImmutableList.of();
     return new If(
         guard,
@@ -2419,6 +2440,27 @@ public final class AristaConfiguration extends VendorConfiguration {
     String policyName = session.routingPolicyName(routeMapName);
     if (!c.getRoutingPolicies().containsKey(policyName)) {
       convertRouteMap(c, routeMap, session);
+    }
+    return policyName;
+  }
+
+  /**
+   * Returns the name of the routing policy that applies {@code routeMap} to a VRF's routes as they
+   * are exported to EVPN, converting it first. EOS ignores {@code set metric} and {@code set
+   * as-path} there: the EVPN route keeps the VRF route's MED and AS path.
+   */
+  private @Nonnull String toEvpnExportRoutingPolicy(Configuration c, RouteMap routeMap) {
+    String policyName = String.format("~%s~EVPN_EXPORT~", routeMap.getName());
+    if (!c.getRoutingPolicies().containsKey(policyName)) {
+      convertRouteMap(
+          c,
+          routeMap,
+          policyName,
+          null,
+          set ->
+              !(set instanceof RouteMapSetMetricLine)
+                  && !(set instanceof RouteMapSetAsPathPrependLine)
+                  && !(set instanceof RouteMapSetAsPathReplacementLine));
     }
     return policyName;
   }

@@ -9,6 +9,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
 
 import com.google.common.collect.ImmutableSet;
@@ -135,5 +136,27 @@ class EvpnType5AristaTest {
             .setLocalPreference(BgpRoute.DEFAULT_LOCAL_PREFERENCE)
             .build();
     assertThat(exportedEvpnRoute, equalTo(expectedEvpnRoute));
+  }
+
+  @Test
+  void testType5ExportRouteMap() throws IOException {
+    /*
+    Setup: Single node. vrf1 originates 12.12.12.0/24 and 14.14.14.0/24 and exports EVPN with a
+    route map that denies 14.14.14.0/24 and sets local preference 300 on the rest.
+     */
+    String hostname = "evpn-type5-arista-export-route-map";
+    Batfish batfish =
+        BatfishTestUtils.getBatfishForTextConfigs(_folder, TESTCONFIGS_PATH + hostname);
+    batfish.computeDataPlane(batfish.getSnapshot());
+    IncrementalDataPlane dp = (IncrementalDataPlane) batfish.loadDataPlane(batfish.getSnapshot());
+
+    assertThat(dp.getBgpRoutes().get(hostname, "vrf1"), hasSize(2));
+    EvpnRoute<?, ?> evpnRoute =
+        Iterables.getOnlyElement(dp.getEvpnRoutes().get(hostname, DEFAULT_VRF_NAME));
+    assertThat(evpnRoute, hasPrefix(Prefix.parse("12.12.12.0/24")));
+    assertThat(evpnRoute.getLocalPreference(), equalTo(300L));
+    assertThat(
+        evpnRoute.getCommunities(),
+        equalTo(CommunitySet.of(ExtendedCommunity.target(15004, 15004))));
   }
 }
