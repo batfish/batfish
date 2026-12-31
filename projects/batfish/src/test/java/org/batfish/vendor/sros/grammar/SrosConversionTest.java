@@ -141,6 +141,34 @@ final class SrosConversionTest {
     assertNotNull(peer.getIpv4UnicastAddressFamily());
   }
 
+  /** The local IP is {@code local-address} if set, else chosen by whether the peer is local. */
+  @Test
+  void testBgpLocalAddress() throws IOException {
+    Batfish batfish =
+        BatfishTestUtils.getBatfishForTextConfigs(
+            _folder, TESTCONFIGS_PREFIX + "bgp_local_address.txt");
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get("bgp-local-address");
+    Map<Ip, BgpActivePeerConfig> peers = c.getDefaultVrf().getBgpProcess().getActiveNeighbors();
+
+    // On a connected subnet: left for Batfish to resolve to the interface address.
+    assertThat(peers.get(Ip.parse("10.0.0.1")).getLocalIp(), nullValue());
+    // Not on a connected subnet (a disabled interface has none): the system address.
+    assertThat(peers.get(Ip.parse("10.0.2.1")).getLocalIp(), equalTo(Ip.parse("1.1.1.1")));
+    assertThat(peers.get(Ip.parse("2.2.2.2")).getLocalIp(), equalTo(Ip.parse("1.1.1.1")));
+    assertThat(peers.get(Ip.parse("3.3.3.3")).getLocalIp(), equalTo(Ip.parse("1.1.1.1")));
+    // local-address as an interface name, inherited from the group.
+    assertThat(peers.get(Ip.parse("4.4.4.4")).getLocalIp(), equalTo(Ip.parse("1.1.1.2")));
+    // local-address on the neighbor overrides the group's.
+    assertThat(peers.get(Ip.parse("5.5.5.5")).getLocalIp(), equalTo(Ip.parse("10.0.0.0")));
+    // local-address naming no interface: no source address.
+    assertThat(peers.get(Ip.parse("6.6.6.6")).getLocalIp(), nullValue());
+    assertThat(
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot()),
+        hasRedFlagWarning(
+            "bgp-local-address",
+            containsString("BGP neighbor 6.6.6.6 local-address 'nope' is not an interface")));
+  }
+
   /**
    * eBGP default-reject + policy semantics, evaluated behaviorally on the generated peer policies:
    *

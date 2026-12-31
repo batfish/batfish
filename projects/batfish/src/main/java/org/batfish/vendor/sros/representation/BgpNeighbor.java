@@ -52,6 +52,18 @@ public final class BgpNeighbor implements Serializable {
     _peerAs = peerAs;
   }
 
+  /**
+   * The {@code local-address} on the neighbor, an IP address or a router-interface name, or {@code
+   * null} if unset.
+   */
+  public @Nullable String getLocalAddress() {
+    return _localAddress;
+  }
+
+  public void setLocalAddress(@Nullable String localAddress) {
+    _localAddress = localAddress;
+  }
+
   /** The ordered {@code import policy [...]} on the neighbor. */
   public @Nonnull List<String> getImportPolicies() {
     return _importPolicies;
@@ -97,6 +109,9 @@ public final class BgpNeighbor implements Serializable {
     if (_peerAs == null) {
       _peerAs = group.getPeerAs();
     }
+    if (_localAddress == null) {
+      _localAddress = group.getLocalAddress();
+    }
     if (_importPolicies.isEmpty()) {
       _importPolicies.addAll(group.getImportPolicies());
     }
@@ -115,6 +130,7 @@ public final class BgpNeighbor implements Serializable {
   private @Nullable String _group;
   private @Nullable PeerType _type;
   private @Nullable Long _peerAs;
+  private @Nullable String _localAddress;
   private final @Nonnull List<String> _importPolicies;
   private final @Nonnull List<String> _exportPolicies;
   private @Nullable Ip _clusterId;

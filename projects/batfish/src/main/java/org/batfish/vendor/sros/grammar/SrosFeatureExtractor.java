@@ -869,6 +869,10 @@ public final class SrosFeatureExtractor {
                 AUTONOMOUS_SYSTEM_SPACE,
                 "peer-as")
             .ifPresent(group::setPeerAs);
+        String groupLocalAddress = singleValue(groupNode, "local-address");
+        if (groupLocalAddress != null) {
+          group.setLocalAddress(unquote(groupLocalAddress));
+        }
         SrosStatementTree groupImport = navigate(groupNode, "import", "policy");
         SrosStatementTree groupExport = navigate(groupNode, "export", "policy");
         group.getImportPolicies().addAll(policyNames(groupImport));
@@ -911,6 +915,10 @@ public final class SrosFeatureExtractor {
                 AUTONOMOUS_SYSTEM_SPACE,
                 "peer-as")
             .ifPresent(neighbor::setPeerAs);
+        String localAddress = singleValue(nbrNode, "local-address");
+        if (localAddress != null) {
+          neighbor.setLocalAddress(unquote(localAddress));
+        }
         SrosStatementTree nbrImport = navigate(nbrNode, "import", "policy");
         SrosStatementTree nbrExport = navigate(nbrNode, "export", "policy");
         neighbor.getImportPolicies().addAll(policyNames(nbrImport));
