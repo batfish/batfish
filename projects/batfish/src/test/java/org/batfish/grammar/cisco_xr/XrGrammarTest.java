@@ -185,6 +185,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.antlr.v4.runtime.ParserRuleContext;
@@ -474,6 +475,28 @@ final class XrGrammarTest {
             .getBgpProcess()
             .getMedComparisonScope(),
         equalTo(MedComparisonScope.ALWAYS));
+  }
+
+  @Test
+  void testBgpSendCommunityDefault() {
+    Configuration c = parseConfig("bgp-send-community-default");
+    Map<Ip, BgpActivePeerConfig> peers = c.getDefaultVrf().getBgpProcess().getActiveNeighbors();
+    BiFunction<Map<Ip, BgpActivePeerConfig>, String, Boolean> sendCommunity =
+        (neighbors, ip) ->
+            neighbors
+                .get(Ip.parse(ip))
+                .getIpv4UnicastAddressFamily()
+                .getAddressFamilyCapabilities()
+                .getSendCommunity();
+
+    // iBGP neighbors are sent communities without configuration.
+    assertTrue(sendCommunity.apply(peers, "10.0.0.2"));
+    assertTrue(sendCommunity.apply(peers, "10.0.0.3"));
+    assertTrue(
+        sendCommunity.apply(c.getVrfs().get("V").getBgpProcess().getActiveNeighbors(), "10.0.1.2"));
+    // eBGP neighbors are sent them only with send-community-ebgp.
+    assertFalse(sendCommunity.apply(peers, "10.0.0.4"));
+    assertTrue(sendCommunity.apply(peers, "10.0.0.5"));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) {
