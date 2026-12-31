@@ -3086,6 +3086,59 @@ final class FortiosGrammarTest {
         ccae, hasNumReferrers(filename, FortiosStructureType.ADDRESS, "vd2~both-address", 1));
   }
 
+  // See testStaticRouteVdomExtraction: not testable against an evaluation-license device.
+  @Test
+  void testServiceVdomConversion() throws IOException {
+    Configuration c = parseConfig("service_vdom");
+
+    // A policy refers to the services and service groups of its own VDOM
+    Flow.Builder flow =
+        Flow.builder()
+            .setIngressNode("service_vdom")
+            .setIpProtocol(IpProtocol.TCP)
+            .setSrcIp(Ip.parse("192.0.2.1"))
+            .setDstIp(Ip.parse("198.51.100.1"))
+            .setSrcPort(50000);
+    org.batfish.datamodel.Interface port2 = c.getAllInterfaces().get("port2");
+    for (int port : new int[] {80, 443}) {
+      assertThat(port2, hasOutgoingFilter(accepts(flow.setDstPort(port).build(), "port1", c)));
+    }
+    for (int port : new int[] {8080, 8443}) {
+      assertThat(port2, hasOutgoingFilter(rejects(flow.setDstPort(port).build(), "port1", c)));
+    }
+    org.batfish.datamodel.Interface port4 = c.getAllInterfaces().get("port4");
+    for (int port : new int[] {8080, 8443}) {
+      assertThat(port4, hasOutgoingFilter(accepts(flow.setDstPort(port).build(), "port3", c)));
+    }
+    for (int port : new int[] {80, 443}) {
+      assertThat(port4, hasOutgoingFilter(rejects(flow.setDstPort(port).build(), "port3", c)));
+    }
+  }
+
+  @Test
+  void testServiceVdomReferences() throws IOException {
+    String hostname = "service_vdom";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ccae, hasNoUndefinedReferences());
+    assertThat(
+        ccae,
+        hasNumReferrers(filename, FortiosStructureType.SERVICE_CUSTOM, "service-or-group", 1));
+    assertThat(
+        ccae, hasNumReferrers(filename, FortiosStructureType.SERVICE_CUSTOM, "both-service", 1));
+    assertThat(
+        ccae,
+        hasNumReferrers(filename, FortiosStructureType.SERVICE_CUSTOM, "vd2~both-service", 1));
+    assertThat(
+        ccae, hasNumReferrers(filename, FortiosStructureType.SERVICE_CUSTOM, "vd2~member", 1));
+    assertThat(
+        ccae,
+        hasNumReferrers(filename, FortiosStructureType.SERVICE_GROUP, "vd2~service-or-group", 1));
+  }
+
   @Test
   void testIpsecStaticRouteConversion() throws IOException {
     // Phase1-interface settings that are not modeled are unrecognized.

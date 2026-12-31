@@ -167,12 +167,12 @@ public class FortiosConfiguration extends VendorConfiguration {
     return _routeMaps;
   }
 
-  /** name -> service */
+  /** {@link #computeVdomObjectName name} -> service */
   public @Nonnull Map<String, Service> getServices() {
     return _services;
   }
 
-  /** name -> service group */
+  /** {@link #computeVdomObjectName name} -> service group */
   public @Nonnull Map<String, ServiceGroup> getServiceGroups() {
     return _serviceGroups;
   }
