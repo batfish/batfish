@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 
+import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.LargeCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.junit.jupiter.api.Test;
@@ -102,6 +103,17 @@ class CommunityActionOverlapTest {
     adder.getMembers().add(new LiteralCommunityMember(LargeCommunity.of(65000, 1, 2)));
     NamedCommunity deleter = regexCommunity("DEL", "large:65000:*:*");
     assertThat(overlappingCommunities(adder, deleter), contains("large:65000:1:2"));
+  }
+
+  @Test
+  void testExtendedLiteralAddVsAnyRouteTargetDelete() {
+    NamedCommunity adder = new NamedCommunity("ADD");
+    adder.getMembers().add(new LiteralCommunityMember(ExtendedCommunity.target(65000L, 100L)));
+    adder.getMembers().add(new LiteralCommunityMember(ExtendedCommunity.of(0x0003, 65000L, 100L)));
+    NamedCommunity deleter = regexCommunity("DEL", "target:*:*");
+    assertThat(
+        overlappingCommunities(adder, deleter),
+        contains(ExtendedCommunity.target(65000L, 100L).toString()));
   }
 
   @Test

@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.datamodel.bgp.community.Community;
+import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.LargeCommunity;
 
 /**
@@ -64,6 +65,11 @@ final class CommunityActionOverlap {
           return true;
         }
       } else if (m instanceof RegexCommunityMember regex) {
+        if (regex.matchesAnyRouteTarget()
+            && c instanceof ExtendedCommunity extended
+            && extended.isRouteTarget()) {
+          return true;
+        }
         try {
           if (Pattern.compile(regex.getJavaRegex()).matcher(matchString).find()) {
             return true;

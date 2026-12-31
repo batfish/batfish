@@ -13,6 +13,12 @@ import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.datamodel.bgp.community.Community;
+import org.batfish.datamodel.routing_policy.communities.AllExtendedCommunities;
+import org.batfish.datamodel.routing_policy.communities.ColonSeparatedRendering;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchAny;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchExpr;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchRegex;
+import org.batfish.datamodel.routing_policy.communities.RouteTargetExtendedCommunities;
 
 /** A {@link CommunityMember} representing a regex match condition for a {@link Community}. */
 @ParametersAreNonnullByDefault
@@ -175,6 +181,35 @@ public final class RegexCommunityMember implements CommunityMember {
     }
     return examples;
   }
+
+  /**
+   * Returns a {@link CommunityMatchExpr} matching the individual communities that this regex
+   * matches.
+   */
+  @Nonnull
+  CommunityMatchExpr toCommunityMatchExpr() {
+    if (matchesAnyRouteTarget()) {
+      return RouteTargetExtendedCommunities.instance();
+    }
+    CommunityMatchExpr match =
+        new CommunityMatchRegex(ColonSeparatedRendering.instance(), getJavaRegex());
+    if (ANY_COMMUNITY.matcher(_regex).matches()) {
+      // The regex finds nothing in an extended community, which has an empty rendering.
+      return CommunityMatchAny.matchAny(ImmutableList.of(match, AllExtendedCommunities.instance()));
+    }
+    return match;
+  }
+
+  /** Whether this regex is {@code target:*:*}, or the same written with {@code .*}. */
+  boolean matchesAnyRouteTarget() {
+    return ANY_ROUTE_TARGET.matcher(_regex).matches();
+  }
+
+  /** A regex without a type, with any value in both fields. */
+  private static final Pattern ANY_COMMUNITY = Pattern.compile("\\^?(\\*|\\.\\*):(\\*|\\.\\*)\\$?");
+
+  private static final Pattern ANY_ROUTE_TARGET =
+      Pattern.compile("\\^?target:(\\*|\\.\\*):(\\*|\\.\\*)\\$?");
 
   public RegexCommunityMember(String regex) {
     _regex = regex;
