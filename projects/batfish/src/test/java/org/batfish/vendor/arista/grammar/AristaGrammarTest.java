@@ -3013,6 +3013,23 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testIpRouteTargetExtraction() {
+    AristaConfiguration config = parseVendorConfig("arista_bgp_route_target_ip");
+    AristaBgpVrf vrf = config.getAristaBgp().getVrfs().get("V");
+    assertThat(
+        vrf.getImportRouteTargets(),
+        contains(ExtendedCommunity.of(0x0102, Ip.parse("10.255.0.1"), 9L)));
+    // The type is that of an IPv4 address even when the address's value fits in two bytes.
+    assertThat(
+        vrf.getExportRouteTargets(),
+        contains(ExtendedCommunity.of(0x0102, Ip.parse("0.0.1.6"), 6L)));
+    AristaBgpVlan vlan = config.getAristaBgp().getVlans().get(10);
+    ExtendedCommunity vlanRt = ExtendedCommunity.of(0x0102, Ip.parse("10.255.0.1"), 10L);
+    assertThat(vlan.getRtImports(), contains(vlanRt));
+    assertThat(vlan.getRtExports(), contains(vlanRt));
+  }
+
+  @Test
   void testVrfConversion() {
     Configuration c = parseConfig("arista_bgp_vrf");
     assertThat(c.getVrfs().keySet(), containsInAnyOrder(DEFAULT_VRF, "FOO", "BAR", "MULTI"));
