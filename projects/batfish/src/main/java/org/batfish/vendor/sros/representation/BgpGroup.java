@@ -43,6 +43,18 @@ public final class BgpGroup implements Serializable {
     _peerAs = peerAs;
   }
 
+  /**
+   * The {@code local-address} on the group, an IP address or a router-interface name, or {@code
+   * null} if unset.
+   */
+  public @Nullable String getLocalAddress() {
+    return _localAddress;
+  }
+
+  public void setLocalAddress(@Nullable String localAddress) {
+    _localAddress = localAddress;
+  }
+
   /** The ordered {@code import policy [...]} leaf-list. */
   public @Nonnull List<String> getImportPolicies() {
     return _importPolicies;
@@ -77,6 +89,7 @@ public final class BgpGroup implements Serializable {
   private final @Nonnull String _name;
   private @Nullable PeerType _type;
   private @Nullable Long _peerAs;
+  private @Nullable String _localAddress;
   private final @Nonnull List<String> _importPolicies;
   private final @Nonnull List<String> _exportPolicies;
   private @Nullable Ip _clusterId;

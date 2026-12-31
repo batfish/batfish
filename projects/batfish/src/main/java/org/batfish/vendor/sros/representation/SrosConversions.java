@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -969,21 +970,45 @@ public final class SrosConversions {
                     .build())
             .build();
 
-    // Leave local-IP unset: SR-OS auto-selects the source address per peer (the egress
-    // interface address for a directly-connected eBGP peer, the system address for a
-    // multi-hop/iBGP peer). The modeled subset has no explicit BGP local-address leaf, so we
-    // let Batfish resolve the source IP from the topology — for single-hop eBGP it picks the
-    // connected interface toward the peer, matching the device. (Forcing the system address
-    // here would put the local IP off the peering subnet and the session would never
-    // establish.) When local-address modeling is added, set it explicitly here.
     BgpActivePeerConfig.builder()
         .setPeerAddress(peerAddress)
         .setRemoteAsns(LongSpace.of(peerAs))
         .setLocalAs(localAs)
+        .setLocalIp(bgpLocalIp(router, neighbor, peerAddress, w))
         .setClusterId(clusterId == null ? null : clusterId.asLong())
         .setIpv4UnicastAddressFamily(af)
         .setBgpProcess(newProc)
         .build();
+  }
+
+  /**
+   * The source address of the session: the configured {@code local-address} if any. Otherwise
+   * {@code null} for a peer on a local subnet, leaving Batfish to pick this router's address on
+   * that subnet, and the {@code system} address for any other peer.
+   */
+  private static @Nullable Ip bgpLocalIp(
+      Router router, BgpNeighbor neighbor, Ip peerAddress, Warnings w) {
+    String localAddress = neighbor.getLocalAddress();
+    if (localAddress != null) {
+      Optional<Ip> ip = Ip.tryParse(localAddress);
+      if (ip.isPresent()) {
+        return ip.get();
+      }
+      RouterInterface iface = router.getInterfaces().get(localAddress);
+      if (iface == null || iface.getPrimaryAddress() == null) {
+        w.redFlagf(
+            "BGP neighbor %s local-address '%s' is not an interface with an IPv4 address",
+            neighbor.getIpAddress(), localAddress);
+        return null;
+      }
+      return iface.getPrimaryAddress();
+    }
+    boolean peerOnLocalSubnet =
+        router.getInterfaces().values().stream()
+            .filter(RouterInterface::getAdminStateEnable)
+            .map(RouterInterface::getPrimaryConcreteAddress)
+            .anyMatch(a -> a != null && a.getPrefix().containsIp(peerAddress));
+    return peerOnLocalSubnet ? null : systemInterfaceIp(router);
   }
 
   /**

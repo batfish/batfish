@@ -262,10 +262,10 @@ from the router instance's `autonomous-system` and router-id derived from the
 `system` interface address when not explicitly set. A session is iBGP or eBGP by
 the SR-OS `type` (`internal`/`external`) when configured — like Junos, the type
 is explicit and need not be inferred — otherwise by comparing `peer-as` to the
-local AS. `local-ip` is left unset so Batfish resolves the source address from
-the topology: for a directly-connected eBGP peer it picks the connected
-interface toward the peer (matching the device; forcing the system address would
-put the local IP off the peering subnet and the session would never establish).
+local AS. `local-ip` is the `local-address` (an IP address or interface name) of
+the neighbor or its group. Without one, a peer on a local subnet leaves
+`local-ip` unset, so Batfish picks the connected interface toward the peer, and
+any other peer gets the `system` address.
 
 ### eBGP default-reject (the policy chain)
 
@@ -297,7 +297,7 @@ iBGP peer defaults to accept — matching SR-OS.
 parses r1 through the full pipeline and asserts: the VI `Configuration`
 (format/device-model/default VRF), interface types and addresses, the
 prefix-list → `RouteFilterList`, the neighbor's resolved `peer-as`/`local-as`
-and unset `local-ip`, **behavioral** eBGP default-reject (the generated export
+and `local-ip`, **behavioral** eBGP default-reject (the generated export
 policy accepts the system prefix and rejects everything else; the import policy
 with a default-action accept permits all), and the hardware-not-converted
 red-flag warning. It also asserts the port / router-interface split (`to-r2` is
