@@ -357,7 +357,7 @@ public final class SrosFeatureExtractor {
         continue;
       }
       // A service is disabled unless its admin-state is explicitly enable.
-      boolean serviceUp =
+      boolean serviceEnabled =
           Boolean.TRUE.equals(toEnum(iesNode.getChild("admin-state"), ADMIN_STATE, "admin-state"));
       Router base = _c.getRouters().computeIfAbsent("Base", Router::new);
       for (Map.Entry<String, SrosStatementTree> e : ifaceList.getChildren().entrySet()) {
@@ -375,7 +375,7 @@ public final class SrosFeatureExtractor {
           warnf(ifaceNode, "IES interface %s has no modeled binding; not converted", name);
           continue;
         }
-        iface.setAdminStateEnable(serviceUp && iface.getAdminStateEnable());
+        iface.setServiceAdminStateEnable(serviceEnabled);
         base.getInterfaces().put(name, iface);
       }
     }

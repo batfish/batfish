@@ -16,6 +16,7 @@
 /configure router "Base" bgp group "lo" local-address "lo1"
 /configure router "Base" bgp neighbor "10.0.0.1" group "ibgp"
 /configure router "Base" bgp neighbor "10.0.2.1" group "ibgp"
+/configure router "Base" bgp neighbor "10.0.3.1" group "ibgp"
 /configure router "Base" bgp neighbor "2.2.2.2" group "ibgp"
 /configure router "Base" bgp neighbor "3.3.3.3" group "ebgp"
 /configure router "Base" bgp neighbor "4.4.4.4" group "lo"
@@ -28,3 +29,6 @@
 /configure service ies "ies" interface "down" loopback true
 /configure service ies "ies" interface "down" ipv4 primary address 10.0.2.0
 /configure service ies "ies" interface "down" ipv4 primary prefix-length 31
+/configure service ies "off" interface "in-off" loopback true
+/configure service ies "off" interface "in-off" ipv4 primary address 10.0.3.0
+/configure service ies "off" interface "in-off" ipv4 primary prefix-length 31

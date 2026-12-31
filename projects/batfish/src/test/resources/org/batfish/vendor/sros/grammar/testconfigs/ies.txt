@@ -74,6 +74,16 @@ configure {
                     }
                 }
             }
+            interface "disabled-in-disabled-service" {
+                admin-state disable
+                loopback
+                ipv4 {
+                    primary {
+                        address 192.168.110.1
+                        prefix-length 32
+                    }
+                }
+            }
         }
     }
 }

@@ -21,6 +21,7 @@ import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRouteMetadata;
+import org.batfish.datamodel.InactiveReason;
 import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
@@ -497,7 +498,10 @@ public final class SrosConversions {
             ImmutableMap.of(
                 address, ConnectedRouteMetadata.builder().setGenerateLocalRoute(false).build()));
       }
-      ib.build();
+      Interface iface = ib.build();
+      if (!ri.getServiceAdminStateEnable() && iface.getActive()) {
+        iface.deactivate(InactiveReason.VRF_DOWN);
+      }
     }
   }
 
@@ -1004,7 +1008,7 @@ public final class SrosConversions {
     }
     boolean peerOnLocalSubnet =
         router.getInterfaces().values().stream()
-            .filter(RouterInterface::getAdminStateEnable)
+            .filter(ri -> ri.getAdminStateEnable() && ri.getServiceAdminStateEnable())
             .map(RouterInterface::getPrimaryConcreteAddress)
             .anyMatch(a -> a != null && a.getPrefix().containsIp(peerAddress));
     return peerOnLocalSubnet ? null : systemInterfaceIp(router);

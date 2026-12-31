@@ -42,6 +42,7 @@ import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRouteMetadata;
 import org.batfish.datamodel.DeviceModel;
+import org.batfish.datamodel.InactiveReason;
 import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
@@ -154,6 +155,8 @@ final class SrosConversionTest {
     assertThat(peers.get(Ip.parse("10.0.0.1")).getLocalIp(), nullValue());
     // Not on a connected subnet (a disabled interface has none): the system address.
     assertThat(peers.get(Ip.parse("10.0.2.1")).getLocalIp(), equalTo(Ip.parse("1.1.1.1")));
+    // Nor has an interface of a disabled service.
+    assertThat(peers.get(Ip.parse("10.0.3.1")).getLocalIp(), equalTo(Ip.parse("1.1.1.1")));
     assertThat(peers.get(Ip.parse("2.2.2.2")).getLocalIp(), equalTo(Ip.parse("1.1.1.1")));
     assertThat(peers.get(Ip.parse("3.3.3.3")).getLocalIp(), equalTo(Ip.parse("1.1.1.1")));
     // local-address as an interface name, inherited from the group.
@@ -507,7 +510,16 @@ final class SrosConversionTest {
 
     assertThat(c.getAllInterfaces().get("lo").getInterfaceType(), equalTo(InterfaceType.LOOPBACK));
     assertFalse(c.getAllInterfaces().get("disabled").getAdminUp());
-    assertFalse(c.getAllInterfaces().get("in-disabled-service").getAdminUp());
+
+    // A disabled service leaves its interfaces admin up but inactive.
+    Interface inDisabledService = c.getAllInterfaces().get("in-disabled-service");
+    assertTrue(inDisabledService.getAdminUp());
+    assertFalse(inDisabledService.getActive());
+    assertThat(inDisabledService.getInactiveReason(), equalTo(InactiveReason.VRF_DOWN));
+    Interface both = c.getAllInterfaces().get("disabled-in-disabled-service");
+    assertFalse(both.getAdminUp());
+    assertThat(both.getInactiveReason(), equalTo(InactiveReason.ADMIN_DOWN));
+
     assertThat(c.getAllInterfaces(), not(hasKey("unbound")));
   }
 

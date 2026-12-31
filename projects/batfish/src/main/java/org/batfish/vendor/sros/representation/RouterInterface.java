@@ -51,13 +51,25 @@ public final class RouterInterface implements Serializable {
     _vpls = vpls;
   }
 
-  /** Whether the interface, and for an IES interface its service, are enabled. */
+  /** Whether the interface's own {@code admin-state} is enabled. */
   public boolean getAdminStateEnable() {
     return _adminStateEnable;
   }
 
   public void setAdminStateEnable(boolean adminStateEnable) {
     _adminStateEnable = adminStateEnable;
+  }
+
+  /**
+   * Whether the {@code service} holding an IES interface is {@code admin-state enable}; true for
+   * other interfaces. A disabled service leaves its interfaces admin up but operationally down.
+   */
+  public boolean getServiceAdminStateEnable() {
+    return _serviceAdminStateEnable;
+  }
+
+  public void setServiceAdminStateEnable(boolean serviceAdminStateEnable) {
+    _serviceAdminStateEnable = serviceAdminStateEnable;
   }
 
   /** The {@code ipv4 primary address}, or {@code null} if unset. */
@@ -94,6 +106,7 @@ public final class RouterInterface implements Serializable {
   private @Nullable Integer _encapsulationVlan;
   private @Nullable String _vpls;
   private boolean _adminStateEnable = true;
+  private boolean _serviceAdminStateEnable = true;
   private @Nullable Ip _primaryAddress;
   private @Nullable Integer _primaryPrefixLength;
 }
