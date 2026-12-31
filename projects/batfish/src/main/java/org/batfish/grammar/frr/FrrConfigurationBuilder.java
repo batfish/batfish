@@ -73,6 +73,7 @@ import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.Prefix6;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
+import org.batfish.datamodel.ospf.OspfMetricType;
 import org.batfish.datamodel.routing_policy.expr.DecrementMetric;
 import org.batfish.datamodel.routing_policy.expr.IncrementMetric;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
@@ -105,6 +106,8 @@ import org.batfish.grammar.frr.FrrParser.Literal_standard_communityContext;
 import org.batfish.grammar.frr.FrrParser.Origin_typeContext;
 import org.batfish.grammar.frr.FrrParser.Ospf_areaContext;
 import org.batfish.grammar.frr.FrrParser.Ospf_area_range_costContext;
+import org.batfish.grammar.frr.FrrParser.Ospf_redist_metricContext;
+import org.batfish.grammar.frr.FrrParser.Ospf_redist_metric_typeContext;
 import org.batfish.grammar.frr.FrrParser.Ospf_redist_typeContext;
 import org.batfish.grammar.frr.FrrParser.Pl6_line_actionContext;
 import org.batfish.grammar.frr.FrrParser.Pl_line_actionContext;
@@ -189,6 +192,7 @@ import org.batfish.grammar.frr.FrrParser.Ro_areaContext;
 import org.batfish.grammar.frr.FrrParser.Ro_max_metric_router_lsa_administrativeContext;
 import org.batfish.grammar.frr.FrrParser.Ro_networkContext;
 import org.batfish.grammar.frr.FrrParser.Ro_redistributeContext;
+import org.batfish.grammar.frr.FrrParser.Ro_redistribute_optionContext;
 import org.batfish.grammar.frr.FrrParser.Ro_router_idContext;
 import org.batfish.grammar.frr.FrrParser.Roa_rangeContext;
 import org.batfish.grammar.frr.FrrParser.Rono_networkContext;
@@ -290,6 +294,10 @@ import org.batfish.representation.frr.Vrf;
 public class FrrConfigurationBuilder extends FrrParserBaseListener implements SilentSyntaxListener {
   private static final IntegerSpace OSPF_AREA_RANGE_COST_SPACE =
       IntegerSpace.of(Range.closed(0, 16777215));
+  private static final IntegerSpace OSPF_REDISTRIBUTE_METRIC_SPACE =
+      IntegerSpace.of(Range.closed(0, 16777214));
+  private static final IntegerSpace OSPF_REDISTRIBUTE_METRIC_TYPE_SPACE =
+      IntegerSpace.of(Range.closed(1, 2));
   private static final IntegerSpace PREFIX_LENGTH_SPACE =
       IntegerSpace.of(Range.closed(0, Prefix.MAX_PREFIX_LENGTH));
 
@@ -466,6 +474,20 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
       return Optional.empty();
     }
     return Optional.of(num);
+  }
+
+  private @Nonnull Optional<Long> toLong(
+      ParserRuleContext messageCtx, Ospf_redist_metricContext ctx) {
+    return toIntegerInSpace(
+            messageCtx, ctx, OSPF_REDISTRIBUTE_METRIC_SPACE, "ospf redistribute metric")
+        .map(Integer::longValue);
+  }
+
+  private @Nonnull Optional<OspfMetricType> toOspfMetricType(
+      ParserRuleContext messageCtx, Ospf_redist_metric_typeContext ctx) {
+    return toIntegerInSpace(
+            messageCtx, ctx, OSPF_REDISTRIBUTE_METRIC_TYPE_SPACE, "ospf redistribute metric-type")
+        .map(type -> type == 1 ? OspfMetricType.E1 : OspfMetricType.E2);
   }
 
   private Integer toInteger(Interface_ospf_costContext ctx) {
@@ -1056,14 +1078,27 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
 
   @Override
   public void exitRo_redistribute(Ro_redistributeContext ctx) {
-    String routeMap = ctx.route_map_name() == null ? null : ctx.route_map_name().getText();
-    handleToOspfRedistribution(ctx, ctx.ospf_redist_type(), routeMap);
+    String routeMap = null;
+    Long metric = null;
+    OspfMetricType metricType = null;
+    for (Ro_redistribute_optionContext option : ctx.ro_redistribute_option()) {
+      if (option.ror_metric() != null) {
+        metric = toLong(ctx, option.ror_metric().metric).orElse(null);
+      } else if (option.ror_metric_type() != null) {
+        metricType = toOspfMetricType(ctx, option.ror_metric_type().type).orElse(null);
+      } else {
+        routeMap = option.ror_route_map().route_map_name().getText();
+      }
+    }
+    handleToOspfRedistribution(ctx, ctx.ospf_redist_type(), routeMap, metric, metricType);
   }
 
   public void handleToOspfRedistribution(
       ParserRuleContext ctx,
       Ospf_redist_typeContext ospfRedistTypeContext,
-      @Nullable String routeMap) {
+      @Nullable String routeMap,
+      @Nullable Long metric,
+      @Nullable OspfMetricType metricType) {
     FrrRoutingProtocol srcProtocol;
     FrrStructureUsage usage;
 
@@ -1089,7 +1124,7 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
     RedistributionPolicy oldRedistributionPolicy;
     oldRedistributionPolicy =
         proc.getRedistributionPolicies()
-            .put(srcProtocol, new RedistributionPolicy(srcProtocol, routeMap));
+            .put(srcProtocol, new RedistributionPolicy(srcProtocol, routeMap, metric, metricType));
 
     if (oldRedistributionPolicy != null) {
       _w.addWarning(

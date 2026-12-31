@@ -82,7 +82,41 @@ rono_passive_interface
 
 ro_redistribute
 :
-  REDISTRIBUTE ospf_redist_type (ROUTE_MAP route_map_name)? NEWLINE
+  REDISTRIBUTE ospf_redist_type ro_redistribute_option* NEWLINE
+;
+
+ro_redistribute_option
+:
+  ror_metric
+  | ror_metric_type
+  | ror_route_map
+;
+
+ror_metric
+:
+  METRIC metric = ospf_redist_metric
+;
+
+ror_metric_type
+:
+  METRIC_TYPE type = ospf_redist_metric_type
+;
+
+ror_route_map
+:
+  ROUTE_MAP route_map_name
+;
+
+ospf_redist_metric
+:
+// 0-16777214
+  uint32
+;
+
+ospf_redist_metric_type
+:
+// 1-2
+  UINT8
 ;
 
 ronopi_default
