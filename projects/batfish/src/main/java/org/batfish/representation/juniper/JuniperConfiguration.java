@@ -12,6 +12,7 @@ import static org.batfish.datamodel.Names.generatedFibExportPolicyName;
 import static org.batfish.datamodel.Names.zoneToZoneFilter;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.and;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrcInterface;
+import static org.batfish.datamodel.acl.AclLineMatchExprs.not;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.or;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.EXCEPT_FIRST;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.EXCEPT_RECEIVED_FROM;
@@ -2935,7 +2936,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
     List<AclLineMatchExpr> fwFromAndApplicationConjuncts = new ArrayList<>();
     if (!term.getFroms().isEmpty()) {
-      fwFromAndApplicationConjuncts.add(toAclLineMatchExpr(term.getFroms(), null));
+      fwFromAndApplicationConjuncts.add(toAclLineMatchExpr(term, null));
     }
     if (!term.getFromApplicationSetMembers().isEmpty()) {
       fwFromAndApplicationConjuncts.add(
@@ -3350,10 +3351,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
     return new PacketPolicy(filter.getName(), concatenatedStatememnts, new Return(Drop.instance()));
   }
 
-  private AclLineMatchExpr toAclLineMatchExpr(
-      Collection<FwFrom> fwFroms, TraceElement traceElement) {
+  private AclLineMatchExpr toAclLineMatchExpr(FwTerm term, TraceElement traceElement) {
     List<AclLineMatchExpr> conjuncts =
-        fwFroms.stream()
+        term.getFroms().stream()
             // EnumMap is sorted, which gives us deterministic ordering of the And conjuncts
             .collect(
                 groupingBy(FwFrom::getField, () -> new EnumMap<>(Field.class), Collectors.toList()))
@@ -3378,6 +3378,14 @@ public final class JuniperConfiguration extends VendorConfiguration {
                   // FOO_EXCEPT is already compiled to a list of (Not(MatchFoo),
                   // so combining them needs an AND.
                   return and(inner);
+                case DESTINATION:
+                  return term.getDestinationAddressExcluded()
+                      ? not("Matched destination-address-excluded", or(inner))
+                      : or(inner);
+                case SOURCE:
+                  return term.getSourceAddressExcluded()
+                      ? not("Matched source-address-excluded", or(inner))
+                      : or(inner);
                 default:
                   return or(inner);
               }
@@ -3394,8 +3402,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
       AclLineMatchExpr matchFwFroms =
           toAclLineMatchExpr(
-              term.getFroms(),
-              TraceElement.of(String.format("Firewall filter term %s", term.getName())));
+              term, TraceElement.of(String.format("Firewall filter term %s", term.getName())));
 
       // A term will become an If statement. If (matchCondition) -> execute "then" statements
       builder.add(

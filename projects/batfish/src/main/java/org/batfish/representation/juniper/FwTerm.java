@@ -49,6 +49,8 @@ public final class FwTerm implements Serializable {
 
   private final List<FwFrom> _froms;
 
+  private boolean _destinationAddressExcluded;
+
   private @Nullable String _filter;
 
   private @Nullable FwFromIpOptions _fromIpOptions;
@@ -58,6 +60,8 @@ public final class FwTerm implements Serializable {
   private final String _name;
 
   private @Nullable SecurityPolicyTcpOptions _securityPolicyTcpOptions;
+
+  private boolean _sourceAddressExcluded;
 
   private final List<FwThen> _thens;
 
@@ -169,6 +173,30 @@ public final class FwTerm implements Serializable {
 
   public void setIpv6(boolean ipv6) {
     _ipv6 = ipv6;
+  }
+
+  /**
+   * Whether a security policy has {@code match destination-address-excluded}, so it matches
+   * destinations outside its destination addresses.
+   */
+  public boolean getDestinationAddressExcluded() {
+    return _destinationAddressExcluded;
+  }
+
+  public void setDestinationAddressExcluded(boolean destinationAddressExcluded) {
+    _destinationAddressExcluded = destinationAddressExcluded;
+  }
+
+  /**
+   * Whether a security policy has {@code match source-address-excluded}, so it matches sources
+   * outside its source addresses.
+   */
+  public boolean getSourceAddressExcluded() {
+    return _sourceAddressExcluded;
+  }
+
+  public void setSourceAddressExcluded(boolean sourceAddressExcluded) {
+    _sourceAddressExcluded = sourceAddressExcluded;
   }
 
   public void setFilter(String filter) {

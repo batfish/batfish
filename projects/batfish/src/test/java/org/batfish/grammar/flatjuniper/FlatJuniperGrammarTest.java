@@ -9202,6 +9202,43 @@ final class FlatJuniperGrammarTest {
   }
 
   @Test
+  void testSecurityPolicyAddressExcluded() {
+    Configuration c = parseConfig("security-policy-address-excluded");
+    String trust = "ge-0/0/0.0";
+    String untrust = "ge-0/0/1.0";
+    IpAccessList toUntrust = c.getAllInterfaces().get(untrust).getPreTransformationOutgoingFilter();
+    IpAccessList toTrust = c.getAllInterfaces().get(trust).getPreTransformationOutgoingFilter();
+    Ip other = Ip.parse("10.9.9.9");
+    Ip inA1 = Ip.parse("10.1.1.1");
+    Ip inA2 = Ip.parse("10.1.2.1");
+
+    // trust to untrust: p1 permits sources outside a1
+    Flow.Builder fromTrust = createFlow(IpProtocol.TCP, 80).toBuilder().setDstIp(inA1);
+    assertThat(
+        toUntrust,
+        accepts(fromTrust.setSrcIp(other).build(), trust, c.getIpAccessLists(), c.getIpSpaces()));
+    // a source in a1 falls through to p2, which excludes the destination
+    assertThat(
+        toUntrust,
+        rejects(fromTrust.setSrcIp(inA1).build(), trust, c.getIpAccessLists(), c.getIpSpaces()));
+
+    // untrust to trust: global p2 permits destinations outside both a1 and a2
+    Flow.Builder fromUntrust = createFlow(IpProtocol.TCP, 80).toBuilder().setSrcIp(other);
+    assertThat(
+        toTrust,
+        accepts(
+            fromUntrust.setDstIp(other).build(), untrust, c.getIpAccessLists(), c.getIpSpaces()));
+    assertThat(
+        toTrust,
+        rejects(
+            fromUntrust.setDstIp(inA1).build(), untrust, c.getIpAccessLists(), c.getIpSpaces()));
+    assertThat(
+        toTrust,
+        rejects(
+            fromUntrust.setDstIp(inA2).build(), untrust, c.getIpAccessLists(), c.getIpSpaces()));
+  }
+
+  @Test
   void testSnmpClientIps() {
     Configuration c = parseConfig("snmp");
     Map<String, SnmpCommunity> communities = c.getDefaultVrf().getSnmpServer().getCommunities();
