@@ -5253,8 +5253,16 @@ final class FlatJuniperGrammarTest {
   void testInterfaceArp() {
     Configuration c = parseConfig("interface-arp");
 
-    /* The additional ARP IP set for irb.0 should appear in the data model */
-    assertThat(c, hasInterface("irb.0", hasAdditionalArpIps(containsIp(Ip.parse("1.0.0.2")))));
+    // Only static ARP entries with publish make the device answer ARP for the address.
+    assertThat(
+        c,
+        hasInterface(
+            "irb.0",
+            hasAdditionalArpIps(
+                allOf(
+                    containsIp(Ip.parse("1.0.0.2")),
+                    containsIp(Ip.parse("1.0.0.5")),
+                    not(containsIp(Ip.parse("1.0.0.4")))))));
   }
 
   @Test
