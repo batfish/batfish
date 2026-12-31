@@ -518,6 +518,13 @@ top-level division of the grammar, e.g.:
 - `common`, for common rules used by all the other parsers
 - `bgp`, for constructs relating to configuring BGP
 
+The [Cisco ASA](../../projects/batfish/src/main/antlr4/org/batfish/grammar/cisco_asa/) and
+[Arista](../../projects/batfish/src/main/antlr4/org/batfish/vendor/arista/grammar/) grammars were
+forked from the shared Cisco grammar, and hold inherited rules in `AsaLegacy_<topic>.g4` and
+`Legacy_<topic>.g4` files respectively. Do not add new rules to these files. Put them in
+`Asa_<topic>.g4` or `Arista_<topic>.g4`, creating the file if needed and importing it in
+`AsaParser.g4` or `AristaParser.g4`.
+
 #### Parser imports
 
 Each parser grammar may refer to rules from other parser grammars. There should be no cycles. The
