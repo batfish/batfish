@@ -28,6 +28,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -473,6 +474,7 @@ final class SrosConversionTest {
         contains(new Interface.Dependency("1/1/c2/1", Interface.DependencyType.BIND)));
     assertThat(
         c.getAllInterfaces().get("1/1/c2/1").getInterfaceType(), equalTo(InterfaceType.PHYSICAL));
+    assertThat(sap.getEncapsulationVlan(), equalTo(60));
 
     assertThat(c.getAllInterfaces().get("lo").getInterfaceType(), equalTo(InterfaceType.LOOPBACK));
     assertFalse(c.getAllInterfaces().get("disabled").getAdminUp());
@@ -501,6 +503,15 @@ final class SrosConversionTest {
         c.getAllInterfaces().get("1/1/c2/1").getInterfaceType(), equalTo(InterfaceType.PHYSICAL));
     assertThat(
         c.getAllInterfaces().get("lag-1").getInterfaceType(), equalTo(InterfaceType.AGGREGATED));
+
+    // A single dot1q tag is the interface's encapsulation VLAN.
+    assertThat(c.getAllInterfaces().get("RED.tagged").getEncapsulationVlan(), equalTo(100));
+    assertThat(c.getAllInterfaces().get("RED.bundle").getEncapsulationVlan(), equalTo(200));
+    assertNull(c.getAllInterfaces().get("RED.untagged").getEncapsulationVlan());
+    // Tag 0 is the port's untagged frames, and QinQ is not modeled.
+    assertNull(c.getAllInterfaces().get("RED.tag-zero").getEncapsulationVlan());
+    assertNull(c.getAllInterfaces().get("RED.qinq").getEncapsulationVlan());
+    assertNull(c.getAllInterfaces().get("1/1/c2/1").getEncapsulationVlan());
   }
 
   /** Route-reflector conversion: an RR-client neighbor gets cluster-id + route-reflector-client. */

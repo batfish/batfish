@@ -481,6 +481,7 @@ public final class SrosConversions {
       } else {
         // Port-bound: the L3 router-interface is a LOGICAL interface bound to its physical port.
         ib.setType(InterfaceType.LOGICAL);
+        ib.setEncapsulationVlan(ri.getEncapsulationVlan());
         ib.setDependencies(
             ImmutableList.of(new Interface.Dependency(portPath, Interface.DependencyType.BIND)));
         ensurePortInterface(vc, portPath, c, vrf);

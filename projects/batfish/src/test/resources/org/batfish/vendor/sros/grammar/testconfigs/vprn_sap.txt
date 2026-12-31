@@ -41,6 +41,26 @@ configure {
                     }
                 }
             }
+            interface "tag-zero" {
+                sap 1/1/c4/1:0 {
+                }
+                ipv4 {
+                    primary {
+                        address 10.0.3.0
+                        prefix-length 31
+                    }
+                }
+            }
+            interface "qinq" {
+                sap 1/1/c5/1:10.20 {
+                }
+                ipv4 {
+                    primary {
+                        address 10.0.4.0
+                        prefix-length 31
+                    }
+                }
+            }
         }
     }
 }
