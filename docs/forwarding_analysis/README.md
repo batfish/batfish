@@ -181,7 +181,7 @@ ARP behavior computation is a key component of forwarding analysis.
 Interfaces respond to ARP requests in the following cases:
 
 1. **Interface IPs**: Reply for IPs assigned to the interface
-2. **Static ARP IPs**: Reply for IPs in statically configured ARP entries
+2. **Static ARP IPs**: Reply for IPs in statically configured ARP entries (on Junos, only entries with `publish`)
 3. **Proxy ARP**: If enabled, reply for all VRF-owned IPs except those routed through the interface
 4. **Routing-based**: Reply for routable IPs not rejected by routing
 
