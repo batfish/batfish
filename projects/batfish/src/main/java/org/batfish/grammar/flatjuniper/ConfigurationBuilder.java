@@ -191,7 +191,6 @@ import static org.batfish.representation.juniper.JuniperStructureUsage.INTERFACE
 import static org.batfish.representation.juniper.JuniperStructureUsage.INTERFACE_ROUTING_OPTIONS;
 import static org.batfish.representation.juniper.JuniperStructureUsage.INTERFACE_RPF_CHECK_FAIL_FILTER;
 import static org.batfish.representation.juniper.JuniperStructureUsage.INTERFACE_SELF_REFERENCE;
-import static org.batfish.representation.juniper.JuniperStructureUsage.INTERFACE_VLAN;
 import static org.batfish.representation.juniper.JuniperStructureUsage.IPSEC_POLICY_IPSEC_PROPOSAL;
 import static org.batfish.representation.juniper.JuniperStructureUsage.IPSEC_VPN_BIND_INTERFACE;
 import static org.batfish.representation.juniper.JuniperStructureUsage.IPSEC_VPN_IKE_GATEWAY;
@@ -7245,8 +7244,10 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
       _currentInterfaceOrRange.getEthernetSwitching().getVlanMembers().add(new VlanRange(range));
     } else if (ctx.name != null) {
       String name = toString(ctx.name);
-      _configuration.referenceStructure(VLAN, name, INTERFACE_VLAN, getLine(ctx.name.getStart()));
-      _currentInterfaceOrRange.getEthernetSwitching().getVlanMembers().add(new VlanReference(name));
+      VlanReference reference = new VlanReference(name);
+      _currentInterfaceOrRange.getEthernetSwitching().getVlanMembers().add(reference);
+      _configuration.addPortVlanNameReference(
+          _currentInterfaceOrRange, reference, getLine(ctx.name.getStart()));
     } else if (ctx.ALL() != null) {
       _currentInterfaceOrRange.getEthernetSwitching().getVlanMembers().add(AllVlans.instance());
     } else if (ctx.DEFAULT() != null) {
