@@ -37,7 +37,7 @@ input** (a brace production config with appended flat `/configure …` edits).
 ## Format detection
 
 SR-OS is registered as `ConfigurationFormat.NOKIA_SROS`. Detection lives in
-[`VendorConfigurationFormatDetector`](../../../projects/batfish/src/main/java/org/batfish/grammar/VendorConfigurationFormatDetector.java)
+[`VendorConfigurationFormatDetector`](../../../projects/common/src/main/java/org/batfish/grammar/VendorConfigurationFormatDetector.java)
 (`checkSros`) and keys on SR-OS-specific tells rather than brace structure
 alone (which collides with Juniper/Palo Alto heuristics):
 
