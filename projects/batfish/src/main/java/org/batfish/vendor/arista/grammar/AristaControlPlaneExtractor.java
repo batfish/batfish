@@ -202,6 +202,8 @@ import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -1332,6 +1334,10 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   private final AristaCombinedParser _parser;
 
+  // For example, `! device: leaf1 (vEOS, EOS-4.23.0.1F)`
+  private static final Pattern DEVICE_EOS_RELEASE =
+      Pattern.compile("(?m)^! device: .*\\(.*EOS-(\\d+)\\.(\\d+)");
+
   private final String _text;
 
   private final Warnings _w;
@@ -1400,6 +1406,11 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   public void enterArista_configuration(Arista_configurationContext ctx) {
     _configuration = new AristaConfiguration();
     _configuration.setVendor(_format);
+    Matcher release = DEVICE_EOS_RELEASE.matcher(_text);
+    if (release.find()) {
+      _configuration.setEosRelease(
+          Integer.parseInt(release.group(1)), Integer.parseInt(release.group(2)));
+    }
     _currentVrf = AristaConfiguration.DEFAULT_VRF_NAME;
   }
 

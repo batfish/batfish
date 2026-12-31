@@ -356,6 +356,10 @@ public final class AristaConfiguration extends VendorConfiguration {
 
   private @Nullable AristaBgpProcess _aristaBgp;
 
+  // Unset when the configuration does not give the EOS release.
+  private @Nullable Integer _eosMajorVersion;
+  private @Nullable Integer _eosMinorVersion;
+
   private final Map<String, IpAsPathAccessList> _asPathAccessLists;
 
   private final CiscoFamily _cf;
@@ -790,6 +794,23 @@ public final class AristaConfiguration extends VendorConfiguration {
     _eosVxlan = eosVxlan;
   }
 
+  public void setEosRelease(int majorVersion, int minorVersion) {
+    _eosMajorVersion = majorVersion;
+    _eosMinorVersion = minorVersion;
+  }
+
+  /**
+   * Whether VRFs without their own {@code distance bgp} use the one under {@code router bgp}. EOS
+   * 4.23 keeps their routes at the default distances, and 4.36 uses the {@code router bgp} line.
+   * The release that changed this is not known, so releases after 4.23, and configurations that do
+   * not give a release, are taken to use it.
+   */
+  private boolean vrfsUseRouterBgpDistance() {
+    return _eosMajorVersion == null
+        || _eosMajorVersion > 4
+        || (_eosMajorVersion == 4 && _eosMinorVersion > 23);
+  }
+
   @Override
   public void setHostname(String hostname) {
     checkNotNull(hostname, "'hostname' cannot be null");
@@ -833,7 +854,7 @@ public final class AristaConfiguration extends VendorConfiguration {
     String vrfName = bgpVrf.getName();
     org.batfish.datamodel.Vrf v = c.getVrfs().get(vrfName);
     org.batfish.datamodel.BgpProcess.Builder builder =
-        bgpProcessBuilder()
+        bgpProcessBuilder(vrfName)
             .setRouterId(
                 AristaConversions.getBgpRouterId(
                     bgpVrf, v.getName(), c.getAllInterfaces(v.getName()), _w));
@@ -2880,7 +2901,7 @@ public final class AristaConfiguration extends VendorConfiguration {
             org.batfish.datamodel.Vrf viVrf = c.getVrfs().get(vrfName);
             if (viVrf != null && viVrf.getBgpProcess() == null) {
               viVrf.setBgpProcess(
-                  bgpProcessBuilder()
+                  bgpProcessBuilder(vrfName)
                       .setRouterId(Ip.ZERO)
                       .setRedistributionPolicy(initDenyAllBgpRedistributionPolicy(c))
                       .build());
@@ -2899,7 +2920,7 @@ public final class AristaConfiguration extends VendorConfiguration {
                     .map(BgpPeerConfig::getEvpnAddressFamily)
                     // Default VRF has peers with EVPN enabled (so not just static vxlan)
                     .anyMatch(Objects::nonNull)) {
-              vrf.setBgpProcess(bgpProcessBuilder().setRouterId(Ip.ZERO).build());
+              vrf.setBgpProcess(bgpProcessBuilder(vrf.getName()).setRouterId(Ip.ZERO).build());
             }
           });
     }
@@ -3036,8 +3057,11 @@ public final class AristaConfiguration extends VendorConfiguration {
         .setLocalAdminCost(firstNonNull(bgpVrf.getLocalAdminDistance(), DEFAULT_LOCAL_BGP_ADMIN));
   }
 
-  /** A BGP process builder with the admin distances configured under {@code router bgp}. */
-  private @Nonnull org.batfish.datamodel.BgpProcess.Builder bgpProcessBuilder() {
+  /**
+   * A BGP process builder for the given VRF, with the admin distances configured under {@code
+   * router bgp} if they apply there.
+   */
+  private @Nonnull org.batfish.datamodel.BgpProcess.Builder bgpProcessBuilder(String vrfName) {
     org.batfish.datamodel.BgpProcess.Builder builder =
         org.batfish.datamodel.BgpProcess.builder()
             .setEbgpAdminCost(DEFAULT_EBGP_ADMIN)
@@ -3046,7 +3070,7 @@ public final class AristaConfiguration extends VendorConfiguration {
             .setLocalOriginationTypeTieBreaker(NO_PREFERENCE)
             .setNetworkNextHopIpTieBreaker(HIGHEST_NEXT_HOP_IP)
             .setRedistributeNextHopIpTieBreaker(HIGHEST_NEXT_HOP_IP);
-    if (_aristaBgp != null) {
+    if (_aristaBgp != null && (vrfName.equals(DEFAULT_VRF_NAME) || vrfsUseRouterBgpDistance())) {
       setAdminCosts(builder, _aristaBgp.getDefaultVrf());
     }
     return builder;
