@@ -3475,6 +3475,19 @@ class AristaGrammarTest {
     assertThat(exportMetric(c, "10.0.2.1", 65100, 65002, local), equalTo(210L));
   }
 
+  /**
+   * In a confederation, {@code match as} matches a local route against the confederation identifier
+   * toward a neighbor outside the confederation, and the member AS toward one inside it.
+   */
+  @Test
+  void testRouteMapMatchAsExportConfederation() {
+    Configuration c = parseConfig("arista_route_map_match_as_confederation");
+    Bgpv4Route local = matchAsRoute(RoutingProtocol.CONNECTED);
+
+    assertThat(exportMetric(c, "10.0.1.1", 65021, 65022, local), equalTo(321L));
+    assertThat(exportMetric(c, "10.0.2.1", 65020, 65023, local), equalTo(320L));
+  }
+
   /** {@code match as} never matches in a {@code network} statement's route-map. */
   @Test
   void testRouteMapMatchAsNetwork() {

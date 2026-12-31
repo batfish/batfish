@@ -529,7 +529,16 @@ final class AristaConversions {
     newNeighborBuilder.setLocalAs(localAs);
     long routerAs = firstNonNull(vrfConfig.getLocalAs(), bgpConfig.getAsn());
     MatchAsSession importSession = MatchAsSession.in(remoteAsns, localAs, routerAs);
-    MatchAsSession exportSession = MatchAsSession.out(remoteAsns, localAs, routerAs);
+    // Toward a neighbor outside its confederation, the router's AS is the confederation identifier.
+    Long confederation = vrfConfig.getConfederationIdentifier();
+    boolean leavesConfederation =
+        neighbor.getLocalAs() == null
+            && confederation != null
+            && remoteAsns
+                .intersection(AristaConfiguration.confederationMembers(bgpConfig, vrfConfig))
+                .isEmpty();
+    MatchAsSession exportSession =
+        MatchAsSession.out(remoteAsns, leavesConfederation ? confederation : localAs, routerAs);
     newNeighborBuilder.setConfederation(vrfConfig.getConfederationIdentifier());
 
     // Set when the session is sourced from a source-nat address: EOS still uses the interface's own

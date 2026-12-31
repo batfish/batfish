@@ -22,8 +22,9 @@ import org.batfish.datamodel.routing_policy.expr.Not;
  *
  * <p>On import, it matches the remote AS of the session. On export, it matches the AS of the
  * neighbor an eBGP route was learned from, the {@code router bgp} AS for an iBGP-learned route, and
- * the local AS of the session for a locally-originated route. It never matches in {@code network}
- * or {@code redistribute} route-maps.
+ * the local AS of the session for a locally-originated route, which is the confederation identifier
+ * toward a neighbor outside the confederation. It never matches in {@code network} or {@code
+ * redistribute} route-maps.
  */
 public class RouteMapMatchAsLine extends RouteMapMatchLine {
 
