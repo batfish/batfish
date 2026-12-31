@@ -10,6 +10,17 @@ set interfaces ge-0/0/3 unit 0 family ethernet-switching vlan members SHARED
 # A port outside the instance cannot name its VLANs
 set interfaces ge-0/0/4 unit 0 family ethernet-switching interface-mode trunk
 set interfaces ge-0/0/4 unit 0 family ethernet-switching vlan members V900
+# The range is in no instance; its member port is
+set interfaces interface-range ACCESS member ge-0/0/5
+set interfaces ge-0/0/5 unit 0 description range-member
+set interfaces interface-range ACCESS unit 0 family ethernet-switching vlan members RANGED
+set routing-instances MACVRF interface ge-0/0/5.0
+set routing-instances MACVRF vlans RANGED vlan-id 300
+# A port of a logical system's instance
+set logical-systems LS interfaces ge-0/0/6 unit 0 family ethernet-switching vlan members LSV
+set logical-systems LS routing-instances LSVRF instance-type mac-vrf
+set logical-systems LS routing-instances LSVRF interface ge-0/0/6.0
+set logical-systems LS routing-instances LSVRF vlans LSV vlan-id 400
 #
 set vlans SHARED vlan-id 100
 set routing-instances MACVRF instance-type mac-vrf

@@ -2,12 +2,15 @@ package org.batfish.grammar.flatjuniper;
 
 import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMatchers.hasDefinedStructure;
+import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMatchers.hasNumReferrers;
 import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMatchers.hasReferencedStructure;
 import static org.batfish.grammar.JunosGrammarTestUtils.getBatfish;
 import static org.batfish.grammar.JunosGrammarTestUtils.getParseWarnings;
 import static org.batfish.grammar.JunosGrammarTestUtils.getVendorConfiguration;
 import static org.batfish.representation.juniper.JuniperStructureType.INTERFACE;
 import static org.batfish.representation.juniper.JuniperStructureType.MAC_VRF_VLAN;
+import static org.batfish.representation.juniper.JuniperStructureType.VLAN;
+import static org.batfish.representation.juniper.JuniperStructureUsage.INTERFACE_VLAN;
 import static org.batfish.representation.juniper.JuniperStructureUsage.MAC_VRF_VLAN_L3_INTERFACE;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -15,6 +18,8 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 
+import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.ImmutableSortedMap;
 import java.io.File;
 import java.io.IOException;
 import java.util.Map;
@@ -101,5 +106,24 @@ final class JunosMacVrfTest {
     assertThat(interfaces.get("ge-0/0/2.0").getAccessVlan(), equalTo(200));
     assertThat(interfaces.get("ge-0/0/3.0").getAccessVlan(), equalTo(100));
     assertThat(interfaces.get("ge-0/0/4.0").getAllowedVlans(), equalTo(IntegerSpace.EMPTY));
+    assertThat(interfaces.get("ge-0/0/5.0").getAccessVlan(), equalTo(300));
+
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    String filename = "configs/" + hostname;
+    assertThat(ccae, hasNumReferrers(filename, MAC_VRF_VLAN, "MACVRF V900", 2));
+    assertThat(ccae, hasNumReferrers(filename, MAC_VRF_VLAN, "MACVRF SHARED", 1));
+    assertThat(ccae, hasNumReferrers(filename, MAC_VRF_VLAN, "MACVRF RANGED", 1));
+    assertThat(ccae, hasNumReferrers(filename, MAC_VRF_VLAN, "LSVRF LSV", 1));
+    assertThat(ccae, hasNumReferrers(filename, VLAN, "SHARED", 1));
+    // Only the port outside the instance names an undefined VLAN
+    assertThat(
+        ccae.getUndefinedReferences().get(filename),
+        equalTo(
+            ImmutableSortedMap.of(
+                VLAN.getDescription(),
+                ImmutableSortedMap.of(
+                    "V900",
+                    ImmutableSortedMap.of(INTERFACE_VLAN.getDescription(), ImmutableSet.of(12))))));
   }
 }

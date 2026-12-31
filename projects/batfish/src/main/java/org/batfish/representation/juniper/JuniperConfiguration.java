@@ -21,6 +21,7 @@ import static org.batfish.datamodel.bgp.NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP;
 import static org.batfish.datamodel.routing_policy.statement.Statements.ReturnFalse;
 import static org.batfish.representation.juniper.EthernetSwitching.DEFAULT_VLAN_MEMBER;
 import static org.batfish.representation.juniper.JuniperStructureType.ADDRESS_BOOK;
+import static org.batfish.representation.juniper.JuniperStructureType.MAC_VRF_VLAN;
 import static org.batfish.representation.juniper.JuniperStructureType.POLICY_STATEMENT_TERM;
 import static org.batfish.representation.juniper.JuniperStructureType.ROUTING_INSTANCE;
 import static org.batfish.representation.juniper.LogicalSystem.MANAGEMENT_ROUTING_INSTANCE_NAME;
@@ -41,6 +42,7 @@ import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Ordering;
 import com.google.common.collect.Range;
+import java.io.Serializable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -49,6 +51,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -449,11 +452,18 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
   private final Map<String, VlanReference> _indirectAccessPorts;
 
+  /** A VLAN name in the {@code vlan members} of {@code port}, a unit or a unit of a range. */
+  private record PortVlanNameReference(Interface port, VlanReference vlan, int line)
+      implements Serializable {}
+
+  private final List<PortVlanNameReference> _portVlanNameReferences;
+
   public JuniperConfiguration() {
     _logicalSystems = new TreeMap<>();
     _masterLogicalSystem = new LogicalSystem("");
     _nodeDevices = new TreeMap<>();
     _indirectAccessPorts = new HashMap<>();
+    _portVlanNameReferences = new ArrayList<>();
     // Create and then self-reference the default routing instance.
     defineSingleLineStructure(ROUTING_INSTANCE, DEFAULT_ROUTING_INSTANCE_NAME, 0);
     referenceStructure(
@@ -461,6 +471,55 @@ public final class JuniperConfiguration extends VendorConfiguration {
         DEFAULT_ROUTING_INSTANCE_NAME,
         JuniperStructureUsage.ROUTING_INSTANCE_SELF_REFERENCE,
         0);
+  }
+
+  public void addPortVlanNameReference(Interface port, VlanReference vlan, int line) {
+    _portVlanNameReferences.add(new PortVlanNameReference(port, vlan, line));
+  }
+
+  /**
+   * Records the references of ports to VLAN names. A name refers to the VLAN of the port's routing
+   * instance if the instance has one so named, and otherwise to a global VLAN. A member of an
+   * interface range is in the routing instance of each port that inherits it, so this must run
+   * after the ranges are expanded.
+   */
+  private void referencePortVlanNames() {
+    Map<VlanReference, Set<RoutingInstance>> portInstances = new IdentityHashMap<>();
+    Stream.concat(Stream.of(_masterLogicalSystem), _logicalSystems.values().stream())
+        .flatMap(ls -> ls.getInterfaces().values().stream())
+        .flatMap(iface -> iface.getUnits().values().stream())
+        .filter(unit -> unit.getEthernetSwitching() != null)
+        .forEach(unit -> {
+          for (VlanMember member : unit.getEthernetSwitching().getVlanMembers()) {
+            if (member instanceof VlanReference vlan) {
+              portInstances
+                  .computeIfAbsent(vlan, v -> new HashSet<>())
+                  .add(unit.getRoutingInstance());
+            }
+          }
+        });
+    for (PortVlanNameReference reference : _portVlanNameReferences) {
+      String name = reference.vlan().getName();
+      // A range may have no ports, and a port's own `vlan members` override those of a range.
+      Set<RoutingInstance> instances =
+          portInstances.getOrDefault(
+              reference.vlan(), ImmutableSet.of(reference.port().getRoutingInstance()));
+      for (RoutingInstance instance : instances) {
+        if (instance.getMacVrfVlans().containsKey(name)) {
+          referenceStructure(
+              MAC_VRF_VLAN,
+              String.format("%s %s", instance.getName(), name),
+              JuniperStructureUsage.INTERFACE_VLAN,
+              reference.line());
+        } else {
+          referenceStructure(
+              JuniperStructureType.VLAN,
+              name,
+              JuniperStructureUsage.INTERFACE_VLAN,
+              reference.line());
+        }
+      }
+    }
   }
 
   @Nonnull
@@ -4358,6 +4417,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
     if (_masterLogicalSystem.getNatStatic() != null) {
       _w.unimplemented("Static NAT is not currently implemented");
     }
+
+    referencePortVlanNames();
 
     // Count and mark structure usages and identify undefined references
     JuniperStructureType.CONCRETE_STRUCTURES.forEach(this::markConcreteStructure);
