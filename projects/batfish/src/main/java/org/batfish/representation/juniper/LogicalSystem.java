@@ -14,6 +14,7 @@ import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.vendor_family.juniper.JuniperFamily;
 import org.batfish.representation.juniper.Nat.Type;
@@ -135,6 +136,8 @@ public class LogicalSystem implements Serializable {
   private @Nullable Nat _natSource;
 
   private @Nullable Nat _natStatic;
+  // Keyed by interface name
+  private final Map<String, Set<IpSpace>> _natProxyArp;
 
   private final Map<String, NtpServer> _ntpServers;
 
@@ -223,6 +226,7 @@ public class LogicalSystem implements Serializable {
     _interfaces = new TreeMap<>();
     _interfaceSets = new TreeMap<>();
     _interfaceZones = new TreeMap<>();
+    _natProxyArp = new TreeMap<>();
     _ipsecPolicies = new TreeMap<>();
     _ipsecProposals = new TreeMap<>();
     _ipsecVpns = new TreeMap<>();
@@ -532,6 +536,11 @@ public class LogicalSystem implements Serializable {
       _switchOptions = new SwitchOptions();
     }
     return _switchOptions;
+  }
+
+  /** Addresses for which {@code security nat proxy-arp} answers ARP, keyed by interface name. */
+  public @Nonnull Map<String, Set<IpSpace>> getNatProxyArp() {
+    return _natProxyArp;
   }
 
   public Nat getNatDestination() {

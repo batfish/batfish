@@ -1,0 +1,6 @@
+#
+set system host-name nat-proxy-arp-logical-system
+#
+set logical-systems ls1 interfaces ge-0/0/0 unit 0 family inet address 198.51.100.2/24
+set logical-systems ls1 security nat proxy-arp interface ge-0/0/0.0 address 198.51.100.10/32
+#

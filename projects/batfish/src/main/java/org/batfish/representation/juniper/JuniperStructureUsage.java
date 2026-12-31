@@ -186,6 +186,7 @@ public enum JuniperStructureUsage implements StructureUsage {
   MPLS_LSP_SECONDARY_ADMIN_GROUP_INCLUDE_ANY("mpls lsp secondary admin-group include-any"),
   MPLS_LSP_SECONDARY_PATH("mpls lsp secondary path"),
   NAT_DESTINATION_RULE_SET_RULE_THEN("nat destination rule-set rule then pool"),
+  NAT_PROXY_ARP_INTERFACE("nat proxy-arp interface"),
   NAT_RULE_SET_FROM_INTERFACE("nat rule-set rule from interface"),
   NAT_RULE_SET_FROM_ROUTING_INSTANCE("nat rule-set rule from routing-instance"),
   NAT_RULE_SET_TO_INTERFACE("nat rule-set rule to interface"),

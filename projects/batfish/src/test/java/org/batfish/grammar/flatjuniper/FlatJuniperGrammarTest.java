@@ -5266,6 +5266,52 @@ final class FlatJuniperGrammarTest {
   }
 
   @Test
+  void testNatProxyArp() throws IOException {
+    String hostname = "nat-proxy-arp";
+    Configuration c = parseConfig(hostname);
+
+    assertThat(
+        c,
+        hasInterface(
+            "ge-0/0/0.0",
+            hasAdditionalArpIps(
+                allOf(
+                    containsIp(Ip.parse("198.51.100.10")),
+                    not(containsIp(Ip.parse("198.51.100.11"))),
+                    containsIp(Ip.parse("198.51.100.20")),
+                    containsIp(Ip.parse("198.51.100.22")),
+                    not(containsIp(Ip.parse("198.51.100.23"))),
+                    containsIp(Ip.parse("198.51.100.32")),
+                    containsIp(Ip.parse("198.51.100.35")),
+                    not(containsIp(Ip.parse("198.51.100.45")))))));
+    assertThat(
+        c,
+        hasInterface(
+            "ge-0/0/1.0", hasAdditionalArpIps(not(containsIp(Ip.parse("198.51.100.10"))))));
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    assertThat(ccae, hasUndefinedReference("configs/" + hostname, INTERFACE, "ge-0/0/2.0"));
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getRiskyParseWarnings(),
+        contains(hasComment("RISK: Ignoring proxy-arp address range that ends before it starts")));
+  }
+
+  @Test
+  void testNatProxyArpLogicalSystem() throws IOException {
+    String hostname = "nat-proxy-arp-logical-system";
+    Configuration c = parseTextConfigs(hostname).get(hostname + "~logical_system~ls1");
+
+    assertThat(
+        c, hasInterface("ge-0/0/0.0", hasAdditionalArpIps(containsIp(Ip.parse("198.51.100.10")))));
+  }
+
+  @Test
   void testInterfaceBandwidth() {
     Configuration c = parseConfig("interface-bandwidth");
 
