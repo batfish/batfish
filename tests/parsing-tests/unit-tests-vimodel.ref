@@ -61041,7 +61041,7 @@
                       "allowLocalAsIn" : false,
                       "allowRemoteAsOut" : "ALWAYS",
                       "sendCommunity" : true,
-                      "sendExtendedCommunity" : true
+                      "sendExtendedCommunity" : false
                     },
                     "exportPolicy" : "~BGP_PEER_EXPORT_POLICY:default:1.2.1.1~",
                     "routeReflectorClient" : false

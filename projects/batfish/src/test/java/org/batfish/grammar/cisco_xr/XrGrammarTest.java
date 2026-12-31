@@ -186,6 +186,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.antlr.v4.runtime.ParserRuleContext;
@@ -497,6 +498,26 @@ final class XrGrammarTest {
     // eBGP neighbors are sent them only with send-community-ebgp.
     assertFalse(sendCommunity.apply(peers, "10.0.0.4"));
     assertTrue(sendCommunity.apply(peers, "10.0.0.5"));
+  }
+
+  @Test
+  void testBgpSendExtendedCommunityInheritance() {
+    Configuration c = parseConfig("bgp-send-extended-community-inheritance");
+    Map<Ip, BgpActivePeerConfig> peers = c.getDefaultVrf().getBgpProcess().getActiveNeighbors();
+    Function<String, Boolean> sendExtendedCommunity =
+        ip ->
+            peers
+                .get(Ip.parse(ip))
+                .getIpv4UnicastAddressFamily()
+                .getAddressFamilyCapabilities()
+                .getSendExtendedCommunity();
+
+    // Inherited from the neighbor-group.
+    assertTrue(sendExtendedCommunity.apply("10.0.0.2"));
+    // The neighbor disables inheritance.
+    assertFalse(sendExtendedCommunity.apply("10.0.0.3"));
+    // Not configured.
+    assertFalse(sendExtendedCommunity.apply("10.0.0.4"));
   }
 
   private @Nonnull Configuration parseConfig(String hostname) {

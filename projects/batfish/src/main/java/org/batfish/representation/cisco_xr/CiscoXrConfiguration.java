@@ -1292,7 +1292,7 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
               // IOS-XR sends communities to iBGP neighbors by default.
               .setSendCommunity(
                   firstNonNull(lpg.getSendCommunity(), lpg.getRemoteAs().equals(localAs)))
-              .setSendExtendedCommunity(lpg.getSendExtendedCommunity())
+              .setSendExtendedCommunity(firstNonNull(lpg.getSendExtendedCommunity(), false))
               .build();
       newNeighborBuilder.setIpv4UnicastAddressFamily(
           Ipv4UnicastAddressFamily.builder()
