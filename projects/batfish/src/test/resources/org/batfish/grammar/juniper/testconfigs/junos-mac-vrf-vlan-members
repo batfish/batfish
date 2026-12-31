@@ -1,0 +1,21 @@
+set system host-name junos-mac-vrf-vlan-members
+# Trunk port of the instance, VLAN named
+set interfaces ge-0/0/0 unit 0 family ethernet-switching interface-mode trunk
+set interfaces ge-0/0/0 unit 0 family ethernet-switching vlan members V900
+# Access port of the instance, VLAN named
+set interfaces ge-0/0/1 unit 0 family ethernet-switching vlan members V900
+# The instance and the global VLANs both have SHARED
+set interfaces ge-0/0/2 unit 0 family ethernet-switching vlan members SHARED
+set interfaces ge-0/0/3 unit 0 family ethernet-switching vlan members SHARED
+# A port outside the instance cannot name its VLANs
+set interfaces ge-0/0/4 unit 0 family ethernet-switching interface-mode trunk
+set interfaces ge-0/0/4 unit 0 family ethernet-switching vlan members V900
+#
+set vlans SHARED vlan-id 100
+set routing-instances MACVRF instance-type mac-vrf
+set routing-instances MACVRF service-type vlan-aware
+set routing-instances MACVRF interface ge-0/0/0.0
+set routing-instances MACVRF interface ge-0/0/1.0
+set routing-instances MACVRF interface ge-0/0/2.0
+set routing-instances MACVRF vlans V900 vlan-id 900
+set routing-instances MACVRF vlans SHARED vlan-id 200
