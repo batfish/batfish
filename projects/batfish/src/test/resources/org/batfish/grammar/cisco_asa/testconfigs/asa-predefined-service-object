@@ -1,0 +1,181 @@
+! This is an ASA device.
+ASA Version 9.9
+!
+hostname asa-predefined-service-object
+!
+object service tcp-https
+ service udp destination eq 1
+!
+object-group service ALL_PREDEFINED
+ service-object object ah
+ service-object object eigrp
+ service-object object esp
+ service-object object gre
+ service-object object icmp
+ service-object object icmp6
+ service-object object igmp
+ service-object object igrp
+ service-object object ip
+ service-object object ipinip
+ service-object object ipsec
+ service-object object nos
+ service-object object ospf
+ service-object object pcp
+ service-object object pim
+ service-object object pptp
+ service-object object snp
+ service-object object tcp
+ service-object object udp
+ service-object object tcp-aol
+ service-object object tcp-bgp
+ service-object object tcp-chargen
+ service-object object tcp-cifs
+ service-object object tcp-citrix-ica
+ service-object object tcp-ctiqbe
+ service-object object tcp-daytime
+ service-object object tcp-discard
+ service-object object tcp-domain
+ service-object object tcp-echo
+ service-object object tcp-exec
+ service-object object tcp-finger
+ service-object object tcp-ftp
+ service-object object tcp-ftp-data
+ service-object object tcp-gopher
+ service-object object tcp-ident
+ service-object object tcp-imap4
+ service-object object tcp-irc
+ service-object object tcp-hostname
+ service-object object tcp-kerberos
+ service-object object tcp-klogin
+ service-object object tcp-kshell
+ service-object object tcp-ldap
+ service-object object tcp-ldaps
+ service-object object tcp-login
+ service-object object tcp-lotusnotes
+ service-object object tcp-nfs
+ service-object object tcp-netbios-ssn
+ service-object object tcp-whois
+ service-object object tcp-nntp
+ service-object object tcp-pcanywhere-data
+ service-object object tcp-pim-auto-rp
+ service-object object tcp-pop2
+ service-object object tcp-pop3
+ service-object object tcp-pptp
+ service-object object tcp-lpd
+ service-object object tcp-rsh
+ service-object object tcp-rtsp
+ service-object object tcp-sip
+ service-object object tcp-smtp
+ service-object object tcp-ssh
+ service-object object tcp-sunrpc
+ service-object object tcp-tacacs
+ service-object object tcp-talk
+ service-object object tcp-telnet
+ service-object object tcp-uucp
+ service-object object tcp-www
+ service-object object tcp-http
+ service-object object tcp-https
+ service-object object tcp-cmd
+ service-object object tcp-sqlnet
+ service-object object tcp-h323
+ service-object object tcp-udp-cifs
+ service-object object tcp-udp-discard
+ service-object object tcp-udp-domain
+ service-object object tcp-udp-echo
+ service-object object tcp-udp-kerberos
+ service-object object tcp-udp-nfs
+ service-object object tcp-udp-pim-auto-rp
+ service-object object tcp-udp-sip
+ service-object object tcp-udp-sunrpc
+ service-object object tcp-udp-tacacs
+ service-object object tcp-udp-www
+ service-object object tcp-udp-http
+ service-object object tcp-udp-talk
+ service-object object udp-biff
+ service-object object udp-bootpc
+ service-object object udp-bootps
+ service-object object udp-cifs
+ service-object object udp-discard
+ service-object object udp-domain
+ service-object object udp-dnsix
+ service-object object udp-echo
+ service-object object udp-www
+ service-object object udp-http
+ service-object object udp-nameserver
+ service-object object udp-kerberos
+ service-object object udp-mobile-ip
+ service-object object udp-nfs
+ service-object object udp-netbios-ns
+ service-object object udp-netbios-dgm
+ service-object object udp-ntp
+ service-object object udp-pcanywhere-status
+ service-object object udp-pim-auto-rp
+ service-object object udp-radius
+ service-object object udp-radius-acct
+ service-object object udp-rip
+ service-object object udp-secureid-udp
+ service-object object udp-sip
+ service-object object udp-snmp
+ service-object object udp-snmptrap
+ service-object object udp-sunrpc
+ service-object object udp-syslog
+ service-object object udp-tacacs
+ service-object object udp-talk
+ service-object object udp-tftp
+ service-object object udp-time
+ service-object object udp-who
+ service-object object udp-xdmcp
+ service-object object udp-isakmp
+ service-object object icmp6-unreachable
+ service-object object icmp6-packet-too-big
+ service-object object icmp6-time-exceeded
+ service-object object icmp6-parameter-problem
+ service-object object icmp6-echo
+ service-object object icmp6-echo-reply
+ service-object object icmp6-membership-query
+ service-object object icmp6-membership-report
+ service-object object icmp6-membership-reduction
+ service-object object icmp6-router-renumbering
+ service-object object icmp6-router-solicitation
+ service-object object icmp6-router-advertisement
+ service-object object icmp6-neighbor-solicitation
+ service-object object icmp6-neighbor-advertisement
+ service-object object icmp6-neighbor-redirect
+ service-object object icmp-echo
+ service-object object icmp-echo-reply
+ service-object object icmp-unreachable
+ service-object object icmp-source-quench
+ service-object object icmp-redirect
+ service-object object icmp-alternate-address
+ service-object object icmp-router-advertisement
+ service-object object icmp-router-solicitation
+ service-object object icmp-time-exceeded
+ service-object object icmp-parameter-problem
+ service-object object icmp-timestamp-request
+ service-object object icmp-timestamp-reply
+ service-object object icmp-information-request
+ service-object object icmp-information-reply
+ service-object object icmp-mask-request
+ service-object object icmp-mask-reply
+ service-object object icmp-traceroute
+ service-object object icmp-conversion-error
+ service-object object icmp-mobile-redirect
+object-group service OGS_icmp
+ service-object object icmp
+object-group service OGS_icmp-echo
+ service-object object icmp-echo
+object-group service OGS_tcp-https
+ service-object object tcp-https
+object-group service OGS_tcp-udp-domain
+ service-object object tcp-udp-domain
+object-group service OGS_udp-ntp
+ service-object object udp-ntp
+object-group service OGS_ip
+ service-object object ip
+object-group service OGS_pptp
+ service-object object pptp
+object-group service OGS_icmp6-echo
+ service-object object icmp6-echo
+access-list ACL extended permit object tcp-ssh any any
+access-list ACL extended permit object udp-snmp any any
+!
