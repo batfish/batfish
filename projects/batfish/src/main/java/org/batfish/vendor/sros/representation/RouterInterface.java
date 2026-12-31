@@ -33,7 +33,7 @@ public final class RouterInterface implements Serializable {
     _port = port;
   }
 
-  /** The dot1q tag of the bound SAP, or {@code null} if the SAP has none. */
+  /** The dot1q tag of the bound SAP or port, or {@code null} if the binding has none. */
   public @Nullable Integer getEncapsulationVlan() {
     return _encapsulationVlan;
   }

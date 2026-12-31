@@ -364,8 +364,8 @@ public final class SrosFeatureExtractor {
         String name = unquote(e.getKey());
         SrosStatementTree ifaceNode = e.getValue();
         RouterInterface iface = toRouterInterface(name, ifaceNode);
-        String sapPort = toSapPort(ifaceNode);
-        extractSapEncapsulation(iface, ifaceNode);
+        String sapPort = toBoundPort(ifaceNode, "sap");
+        extractEncapsulation(iface, ifaceNode, "sap");
         String vpls = singleKey(ifaceNode.getChild("vpls"));
         if (sapPort != null) {
           iface.setPort(sapPort);
@@ -429,36 +429,38 @@ public final class SrosFeatureExtractor {
       SrosStatementTree ifaceNode = e.getValue();
       RouterInterface iface = toRouterInterface(name, ifaceNode);
       // A router interface is bound by `port`, a VPRN interface by `sap`.
-      String sapPort = toSapPort(ifaceNode);
-      iface.setPort(sapPort != null ? sapPort : singleValue(ifaceNode, "port"));
-      extractSapEncapsulation(iface, ifaceNode);
+      String binding = ifaceNode.getChild("sap") != null ? "sap" : "port";
+      iface.setPort(toBoundPort(ifaceNode, binding));
+      extractEncapsulation(iface, ifaceNode, binding);
       router.getInterfaces().put(name, iface);
     }
   }
 
   /**
-   * The port or LAG of the interface's {@code sap <port-or-lag>[:<encapsulation>]}, or {@code null}
-   * if it has no SAP.
+   * The port or LAG of the interface's {@code sap} or {@code port} {@code
+   * <port-or-lag>[:<encapsulation>]}, or {@code null} if it has no such binding.
    */
-  private @Nullable String toSapPort(SrosStatementTree ifaceNode) {
-    String sap = singleKey(ifaceNode.getChild("sap"));
-    return sap == null ? null : unquote(sap).split(":", 2)[0];
+  private @Nullable String toBoundPort(SrosStatementTree ifaceNode, String leaf) {
+    String binding = singleValue(ifaceNode, leaf);
+    return binding == null ? null : unquote(binding).split(":", 2)[0];
   }
 
   /**
-   * Set the dot1q tag of the interface's {@code sap <port-or-lag>:<tag>}. Tag 0 is the port's
-   * untagged frames. Other encapsulations, such as QinQ {@code <outer>.<inner>}, are not modeled.
+   * Set the dot1q tag of the interface's {@code sap} or {@code port} {@code <port-or-lag>:<tag>}.
+   * Tag 0 is the port's untagged frames. Other encapsulations, such as QinQ {@code
+   * <outer>.<inner>}, are not modeled.
    */
-  private void extractSapEncapsulation(RouterInterface iface, SrosStatementTree ifaceNode) {
-    String sap = singleKey(ifaceNode.getChild("sap"));
-    if (sap == null) {
+  private void extractEncapsulation(
+      RouterInterface iface, SrosStatementTree ifaceNode, String leaf) {
+    String binding = singleValue(ifaceNode, leaf);
+    if (binding == null) {
       return;
     }
-    String[] parts = unquote(sap).split(":", 2);
+    String[] parts = unquote(binding).split(":", 2);
     if (parts.length < 2 || !parts[1].matches("\\d+") || parts[1].equals("0")) {
       return;
     }
-    toIntegerInSpace(parts[1], ifaceNode.getChild("sap"), DOT1Q_TAG_SPACE, "dot1q tag")
+    toIntegerInSpace(parts[1], ifaceNode.getChild(leaf), DOT1Q_TAG_SPACE, "dot1q tag")
         .ifPresent(iface::setEncapsulationVlan);
   }
 
