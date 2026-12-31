@@ -83,6 +83,7 @@ public final class Interface extends ComparableStructure<String> {
     private String _packetPolicy;
     private @Nullable IpAccessList _postTransformationIncomingFilter;
     private boolean _proxyArp;
+    private boolean _localProxyArp;
     private @Nullable IpAccessList _preTransformationOutgoingFilter;
     private Set<? extends InterfaceAddress> _secondaryAddresses;
     private @Nullable Double _speed;
@@ -167,6 +168,7 @@ public final class Interface extends ComparableStructure<String> {
       iface.setPostTransformationIncomingFilter(_postTransformationIncomingFilter);
       iface.setPreTransformationOutgoingFilter(_preTransformationOutgoingFilter);
       iface.setProxyArp(_proxyArp);
+      iface.setLocalProxyArp(_localProxyArp);
       iface.setPacketPolicy(_packetPolicy);
       iface.setSpeed(_speed);
       if (_switchport != null) {
@@ -444,6 +446,11 @@ public final class Interface extends ComparableStructure<String> {
       return this;
     }
 
+    public Builder setLocalProxyArp(boolean localProxyArp) {
+      _localProxyArp = localProxyArp;
+      return this;
+    }
+
     /** Set the policy-based routing (PBR) policy */
     public Builder setPacketPolicy(String packetPolicy) {
       _packetPolicy = packetPolicy;
@@ -627,6 +634,7 @@ public final class Interface extends ComparableStructure<String> {
   private static final String PROP_PRE_TRANSFORMATION_OUTGOING_FILTER =
       "preTransformationOutgoingFilter";
   private static final String PROP_PROXY_ARP = "proxyArp";
+  private static final String PROP_LOCAL_PROXY_ARP = "localProxyArp";
   private static final String PROP_RIP_ENABLED = "ripEnabled";
   private static final String PROP_RIP_PASSIVE = "ripPassive";
   private static final String PROP_ROUTING_POLICY = "routingPolicy";
@@ -767,6 +775,7 @@ public final class Interface extends ComparableStructure<String> {
   private InterfaceAddress _address;
   private @Nullable String _postTransformationIncomingFilterName;
   private boolean _proxyArp;
+  private boolean _localProxyArp;
   private @Nullable String _preTransformationOutgoingFilterName;
   private boolean _ripEnabled;
   private boolean _ripPassive;
@@ -903,6 +912,9 @@ public final class Interface extends ComparableStructure<String> {
       return false;
     }
     if (!_proxyArp == other._proxyArp) {
+      return false;
+    }
+    if (!_localProxyArp == other._localProxyArp) {
       return false;
     }
     if (!Objects.equals(_packetPolicyName, other._packetPolicyName)) {
@@ -1317,6 +1329,12 @@ public final class Interface extends ComparableStructure<String> {
     return _proxyArp;
   }
 
+  /** Whether or not local proxy-ARP is enabled on this interface. */
+  @JsonProperty(PROP_LOCAL_PROXY_ARP)
+  public boolean getLocalProxyArp() {
+    return _localProxyArp;
+  }
+
   @JsonProperty(PROP_RIP_ENABLED)
   public boolean getRipEnabled() {
     return _ripEnabled;
@@ -1678,6 +1696,11 @@ public final class Interface extends ComparableStructure<String> {
   @JsonProperty(PROP_PROXY_ARP)
   public void setProxyArp(boolean proxyArp) {
     _proxyArp = proxyArp;
+  }
+
+  @JsonProperty(PROP_LOCAL_PROXY_ARP)
+  public void setLocalProxyArp(boolean localProxyArp) {
+    _localProxyArp = localProxyArp;
   }
 
   @JsonProperty(PROP_RIP_ENABLED)

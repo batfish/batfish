@@ -40,6 +40,7 @@
           "hmm" : false,
           "inactiveReason" : "ADMIN_DOWN",
           "lineUp" : true,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "proxyArp" : true,
           "ripEnabled" : false,
@@ -94,6 +95,7 @@
           ],
           "hmm" : false,
           "lineUp" : true,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "ospfSettings" : {
             "area" : 1,
@@ -160,6 +162,7 @@
           ],
           "hmm" : false,
           "lineUp" : true,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "prefix" : "10.12.11.1/24",
           "proxyArp" : true,
@@ -213,6 +216,7 @@
             "Loopback0"
           ],
           "hmm" : false,
+          "localProxyArp" : false,
           "mtu" : 1500,
           "ospfSettings" : {
             "area" : 1,

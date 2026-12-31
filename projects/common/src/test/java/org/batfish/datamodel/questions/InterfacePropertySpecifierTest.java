@@ -1,6 +1,7 @@
 package org.batfish.datamodel.questions;
 
 import static org.batfish.datamodel.questions.InterfacePropertySpecifier.INCOMING_FILTER_NAME;
+import static org.batfish.datamodel.questions.InterfacePropertySpecifier.LOCAL_PROXY_ARP;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
@@ -90,6 +91,16 @@ class InterfacePropertySpecifierTest {
         InterfacePropertySpecifier.create(InterfacePropertySpecifier.INTERFACE_TYPE)
             .getMatchingProperties(),
         contains(InterfacePropertySpecifier.INTERFACE_TYPE));
+  }
+
+  @Test
+  void testLocalProxyArp() {
+    Configuration c = new Configuration("hostname", ConfigurationFormat.CISCO_IOS);
+    Interface i = TestInterface.builder().setOwner(c).setName("i1").setLocalProxyArp(true).build();
+
+    assertThat(
+        InterfacePropertySpecifier.getPropertyDescriptor(LOCAL_PROXY_ARP).getGetter().apply(i),
+        equalTo(true));
   }
 
   @Test

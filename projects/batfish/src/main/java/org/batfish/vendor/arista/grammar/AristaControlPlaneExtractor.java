@@ -5276,7 +5276,6 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   @Override
   public void exitIf_ip_local_proxy_arp_eos(If_ip_local_proxy_arp_eosContext ctx) {
-    todo(ctx);
     _currentInterfaces.forEach(i -> i.setLocalProxyArp(true));
   }
 

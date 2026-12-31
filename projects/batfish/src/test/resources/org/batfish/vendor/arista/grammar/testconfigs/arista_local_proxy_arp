@@ -1,0 +1,14 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_local_proxy_arp
+!
+interface Ethernet1/1
+   no switchport
+   ip address 10.0.1.1/24
+   ip local-proxy-arp
+!
+interface Ethernet1/2
+   no switchport
+   ip address 10.0.2.1/24
+   no ip local-proxy-arp
+!

@@ -1426,6 +1426,7 @@ public final class AristaConfiguration extends VendorConfiguration {
     newIface.setMlagId(iface.getMlagId());
     newIface.setMtu(getInterfaceMtu(iface));
     newIface.setProxyArp(iface.getProxyArp());
+    newIface.setLocalProxyArp(Boolean.TRUE.equals(iface.getLocalProxyArp()));
     newIface.setSpanningTreePortfast(iface.getSpanningTreePortfast());
     newIface.setDeclaredNames(ImmutableSortedSet.copyOf(iface.getDeclaredNames()));
 

@@ -553,6 +553,7 @@ class InterfaceTest {
             .setType(InterfaceType.PHYSICAL)
             .setOspfSettings(OspfInterfaceSettings.defaultSettingsBuilder().build())
             .setHmm(true)
+            .setLocalProxyArp(true)
             .build();
 
     // test (de)serialization
@@ -582,10 +583,18 @@ class InterfaceTest {
             .build();
     Interface.Builder b =
         TestInterface.builder().setOwner(c).setName("ifaceName").setType(InterfaceType.PHYSICAL);
+    Interface localProxyArp =
+        TestInterface.builder()
+            .setOwner(c)
+            .setName("ifaceName")
+            .setType(InterfaceType.PHYSICAL)
+            .setLocalProxyArp(true)
+            .build();
     new EqualsTester()
         .addEqualityGroup(b.build(), b.build())
         .addEqualityGroup(b.setHmm(true).build())
         .addEqualityGroup(b.setName("iface2").build())
+        .addEqualityGroup(localProxyArp)
         .testEquals();
   }
 
