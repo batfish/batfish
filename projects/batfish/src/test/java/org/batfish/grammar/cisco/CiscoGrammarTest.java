@@ -4619,6 +4619,69 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testIosZoneInspectSessionWithPass() throws IOException {
+    Configuration c = parseConfig("ios-zone-inspect-session-pass");
+
+    // Replies arriving on GigabitEthernet3 are accepted unless the flow they answer was passed.
+    IpAccessList filter = sessionIncomingAcl(c, "GigabitEthernet3");
+    // reply to passed BGP
+    assertThat(filter, rejects(tcp("10.0.2.2", 179, "10.0.1.2", 40000), null, c));
+    // reply to inspected TCP
+    assertThat(filter, accepts(tcp("10.0.2.2", 80, "10.0.1.2", 40000), null, c));
+    // reply to passed UDP
+    assertThat(filter, rejects(udp("10.0.2.2", 123, "10.0.1.2", 40000), null, c));
+    // reply to passed UDP that the reverse zone-pair permits
+    assertThat(filter, accepts(udp("10.0.2.2", 53, "10.0.1.2", 40000), null, c));
+
+    // The inbound ACL of the interface still applies.
+    IpAccessList combined = sessionIncomingAcl(c, "GigabitEthernet2");
+    assertThat(combined, rejects(tcp("10.0.2.2", 179, "10.0.1.2", 40000), null, c));
+    assertThat(combined, accepts(tcp("10.0.2.2", 80, "10.0.1.2", 40000), null, c));
+    assertThat(combined, rejects(tcp("10.0.2.2", 80, "10.0.1.2", 23), null, c));
+
+    // A reply does not show which zone its flow came from, so it is accepted if any source zone
+    // inspects such flows. Zone A passes UDP into C, and zone B inspects it.
+    IpAccessList twoSources = sessionIncomingAcl(c, "GigabitEthernet8");
+    assertThat(twoSources, accepts(udp("10.0.8.2", 123, "10.0.7.2", 40000), null, c));
+    // OSPF is passed by A and inspected by neither.
+    assertThat(twoSources, rejects(flow(IpProtocol.OSPF, "10.0.8.2", 0, "10.0.6.2", 0), null, c));
+
+    // An ACL matching ICMP types cannot be reversed, so its replies are still accepted.
+    assertThat(
+        c.getAllInterfaces()
+            .get("GigabitEthernet5")
+            .getFirewallSessionInterfaceInfo()
+            .getIncomingAclName(),
+        nullValue());
+  }
+
+  private static IpAccessList sessionIncomingAcl(Configuration c, String iface) {
+    return c.getIpAccessLists()
+        .get(
+            c.getAllInterfaces().get(iface).getFirewallSessionInterfaceInfo().getIncomingAclName());
+  }
+
+  private static Flow tcp(String srcIp, int srcPort, String dstIp, int dstPort) {
+    return flow(IpProtocol.TCP, srcIp, srcPort, dstIp, dstPort);
+  }
+
+  private static Flow udp(String srcIp, int srcPort, String dstIp, int dstPort) {
+    return flow(IpProtocol.UDP, srcIp, srcPort, dstIp, dstPort);
+  }
+
+  private static Flow flow(
+      IpProtocol protocol, String srcIp, int srcPort, String dstIp, int dstPort) {
+    return Flow.builder()
+        .setIngressNode("node")
+        .setIpProtocol(protocol)
+        .setSrcIp(Ip.parse(srcIp))
+        .setSrcPort(srcPort)
+        .setDstIp(Ip.parse(dstIp))
+        .setDstPort(dstPort)
+        .build();
+  }
+
+  @Test
   void testIosZoneInspectSessionWithNat() throws IOException {
     Configuration c = parseConfig("ios-zone-inspect-session-nat");
 

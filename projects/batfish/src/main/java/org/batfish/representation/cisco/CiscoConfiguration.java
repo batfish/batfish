@@ -12,6 +12,7 @@ import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
 import static org.batfish.datamodel.Names.generatedOspfDefaultRouteGenerationPolicyName;
 import static org.batfish.datamodel.Names.generatedOspfExportPolicyName;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.and;
+import static org.batfish.datamodel.acl.AclLineMatchExprs.not;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.or;
 import static org.batfish.datamodel.acl.SourcesReferencedByIpAccessLists.SOURCE_ORIGINATING_FROM_DEVICE;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.ALWAYS;
@@ -4021,28 +4022,150 @@ public final class CiscoConfiguration extends VendorConfiguration {
    * return traffic entering any interface in Z.
    */
   private void createZoneInspectSessions(Configuration c) {
+    ReturnFlowAclReverser reverser = new ReturnFlowAclReverser(c);
     _securityZonePairs.forEach((dstZoneName, zonePairsBySrcZoneName) -> {
       Zone dstZone = c.getZones().get(dstZoneName);
       if (dstZone == null || dstZone.getInterfaces().isEmpty()) {
         return;
       }
-      // TODO: replies to flows matched by a "pass" class are accepted if their source zone also
-      // inspects, since sessions can only be restricted by source interface.
-      // https://github.com/batfish/batfish/issues/10760
-      Set<String> sources =
+      Map<String, SecurityZonePair> inspectingZonePairs =
           zonePairsBySrcZoneName.entrySet().stream()
               .filter(e -> hasInspectClass(e.getValue()))
-              .map(e -> c.getZones().get(e.getKey()))
-              .filter(Objects::nonNull)
-              .flatMap(srcZone -> srcZone.getInterfaces().stream())
+              .filter(e -> c.getZones().containsKey(e.getKey()))
+              .collect(ImmutableMap.toImmutableMap(Entry::getKey, Entry::getValue));
+      Set<String> sources =
+          inspectingZonePairs.keySet().stream()
+              .flatMap(srcZoneName -> c.getZones().get(srcZoneName).getInterfaces().stream())
               .collect(ImmutableSet.toImmutableSet());
       if (sources.isEmpty()) {
         return;
       }
+      String replyAclName = createZoneSessionAcl(dstZoneName, inspectingZonePairs, c, reverser);
       dstZone.getInterfaces().stream()
           .map(c.getAllInterfaces()::get)
-          .forEach(iface -> addZoneInspectSession(iface, dstZone.getInterfaces(), sources));
+          .forEach(iface ->
+              addZoneInspectSession(iface, dstZone.getInterfaces(), sources, replyAclName, c));
     });
+  }
+
+  /**
+   * Creates the ACL for return traffic of sessions into {@code dstZoneName}. A policy that inspects
+   * some classes can pass others, which gets them no session: their replies are dropped unless the
+   * zone-pair in the reverse direction permits them. A reply does not show which zone its flow came
+   * from, so it is also accepted if any source zone inspects such flows. Returns {@code null} if no
+   * replies need to be dropped.
+   */
+  private @Nullable String createZoneSessionAcl(
+      String dstZoneName,
+      Map<String, SecurityZonePair> inspectingZonePairs,
+      Configuration c,
+      ReturnFlowAclReverser reverser) {
+    ImmutableList.Builder<AclLine> dropLines = ImmutableList.builder();
+    boolean dropsReplies = false;
+    for (Entry<String, SecurityZonePair> e : inspectingZonePairs.entrySet()) {
+      String srcZoneName = e.getKey();
+      InspectPolicyMap policyMap = _inspectPolicyMaps.get(e.getValue().getInspectPolicyMap());
+      if (policyMap.getClassDefaultAction() != LineAction.PERMIT
+          && policyMap.getInspectClasses().values().stream()
+              .noneMatch(clazz -> clazz.getAction() == PolicyMapClassAction.PASS)) {
+        continue;
+      }
+      String passedAclName = createReplyAcl(policyMap, PolicyMapClassAction.PASS, c, reverser);
+      if (passedAclName == null) {
+        continue;
+      }
+      AclLineMatchExpr dropped = new PermittedByAcl(passedAclName);
+      SecurityZonePair returnZonePair =
+          _securityZonePairs.getOrDefault(srcZoneName, ImmutableMap.of()).get(dstZoneName);
+      if (returnZonePair != null && returnZonePair.getInspectPolicyMap() != null) {
+        String returnAclName = computeInspectPolicyMapAclName(returnZonePair.getInspectPolicyMap());
+        if (c.getIpAccessLists().containsKey(returnAclName)) {
+          dropped = and(dropped, not(new PermittedByAcl(returnAclName)));
+        }
+      }
+      dropLines.add(
+          ExprAclLine.rejecting()
+              .setMatchCondition(dropped)
+              .setName(
+                  String.format(
+                      "Deny replies to flows passed from zone '%s' to '%s'",
+                      srcZoneName, dstZoneName))
+              .build());
+      dropsReplies = true;
+    }
+    if (!dropsReplies) {
+      return null;
+    }
+    ImmutableList.Builder<AclLine> lines = ImmutableList.builder();
+    // With a single source zone, no flow is both passed and inspected.
+    if (inspectingZonePairs.size() > 1) {
+      for (Entry<String, SecurityZonePair> e : inspectingZonePairs.entrySet()) {
+        InspectPolicyMap policyMap = _inspectPolicyMaps.get(e.getValue().getInspectPolicyMap());
+        String inspectedAclName =
+            createReplyAcl(policyMap, PolicyMapClassAction.INSPECT, c, reverser);
+        if (inspectedAclName == null) {
+          return null;
+        }
+        lines.add(
+            ExprAclLine.accepting()
+                .setMatchCondition(new PermittedByAcl(inspectedAclName))
+                .setName(
+                    String.format(
+                        "Permit replies to flows inspected from zone '%s' to '%s'",
+                        e.getKey(), dstZoneName))
+                .build());
+      }
+    }
+    lines.addAll(dropLines.build());
+    lines.add(ExprAclLine.accepting().setMatchCondition(TrueExpr.INSTANCE).build());
+    String aclName = computeZoneSessionAclName(dstZoneName);
+    IpAccessList.builder().setOwner(c).setName(aclName).setLines(lines.build()).build();
+    return aclName;
+  }
+
+  /**
+   * Creates an ACL permitting the replies to the flows to which {@code policyMap} applies {@code
+   * replyTo}. Returns {@code null} if the replies to some class cannot be determined.
+   */
+  private @Nullable String createReplyAcl(
+      InspectPolicyMap policyMap,
+      PolicyMapClassAction replyTo,
+      Configuration c,
+      ReturnFlowAclReverser reverser) {
+    String aclName = computeReplyAclName(policyMap.getName(), replyTo);
+    if (c.getIpAccessLists().containsKey(aclName)) {
+      return aclName;
+    }
+    ImmutableList.Builder<AclLine> lines = ImmutableList.builder();
+    for (Entry<String, InspectPolicyMapInspectClass> e : policyMap.getInspectClasses().entrySet()) {
+      PolicyMapClassAction action = e.getValue().getAction();
+      String classMapAclName = computeInspectClassMapAclName(e.getKey());
+      if (action == null || !c.getIpAccessLists().containsKey(classMapAclName)) {
+        continue;
+      }
+      AclLineMatchExpr match = reverser.visit(new PermittedByAcl(classMapAclName));
+      if (match == null) {
+        _w.redFlagf(
+            "Replies to flows passed by zone-based policies may be accepted: cannot determine the"
+                + " replies to class-map %s of policy-map %s",
+            e.getKey(), policyMap.getName());
+        return null;
+      }
+      lines.add(
+          new ExprAclLine(
+              action == replyTo ? LineAction.PERMIT : LineAction.DENY, match, e.getKey()));
+    }
+    // class-default cannot inspect, so a permit means pass.
+    boolean matchesDefault =
+        replyTo == PolicyMapClassAction.PASS
+            && policyMap.getClassDefaultAction() == LineAction.PERMIT;
+    lines.add(
+        new ExprAclLine(
+            matchesDefault ? LineAction.PERMIT : LineAction.DENY,
+            TrueExpr.INSTANCE,
+            "class-default"));
+    IpAccessList.builder().setOwner(c).setName(aclName).setLines(lines.build()).build();
+    return aclName;
   }
 
   private boolean hasInspectClass(SecurityZonePair zonePair) {
@@ -4057,10 +4180,29 @@ public final class CiscoConfiguration extends VendorConfiguration {
   }
 
   private static void addZoneInspectSession(
-      org.batfish.datamodel.Interface iface, Set<String> zoneInterfaces, Set<String> sources) {
+      org.batfish.datamodel.Interface iface,
+      Set<String> zoneInterfaces,
+      Set<String> sources,
+      @Nullable String replyAclName,
+      Configuration c) {
     // The zone policy does not apply to return traffic, but the interface's inbound ACL does.
     IpAccessList incomingFilter = iface.getIncomingFilter();
     String incomingAclName = incomingFilter == null ? null : incomingFilter.getName();
+    if (replyAclName != null && incomingAclName == null) {
+      incomingAclName = replyAclName;
+    } else if (replyAclName != null) {
+      String combinedAclName = computeCombinedSessionAclName(iface.getName());
+      IpAccessList.builder()
+          .setOwner(c)
+          .setName(combinedAclName)
+          .setLines(
+              ExprAclLine.accepting()
+                  .setMatchCondition(
+                      and(new PermittedByAcl(incomingAclName), new PermittedByAcl(replyAclName)))
+                  .build())
+          .build();
+      incomingAclName = combinedAclName;
+    }
     Action action = Action.POST_NAT_FIB_LOOKUP;
     Set<String> sessionInterfaces = zoneInterfaces;
     Set<String> allSources = sources;
@@ -4074,6 +4216,18 @@ public final class CiscoConfiguration extends VendorConfiguration {
     iface.setFirewallSessionInterfaceInfo(
         new FirewallSessionInterfaceInfo(
             action, sessionInterfaces, allSources, incomingAclName, null));
+  }
+
+  static String computeZoneSessionAclName(String dstZoneName) {
+    return String.format("~ZONE_SESSION_ACL~%s~", dstZoneName);
+  }
+
+  static String computeReplyAclName(String inspectPolicyMapName, PolicyMapClassAction replyTo) {
+    return String.format("~%s_REPLY_ACL~%s~", replyTo, inspectPolicyMapName);
+  }
+
+  static String computeCombinedSessionAclName(String interfaceName) {
+    return String.format("~COMBINED_SESSION_ACL~%s~", interfaceName);
   }
 
   public static String computeZoneOutgoingAclName(@Nonnull String zoneName) {

@@ -1,0 +1,111 @@
+!
+hostname ios-zone-inspect-session-pass
+!
+class-map type inspect match-any CM-BGP
+ match access-group name BGP
+class-map type inspect match-any CM-ECHO
+ match access-group name ECHO
+class-map type inspect match-any CM-TCP
+ match protocol tcp
+class-map type inspect match-any CM-UDP
+ match protocol udp
+class-map type inspect match-any CM-UDP-REPLIES
+ match access-group name UDP-REPLIES
+!
+policy-map type inspect PM-IN-OUT
+ class type inspect CM-BGP
+  pass
+ class type inspect CM-TCP
+  inspect
+ class type inspect CM-UDP
+  pass
+ class class-default
+  drop
+!
+policy-map type inspect PM-OUT-IN
+ class type inspect CM-UDP-REPLIES
+  pass
+ class class-default
+  drop
+!
+policy-map type inspect PM-DMZ-OUT
+ class type inspect CM-ECHO
+  pass
+ class type inspect CM-TCP
+  inspect
+ class class-default
+  drop
+!
+policy-map type inspect PM-A
+ class type inspect CM-TCP
+  inspect
+ class class-default
+  pass
+!
+policy-map type inspect PM-B
+ class type inspect CM-UDP
+  inspect
+ class class-default
+  drop
+!
+zone security A
+zone security B
+zone security C
+zone security INSIDE
+zone security OUTSIDE
+zone security DMZ
+zone security DMZOUT
+zone-pair security ZP-IN-OUT source INSIDE destination OUTSIDE
+ service-policy type inspect PM-IN-OUT
+zone-pair security ZP-OUT-IN source OUTSIDE destination INSIDE
+ service-policy type inspect PM-OUT-IN
+zone-pair security ZP-DMZ-DMZOUT source DMZ destination DMZOUT
+ service-policy type inspect PM-DMZ-OUT
+zone-pair security ZP-A-C source A destination C
+ service-policy type inspect PM-A
+zone-pair security ZP-B-C source B destination C
+ service-policy type inspect PM-B
+!
+interface GigabitEthernet1
+ ip address 10.0.1.1 255.255.255.0
+ zone-member security INSIDE
+!
+interface GigabitEthernet2
+ ip address 10.0.2.1 255.255.255.0
+ zone-member security OUTSIDE
+ ip access-group OUTSIDE-IN in
+!
+interface GigabitEthernet3
+ ip address 10.0.3.1 255.255.255.0
+ zone-member security OUTSIDE
+!
+interface GigabitEthernet4
+ ip address 10.0.4.1 255.255.255.0
+ zone-member security DMZ
+!
+interface GigabitEthernet5
+ ip address 10.0.5.1 255.255.255.0
+ zone-member security DMZOUT
+!
+interface GigabitEthernet6
+ ip address 10.0.6.1 255.255.255.0
+ zone-member security A
+!
+interface GigabitEthernet7
+ ip address 10.0.7.1 255.255.255.0
+ zone-member security B
+!
+interface GigabitEthernet8
+ ip address 10.0.8.1 255.255.255.0
+ zone-member security C
+!
+ip access-list extended BGP
+ permit tcp host 10.0.1.2 host 10.0.2.2 eq bgp
+ip access-list extended ECHO
+ permit icmp any any echo
+ip access-list extended UDP-REPLIES
+ permit udp any eq domain any
+ip access-list extended OUTSIDE-IN
+ deny tcp any any eq telnet
+ permit ip any any
+!
