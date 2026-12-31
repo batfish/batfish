@@ -821,6 +821,12 @@ public final class AristaConfiguration extends VendorConfiguration {
     _vendor = format;
   }
 
+  /** The members of the confederation: its configured peers and this router's own member AS. */
+  static @Nonnull LongSpace confederationMembers(AristaBgpProcess bgpGlobal, AristaBgpVrf bgpVrf) {
+    return firstNonNull(bgpVrf.getConfederationPeers(), LongSpace.EMPTY)
+        .union(LongSpace.of(firstNonNull(bgpVrf.getLocalAs(), bgpGlobal.getAsn())));
+  }
+
   private org.batfish.datamodel.BgpProcess toEosBgpProcess(
       Configuration c, AristaBgpProcess bgpGlobal, AristaBgpVrf bgpVrf) {
     String vrfName = bgpVrf.getName();
@@ -865,12 +871,9 @@ public final class AristaConfiguration extends VendorConfiguration {
 
     // If confederations are present, convert
     if (bgpVrf.getConfederationIdentifier() != null) {
-      // The members are the confederation peers and this router's own member AS.
-      LongSpace members =
-          firstNonNull(bgpVrf.getConfederationPeers(), LongSpace.EMPTY)
-              .union(LongSpace.of(firstNonNull(bgpVrf.getLocalAs(), bgpGlobal.getAsn())));
       newBgpProcess.setConfederation(
-          new BgpConfederation(bgpVrf.getConfederationIdentifier(), members));
+          new BgpConfederation(
+              bgpVrf.getConfederationIdentifier(), confederationMembers(bgpGlobal, bgpVrf)));
     }
 
     // Process vrf-level address family configuration, such as export policy.

@@ -1,0 +1,35 @@
+! device: arista_route_map_match_as_confederation (vEOS, EOS-4.36.0F)
+!RANCID-CONTENT-TYPE: arista
+hostname arista_route_map_match_as_confederation
+!
+ip routing
+!
+interface Ethernet1
+   no switchport
+   ip address 10.0.1.0/31
+!
+interface Ethernet2
+   no switchport
+   ip address 10.0.2.0/31
+!
+route-map OUT permit 10
+   match as 65021
+   set metric 321
+!
+route-map OUT permit 20
+   match as 65020
+   set metric 320
+!
+route-map OUT permit 30
+   set metric 399
+!
+router bgp 65021
+   router-id 10.255.0.1
+   bgp confederation identifier 65020
+   bgp confederation peers 65022
+   neighbor 10.0.1.1 remote-as 65022
+   neighbor 10.0.1.1 route-map OUT out
+   neighbor 10.0.2.1 remote-as 65023
+   neighbor 10.0.2.1 route-map OUT out
+!
+end
