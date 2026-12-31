@@ -6,6 +6,7 @@ import
    CheckPointGateway_common,
    CheckPointGateway_interface,
    CheckPointGateway_ospf,
+   CheckPointGateway_routemap,
    CheckPointGateway_static_route;
 
 options {
@@ -35,6 +36,7 @@ set_line_tail
    | s_hostname
    | s_interface
    | s_ospf
+   | s_routemap
    | s_router_id
    | s_static_route
 ;
