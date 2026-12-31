@@ -94,6 +94,8 @@ import org.batfish.datamodel.NetworkFactory;
 import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.OspfExternalRoute;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.PrefixRange;
+import org.batfish.datamodel.PrefixSpace;
 import org.batfish.datamodel.RouteFilterLine;
 import org.batfish.datamodel.RouteFilterList;
 import org.batfish.datamodel.RoutingProtocol;
@@ -124,7 +126,10 @@ import org.batfish.datamodel.routing_policy.communities.SetCommunities;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
+import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
+import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
+import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.expr.SelfNextHop;
@@ -1366,6 +1371,55 @@ final class FrrConversionsTest {
   }
 
   @Test
+  void testToOspfProcess_RedistributionMetricAndMetricType() {
+    Configuration c = new Configuration("c", ConfigurationFormat.CUMULUS_CONCATENATED);
+    OspfVrf ospfVrf = new OspfVrf(DEFAULT_VRF_NAME);
+    ospfVrf.setRouterId(Ip.parse("1.2.3.4"));
+    // A route-map that sets metric 7 and type E2 on 10.0.0.0/24, and nothing on other routes
+    RoutingPolicy.builder()
+        .setOwner(c)
+        .setName("RM")
+        .addStatement(
+            new If(
+                new MatchPrefixSet(
+                    DestinationNetwork.instance(),
+                    new ExplicitPrefixSet(
+                        new PrefixSpace(PrefixRange.fromPrefix(Prefix.parse("10.0.0.0/24"))))),
+                ImmutableList.of(
+                    new SetMetric(new LiteralLong(7L)), new SetOspfMetricType(OspfMetricType.E2))))
+        .addStatement(Statements.ReturnTrue.toStaticStatement())
+        .build();
+    _frr.getRouteMaps().put("RM", new RouteMap("RM"));
+    _frr.getOrCreateOspfProcess()
+        .getRedistributionPolicies()
+        .put(
+            FrrRoutingProtocol.STATIC,
+            new RedistributionPolicy(FrrRoutingProtocol.STATIC, "RM", 50L, OspfMetricType.E1));
+
+    toOspfProcess(c, _vc, _frr, ospfVrf, ImmutableMap.of(), new Warnings());
+    RoutingPolicy export =
+        c.getRoutingPolicies().get(computeOspfExportPolicyName(DEFAULT_VRF_NAME));
+
+    org.batfish.datamodel.StaticRoute.Builder route =
+        org.batfish.datamodel.StaticRoute.testBuilder().setAdministrativeCost(1);
+    OspfExternalRoute.Builder setByRouteMap = OspfExternalRoute.builder();
+    assertTrue(
+        export.process(
+            route.setNetwork(Prefix.parse("10.0.0.0/24")).build(), setByRouteMap, Direction.OUT));
+    assertThat(setByRouteMap.getMetric(), equalTo(7L));
+    assertThat(setByRouteMap.getOspfMetricType(), equalTo(OspfMetricType.E2));
+
+    OspfExternalRoute.Builder setByRedistribute = OspfExternalRoute.builder();
+    assertTrue(
+        export.process(
+            route.setNetwork(Prefix.parse("10.0.1.0/24")).build(),
+            setByRedistribute,
+            Direction.OUT));
+    assertThat(setByRedistribute.getMetric(), equalTo(50L));
+    assertThat(setByRedistribute.getOspfMetricType(), equalTo(OspfMetricType.E1));
+  }
+
+  @Test
   void testToOspfProcess_MaxMetricRouterLsa() {
     _frr.getOrCreateOspfProcess().setMaxMetricRouterLsa(true);
 
@@ -1399,7 +1453,8 @@ final class FrrConversionsTest {
     OspfVrf ospfVrf = new OspfVrf(DEFAULT_VRF_NAME);
     ospfVrf.setRouterId(Ip.parse("1.2.3.4"));
 
-    RedistributionPolicy rp = new RedistributionPolicy(FrrRoutingProtocol.BGP, "some-map");
+    RedistributionPolicy rp =
+        new RedistributionPolicy(FrrRoutingProtocol.BGP, "some-map", null, null);
     _frr.getRouteMaps().put("some-map", new RouteMap("some-map"));
 
     // Method under test

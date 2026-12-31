@@ -117,6 +117,7 @@ import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.ospf.OspfAreaSummary;
 import org.batfish.datamodel.ospf.OspfAreaSummary.SummaryRouteBehavior;
+import org.batfish.datamodel.ospf.OspfMetricType;
 import org.batfish.datamodel.ospf.OspfProcess;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
@@ -3217,6 +3218,41 @@ class FrrGrammarTest {
         _frr.getOspfProcess().getRedistributionPolicies().get(FrrRoutingProtocol.BGP);
     assertNotNull(policy);
     assertThat(policy.getRouteMap(), equalTo("foo"));
+  }
+
+  @Test
+  void testOspfRedistributeMetricAndMetricType() {
+    parseLines("router ospf", "redistribute static metric 50 metric-type 1 route-map foo");
+    RedistributionPolicy policy =
+        _frr.getOspfProcess().getRedistributionPolicies().get(FrrRoutingProtocol.STATIC);
+    assertThat(policy.getMetric(), equalTo(50L));
+    assertThat(policy.getMetricType(), equalTo(OspfMetricType.E1));
+    assertThat(policy.getRouteMap(), equalTo("foo"));
+    assertThat(_warnings.getParseWarnings(), empty());
+  }
+
+  @Test
+  void testOspfRedistributeMetricTypeAfterRouteMap() {
+    parseLines("router ospf", "redistribute connected route-map foo metric-type 2 metric 0");
+    RedistributionPolicy policy =
+        _frr.getOspfProcess().getRedistributionPolicies().get(FrrRoutingProtocol.CONNECTED);
+    assertThat(policy.getMetric(), equalTo(0L));
+    assertThat(policy.getMetricType(), equalTo(OspfMetricType.E2));
+    assertThat(policy.getRouteMap(), equalTo("foo"));
+  }
+
+  @Test
+  void testOspfRedistributeMetricOutOfRange() {
+    parseLines("router ospf", "redistribute bgp metric 16777215 metric-type 3");
+    RedistributionPolicy policy =
+        _frr.getOspfProcess().getRedistributionPolicies().get(FrrRoutingProtocol.BGP);
+    assertNull(policy.getMetric());
+    assertNull(policy.getMetricType());
+    assertThat(
+        _warnings.getParseWarnings(),
+        contains(
+            hasComment(containsString("ospf redistribute metric")),
+            hasComment(containsString("ospf redistribute metric-type"))));
   }
 
   @Test

@@ -1576,12 +1576,39 @@ public final class FrrConversions {
     ospfExportStatements.add(new SetOspfMetricType(DEFAULT_REDISTRIBUTE_METRIC_TYPE));
     ospfExportStatements.add(new SetMetric(new LiteralLong(DEFAULT_REDISTRIBUTE_METRIC)));
 
-    ospfExportStatements.addAll(
-        frr.getOspfProcess().getRedistributionPolicies().values().stream()
-            .map(policy -> convertOspfRedistributionPolicy(policy, frr.getRouteMaps()))
-            .collect(Collectors.toList()));
+    for (RedistributionPolicy policy : frr.getOspfProcess().getRedistributionPolicies().values()) {
+      // Set the redistribute line's values before calling the route-map, which can override them.
+      toOspfRedistributionAttributes(policy).ifPresent(ospfExportStatements::add);
+      ospfExportStatements.add(convertOspfRedistributionPolicy(policy, frr.getRouteMaps()));
+    }
 
     return proc;
+  }
+
+  /**
+   * Returns a statement that applies the {@code metric} and {@code metric-type} of a redistribute
+   * line to the routes of its protocol, if the line has either.
+   */
+  private static @Nonnull Optional<Statement> toOspfRedistributionAttributes(
+      RedistributionPolicy policy) {
+    ImmutableList.Builder<Statement> statements = ImmutableList.builder();
+    if (policy.getMetricType() != null) {
+      statements.add(new SetOspfMetricType(policy.getMetricType()));
+    }
+    if (policy.getMetric() != null) {
+      statements.add(new SetMetric(new LiteralLong(policy.getMetric())));
+    }
+    List<Statement> trueStatements = statements.build();
+    if (trueStatements.isEmpty()) {
+      return Optional.empty();
+    }
+    FrrRoutingProtocol protocol = policy.getCumulusRoutingProtocol();
+    return Optional.of(
+        new If(
+            "OSPF export attributes for " + protocol.name(),
+            new MatchProtocol(VI_PROTOCOLS_MAP.get(protocol)),
+            trueStatements,
+            ImmutableList.of()));
   }
 
   @VisibleForTesting
