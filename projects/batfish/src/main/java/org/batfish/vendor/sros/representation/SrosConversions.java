@@ -447,8 +447,9 @@ public final class SrosConversions {
    * names the physical port, drives the L3 adjacency of the router-interface:
    *
    * <ul>
-   *   <li>A port-less interface ({@code system}, loopbacks) is a single {@link
+   *   <li>{@code system} and {@code loopback} interfaces are a single {@link
    *       InterfaceType#LOOPBACK} holding the address.
+   *   <li>An interface with no binding is an inactive {@link InterfaceType#LOGICAL} interface.
    *   <li>An interface bound to a routed VPLS is a single {@link InterfaceType#LOGICAL} interface
    *       with no dependency: the VPLS bridge domain and its SAPs are not modeled.
    *   <li>A port-bound interface becomes two VI interfaces: an addressless {@link
@@ -474,10 +475,11 @@ public final class SrosConversions {
               .setVrf(vrf)
               // Port admin-state is modeled on the PHYSICAL port below.
               .setAdminUp(ri.getAdminStateEnable());
-      if (ri.getVpls() != null) {
+      if (ri.getVpls() != null || ri.isUnbound()) {
         ib.setType(InterfaceType.LOGICAL);
       } else if (portPath == null) {
-        // system / loopback: no port binding, a single loopback interface holds the address.
+        // system, loopback, or a binding that is not modeled: a single loopback interface holds
+        // the address.
         ib.setType(InterfaceType.LOOPBACK);
       } else {
         // Port-bound: the L3 router-interface is a LOGICAL interface bound to its physical port.
@@ -499,7 +501,13 @@ public final class SrosConversions {
                 address, ConnectedRouteMetadata.builder().setGenerateLocalRoute(false).build()));
       }
       Interface iface = ib.build();
-      if (!ri.getServiceAdminStateEnable() && iface.getActive()) {
+      if (!iface.getActive()) {
+        continue;
+      }
+      if (ri.isUnbound()) {
+        // SR OS keeps the interface operationally down and installs no route for its subnet.
+        iface.deactivate(InactiveReason.INCOMPLETE);
+      } else if (!ri.getServiceAdminStateEnable()) {
         iface.deactivate(InactiveReason.VRF_DOWN);
       }
     }
@@ -1008,7 +1016,8 @@ public final class SrosConversions {
     }
     boolean peerOnLocalSubnet =
         router.getInterfaces().values().stream()
-            .filter(ri -> ri.getAdminStateEnable() && ri.getServiceAdminStateEnable())
+            .filter(ri ->
+                ri.getAdminStateEnable() && ri.getServiceAdminStateEnable() && !ri.isUnbound())
             .map(RouterInterface::getPrimaryConcreteAddress)
             .anyMatch(a -> a != null && a.getPrefix().containsIp(peerAddress));
     return peerOnLocalSubnet ? null : systemInterfaceIp(router);

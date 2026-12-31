@@ -1,0 +1,96 @@
+# TiMOS-B-26.3.R1 both/x86_64 Nokia 7750 SR-1
+# Configuration format version 26.3 revision 0
+configure {
+    router "Base" {
+        interface "system" {
+            ipv4 {
+                primary {
+                    address 1.1.1.1
+                    prefix-length 32
+                }
+            }
+        }
+        interface "loopback" {
+            loopback
+            ipv4 {
+                primary {
+                    address 10.0.0.1
+                    prefix-length 32
+                }
+            }
+        }
+        interface "loopback-true" {
+            loopback true
+            ipv4 {
+                primary {
+                    address 10.0.0.2
+                    prefix-length 32
+                }
+            }
+        }
+        interface "loopback-false" {
+            loopback false
+            ipv4 {
+                primary {
+                    address 10.0.1.0
+                    prefix-length 31
+                }
+            }
+        }
+        interface "unbound" {
+            ipv4 {
+                primary {
+                    address 10.0.2.0
+                    prefix-length 31
+                }
+            }
+        }
+        interface "disabled-unbound" {
+            admin-state disable
+            ipv4 {
+                primary {
+                    address 10.0.6.0
+                    prefix-length 31
+                }
+            }
+        }
+    }
+    service {
+        customer "1" {
+            customer-id 1
+        }
+        vprn "RED" {
+            admin-state enable
+            service-id 30
+            customer "1"
+            interface "unbound" {
+                ipv4 {
+                    primary {
+                        address 10.0.3.0
+                        prefix-length 31
+                    }
+                }
+            }
+            interface "spoke" {
+                spoke-sdp 1:30 {
+                }
+                ipv4 {
+                    primary {
+                        address 10.0.4.0
+                        prefix-length 31
+                    }
+                }
+            }
+            interface "rvpls" {
+                vpls "RVPLS-50" {
+                }
+                ipv4 {
+                    primary {
+                        address 10.0.5.0
+                        prefix-length 31
+                    }
+                }
+            }
+        }
+    }
+}

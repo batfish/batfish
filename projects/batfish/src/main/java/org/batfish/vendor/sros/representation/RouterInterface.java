@@ -8,9 +8,10 @@ import org.batfish.datamodel.Ip;
 
 /**
  * An SR-OS router interface (e.g. {@code router "Base" interface "system"}), keyed by its
- * interface-name string. The "system" and loopback interfaces need no binding; others bind to a
- * {@link Port} or, for IES interfaces, a routed VPLS. The IPv4 primary address is modeled as an
- * {@link Ip} plus prefix-length, since SR-OS configures the two as separate leaves.
+ * interface-name string. The "system" and {@code loopback} interfaces need no binding; others bind
+ * to a {@link Port} or, for IES interfaces, a routed VPLS, and are down without one. The IPv4
+ * primary address is modeled as an {@link Ip} plus prefix-length, since SR-OS configures the two as
+ * separate leaves.
  */
 public final class RouterInterface implements Serializable {
 
@@ -22,9 +23,7 @@ public final class RouterInterface implements Serializable {
     return _name;
   }
 
-  /**
-   * The bound port path (e.g. {@code 1/1/c1/1}), or {@code null} for system/loopback interfaces.
-   */
+  /** The bound port path (e.g. {@code 1/1/c1/1}), or {@code null}. */
   public @Nullable String getPort() {
     return _port;
   }
@@ -49,6 +48,36 @@ public final class RouterInterface implements Serializable {
 
   public void setVpls(@Nullable String vpls) {
     _vpls = vpls;
+  }
+
+  /** Whether the interface is configured as a {@code loopback}. */
+  public boolean getLoopback() {
+    return _loopback;
+  }
+
+  public void setLoopback(boolean loopback) {
+    _loopback = loopback;
+  }
+
+  /** Whether the interface has a binding that is not modeled, such as a {@code spoke-sdp}. */
+  public boolean getUnmodeledBinding() {
+    return _unmodeledBinding;
+  }
+
+  public void setUnmodeledBinding(boolean unmodeledBinding) {
+    _unmodeledBinding = unmodeledBinding;
+  }
+
+  /**
+   * Whether the interface has nothing that can bring it up: it is not {@code system} or a {@code
+   * loopback}, and has no binding.
+   */
+  public boolean isUnbound() {
+    return !_name.equals("system")
+        && !_loopback
+        && _port == null
+        && _vpls == null
+        && !_unmodeledBinding;
   }
 
   /** Whether the interface's own {@code admin-state} is enabled. */
@@ -105,6 +134,8 @@ public final class RouterInterface implements Serializable {
   private @Nullable String _port;
   private @Nullable Integer _encapsulationVlan;
   private @Nullable String _vpls;
+  private boolean _loopback;
+  private boolean _unmodeledBinding;
   private boolean _adminStateEnable = true;
   private boolean _serviceAdminStateEnable = true;
   private @Nullable Ip _primaryAddress;
