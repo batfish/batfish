@@ -1,0 +1,44 @@
+# TiMOS-B-26.3.R1 both/x86_64 Nokia 7750 SR-1
+# Configuration format version 26.3 revision 0
+configure {
+    router "Base" {
+        interface "enabled" {
+            admin-state enable
+            port 1/1/c1/1
+            ipv4 {
+                primary {
+                    address 10.0.1.0
+                    prefix-length 31
+                }
+            }
+        }
+        interface "disabled" {
+            admin-state disable
+            port 1/1/c2/1
+            ipv4 {
+                primary {
+                    address 10.0.2.0
+                    prefix-length 31
+                }
+            }
+        }
+    }
+    service {
+        vprn "RED" {
+            admin-state enable
+            service-id 30
+            customer "1"
+            interface "disabled" {
+                admin-state disable
+                sap 1/1/c3/1 {
+                }
+                ipv4 {
+                    primary {
+                        address 10.0.3.0
+                        prefix-length 31
+                    }
+                }
+            }
+        }
+    }
+}

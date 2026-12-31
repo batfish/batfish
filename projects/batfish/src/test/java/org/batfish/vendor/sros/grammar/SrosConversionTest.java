@@ -483,6 +483,17 @@ final class SrosConversionTest {
     assertThat(c.getAllInterfaces(), not(hasKey("unbound")));
   }
 
+  /** {@code admin-state disable} shuts down a router or VPRN interface, but not its port. */
+  @Test
+  void testInterfaceAdminState() throws IOException {
+    Configuration c = parseConfig("interface_admin_state.txt");
+
+    assertTrue(c.getAllInterfaces().get("enabled").getAdminUp());
+    assertFalse(c.getAllInterfaces().get("disabled").getAdminUp());
+    assertTrue(c.getAllInterfaces().get("1/1/c2/1").getAdminUp());
+    assertFalse(c.getAllInterfaces().get("RED.disabled").getAdminUp());
+  }
+
   /** A {@code service vprn} interface is bound to its port or LAG by {@code sap}. */
   @Test
   void testVprnSapConversion() throws IOException {
