@@ -298,7 +298,7 @@ class AristaRouteMapTest {
         containsInAnyOrder(
             marker,
             encapsulation,
-            ExtendedCommunity.target(Ip.parse("10.0.0.1").asLong(), 2L),
+            ExtendedCommunity.of(0x0102, Ip.parse("10.0.0.1"), 2L),
             ExtendedCommunity.target((1L << 16) + 2, 3L),
             ExtendedCommunity.target(4200000000L, 4L),
             ExtendedCommunity.target(5L, 100000L)));
@@ -327,7 +327,10 @@ class AristaRouteMapTest {
         vc.getWarnings().getParseWarnings(),
         contains(
             ParseWarningMatchers.hasComment(
-                "Invalid route target: 4200000000:100000 (the number after the colon is at most"
+                "RISK: Invalid route target: 4200000000:100000 (the number after the colon is at"
+                    + " most 65535 here)"),
+            ParseWarningMatchers.hasComment(
+                "RISK: Invalid route target: 0.0.1.6:100000 (the number after the colon is at most"
                     + " 65535 here)")));
   }
 

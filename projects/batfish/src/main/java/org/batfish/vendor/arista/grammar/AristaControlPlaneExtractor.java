@@ -7334,18 +7334,21 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   private @Nonnull Optional<ExtendedCommunity> toRouteTarget(
       ParserRuleContext messageCtx, Rm_route_targetContext ctx) {
-    long ga = ctx.IP_ADDRESS() != null ? toIp(ctx.IP_ADDRESS()).asLong() : toAsNum(ctx.bgp_asn());
+    Ip ip = ctx.IP_ADDRESS() != null ? toIp(ctx.IP_ADDRESS()) : null;
+    long asn = ip != null ? 0 : toAsNum(ctx.bgp_asn());
     long la = toLong(ctx.uint32());
-    // One of the two numbers is at most 2 bytes long.
-    if (ga > 0xFFFFL && la > 0xFFFFL) {
-      warn(
+    // An IP address and a 4-byte AS number each leave 2 bytes for the number after the colon.
+    if ((ip != null || asn > 0xFFFFL) && la > 0xFFFFL) {
+      _w.addRiskyWarning(
           messageCtx,
+          getFullText(messageCtx),
+          _parser,
           String.format(
               "Invalid route target: %s (the number after the colon is at most 65535 here)",
               ctx.getText()));
       return Optional.empty();
     }
-    return Optional.of(ExtendedCommunity.target(ga, la));
+    return Optional.of(ip != null ? toRouteTarget(ip, la) : ExtendedCommunity.target(asn, la));
   }
 
   private void extractSetCommunityListAdditive(Rmsc_community_listContext ctx, List<String> names) {
@@ -8669,9 +8672,15 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   private @Nonnull ExtendedCommunity toRouteTarget(Route_targetContext ctx) {
     long la = toInteger(ctx.uint16());
     if (ctx.IP_ADDRESS() != null) {
-      return ExtendedCommunity.target(toIp(ctx.IP_ADDRESS()).asLong(), la);
+      return toRouteTarget(toIp(ctx.IP_ADDRESS()), la);
     }
     return ExtendedCommunity.target(toAsNum(ctx.bgp_asn()), la);
+  }
+
+  private static @Nonnull ExtendedCommunity toRouteTarget(
+      Ip administrator, long localAdministrator) {
+    // IPv4-address-specific type (0x01), route target subtype (0x02).
+    return ExtendedCommunity.of(0x0102, administrator, localAdministrator);
   }
 
   @Override

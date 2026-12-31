@@ -1,0 +1,16 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_bgp_route_target_ip
+!
+vrf instance V
+!
+router bgp 65101
+   vlan 10
+      rd 10.255.0.1:10
+      route-target both 10.255.0.1:10
+      redistribute learned
+   !
+   vrf V
+      rd 10.255.0.1:5
+      route-target import evpn 10.255.0.1:9
+      route-target export evpn 0.0.1.6:6
