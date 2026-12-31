@@ -100,6 +100,7 @@ import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.DiffieHellmanGroup;
+import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.EncryptionAlgorithm;
 import org.batfish.datamodel.Flow;
 import org.batfish.datamodel.FlowDisposition;
@@ -3031,6 +3032,79 @@ final class FortiosGrammarTest {
     assertThat(
         aclToBdd.toPermitAndDenyBdds(converted.get("5")),
         equalTo(new PermitAndDenyBdds(_zero, tcpServiceBdd(11).not())));
+  }
+
+  /**
+   * The complement of an address that Batfish cannot model is every address, so an accept policy
+   * that negates one matches nothing instead. A deny policy keeps the complement.
+   */
+  @Test
+  void testFirewallPolicyNegateUnmodeledAddresses() {
+    FortiosConfiguration vc = parseVendorConfig("firewall_policy_negate_unmodeled");
+    vc.setWarnings(new Warnings(true, true, true));
+    Map<String, AclLine> converted =
+        vc.getConvertedPolicies(
+            ImmutableSet.<String>builder()
+                .addAll(vc.getAddresses().keySet())
+                .addAll(vc.getAddrgrps().keySet())
+                .build());
+
+    assertThat(
+        vc.getWarnings(),
+        hasRedFlags(
+            containsInAnyOrder(
+                WarningMatchers.hasText(
+                    "Policy 1 will not match any packets because it negates source addresses that"
+                        + " Batfish cannot model"),
+                WarningMatchers.hasText(
+                    "Policy 2 will not match any packets because it negates destination addresses"
+                        + " that Batfish cannot model"),
+                WarningMatchers.hasText(
+                    "Policy 3 may match more packets than on the device because it negates source"
+                        + " addresses that Batfish cannot model"))));
+
+    Prefix addr1 = Prefix.parse("10.0.1.0/24");
+    Map<String, IpSpace> namedIpSpaces =
+        ImmutableMap.of(
+            "all",
+            Prefix.ZERO.toIpSpace(),
+            "fqdn",
+            EmptyIpSpace.INSTANCE,
+            "grp_exclude_fqdn",
+            AclIpSpace.builder()
+                .thenRejecting(new IpSpaceReference("fqdn"))
+                .thenPermitting(addr1.toIpSpace())
+                .build());
+    IpAccessListToBdd aclToBdd =
+        new IpAccessListToBddImpl(
+            _pkt, BDDSourceManager.empty(_pkt), ImmutableMap.of(), namedIpSpaces);
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("1")),
+        equalTo(new PermitAndDenyBdds(_zero, _zero)));
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("2")),
+        equalTo(new PermitAndDenyBdds(_zero, _zero)));
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("3")).getDenyBdd(), equalTo(tcpServiceBdd(11)));
+    // Leaving an unmodeled address out of an exclude-member only narrows the complement
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("4")).getPermitBdd(),
+        equalTo(_srcIpBdd.toBDD(addr1).not().and(tcpServiceBdd(11))));
+  }
+
+  @Test
+  void testFirewallPolicyNegateVip() throws IOException {
+    String hostname = "firewall_policy_negate_vip";
+    assertThat(parseVendorConfig(hostname).getPolicies(), hasKeys(contains("2")));
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(hasComment("Policy edit block ignored: cannot negate vips")));
   }
 
   private static @Nonnull Matcher<Warning> unconvertedFieldWarning(String policy, String field) {

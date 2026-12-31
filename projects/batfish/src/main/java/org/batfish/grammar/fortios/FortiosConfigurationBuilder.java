@@ -2218,6 +2218,9 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     // If edited policy is valid, add/update the entry in VS map
     String number = _currentPolicy.getNumber();
     String invalidReason = policyValid(_currentPolicy, _currentPolicyValid);
+    if (invalidReason == null && negatesVip(_currentPolicy)) {
+      invalidReason = "cannot negate vips";
+    }
     if (invalidReason == null) { // policy is valid
       _c.defineStructure(FortiosStructureType.POLICY, number, ctx);
       _c.referenceStructure(
@@ -4079,6 +4082,13 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       return "remote-as must be set";
     }
     return null;
+  }
+
+  /** FortiOS refuses {@code dstaddr-negate} on a policy whose {@code dstaddr} has a virtual IP. */
+  private boolean negatesVip(Policy p) {
+    return p.getDstAddrNegateEffective()
+        && p.getDstAddrUUIDs().stream()
+            .anyMatch(uuid -> _c.getRenameableObjects().get(uuid) instanceof Vip);
   }
 
   /** Returns message indicating why policy can't be committed in the CLI, or null if it can */

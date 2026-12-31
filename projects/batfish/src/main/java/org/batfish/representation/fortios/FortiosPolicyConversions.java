@@ -362,23 +362,34 @@ public final class FortiosPolicyConversions {
               + " converted",
           numAndName, emptyField);
     }
-    // srcaddr-negate, dstaddr-negate, and service-negate each invert only their own field; the
-    // fields are still ANDed together. For example, with srcaddr-negate enabled the policy matches
-    // packets whose source is in none of the srcaddr entries. Default is disable. See
-    // https://docs.fortinet.com/document/fortigate/7.4.4/cli-reference/333889629/config-firewall-policy
-    // An address or service of an unsupported type converts to match nothing (with a warning), so
-    // negating it matches everything. Excluding such an address from an addrgrp over-approximates
-    // in the same way.
+    // Each negate option inverts only its own field; the fields are still ANDed together.
+    boolean accepting = policy.getActionEffective() == Policy.Action.ACCEPT;
     AclLineMatchExpr srcMatch = or(srcAddrExprs);
-    matchConjuncts.add(
-        srcNegate
-            ? not("Source address not in srcaddr (srcaddr-negate enabled)", srcMatch)
-            : srcMatch);
+    if (srcNegate) {
+      srcMatch =
+          negateAddresses(
+              srcMatch,
+              isModeled(srcAddrs, addrgrpMembers),
+              accepting,
+              "source",
+              "Source address not in srcaddr (srcaddr-negate enabled)",
+              numAndName,
+              w);
+    }
+    matchConjuncts.add(srcMatch);
     AclLineMatchExpr dstMatch = or(dstAddrExprs);
-    matchConjuncts.add(
-        dstNegate
-            ? not("Destination address not in dstaddr (dstaddr-negate enabled)", dstMatch)
-            : dstMatch);
+    if (dstNegate) {
+      dstMatch =
+          negateAddresses(
+              dstMatch,
+              isModeled(dstAddrs, addrgrpMembers),
+              accepting,
+              "destination",
+              "Destination address not in dstaddr (dstaddr-negate enabled)",
+              numAndName,
+              w);
+    }
+    matchConjuncts.add(dstMatch);
     AclLineMatchExpr svcMatch = or(svcExprs); // TODO confirm services should be disjoined
     matchConjuncts.add(
         svcNegate ? not("Service not in service (service-negate enabled)", svcMatch) : svcMatch);
@@ -451,6 +462,59 @@ public final class FortiosPolicyConversions {
       case TCP -> IpProtocol.TCP;
       case UDP -> IpProtocol.UDP;
     };
+  }
+
+  /**
+   * Returns the match for a negated address field.
+   *
+   * <p>An address that Batfish cannot model converts to match nothing, so its complement is every
+   * address. An accept policy then matches nothing, so that it does not permit traffic that the
+   * device may not. A deny policy keeps the complement.
+   */
+  private static @Nonnull AclLineMatchExpr negateAddresses(
+      AclLineMatchExpr addresses,
+      boolean modeled,
+      boolean accepting,
+      String field,
+      String traceElement,
+      String numAndName,
+      Warnings w) {
+    if (!modeled) {
+      w.redFlagf(
+          "Policy %s %s because it negates %s addresses that Batfish cannot model",
+          numAndName,
+          accepting ? "will not match any packets" : "may match more packets than on the device",
+          field);
+      if (accepting) {
+        return FalseExpr.INSTANCE;
+      }
+    }
+    return not(traceElement, addresses);
+  }
+
+  /**
+   * Whether Batfish models every address that the named addresses and address groups include.
+   * Excluded members are not checked: leaving one out only narrows the negated match.
+   */
+  private static boolean isModeled(Set<String> names, Map<String, AddrgrpMember> addrgrpMembers) {
+    return names.stream()
+        .map(addrgrpMembers::get)
+        .filter(Objects::nonNull)
+        .allMatch(member -> isModeled(member, addrgrpMembers));
+  }
+
+  private static boolean isModeled(
+      AddrgrpMember member, Map<String, AddrgrpMember> addrgrpMembers) {
+    if (member instanceof Address address) {
+      return switch (address.getTypeEffective()) {
+        case IPMASK, IPRANGE, WILDCARD -> true;
+        case DYNAMIC, FQDN, GEOGRAPHY, INTERFACE_SUBNET, MAC -> false;
+      };
+    }
+    Set<String> members = ((Addrgrp) member).getMember();
+    // Guaranteed by extraction
+    assert members != null;
+    return isModeled(members, addrgrpMembers);
   }
 
   /**
