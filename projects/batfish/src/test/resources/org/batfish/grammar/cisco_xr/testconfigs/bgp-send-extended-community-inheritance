@@ -1,0 +1,39 @@
+!! IOS XR
+hostname bgp-send-extended-community-inheritance
+!
+interface GigabitEthernet0/0/0/0
+ ipv4 address 10.0.0.1 255.255.255.0
+!
+route-policy PASS
+  pass
+end-policy
+!
+router bgp 65000
+ bgp router-id 10.255.0.1
+ address-family ipv4 unicast
+ !
+ neighbor-group G
+  remote-as 65001
+  address-family ipv4 unicast
+   send-extended-community-ebgp
+   route-policy PASS in
+   route-policy PASS out
+  !
+ !
+ neighbor 10.0.0.2
+  use neighbor-group G
+ !
+ neighbor 10.0.0.3
+  use neighbor-group G
+  address-family ipv4 unicast
+   send-extended-community-ebgp inheritance-disable
+  !
+ !
+ neighbor 10.0.0.4
+  remote-as 65001
+  address-family ipv4 unicast
+   route-policy PASS in
+   route-policy PASS out
+  !
+ !
+!

@@ -6222,7 +6222,8 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
       _currentPeerGroup.setSendCommunity(true);
     }
     if (extended) {
-      _currentPeerGroup.setSendExtendedCommunity(true);
+      // inheritance-disable stops the value from being inherited from a group.
+      _currentPeerGroup.setSendExtendedCommunity(ctx.INHERITANCE_DISABLE() == null);
     }
   }
 
