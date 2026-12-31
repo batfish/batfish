@@ -6,3 +6,6 @@ set interfaces irb unit 0 family inet address 1.0.0.3/24 arp 1.0.0.2 mac 01:23:4
 set interfaces irb unit 0 family inet address 1.0.0.3/24 arp 1.0.0.4 mac 01:23:45:67:89:ac
 set interfaces irb unit 0 family inet address 1.0.0.3/24 arp 1.0.0.5 multicast-mac 01:00:5e:00:53:05 publish
 #
+# Junos also prints publish on its own line.
+set interfaces irb unit 0 family inet address 1.0.0.3/24 arp 1.0.0.6 mac 01:23:45:67:89:ad
+set interfaces irb unit 0 family inet address 1.0.0.3/24 arp 1.0.0.6 publish

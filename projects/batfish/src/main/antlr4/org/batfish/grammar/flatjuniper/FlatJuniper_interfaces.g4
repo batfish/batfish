@@ -1076,6 +1076,7 @@ ifia_arp
    (
       ifiaa_l2_interface
       | ifiaa_mac
+      | ifiaa_publish
    )
 ;
 
@@ -1090,6 +1091,12 @@ ifiaa_mac
       MAC
       | MULTICAST_MAC
    ) MAC_ADDRESS PUBLISH?
+;
+
+// `display set` also prints `publish` on a line of its own, without the MAC address.
+ifiaa_publish
+:
+   PUBLISH
 ;
 
 ifia_master_only

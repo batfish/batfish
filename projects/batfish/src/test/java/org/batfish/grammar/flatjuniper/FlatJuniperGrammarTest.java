@@ -5262,6 +5262,7 @@ final class FlatJuniperGrammarTest {
                 allOf(
                     containsIp(Ip.parse("1.0.0.2")),
                     containsIp(Ip.parse("1.0.0.5")),
+                    containsIp(Ip.parse("1.0.0.6")),
                     not(containsIp(Ip.parse("1.0.0.4")))))));
   }
 

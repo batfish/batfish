@@ -7336,7 +7336,10 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitIfia_arp(Ifia_arpContext ctx) {
     // Without publish, the device uses the entry itself but does not answer ARP for the address.
-    if (ctx.ifiaa_mac() == null || ctx.ifiaa_mac().PUBLISH() == null) {
+    boolean publish =
+        ctx.ifiaa_publish() != null
+            || (ctx.ifiaa_mac() != null && ctx.ifiaa_mac().PUBLISH() != null);
+    if (!publish) {
       return;
     }
     Ip ip = toIp(ctx.ip);
