@@ -1069,6 +1069,7 @@ ifi_tunnel_termination
    TUNNEL_TERMINATION
 ;
 
+// https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/arp-edit-interfaces.html
 ifia_arp
 :
    ARP ip = ip_address
@@ -1088,7 +1089,7 @@ ifiaa_mac
    (
       MAC
       | MULTICAST_MAC
-   ) MAC_ADDRESS
+   ) MAC_ADDRESS PUBLISH?
 ;
 
 ifia_master_only
