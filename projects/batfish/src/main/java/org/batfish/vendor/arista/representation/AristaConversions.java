@@ -771,10 +771,6 @@ final class AristaConversions {
             || vlanConfig.getRtExports().isEmpty()) {
           continue;
         }
-        Vrf vrfForVlan = getVrfForVlan(c, vlanConfig.getVlan()).orElse(null);
-        if (vrfForVlan == null) {
-          continue;
-        }
         Integer vni = vlanToVni.get(vlanConfig.getVlan());
         if (vni == null) {
           continue;
@@ -785,7 +781,11 @@ final class AristaConversions {
                 .setImportRouteTargets(toImportRtPatterns(vlanConfig.getRtImports()))
                 .setRouteTargets(ImmutableSortedSet.copyOf(vlanConfig.getRtExports()))
                 .setRouteDistinguisher(vlanConfig.getRd())
-                .setVrf(vrfForVlan.getName())
+                // An L2-only VLAN has no SVI.
+                .setVrf(
+                    getVrfForVlan(c, vlanConfig.getVlan())
+                        .map(Vrf::getName)
+                        .orElse(DEFAULT_VRF_NAME))
                 .build());
       }
       for (AristaBgpVlanAwareBundle bundle : bgpConfig.getVlanAwareBundles().values()) {

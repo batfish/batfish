@@ -1,0 +1,29 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_evpn_vlan_without_svi
+!
+vlan 20
+!
+interface Loopback0
+   ip address 10.255.0.1/32
+!
+interface Vxlan1
+   vxlan source-interface Loopback0
+   vxlan vlan 20 vni 10020
+!
+ip routing
+!
+router bgp 65101
+   router-id 10.255.0.1
+   neighbor 10.0.0.1 remote-as 65000
+   neighbor 10.0.0.1 send-community extended
+   !
+   vlan 20
+      rd 10.255.0.1:10020
+      route-target both 10020:10020
+      redistribute learned
+   !
+   address-family evpn
+      neighbor 10.0.0.1 activate
+!
+end
