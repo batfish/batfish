@@ -832,16 +832,16 @@ public final class AristaConfiguration extends VendorConfiguration {
       Configuration c, AristaBgpProcess bgpGlobal, AristaBgpVrf bgpVrf) {
     String vrfName = bgpVrf.getName();
     org.batfish.datamodel.Vrf v = c.getVrfs().get(vrfName);
-    org.batfish.datamodel.BgpProcess newBgpProcess =
+    org.batfish.datamodel.BgpProcess.Builder builder =
         bgpProcessBuilder()
             .setRouterId(
                 AristaConversions.getBgpRouterId(
-                    bgpVrf, v.getName(), c.getAllInterfaces(v.getName()), _w))
-            .setEbgpAdminCost(firstNonNull(bgpVrf.getEbgpAdminDistance(), DEFAULT_EBGP_ADMIN))
-            .setIbgpAdminCost(firstNonNull(bgpVrf.getIbgpAdminDistance(), DEFAULT_IBGP_ADMIN))
-            .setLocalAdminCost(
-                firstNonNull(bgpVrf.getLocalAdminDistance(), DEFAULT_LOCAL_BGP_ADMIN))
-            .build();
+                    bgpVrf, v.getName(), c.getAllInterfaces(v.getName()), _w));
+    // A VRF's `distance bgp` replaces the one under `router bgp`.
+    if (bgpVrf.getEbgpAdminDistance() != null) {
+      setAdminCosts(builder, bgpVrf);
+    }
+    org.batfish.datamodel.BgpProcess newBgpProcess = builder.build();
 
     boolean multipath = firstNonNull(bgpVrf.getMaxPaths(), 1) > 1;
     newBgpProcess.setMultipathEbgp(multipath);
@@ -3028,14 +3028,28 @@ public final class AristaConfiguration extends VendorConfiguration {
     return ImmutableList.of(c);
   }
 
+  private static void setAdminCosts(
+      org.batfish.datamodel.BgpProcess.Builder builder, AristaBgpVrf bgpVrf) {
+    builder
+        .setEbgpAdminCost(firstNonNull(bgpVrf.getEbgpAdminDistance(), DEFAULT_EBGP_ADMIN))
+        .setIbgpAdminCost(firstNonNull(bgpVrf.getIbgpAdminDistance(), DEFAULT_IBGP_ADMIN))
+        .setLocalAdminCost(firstNonNull(bgpVrf.getLocalAdminDistance(), DEFAULT_LOCAL_BGP_ADMIN));
+  }
+
+  /** A BGP process builder with the admin distances configured under {@code router bgp}. */
   private @Nonnull org.batfish.datamodel.BgpProcess.Builder bgpProcessBuilder() {
-    return org.batfish.datamodel.BgpProcess.builder()
-        .setEbgpAdminCost(DEFAULT_EBGP_ADMIN)
-        .setIbgpAdminCost(DEFAULT_IBGP_ADMIN)
-        .setLocalAdminCost(DEFAULT_LOCAL_BGP_ADMIN)
-        .setLocalOriginationTypeTieBreaker(NO_PREFERENCE)
-        .setNetworkNextHopIpTieBreaker(HIGHEST_NEXT_HOP_IP)
-        .setRedistributeNextHopIpTieBreaker(HIGHEST_NEXT_HOP_IP);
+    org.batfish.datamodel.BgpProcess.Builder builder =
+        org.batfish.datamodel.BgpProcess.builder()
+            .setEbgpAdminCost(DEFAULT_EBGP_ADMIN)
+            .setIbgpAdminCost(DEFAULT_IBGP_ADMIN)
+            .setLocalAdminCost(DEFAULT_LOCAL_BGP_ADMIN)
+            .setLocalOriginationTypeTieBreaker(NO_PREFERENCE)
+            .setNetworkNextHopIpTieBreaker(HIGHEST_NEXT_HOP_IP)
+            .setRedistributeNextHopIpTieBreaker(HIGHEST_NEXT_HOP_IP);
+    if (_aristaBgp != null) {
+      setAdminCosts(builder, _aristaBgp.getDefaultVrf());
+    }
+    return builder;
   }
 
   private static Layer2Vni toL2Vni(

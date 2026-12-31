@@ -1,0 +1,32 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_bgp_vrf_distance
+!
+vrf instance NO_STANZA
+!
+vrf instance OWN
+!
+vrf instance OWN_EBGP
+!
+vrf instance VNI_ONLY
+!
+interface Vxlan1
+   vxlan source-interface Loopback0
+   vxlan vrf VNI_ONLY vni 50000
+!
+interface Loopback0
+   ip address 10.0.0.1/32
+!
+router bgp 65000
+   distance bgp 20 210 220
+   !
+   vrf NO_STANZA
+      router-id 10.0.0.1
+   !
+   vrf OWN
+      distance bgp 21 211 221
+   !
+   vrf OWN_EBGP
+      distance bgp 22
+!
+end

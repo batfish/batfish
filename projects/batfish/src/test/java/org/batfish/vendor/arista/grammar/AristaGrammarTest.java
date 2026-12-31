@@ -82,6 +82,8 @@ import static org.batfish.datamodel.transformation.TransformationStep.assignDest
 import static org.batfish.datamodel.transformation.TransformationStep.assignSourceIp;
 import static org.batfish.main.BatfishTestUtils.DUMMY_SNAPSHOT_1;
 import static org.batfish.main.BatfishTestUtils.configureBatfishTestSettings;
+import static org.batfish.vendor.arista.representation.AristaConfiguration.DEFAULT_IBGP_ADMIN;
+import static org.batfish.vendor.arista.representation.AristaConfiguration.DEFAULT_LOCAL_BGP_ADMIN;
 import static org.batfish.vendor.arista.representation.AristaConfiguration.aclLineStructureName;
 import static org.batfish.vendor.arista.representation.AristaStructureType.BGP_LISTEN_RANGE;
 import static org.batfish.vendor.arista.representation.AristaStructureType.BGP_NEIGHBOR;
@@ -142,6 +144,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
@@ -397,6 +400,30 @@ class AristaGrammarTest {
         vrf.getV4neighbors().get(Ip.parse("10.0.0.3")).getImportLocalPref(),
         equalTo(AristaBgpNeighbor.NO_IMPORT_LOCALPREF));
     assertThat(vrf.getV4neighbors().get(Ip.parse("10.0.0.4")).getImportLocalPref(), nullValue());
+  }
+
+  @Test
+  void testBgpVrfDistanceConversion() {
+    Configuration c = parseConfig("arista_bgp_vrf_distance");
+    BiConsumer<String, List<Integer>> assertAdminCosts =
+        (vrf, costs) -> {
+          BgpProcess proc = c.getVrfs().get(vrf).getBgpProcess();
+          assertThat(
+              vrf,
+              ImmutableList.of(
+                  proc.getAdminCost(RoutingProtocol.BGP),
+                  proc.getAdminCost(RoutingProtocol.IBGP),
+                  proc.getLocalAdminCost()),
+              equalTo(costs));
+        };
+
+    assertAdminCosts.accept(Configuration.DEFAULT_VRF_NAME, ImmutableList.of(20, 210, 220));
+    assertAdminCosts.accept("NO_STANZA", ImmutableList.of(20, 210, 220));
+    assertAdminCosts.accept("VNI_ONLY", ImmutableList.of(20, 210, 220));
+    assertAdminCosts.accept("OWN", ImmutableList.of(21, 211, 221));
+    // A VRF's `distance bgp` replaces the whole inherited line.
+    assertAdminCosts.accept(
+        "OWN_EBGP", ImmutableList.of(22, DEFAULT_IBGP_ADMIN, DEFAULT_LOCAL_BGP_ADMIN));
   }
 
   @Test
