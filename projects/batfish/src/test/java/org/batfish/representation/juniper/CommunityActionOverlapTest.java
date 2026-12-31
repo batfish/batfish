@@ -117,6 +117,17 @@ class CommunityActionOverlapTest {
   }
 
   @Test
+  void testRouteTargetGlobalAdministratorRegexOverlap() {
+    NamedCommunity adder = new NamedCommunity("ADD");
+    adder.getMembers().add(new LiteralCommunityMember(ExtendedCommunity.target(65000L, 100L)));
+    adder.getMembers().add(new LiteralCommunityMember(ExtendedCommunity.target(65001L, 100L)));
+    NamedCommunity deleter = regexCommunity("DEL", "target:65000:*");
+    assertThat(
+        overlappingCommunities(adder, deleter),
+        contains(ExtendedCommunity.target(65000L, 100L).toString()));
+  }
+
+  @Test
   void testEmptyDeleterMembers() {
     NamedCommunity adder = literalCommunity("ADD", StandardCommunity.of(65000, 1));
     NamedCommunity deleter = new NamedCommunity("DEL");

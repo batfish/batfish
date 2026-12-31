@@ -65,9 +65,7 @@ final class CommunityActionOverlap {
           return true;
         }
       } else if (m instanceof RegexCommunityMember regex) {
-        if (regex.matchesAnyRouteTarget()
-            && c instanceof ExtendedCommunity extended
-            && extended.isRouteTarget()) {
+        if (c instanceof ExtendedCommunity extended && regex.matchesRouteTarget(extended)) {
           return true;
         }
         try {
