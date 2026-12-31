@@ -1897,7 +1897,10 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     }
   }
 
-  /** Name of an address, addrgrp, or virtual IP of the VDOM being configured. */
+  /**
+   * Name of an address, addrgrp, virtual IP, service, or service group of the VDOM being
+   * configured.
+   */
   private @Nonnull String currentVdomObjectName(String name) {
     return computeVdomObjectName(_currentVdom, name);
   }
@@ -2441,13 +2444,14 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
 
   @Override
   public void enterCfsg_edit(Cfsg_editContext ctx) {
-    Optional<String> name = toString(ctx, ctx.service_name());
+    Optional<String> name = toString(ctx, ctx.service_name()).map(this::currentVdomObjectName);
     ServiceGroup existing = name.map(_c.getServiceGroups()::get).orElse(null);
     if (existing != null) {
       // Make a clone to edit
       _currentServiceGroup = SerializationUtils.clone(existing);
     } else {
-      _currentServiceGroup = new ServiceGroup(toString(ctx.service_name().str()), getUUID());
+      _currentServiceGroup =
+          new ServiceGroup(currentVdomObjectName(toString(ctx.service_name().str())), getUUID());
     }
     _currentServiceGroupNameValid = name.isPresent();
   }
@@ -2474,8 +2478,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       return;
     }
 
-    String currentName = currentNameOpt.get();
-    String newName = newNameOpt.get();
+    String currentName = currentVdomObjectName(currentNameOpt.get());
+    String newName = currentVdomObjectName(newNameOpt.get());
     if (!_c.getServiceGroups().containsKey(currentName)) {
       warnRenameNonExistent(ctx, currentName, FortiosStructureType.SERVICE_GROUP);
       return;
@@ -2556,13 +2560,14 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
 
   @Override
   public void enterCfsc_edit(Cfsc_editContext ctx) {
-    Optional<String> name = toString(ctx, ctx.service_name());
+    Optional<String> name = toString(ctx, ctx.service_name()).map(this::currentVdomObjectName);
     Service existing = name.map(_c.getServices()::get).orElse(null);
     if (existing != null) {
       // Make a clone to edit
       _currentService = SerializationUtils.clone(existing);
     } else {
-      _currentService = new Service(toString(ctx.service_name().str()), getUUID());
+      _currentService =
+          new Service(currentVdomObjectName(toString(ctx.service_name().str())), getUUID());
     }
     _currentServiceValid = name.isPresent();
   }
@@ -2588,8 +2593,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     assert currentNameOpt.isPresent();
     assert newNameOpt.isPresent();
 
-    String currentName = currentNameOpt.get();
-    String newName = newNameOpt.get();
+    String currentName = currentVdomObjectName(currentNameOpt.get());
+    String newName = currentVdomObjectName(newNameOpt.get());
     if (!_c.getServices().containsKey(currentName)) {
       warnRenameNonExistent(ctx, currentName, FortiosStructureType.SERVICE_CUSTOM);
       return;
@@ -3100,11 +3105,12 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
         ctx.service_name().stream()
             .map(n -> toString(n.str()))
             .collect(ImmutableSet.toImmutableSet());
-    for (String name : members) {
-      if (pruneAll && name.equals(Policy.ALL_SERVICE) && members.size() > 1) {
+    for (String configuredName : members) {
+      if (pruneAll && configuredName.equals(Policy.ALL_SERVICE) && members.size() > 1) {
         warn(ctx, "Cannot combine 'ALL' with other services");
         return Optional.empty();
       }
+      String name = currentVdomObjectName(configuredName);
       if (servicesMap.containsKey(name)) {
         uuidsBuilder.add(servicesMap.get(name).getBatfishUUID());
         _c.referenceStructure(FortiosStructureType.SERVICE_CUSTOM, name, usage, line);
@@ -3117,7 +3123,8 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
         warn(
             ctx,
             String.format(
-                "Service or service group %s is undefined and cannot be referenced", name));
+                "Service or service group %s is undefined and cannot be referenced",
+                configuredName));
         return Optional.empty();
       }
     }

@@ -1,0 +1,90 @@
+config vdom
+edit root
+next
+edit vd2
+next
+end
+config global
+config system global
+    set hostname "service_vdom"
+end
+config system interface
+    edit "port1"
+        set vdom "root"
+        set ip 10.0.1.1 255.255.255.0
+        set type physical
+    next
+    edit "port2"
+        set vdom "root"
+        set ip 10.0.2.1 255.255.255.0
+        set type physical
+    next
+    edit "port3"
+        set vdom "vd2"
+        set ip 10.0.3.1 255.255.255.0
+        set type physical
+    next
+    edit "port4"
+        set vdom "vd2"
+        set ip 10.0.4.1 255.255.255.0
+        set type physical
+    next
+end
+end
+config vdom
+edit root
+config firewall service custom
+    edit "service-or-group"
+        set tcp-portrange 80
+    next
+    edit "both-service"
+        set tcp-portrange 443
+    next
+end
+config firewall address
+    edit "all"
+    next
+end
+config firewall policy
+    edit 1
+        set srcintf "port1"
+        set dstintf "port2"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set service "service-or-group" "both-service"
+    next
+end
+next
+edit vd2
+config firewall service custom
+    edit "both-service"
+        set tcp-portrange 8443
+    next
+    edit "old-member"
+        set tcp-portrange 8080
+    next
+    rename "old-member" to "member"
+end
+config firewall service group
+    edit "old-group"
+        set member "member"
+    next
+    rename "old-group" to "service-or-group"
+end
+config firewall address
+    edit "all"
+    next
+end
+config firewall policy
+    edit 2
+        set srcintf "port3"
+        set dstintf "port4"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set service "service-or-group" "both-service"
+    next
+end
+next
+end
