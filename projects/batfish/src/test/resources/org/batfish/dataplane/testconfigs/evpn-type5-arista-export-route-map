@@ -1,0 +1,44 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname evpn-type5-arista-export-route-map
+!
+vrf instance vrf1
+!
+interface Ethernet1
+   no switchport
+   vrf vrf1
+   ip address 12.12.12.2/24
+!
+interface Ethernet2
+   no switchport
+   vrf vrf1
+   ip address 14.14.14.2/24
+!
+interface Loopback1
+   ip address 10.10.10.1/32
+!
+interface Vxlan1
+   vxlan source-interface Loopback1
+   vxlan udp-port 4789
+   vxlan vrf vrf1 vni 15004
+!
+ip routing
+ip routing vrf vrf1
+!
+ip prefix-list PL-14
+   seq 10 permit 14.14.14.0/24
+!
+route-map RM-EXPORT deny 10
+   match ip address prefix-list PL-14
+!
+route-map RM-EXPORT permit 20
+   set local-preference 300
+!
+router bgp 65002
+   router-id 10.10.10.1
+   vrf vrf1
+      rd 192.168.255.1:15004
+      route-target export evpn 15004:15004
+      route-target export evpn route-map RM-EXPORT
+      network 12.12.12.0/24
+      network 14.14.14.0/24

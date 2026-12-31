@@ -51,7 +51,15 @@ class AristaConfigurationTest {
 
     assertThat(
         aristaConfiguration.toStatement(
-            c, routeMapName, null, entry, ImmutableMap.of(), ImmutableMap.of(), ImmutableSet.of()),
+            c,
+            routeMapName,
+            routeMapName,
+            null,
+            set -> true,
+            entry,
+            ImmutableMap.of(),
+            ImmutableMap.of(),
+            ImmutableSet.of()),
         equalTo(
             new If(
                 new Conjunction(),

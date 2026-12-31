@@ -3726,8 +3726,8 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
       _configuration.referenceStructure(ROUTE_MAP, name, BGP_VRF_IMPORT_EVPN_ROUTE_MAP, line);
     } else {
       assert ctx.EXPORT() != null;
+      _currentAristaBgpVrf.setExportRouteMap(name);
       _configuration.referenceStructure(ROUTE_MAP, name, BGP_VRF_EXPORT_EVPN_ROUTE_MAP, line);
-      warn(ctx, "route-target export evpn route-map is not supported; it is ignored");
     }
   }
 

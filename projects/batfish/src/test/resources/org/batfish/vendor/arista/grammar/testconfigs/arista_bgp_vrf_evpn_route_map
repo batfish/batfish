@@ -21,6 +21,19 @@ route-map RM-IMPORT permit 20
 !
 route-map RM-IMPORT permit 30
 !
+route-map RM-EXPORT deny 10
+   match ip address prefix-list PL-DENY
+!
+route-map RM-EXPORT permit 20
+   match ip address prefix-list PL-SET
+   set local-preference 300
+   set metric 120
+   set origin incomplete
+   set as-path prepend 65113
+!
+route-map RM-EXPORT permit 30
+   set as-path match all replacement 65115
+!
 router bgp 65000
    vrf BLUE
       rd 65000:1
@@ -32,3 +45,5 @@ router bgp 65000
       rd 65000:2
       route-target import evpn 30:30
       route-target import evpn route-map RM-UNDEFINED
+      route-target export evpn 30:30
+      route-target export evpn route-map RM-UNDEFINED

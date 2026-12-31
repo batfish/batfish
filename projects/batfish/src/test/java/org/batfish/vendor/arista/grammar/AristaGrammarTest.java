@@ -3062,6 +3062,7 @@ class AristaGrammarTest {
     assertThat(blue.getImportRouteTargets(), contains(ExtendedCommunity.target(10L, 10L)));
     assertThat(blue.getExportRouteTargets(), contains(ExtendedCommunity.target(10L, 10L)));
     assertThat(blue.getImportRouteMap(), equalTo("RM-IMPORT"));
+    assertThat(blue.getExportRouteMap(), equalTo("RM-EXPORT"));
   }
 
   @Test
@@ -3100,22 +3101,48 @@ class AristaGrammarTest {
   }
 
   @Test
-  void testVrfEvpnRouteMapWarningsAndReferences() throws IOException {
+  void testVrfEvpnExportRouteMapConversion() {
+    Configuration c = parseConfig("arista_bgp_vrf_evpn_route_map");
+    Map<String, Bgpv4ToEvpnVrfLeakConfig> leaks =
+        c.getDefaultVrf().getVrfLeakConfig().getBgpv4ToEvpnVrfLeakConfigs().stream()
+            .collect(
+                ImmutableMap.toImmutableMap(
+                    Bgpv4ToEvpnVrfLeakConfig::getImportFromVrf, leak -> leak));
+    RoutingPolicy blue = c.getRoutingPolicies().get(leaks.get("BLUE").getExportPolicy());
+    Bgpv4Route.Builder builder =
+        Bgpv4Route.testBuilder().setMetric(7L).setAsPath(AsPath.ofSingletonAsSets(65102L));
+
+    Bgpv4Route denied = builder.setNetwork(Prefix.parse("10.0.1.0/24")).build();
+    assertFalse(blue.process(denied, denied.toBuilder(), Direction.OUT));
+
+    // set metric and set as-path are ignored on export.
+    Bgpv4Route set = builder.setNetwork(Prefix.parse("10.0.2.0/24")).build();
+    Bgpv4Route.Builder setOutput = set.toBuilder();
+    assertTrue(blue.process(set, setOutput, Direction.OUT));
+    assertThat(
+        setOutput.build(),
+        equalTo(
+            set.toBuilder().setLocalPreference(300L).setOriginType(OriginType.INCOMPLETE).build()));
+
+    Bgpv4Route other = builder.setNetwork(Prefix.parse("10.0.3.0/24")).build();
+    Bgpv4Route.Builder otherOutput = other.toBuilder();
+    assertTrue(blue.process(other, otherOutput, Direction.OUT));
+    assertThat(otherOutput.build(), equalTo(other));
+
+    // An undefined route map permits everything.
+    assertThat(leaks.get("GREEN").getExportPolicy(), nullValue());
+  }
+
+  @Test
+  void testVrfEvpnRouteMapReferences() throws IOException {
     String hostname = "arista_bgp_vrf_evpn_route_map";
     String filename = "configs/" + hostname;
     Batfish batfish = getBatfishForConfigurationNames(hostname);
     ConvertConfigurationAnswerElement ccae =
         batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
     assertThat(ccae, hasUndefinedReference(filename, ROUTE_MAP, "RM-UNDEFINED"));
-    assertThat(ccae, hasUndefinedReference(filename, ROUTE_MAP, "RM-EXPORT"));
     assertThat(ccae, hasNumReferrers(filename, ROUTE_MAP, "RM-IMPORT", 1));
-    assertThat(
-        batfish
-            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
-            .getWarnings()
-            .get(filename)
-            .getParseWarnings(),
-        contains(hasComment("route-target export evpn route-map is not supported; it is ignored")));
+    assertThat(ccae, hasNumReferrers(filename, ROUTE_MAP, "RM-EXPORT", 1));
   }
 
   @Test
