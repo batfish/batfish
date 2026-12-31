@@ -6290,9 +6290,45 @@ M_DoubleQuote_TEXT
 
 mode M_Extcommunity;
 
+M_Extcommunity_ADDITIVE
+:
+   'additive' -> type ( ADDITIVE )
+;
+
 M_Extcommunity_COLON
 :
    ':' -> type ( COLON )
+;
+
+M_Extcommunity_DELETE
+:
+   'delete' -> type ( DELETE )
+;
+
+M_Extcommunity_IP_ADDRESS
+:
+   F_IpAddress -> type ( IP_ADDRESS )
+;
+
+M_Extcommunity_FLOAT
+:
+   F_PositiveDigit F_Digit* '.' F_Digit+ -> type ( FLOAT )
+;
+
+// Numbers: keep in order
+M_Extcommunity_UINT8
+:
+   F_Uint8 -> type ( UINT8 )
+;
+
+M_Extcommunity_UINT16
+:
+   F_Uint16 -> type ( UINT16 )
+;
+
+M_Extcommunity_UINT32
+:
+   F_Uint32 -> type ( UINT32 )
 ;
 
 M_Extcommunity_DEC

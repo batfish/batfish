@@ -24,7 +24,6 @@ import com.google.common.collect.ImmutableSortedMap;
 import com.google.common.collect.ImmutableSortedSet;
 import com.google.common.collect.Iterables;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -840,7 +839,7 @@ final class AristaConversions {
       // Peer-specific export policy for EVPN
       String policyName = generatedBgpPeerEvpnExportPolicyName(vrfConfig.getName(), peerStrRepr);
 
-      // TODO: handle other modifiers (next-hop-self, etc.) and export route map
+      // TODO: handle other modifiers (next-hop-self, etc.) and outbound prefix list
       Builder<Statement> exportStatementsBuilder = ImmutableList.builder();
       if (firstNonNull(
           nEvpn.getNextHopUnchanged(),
@@ -852,13 +851,21 @@ final class AristaConversions {
         exportStatementsBuilder.add(new SetNextHop(UnchangedNextHop.getInstance()));
       }
       exportStatementsBuilder.add(Statements.ExitAccept.toStaticStatement());
+      Conjunction evpnExportGuard = new Conjunction();
+      evpnExportGuard
+          .getConjuncts()
+          .add(new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP));
+      String evpnOutboundMap = nEvpn.getRouteMapOut();
+      if (evpnOutboundMap != null && c.getRoutingPolicies().containsKey(evpnOutboundMap)) {
+        evpnExportGuard
+            .getConjuncts()
+            .add(new CallExpr(vsConfig.toNeighborRoutingPolicy(c, evpnOutboundMap, exportSession)));
+      }
       RoutingPolicy.builder()
           .addStatement(
               new If(
                   "peer-export policy main conditional: exitAccept if true / exitReject if false",
-                  new Conjunction(
-                      Collections.singletonList(
-                          new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP))),
+                  evpnExportGuard,
                   exportStatementsBuilder.build(),
                   ImmutableList.of(Statements.ExitReject.toStaticStatement())))
           .setName(policyName)

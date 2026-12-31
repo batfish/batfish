@@ -1,0 +1,25 @@
+! device: arista_bgp_evpn_route_map_out (vEOS, EOS-4.37.1F)
+!
+hostname arista_bgp_evpn_route_map_out
+!
+interface Loopback0
+   ip address 10.255.0.1/32
+!
+ip community-list C1 permit 100:1
+!
+route-map RT-OUT permit 10
+   match community C1
+   set extcommunity rt 20:20
+!
+router bgp 65101
+   router-id 10.255.0.1
+   neighbor EVPN peer group
+   neighbor EVPN remote-as 65102
+   neighbor EVPN update-source Loopback0
+   neighbor EVPN send-community
+   neighbor EVPN route-map RT-OUT out
+   neighbor 10.255.0.2 peer group EVPN
+   !
+   address-family evpn
+      neighbor EVPN activate
+!

@@ -1,0 +1,30 @@
+! device: arista_route_map_set_extcommunity_rt (vEOS, EOS-4.37.1F)
+!
+hostname arista_route_map_set_extcommunity_rt
+!
+route-map REPLACE permit 10
+   set extcommunity rt 20:20
+!
+route-map REPLACE_TWO permit 10
+   set extcommunity rt 20:20 rt 30:30
+!
+route-map ADDITIVE permit 10
+   set extcommunity rt 20:20 additive
+!
+route-map DELETE permit 10
+   set extcommunity rt 1:1 delete
+!
+route-map FORMS permit 10
+   set extcommunity rt 10.0.0.1:2 rt 1.2:3 rt 4200000000:4 rt 5:100000
+!
+route-map WITH_COMMUNITY permit 10
+   set community 100:2
+   set extcommunity rt 20:20
+!
+route-map TWO_LINES permit 10
+   set extcommunity rt 1:1 delete
+   set extcommunity rt 20:20 additive
+!
+route-map OUT_OF_RANGE permit 10
+   set extcommunity rt 4200000000:100000 rt 20:20
+!

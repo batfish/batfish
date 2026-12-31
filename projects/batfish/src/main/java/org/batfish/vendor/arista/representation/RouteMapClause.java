@@ -1,6 +1,7 @@
 package org.batfish.vendor.arista.representation;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.Streams;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,12 +39,15 @@ public class RouteMapClause implements Serializable {
 
   private @Nullable RouteMapMatchCommunity _matchCommunity;
 
+  private final @Nonnull List<RouteMapSetExtcommunityRtLine> _setExtcommunityRt;
+
   public RouteMapClause(@Nonnull LineAction action, String name, int num) {
     _action = action;
     _mapName = name;
     _seqNum = num;
     _matchList = new ArrayList<>();
     _setList = new ArrayList<>();
+    _setExtcommunityRt = new ArrayList<>();
   }
 
   public @Nullable RouteMapSetCommunity getSetCommunity() {
@@ -103,6 +107,10 @@ public class RouteMapClause implements Serializable {
     _setList.add(line);
   }
 
+  public void addSetExtcommunityRt(RouteMapSetExtcommunityRtLine line) {
+    _setExtcommunityRt.add(line);
+  }
+
   public @Nonnull LineAction getAction() {
     return _action;
   }
@@ -138,7 +146,7 @@ public class RouteMapClause implements Serializable {
   }
 
   public List<RouteMapSetLine> getSetList() {
-    return Stream.concat(
+    return Streams.concat(
             _setList.stream(),
             Stream.of(
                     _setCommunityDelete,
@@ -146,7 +154,9 @@ public class RouteMapClause implements Serializable {
                     _setCommunity,
                     _setCommunityList,
                     _setCommunityNone)
-                .filter(Objects::nonNull))
+                .filter(Objects::nonNull),
+            // Last: these lines build on the communities that the lines above set.
+            _setExtcommunityRt.stream())
         .collect(ImmutableList.toImmutableList());
   }
 
