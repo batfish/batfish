@@ -2,11 +2,14 @@
 /configure router "Base" autonomous-system 65001
 /configure router "Base" interface "system" ipv4 primary address 1.1.1.1
 /configure router "Base" interface "system" ipv4 primary prefix-length 32
+/configure router "Base" interface "lo1" loopback
 /configure router "Base" interface "lo1" ipv4 primary address 1.1.1.2
 /configure router "Base" interface "lo1" ipv4 primary prefix-length 32
 /configure router "Base" interface "to-r2" port 1/1/c1/1
 /configure router "Base" interface "to-r2" ipv4 primary address 10.0.0.0
 /configure router "Base" interface "to-r2" ipv4 primary prefix-length 31
+/configure router "Base" interface "unbound" ipv4 primary address 10.0.3.0
+/configure router "Base" interface "unbound" ipv4 primary prefix-length 31
 /configure router "Base" bgp group "ibgp" type internal
 /configure router "Base" bgp group "ibgp" peer-as 65001
 /configure router "Base" bgp group "ebgp" type external
@@ -16,6 +19,7 @@
 /configure router "Base" bgp group "lo" local-address "lo1"
 /configure router "Base" bgp neighbor "10.0.0.1" group "ibgp"
 /configure router "Base" bgp neighbor "10.0.2.1" group "ibgp"
+/configure router "Base" bgp neighbor "10.0.3.1" group "ibgp"
 /configure router "Base" bgp neighbor "2.2.2.2" group "ibgp"
 /configure router "Base" bgp neighbor "3.3.3.3" group "ebgp"
 /configure router "Base" bgp neighbor "4.4.4.4" group "lo"

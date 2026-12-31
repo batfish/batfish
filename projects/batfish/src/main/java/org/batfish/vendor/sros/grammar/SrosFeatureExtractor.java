@@ -371,7 +371,7 @@ public final class SrosFeatureExtractor {
           iface.setPort(sapPort);
         } else if (vpls != null) {
           iface.setVpls(unquote(vpls));
-        } else if (ifaceNode.getChild("loopback") == null) {
+        } else if (!iface.getLoopback()) {
           warnf(ifaceNode, "IES interface %s has no modeled binding; not converted", name);
           continue;
         }
@@ -430,6 +430,8 @@ public final class SrosFeatureExtractor {
       // A router interface is bound by `port`, a VPRN interface by `sap`.
       String binding = ifaceNode.getChild("sap") != null ? "sap" : "port";
       iface.setPort(toBoundPort(ifaceNode, binding));
+      iface.setUnmodeledBinding(
+          ifaceNode.getChild("spoke-sdp") != null || ifaceNode.getChild("vpls") != null);
       extractEncapsulation(iface, ifaceNode, binding);
       router.getInterfaces().put(name, iface);
     }
@@ -465,12 +467,15 @@ public final class SrosFeatureExtractor {
 
   /**
    * Build a {@link RouterInterface} with its {@code admin-state} (enabled unless explicitly {@code
-   * disable}) and {@code ipv4 primary} address, but no binding.
+   * disable}), {@code loopback}, and {@code ipv4 primary} address, but no binding.
    */
   private @Nonnull RouterInterface toRouterInterface(String name, SrosStatementTree ifaceNode) {
     RouterInterface iface = new RouterInterface(name);
     Boolean adminUp = toEnum(ifaceNode.getChild("admin-state"), ADMIN_STATE, "admin-state");
     iface.setAdminStateEnable(!Boolean.FALSE.equals(adminUp));
+    SrosStatementTree loopback = ifaceNode.getChild("loopback");
+    // `loopback` alone and `loopback true` are the same.
+    iface.setLoopback(loopback != null && !"false".equals(singleKey(loopback)));
     SrosStatementTree primary = navigate(ifaceNode, "ipv4", "primary");
     if (primary != null) {
       iface.setPrimaryAddress(

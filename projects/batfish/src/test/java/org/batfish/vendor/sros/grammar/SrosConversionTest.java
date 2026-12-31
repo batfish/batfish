@@ -42,6 +42,7 @@ import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRouteMetadata;
 import org.batfish.datamodel.DeviceModel;
+import org.batfish.datamodel.InactiveReason;
 import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
@@ -152,8 +153,9 @@ final class SrosConversionTest {
 
     // On a connected subnet: left for Batfish to resolve to the interface address.
     assertThat(peers.get(Ip.parse("10.0.0.1")).getLocalIp(), nullValue());
-    // Not on a connected subnet (a disabled interface has none): the system address.
+    // Not on a connected subnet (a disabled or unbound interface has none): the system address.
     assertThat(peers.get(Ip.parse("10.0.2.1")).getLocalIp(), equalTo(Ip.parse("1.1.1.1")));
+    assertThat(peers.get(Ip.parse("10.0.3.1")).getLocalIp(), equalTo(Ip.parse("1.1.1.1")));
     assertThat(peers.get(Ip.parse("2.2.2.2")).getLocalIp(), equalTo(Ip.parse("1.1.1.1")));
     assertThat(peers.get(Ip.parse("3.3.3.3")).getLocalIp(), equalTo(Ip.parse("1.1.1.1")));
     // local-address as an interface name, inherited from the group.
@@ -520,6 +522,28 @@ final class SrosConversionTest {
     assertFalse(c.getAllInterfaces().get("disabled").getAdminUp());
     assertTrue(c.getAllInterfaces().get("1/1/c2/1").getAdminUp());
     assertFalse(c.getAllInterfaces().get("RED.disabled").getAdminUp());
+  }
+
+  /** An interface with no binding, other than {@code system}, is down. */
+  @Test
+  void testInterfaceBindingConversion() throws IOException {
+    Configuration c = parseConfig("interface_binding.txt");
+
+    for (String name : new String[] {"system", "loopback", "loopback-true"}) {
+      Interface iface = c.getAllInterfaces().get(name);
+      assertThat(iface.getInterfaceType(), equalTo(InterfaceType.LOOPBACK));
+      assertTrue(iface.getActive());
+    }
+    for (String name : new String[] {"loopback-false", "unbound", "RED.unbound"}) {
+      Interface iface = c.getAllInterfaces().get(name);
+      assertThat(iface.getInterfaceType(), equalTo(InterfaceType.LOGICAL));
+      assertTrue(iface.getAdminUp());
+      assertFalse(iface.getActive());
+      assertThat(iface.getInactiveReason(), equalTo(InactiveReason.INCOMPLETE));
+    }
+    // Bindings that are not modeled leave the interface up.
+    assertTrue(c.getAllInterfaces().get("RED.spoke").getActive());
+    assertTrue(c.getAllInterfaces().get("RED.rvpls").getActive());
   }
 
   /** A {@code service vprn} interface is bound to its port or LAG by {@code sap}. */
