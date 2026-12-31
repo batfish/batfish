@@ -23,12 +23,19 @@ VENDOR_PARSERS = [
     "//projects/batfish/src/main/java/org/batfish/vendor/sros/grammar",
 ]
 
-# Batfish with every vendor parser. Tests of one vendor depend on :batfish_core and that vendor
-# instead, so that a change to another vendor does not rebuild or rerun them.
+# Questions that read one vendor's representation. The other questions are in //projects/question,
+# which :batfish_core has at runtime.
+VENDOR_QUESTIONS = [
+    "//projects/question/src/main/java/org/batfish/question/a10",
+]
+
+# Batfish with every vendor parser and vendor question. Tests of one vendor depend on
+# :batfish_core and that vendor instead, so that a change to another vendor does not rebuild or
+# rerun them.
 java_library(
     name = "batfish",
     exports = [":batfish_core"],
-    runtime_deps = VENDOR_PARSERS,
+    runtime_deps = VENDOR_PARSERS + VENDOR_QUESTIONS,
 )
 
 java_library(
