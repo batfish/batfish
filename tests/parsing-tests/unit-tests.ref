@@ -72288,22 +72288,6 @@
             }
           ]
         },
-        "configs/juniper_security" : {
-          "Parse warnings" : [
-            {
-              "Comment" : "This feature is not currently supported",
-              "Line" : 16,
-              "Parser_Context" : "[sepctxpm_destination_address_excluded sepctxp_match sepctx_policy sep_global se_policies s_security s_common statement set_line_tail set_line flat_juniper_configuration]",
-              "Text" : "destination-address-excluded"
-            },
-            {
-              "Comment" : "This feature is not currently supported",
-              "Line" : 17,
-              "Parser_Context" : "[sepctxpm_source_address_excluded sepctxp_match sepctx_policy sep_global se_policies s_security s_common statement set_line_tail set_line flat_juniper_configuration]",
-              "Text" : "source-address-excluded"
-            }
-          ]
-        },
         "configs/juniper_tacplus" : {
           "Red flags" : [
             {

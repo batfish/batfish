@@ -11402,8 +11402,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitSepctxpm_destination_address_excluded(
       Sepctxpm_destination_address_excludedContext ctx) {
-    // This should change the meaning of the from dstIp clause to deny all that match.
-    todo(ctx);
+    _currentFwTerm.setDestinationAddressExcluded(true);
   }
 
   @Override
@@ -11428,8 +11427,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitSepctxpm_source_address_excluded(Sepctxpm_source_address_excludedContext ctx) {
-    // This should change the meaning of the from srcIp clause to deny all that match.
-    todo(ctx);
+    _currentFwTerm.setSourceAddressExcluded(true);
   }
 
   @Override

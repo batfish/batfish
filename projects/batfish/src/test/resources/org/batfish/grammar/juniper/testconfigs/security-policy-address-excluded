@@ -1,0 +1,25 @@
+#
+set system host-name security-policy-address-excluded
+#
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.1.1/24
+set interfaces ge-0/0/1 unit 0 family inet address 10.0.2.1/24
+#
+set security zones security-zone trust interfaces ge-0/0/0.0
+set security zones security-zone untrust interfaces ge-0/0/1.0
+#
+set security address-book global address a1 10.1.1.0/24
+set security address-book global address a2 10.1.2.0/24
+#
+set security policies from-zone trust to-zone untrust policy p1 match source-address-excluded
+set security policies from-zone trust to-zone untrust policy p1 match source-address a1
+set security policies from-zone trust to-zone untrust policy p1 match destination-address any
+set security policies from-zone trust to-zone untrust policy p1 match application any
+set security policies from-zone trust to-zone untrust policy p1 then permit
+#
+set security policies global policy p2 match source-address any
+set security policies global policy p2 match destination-address a1
+set security policies global policy p2 match destination-address a2
+set security policies global policy p2 match destination-address-excluded
+set security policies global policy p2 match application any
+set security policies global policy p2 then permit
+set security policies default-policy deny-all
