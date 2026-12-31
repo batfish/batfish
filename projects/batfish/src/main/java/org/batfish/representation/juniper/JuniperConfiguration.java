@@ -2288,7 +2288,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
               .getVlanId());
     } else if (es != null || bs != null) {
       if (switchingMode == null || switchingMode == SwitchportMode.ACCESS) {
-        Integer accessVlan = computeAccessVlan(iface.getName(), switchingVlanMembers);
+        Integer accessVlan = computeAccessVlan(iface, switchingVlanMembers);
         newIface.setAccessVlan(accessVlan);
         if (accessVlan != null) {
           newIface.setSwitchport(true);
@@ -2300,7 +2300,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
       }
       if (switchingMode == SwitchportMode.TRUNK) {
         newIface.setSwitchportTrunkEncapsulation(SwitchportEncapsulationType.DOT1Q);
-        newIface.setAllowedVlans(vlanMembersToIntegerSpace(switchingVlanMembers));
+        newIface.setAllowedVlans(
+            vlanMembersToIntegerSpace(switchingVlanMembers, iface.getRoutingInstance()));
         // default is no native vlan, untagged are dropped.
         // https://www.juniper.net/documentation/en_US/junos/topics/reference/configuration-statement/native-vlan-id-edit-interfaces-qfx-series.html
         newIface.setNativeVlan(switchingNativeVlan);
@@ -2392,7 +2393,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
     }
   }
 
-  private @Nullable Integer computeAccessVlan(String ifaceName, List<VlanMember> vlanMembers) {
+  private @Nullable Integer computeAccessVlan(Interface iface, List<VlanMember> vlanMembers) {
+    String ifaceName = iface.getName();
     List<VlanMember> effectiveMembers =
         !vlanMembers.isEmpty() ? vlanMembers : ImmutableList.of(DEFAULT_VLAN_MEMBER);
     if (effectiveMembers.size() > 1) {
@@ -2403,7 +2405,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
     }
 
     VlanMember member = effectiveMembers.get(0);
-    IntegerSpace members = vlanMembersToIntegerSpace(effectiveMembers);
+    IntegerSpace members = vlanMembersToIntegerSpace(effectiveMembers, iface.getRoutingInstance());
     if (members.isSingleton()) {
       // This is the expected case. One member, with one vlan assigned.
       return members.singletonValue();
@@ -2417,14 +2419,25 @@ public final class JuniperConfiguration extends VendorConfiguration {
     return null;
   }
 
-  private @Nonnull IntegerSpace vlanMembersToIntegerSpace(Collection<VlanMember> vlanMembers) {
+  private @Nonnull IntegerSpace vlanMembersToIntegerSpace(
+      Collection<VlanMember> vlanMembers, RoutingInstance routingInstance) {
     IntegerSpace.Builder builder = IntegerSpace.builder();
-    vlanMembers.stream().map(this::toIntegerSpace).forEach(builder::including);
+    vlanMembers.stream()
+        .map(member -> toIntegerSpace(member, routingInstance))
+        .forEach(builder::including);
     return builder.build();
   }
 
-  private @Nonnull IntegerSpace toIntegerSpace(VlanMember vlanMember) {
+  /** The VLANs of a member of a port in {@code routingInstance}. */
+  private @Nonnull IntegerSpace toIntegerSpace(
+      VlanMember vlanMember, RoutingInstance routingInstance) {
     if (vlanMember instanceof VlanReference vlanReference) {
+      MacVrfVlan instanceVlan = routingInstance.getMacVrfVlans().get(vlanReference.getName());
+      if (instanceVlan != null) {
+        return instanceVlan.getVlanId() == null
+            ? IntegerSpace.EMPTY
+            : IntegerSpace.of(instanceVlan.getVlanId());
+      }
       Vlan vlan = _masterLogicalSystem.getNamedVlans().get(vlanReference.getName());
       if (vlan == null || (vlan.getVlanId() == null && vlan.getVlanIdList() == null)) {
         return IntegerSpace.EMPTY;
@@ -5268,29 +5281,16 @@ public final class JuniperConfiguration extends VendorConfiguration {
                   && (bd.getHasInterface() || (vlan != null && hasNonL3UnitWithVlanId(vlan))))) {
         continue;
       }
-      // VLAN names of a MAC-VRF instance, which the VI switchport settings do not resolve
-      Set<String> macVrfVlanNames =
-          _masterLogicalSystem.getRoutingInstances().values().stream()
-              .flatMap(ri -> ri.getMacVrfVlans().values().stream())
-              .filter(v -> name.equals(v.getL3Interface()))
-              .map(MacVrfVlan::getName)
-              .collect(ImmutableSet.toImmutableSet());
       OptionalInt smallestPortMtu =
           ports.stream()
-              .filter(port -> isPortInVlan(port, vlan, macVrfVlanNames))
+              .filter(port -> isPortInVlan(port, vlan))
               .mapToInt(JuniperConfiguration::getLayer2PortProtocolMtu)
               .min();
       viIrb.setMtu(smallestPortMtu.orElse(DEFAULT_IRB_MTU));
     }
   }
 
-  private boolean isPortInVlan(Interface port, @Nullable Integer vlan, Set<String> vlanNames) {
-    EthernetSwitching es = port.getEthernetSwitching();
-    if (es != null
-        && es.getVlanMembers().stream()
-            .anyMatch(m -> m instanceof VlanReference ref && vlanNames.contains(ref.getName()))) {
-      return true;
-    }
+  private boolean isPortInVlan(Interface port, @Nullable Integer vlan) {
     org.batfish.datamodel.Interface viPort = _c.getAllInterfaces().get(port.getName());
     if (viPort == null || vlan == null) {
       return false;

@@ -17,7 +17,10 @@ import static org.hamcrest.Matchers.hasKey;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Map;
 import org.batfish.common.Warnings;
+import org.batfish.datamodel.IntegerSpace;
+import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.main.Batfish;
 import org.batfish.representation.juniper.JuniperConfiguration;
@@ -84,5 +87,19 @@ final class JunosMacVrfTest {
         ccae, hasReferencedStructure(filename, INTERFACE, "irb.10", MAC_VRF_VLAN_L3_INTERFACE));
     assertThat(
         ccae.getWarnings().getOrDefault(HOSTNAME, new Warnings()).getRedFlagWarnings(), empty());
+  }
+
+  @Test
+  void testVlanMembers() throws IOException {
+    String hostname = "junos-mac-vrf-vlan-members";
+    Batfish batfish = getBatfish(_folder, hostname);
+    Map<String, Interface> interfaces =
+        batfish.loadConfigurations(batfish.getSnapshot()).get(hostname).getAllInterfaces();
+
+    assertThat(interfaces.get("ge-0/0/0.0").getAllowedVlans(), equalTo(IntegerSpace.of(900)));
+    assertThat(interfaces.get("ge-0/0/1.0").getAccessVlan(), equalTo(900));
+    assertThat(interfaces.get("ge-0/0/2.0").getAccessVlan(), equalTo(200));
+    assertThat(interfaces.get("ge-0/0/3.0").getAccessVlan(), equalTo(100));
+    assertThat(interfaces.get("ge-0/0/4.0").getAllowedVlans(), equalTo(IntegerSpace.EMPTY));
   }
 }
