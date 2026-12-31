@@ -2,6 +2,7 @@ package org.batfish.grammar.cisco_asa;
 
 import static com.google.common.collect.Iterables.getOnlyElement;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.batfish.common.matchers.ParseWarningMatchers.hasComment;
 import static org.batfish.common.matchers.ParseWarningMatchers.hasText;
 import static org.batfish.common.matchers.ParseWarningMatchers.isTodo;
 import static org.batfish.common.util.Resources.readResource;
@@ -1084,6 +1085,79 @@ final class CiscoAsaGrammarTest {
     /* Confirm undefined references reject and do not cause crash */
     assertThat(c, hasIpAccessList(ogsUndefOsName, not(accepts(flowUdpFail, null, c))));
     assertThat(c, hasIpAccessList(ogsUndefOgsName, not(accepts(flowUdpFail, null, c))));
+  }
+
+  @Test
+  void testAsaPredefinedServiceObject() throws IOException {
+    String hostname = "asa-predefined-service-object";
+    String filename = "configs/" + hostname;
+    Configuration c = parseConfig(hostname);
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    Flow echo = createIcmpFlow(IcmpType.ECHO_REQUEST);
+    Flow echoReply = createIcmpFlow(IcmpType.ECHO_REPLY);
+    Flow https = createFlow(IpProtocol.TCP, 1, 443);
+    Flow dnsTcp = createFlow(IpProtocol.TCP, 1, 53);
+    Flow dnsUdp = createFlow(IpProtocol.UDP, 1, 53);
+    Flow ntp = createFlow(IpProtocol.UDP, 1, 123);
+    Flow ssh = createFlow(IpProtocol.TCP, 1, 22);
+    Flow snmp = createFlow(IpProtocol.UDP, 1, 161);
+    Flow gre = Flow.builder().setIngressNode("").setIpProtocol(IpProtocol.GRE).build();
+
+    String icmp = computeServiceObjectGroupAclName("OGS_icmp");
+    assertThat(c, hasIpAccessList(icmp, accepts(echo, null, c)));
+    assertThat(c, hasIpAccessList(icmp, rejects(https, null, c)));
+    String icmpEcho = computeServiceObjectGroupAclName("OGS_icmp-echo");
+    assertThat(c, hasIpAccessList(icmpEcho, accepts(echo, null, c)));
+    assertThat(c, hasIpAccessList(icmpEcho, rejects(echoReply, null, c)));
+    String tcpHttps = computeServiceObjectGroupAclName("OGS_tcp-https");
+    assertThat(c, hasIpAccessList(tcpHttps, accepts(https, null, c)));
+    assertThat(c, hasIpAccessList(tcpHttps, rejects(ssh, null, c)));
+    String domain = computeServiceObjectGroupAclName("OGS_tcp-udp-domain");
+    assertThat(c, hasIpAccessList(domain, accepts(dnsTcp, null, c)));
+    assertThat(c, hasIpAccessList(domain, accepts(dnsUdp, null, c)));
+    assertThat(c, hasIpAccessList(domain, rejects(ntp, null, c)));
+    String udpNtp = computeServiceObjectGroupAclName("OGS_udp-ntp");
+    assertThat(c, hasIpAccessList(udpNtp, accepts(ntp, null, c)));
+    assertThat(c, hasIpAccessList(udpNtp, rejects(dnsUdp, null, c)));
+    String ip = computeServiceObjectGroupAclName("OGS_ip");
+    assertThat(c, hasIpAccessList(ip, accepts(https, null, c)));
+    assertThat(c, hasIpAccessList(ip, accepts(gre, null, c)));
+    String pptp = computeServiceObjectGroupAclName("OGS_pptp");
+    assertThat(c, hasIpAccessList(pptp, accepts(gre, null, c)));
+    assertThat(c, hasIpAccessList(pptp, rejects(https, null, c)));
+    Flow icmp6Echo =
+        Flow.builder()
+            .setIngressNode("")
+            .setIpProtocol(IpProtocol.IPV6_ICMP)
+            .setIcmpType(128)
+            .setIcmpCode(0)
+            .build();
+    String icmp6 = computeServiceObjectGroupAclName("OGS_icmp6-echo");
+    assertThat(c, hasIpAccessList(icmp6, accepts(icmp6Echo, null, c)));
+    assertThat(c, hasIpAccessList(icmp6, rejects(echo, null, c)));
+
+    // extended access list referring to built-in objects
+    assertThat(c, hasIpAccessList("ACL", accepts(ssh, null, c)));
+    assertThat(c, hasIpAccessList("ACL", accepts(snmp, null, c)));
+    assertThat(c, hasIpAccessList("ACL", rejects(https, null, c)));
+    assertThat(ccae, not(hasUndefinedReference(filename, SERVICE_OBJECT, "tcp-ssh")));
+    assertThat(ccae, not(hasUndefinedReference(filename, SERVICE_OBJECT, "udp-snmp")));
+
+    // the device refuses to redefine a built-in object
+    String redefined = computeServiceObjectAclName("tcp-https");
+    assertThat(c, hasIpAccessList(redefined, accepts(https, null, c)));
+    assertThat(c, hasIpAccessList(redefined, rejects(createFlow(IpProtocol.UDP, 1, 1), null, c)));
+    assertThat(ccae, not(hasDefinedStructure(filename, SERVICE_OBJECT, "tcp-https")));
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get(filename)
+            .getParseWarnings(),
+        contains(hasComment("Cannot modify system-defined service object 'tcp-https'")));
   }
 
   @Test

@@ -2522,6 +2522,12 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
   @Override
   public void enterO_service(O_serviceContext ctx) {
     String name = ctx.name.getText();
+    if (AsaPredefinedServiceObject.isPredefined(name)) {
+      warn(ctx, String.format("Cannot modify system-defined service object '%s'", name));
+      // Extract the body into an object that is discarded.
+      _currentServiceObject = new ServiceObject(name);
+      return;
+    }
     _currentServiceObject =
         _configuration.getServiceObjects().computeIfAbsent(name, ServiceObject::new);
     _configuration.defineStructure(SERVICE_OBJECT, name, ctx);
@@ -2530,6 +2536,10 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
   @Override
   public void exitO_service(O_serviceContext ctx) {
     _currentServiceObject = null;
+  }
+
+  private void addPredefinedServiceObject(String name) {
+    _configuration.getServiceObjects().computeIfAbsent(name, AsaPredefinedServiceObject::forName);
   }
 
   @Override
@@ -2815,7 +2825,7 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
       _currentServiceObjectGroup
           .getLines()
           .add(new ServiceObjectReferenceServiceObjectGroupLine(name));
-      _configuration.getServiceObjects().computeIfAbsent(name, AsaPredefinedServiceObject::forName);
+      addPredefinedServiceObject(name);
     } else if (ctx.name != null) {
       String name = ctx.name.getText();
       _currentServiceObjectGroup
@@ -4881,9 +4891,13 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
       return new ProtocolOrServiceObjectGroupServiceSpecifier(name, srcPortRanges, dstPortRanges);
     } else if (ctx.obj != null) {
       String name = ctx.obj.getText();
-      int line = ctx.obj.getStart().getLine();
-      _configuration.referenceStructure(
-          SERVICE_OBJECT, name, EXTENDED_ACCESS_LIST_SERVICE_OBJECT, line);
+      if (AsaPredefinedServiceObject.isPredefined(name)) {
+        addPredefinedServiceObject(name);
+      } else {
+        int line = ctx.obj.getStart().getLine();
+        _configuration.referenceStructure(
+            SERVICE_OBJECT, name, EXTENDED_ACCESS_LIST_SERVICE_OBJECT, line);
+      }
       return new ServiceObjectServiceSpecifier(name);
     } else if (ctx.inline_obj != null) {
       // ASA inline service object for a particular protocol
