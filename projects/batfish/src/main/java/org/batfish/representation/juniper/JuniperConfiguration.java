@@ -2179,7 +2179,13 @@ public final class JuniperConfiguration extends VendorConfiguration {
     newIface.setVrf(_c.getVrfs().get(iface.getRoutingInstance().getName()));
     newIface.setAdditionalArpIps(
         AclIpSpace.union(
-            iface.getAdditionalArpIps().stream().map(Ip::toIpSpace).collect(Collectors.toList())));
+            Stream.concat(
+                    iface.getAdditionalArpIps().stream().map(Ip::toIpSpace),
+                    _masterLogicalSystem
+                        .getNatProxyArp()
+                        .getOrDefault(iface.getName(), ImmutableSet.of())
+                        .stream())
+                .collect(Collectors.toList())));
     Zone zone = _masterLogicalSystem.getInterfaceZones().get(iface.getName());
     if (zone != null) {
       // filter for interface in zone
@@ -3934,6 +3940,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
     _masterLogicalSystem.getIpsecPolicies().putAll(ls.getIpsecPolicies());
     _masterLogicalSystem.getIpsecProposals().clear();
     _masterLogicalSystem.getIpsecProposals().putAll(ls.getIpsecProposals());
+    _masterLogicalSystem.getNatProxyArp().clear();
+    _masterLogicalSystem.getNatProxyArp().putAll(ls.getNatProxyArp());
     _masterLogicalSystem.setNatDestination(ls.getNatDestination());
     _masterLogicalSystem.setNatSource(ls.getNatSource());
     _masterLogicalSystem.setNatStatic(ls.getNatStatic());
