@@ -455,15 +455,20 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
   private transient BoundArguments _routePolicyBoundArguments;
 
   /** The arguments of a route-policy call that its parameters bound, by how they were used. */
-  private record BoundArguments(Set<String> prefixSets, Set<String> numbers) {
+  private record BoundArguments(Set<BoundStructure> structures, Set<String> numbers) {
     BoundArguments() {
-      this(new TreeSet<>(), new TreeSet<>());
+      this(new HashSet<>(), new TreeSet<>());
     }
 
     boolean contains(String argument) {
-      return prefixSets.contains(argument) || numbers.contains(argument);
+      return numbers.contains(argument)
+          || structures.stream().anyMatch(s -> s.name().equals(argument));
     }
   }
+
+  /** An argument that a parameter bound as the name of a structure. */
+  private record BoundStructure(
+      CiscoXrStructureType type, CiscoXrStructureUsage usage, String name) {}
 
   private SnmpServer _snmpServer;
 
@@ -706,7 +711,8 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
    * if the called route-policy is not defined. A call with arguments gets its own copy of the
    * policy, with the arguments bound to the parameters; it is converted here if needed.
    *
-   * <p>Only parameters that name a prefix-set or a number are bound.
+   * <p>Only parameters that name a prefix-set, community-set, or as-path-set, or that are a number,
+   * are bound.
    */
   @Nullable
   String toCalledPolicyName(Configuration c, RoutePolicyCall call) {
@@ -745,7 +751,8 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
       _routePolicyBoundArguments = callerBound;
       if (!arguments.stream().allMatch(bound::contains)) {
         _w.redFlagf(
-            "Unsupported: route-policy %s uses parameters other than as prefix-sets or numbers",
+            "Unsupported: route-policy %s uses parameters other than as prefix-sets,"
+                + " community-sets, as-path-sets, or numbers",
             instanceName);
       }
     }
@@ -753,17 +760,15 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
       if (bound.numbers().contains(arguments.get(i))) {
         _routePolicyBoundArguments.numbers().add(arguments.get(i));
       }
-      if (!bound.prefixSets().contains(arguments.get(i))) {
-        continue;
-      }
-      _routePolicyBoundArguments.prefixSets().add(arguments.get(i));
       String written = call.getArguments().get(i);
-      if (!written.startsWith("$")) {
-        referenceStructure(
-            CiscoXrStructureType.PREFIX_SET,
-            written,
-            CiscoXrStructureUsage.ROUTE_POLICY_PREFIX_SET,
-            call.getLine());
+      for (BoundStructure structure : bound.structures()) {
+        if (!structure.name().equals(arguments.get(i))) {
+          continue;
+        }
+        _routePolicyBoundArguments.structures().add(structure);
+        if (!written.startsWith("$")) {
+          referenceStructure(structure.type(), written, structure.usage(), call.getLine());
+        }
       }
     }
     return instanceName;
@@ -772,12 +777,86 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
   /** Returns the prefix-set named by {@code name}, which may be a route-policy parameter. */
   @Nonnull
   String resolvePrefixSetName(String name) {
-    String value = _routePolicyArguments.get(name);
-    if (value == null) {
-      return name;
+    String value =
+        resolveStructureName(
+            name, CiscoXrStructureType.PREFIX_SET, CiscoXrStructureUsage.ROUTE_POLICY_PREFIX_SET);
+    return value == null ? name : value;
+  }
+
+  /**
+   * Returns the as-path-set that {@code expr} refers to, with a route-policy parameter replaced by
+   * the name passed for it, or {@code null} if it is a parameter with no name to bind.
+   */
+  @Nullable
+  AsPathSetExpr resolveAsPathSetExpr(AsPathSetExpr expr) {
+    if (!(expr instanceof AsPathSetVariable var)) {
+      return expr;
     }
-    _routePolicyBoundArguments.prefixSets().add(value);
-    return value;
+    String name =
+        resolveStructureName(
+            var.getVar(),
+            CiscoXrStructureType.AS_PATH_SET,
+            CiscoXrStructureUsage.ROUTE_POLICY_AS_PATH_IN);
+    return name == null ? null : new AsPathSetReference(name);
+  }
+
+  /**
+   * Returns {@code expr} with route-policy parameters replaced by the community-set name or numbers
+   * passed for them. Elements of an inline set with a parameter that has nothing to bind are
+   * dropped, except in {@code matches-every}, where that would loosen the match. Returns empty if
+   * nothing is left.
+   */
+  Optional<XrCommunitySetExpr> resolveCommunitySetExpr(
+      XrCommunitySetExpr expr, CiscoXrStructureUsage usage) {
+    if (expr instanceof XrCommunitySetParameterReference parameter) {
+      String name =
+          resolveStructureName(parameter.getName(), CiscoXrStructureType.COMMUNITY_SET, usage);
+      return Optional.ofNullable(name).map(XrCommunitySetReference::new);
+    }
+    if (!(expr instanceof XrInlineCommunitySet inline)) {
+      return Optional.of(expr);
+    }
+    ImmutableList.Builder<XrCommunitySetElem> elements = ImmutableList.builder();
+    for (XrCommunitySetElem element : inline.getCommunitySet().getElements()) {
+      if (!(element instanceof XrCommunitySetHighLowRangeExprs highLow)) {
+        elements.add(element);
+        continue;
+      }
+      Uint16RangeExpr high = resolveUint16RangeExpr(highLow.getHighRangeExpr());
+      Uint16RangeExpr low = resolveUint16RangeExpr(highLow.getLowRangeExpr());
+      if (high != null && low != null) {
+        elements.add(new XrCommunitySetHighLowRangeExprs(high, low));
+      } else if (usage == CiscoXrStructureUsage.ROUTE_POLICY_COMMUNITY_MATCHES_EVERY) {
+        return Optional.empty();
+      }
+    }
+    List<XrCommunitySetElem> resolved = elements.build();
+    return resolved.isEmpty()
+        ? Optional.empty()
+        : Optional.of(new XrInlineCommunitySet(new XrCommunitySet(resolved)));
+  }
+
+  private @Nullable Uint16RangeExpr resolveUint16RangeExpr(Uint16RangeExpr expr) {
+    if (!(expr instanceof Uint16Reference reference)) {
+      return expr;
+    }
+    String argument = _routePolicyArguments.get(reference.getVar());
+    Integer number = argument == null ? null : Ints.tryParse(argument);
+    if (number == null || number < 0 || number > 0xFFFF) {
+      return null;
+    }
+    _routePolicyBoundArguments.numbers().add(argument);
+    return new LiteralUint16(number);
+  }
+
+  /** Returns the structure name passed for {@code parameter}, if any. */
+  private @Nullable String resolveStructureName(
+      String parameter, CiscoXrStructureType type, CiscoXrStructureUsage usage) {
+    String name = _routePolicyArguments.get(parameter);
+    if (name != null) {
+      _routePolicyBoundArguments.structures().add(new BoundStructure(type, usage, name));
+    }
+    return name;
   }
 
   /**

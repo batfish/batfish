@@ -31,8 +31,9 @@ public final class XrRoutePolicyBooleanCommunityMatchesAny extends RoutePolicyBo
 
   @Override
   public @Nonnull BooleanExpr toBooleanExpr(CiscoXrConfiguration cc, Configuration c, Warnings w) {
-    return _expr
-        .accept(MatchesAnyCommunitySetExprToCommunitySetMatchExpr.INSTANCE, c)
+    return cc.resolveCommunitySetExpr(
+            _expr, CiscoXrStructureUsage.ROUTE_POLICY_COMMUNITY_MATCHES_ANY)
+        .flatMap(expr -> expr.accept(MatchesAnyCommunitySetExprToCommunitySetMatchExpr.INSTANCE, c))
         .<BooleanExpr>map(matchExpr -> new MatchCommunities(InputCommunities.instance(), matchExpr))
         .orElse(BooleanExprs.FALSE);
   }
@@ -45,7 +46,7 @@ public final class XrRoutePolicyBooleanCommunityMatchesAny extends RoutePolicyBo
     @Override
     public Optional<CommunitySetMatchExpr> visitCommunitySetParameterReference(
         XrCommunitySetParameterReference xrCommunitySetParameterReference) {
-      // TODO: implement route-policy parameters
+      // Bound by CiscoXrConfiguration#resolveCommunitySetExpr before conversion.
       return Optional.empty();
     }
 

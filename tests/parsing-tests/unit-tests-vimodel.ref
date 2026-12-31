@@ -117989,22 +117989,6 @@
                               }
                             }
                           ]
-                        },
-                        {
-                          "class" : "org.batfish.datamodel.routing_policy.communities.CommunityExprsSet",
-                          "exprs" : [
-                            {
-                              "class" : "org.batfish.datamodel.routing_policy.communities.StandardCommunityHighLowExprs",
-                              "highExpr" : {
-                                "class" : "org.batfish.datamodel.routing_policy.expr.LiteralInt",
-                                "value" : 2152
-                              },
-                              "lowExpr" : {
-                                "class" : "org.batfish.datamodel.routing_policy.expr.VarInt",
-                                "var" : "$hub_comm"
-                              }
-                            }
-                          ]
                         }
                       ]
                     }

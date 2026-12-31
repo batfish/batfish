@@ -71940,12 +71940,6 @@
           "Parse warnings" : [
             {
               "Comment" : "This feature is not currently supported",
-              "Line" : 161,
-              "Parser_Context" : "[community_set_expr_elem_half community_set_expr_elem community_set_expr set_community_rp_stanza set_rp_stanza rp_stanza if_rp_stanza rp_stanza route_policy_stanza stanza cisco_xr_configuration]",
-              "Text" : "$hub_comm"
-            },
-            {
-              "Comment" : "This feature is not currently supported",
               "Line" : 164,
               "Parser_Context" : "[set_path_selection_rp_stanza set_rp_stanza rp_stanza if_rp_stanza rp_stanza route_policy_stanza stanza cisco_xr_configuration]",
               "Text" : "set path-selection backup 1 install multipath-protect advertise"
@@ -72325,28 +72319,6 @@
               "Line" : 19,
               "Parser_Context" : "[srn_active_active_device_binding srn_definition sr_nat_rules sr_nat rulebase_inner s_post_rulebase ss_common s_policy_panorama s_policy set_line_tail set_line palo_alto_configuration]",
               "Text" : "active-active-device-binding primary"
-            }
-          ]
-        },
-        "configs/route_policy_param" : {
-          "Parse warnings" : [
-            {
-              "Comment" : "This feature is not currently supported",
-              "Line" : 6,
-              "Parser_Context" : "[boolean_as_path_in boolean_as_path boolean_simple_rp_stanza boolean_not_rp_stanza boolean_and_rp_stanza boolean_rp_stanza boolean_simple_rp_stanza boolean_not_rp_stanza boolean_and_rp_stanza boolean_and_rp_stanza boolean_rp_stanza boolean_simple_rp_stanza boolean_not_rp_stanza boolean_and_rp_stanza boolean_rp_stanza if_rp_stanza rp_stanza route_policy_stanza stanza cisco_xr_configuration]",
-              "Text" : "in $cust_v4_as_path"
-            },
-            {
-              "Comment" : "This feature is not currently supported",
-              "Line" : 16,
-              "Parser_Context" : "[community_set_expr_elem_half community_set_expr_elem community_set_expr set_community_rp_stanza set_rp_stanza rp_stanza if_rp_stanza rp_stanza route_policy_stanza stanza cisco_xr_configuration]",
-              "Text" : "$hub_comm"
-            },
-            {
-              "Comment" : "This feature is not currently supported",
-              "Line" : 20,
-              "Parser_Context" : "[community_set_expr_elem_half community_set_expr_elem community_set_expr set_community_rp_stanza set_rp_stanza rp_stanza else_rp_stanza if_rp_stanza rp_stanza route_policy_stanza stanza cisco_xr_configuration]",
-              "Text" : "$hub_comm"
             }
           ]
         },

@@ -7036,7 +7036,6 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
       int value = toInteger(ctx.value);
       return new LiteralUint16(value);
     } else if (ctx.param != null) {
-      todo(ctx);
       return new Uint16Reference(toString(ctx.param));
     } else {
       assert ctx.PEERAS() != null;
@@ -7053,7 +7052,6 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
       int value = toInteger(ctx.value);
       return new LiteralUint16(value);
     } else if (ctx.param != null) {
-      todo(ctx);
       return new Uint16Reference(toString(ctx.param));
     } else if (ctx.first != null) {
       assert ctx.last != null;
@@ -8120,7 +8118,6 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
       _configuration.referenceStructure(
           AS_PATH_SET, name, ROUTE_POLICY_AS_PATH_IN, ctx.name.getStart().getLine());
     } else if (ctx.param != null) {
-      todo(ctx);
       asPathSetExpr = new AsPathSetVariable(toString(ctx.param));
     } else {
       assert _currentInlineAsPathSet != null;
@@ -8358,7 +8355,6 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
       _configuration.referenceStructure(COMMUNITY_SET, name, usage, ctx.name.getStart().getLine());
       return new XrCommunitySetReference(name);
     } else if (ctx.param != null) {
-      todo(ctx);
       return new XrCommunitySetParameterReference(toString(ctx.param));
     } else {
       // inline
@@ -8378,7 +8374,6 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
       _configuration.referenceStructure(COMMUNITY_SET, name, usage, ctx.name.getStart().getLine());
       return new XrCommunitySetReference(name);
     } else if (ctx.param != null) {
-      todo(ctx);
       return new XrCommunitySetParameterReference(toString(ctx.param));
     } else {
       // inline
