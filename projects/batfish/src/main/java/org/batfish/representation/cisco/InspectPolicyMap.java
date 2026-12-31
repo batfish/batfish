@@ -1,14 +1,15 @@
 package org.batfish.representation.cisco;
 
 import java.io.Serializable;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.TreeMap;
 import org.batfish.datamodel.LineAction;
 
 public class InspectPolicyMap implements Serializable {
 
   private LineAction _classDefaultAction;
 
+  // A flow gets the action of the first class it matches, in configured order.
   private Map<String, InspectPolicyMapInspectClass> _inspectClasses;
 
   private final String _name;
@@ -16,7 +17,7 @@ public class InspectPolicyMap implements Serializable {
   public InspectPolicyMap(String name) {
     _name = name;
     _classDefaultAction = LineAction.DENY;
-    _inspectClasses = new TreeMap<>();
+    _inspectClasses = new LinkedHashMap<>();
   }
 
   public LineAction getClassDefaultAction() {

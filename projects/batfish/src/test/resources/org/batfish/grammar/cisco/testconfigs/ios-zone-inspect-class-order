@@ -1,0 +1,20 @@
+!
+hostname ios-zone-inspect-class-order
+!
+class-map type inspect match-any Z-TELNET
+ match access-group name TELNET
+class-map type inspect match-any A-TCP
+ match protocol tcp
+!
+policy-map type inspect PM
+ class type inspect Z-TELNET
+  drop
+ class type inspect A-TCP
+  inspect
+ class class-default
+  drop
+!
+ip access-list extended TELNET
+ permit tcp any any eq telnet
+!
+end
