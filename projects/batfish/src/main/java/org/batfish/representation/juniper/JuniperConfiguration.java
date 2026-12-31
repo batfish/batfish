@@ -56,6 +56,7 @@ import java.util.Map.Entry;
 import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Queue;
 import java.util.Set;
 import java.util.SortedMap;
@@ -398,6 +399,12 @@ public final class JuniperConfiguration extends VendorConfiguration {
       "~DEFAULT_PSEUDO_PROTOCOL_IMPORT_POLICY~";
 
   private static final String DEFAULT_ACCEPT_POLICY_NAME = "~DEFAULT_ACCEPT_POLICY~";
+
+  /** The media MTU of an irb, which is also its protocol MTU when its VLAN has no port. */
+  private static final int DEFAULT_IRB_MTU = 1514;
+
+  private static final int ETHERNET_HEADER_BYTES = 14;
+
   private static final String DEFAULT_REJECT_POLICY_NAME = "~DEFAULT_REJECT_POLICY~";
 
   private static final Map<RoutingProtocol, String> DEFAULT_IMPORT_POLICIES =
@@ -5111,6 +5118,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
                   });
             });
 
+    deriveIrbMtus();
+
     /*
      * Do a second pass where we look over all interfaces
      * and set dependency pointers for aggregated interfaces in the VI configuration
@@ -5192,6 +5201,84 @@ public final class JuniperConfiguration extends VendorConfiguration {
                   srcTransformation);
           newUnitInterface.setOutgoingTransformation(staticTransformation);
         });
+  }
+
+  /**
+   * Sets the MTU of each irb unit that has none configured: the smallest protocol MTU of the ports
+   * in its VLAN, or the irb's media MTU if the VLAN has no port.
+   */
+  private void deriveIrbMtus() {
+    Interface irb = _masterLogicalSystem.getInterfaces().get("irb");
+    if (irb == null) {
+      return;
+    }
+    List<Interface> ports =
+        Stream.concat(
+                _masterLogicalSystem.getInterfaces().values().stream(),
+                _nodeDevices.values().stream()
+                    .flatMap(nodeDevice -> nodeDevice.getInterfaces().values().stream()))
+            .flatMap(i -> i.getUnits().values().stream())
+            .collect(ImmutableList.toImmutableList());
+    Set<String> unmodeledPortIrbs =
+        Stream.concat(
+                Stream.of(_masterLogicalSystem.getDefaultRoutingInstance()),
+                _masterLogicalSystem.getRoutingInstances().values().stream())
+            .flatMap(ri -> ri.getBridgeDomains().values().stream())
+            .filter(bd -> bd.getHasInterfaces() && bd.getRoutingInterface() != null)
+            .map(BridgeDomain::getRoutingInterface)
+            .collect(ImmutableSet.toImmutableSet());
+    for (Interface unit : irb.getUnits().values()) {
+      String name = unit.getName();
+      org.batfish.datamodel.Interface viIrb = _c.getAllInterfaces().get(name);
+      if (viIrb == null || unit.getProtocolMtu() != null || unmodeledPortIrbs.contains(name)) {
+        continue;
+      }
+      Integer vlan = viIrb.getVlan();
+      // VLAN names of a MAC-VRF instance, which the VI switchport settings do not resolve
+      Set<String> macVrfVlanNames =
+          _masterLogicalSystem.getRoutingInstances().values().stream()
+              .flatMap(ri -> ri.getMacVrfVlans().values().stream())
+              .filter(v -> name.equals(v.getL3Interface()))
+              .map(MacVrfVlan::getName)
+              .collect(ImmutableSet.toImmutableSet());
+      OptionalInt smallestPortMtu =
+          ports.stream()
+              .filter(port -> isPortInVlan(port, vlan, macVrfVlanNames))
+              .mapToInt(JuniperConfiguration::getLayer2PortProtocolMtu)
+              .min();
+      viIrb.setMtu(smallestPortMtu.orElse(DEFAULT_IRB_MTU));
+    }
+  }
+
+  private boolean isPortInVlan(Interface port, @Nullable Integer vlan, Set<String> vlanNames) {
+    EthernetSwitching es = port.getEthernetSwitching();
+    if (es != null
+        && es.getVlanMembers().stream()
+            .anyMatch(m -> m instanceof VlanReference ref && vlanNames.contains(ref.getName()))) {
+      return true;
+    }
+    org.batfish.datamodel.Interface viPort = _c.getAllInterfaces().get(port.getName());
+    if (viPort == null || vlan == null) {
+      return false;
+    }
+    if (viPort.getSwitchportMode() == SwitchportMode.ACCESS) {
+      return vlan.equals(viPort.getAccessVlan());
+    }
+    if (viPort.getSwitchportMode() == SwitchportMode.TRUNK) {
+      // native-vlan-id is usually configured on the physical interface.
+      return viPort.getAllowedVlans().contains(vlan)
+          || vlan.equals(viPort.getNativeVlan())
+          || vlan.equals(port.getParent().getNativeVlan());
+    }
+    return false;
+  }
+
+  /** The port's media MTU less the Ethernet header, whether or not the port is tagged. */
+  private static int getLayer2PortProtocolMtu(Interface unit) {
+    Integer mediaMtu = unit.getParent().getMtu();
+    return mediaMtu == null
+        ? org.batfish.datamodel.Interface.DEFAULT_MTU
+        : mediaMtu - ETHERNET_HEADER_BYTES;
   }
 
   /** Assigns management interfaces to the dedicated management routing instance. */
