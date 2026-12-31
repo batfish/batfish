@@ -1,0 +1,83 @@
+#
+set system host-name junos-irb-mtu
+#
+# trunk port with the default MTU
+set interfaces ge-0/0/0 unit 0 family ethernet-switching interface-mode trunk
+set interfaces ge-0/0/0 unit 0 family ethernet-switching vlan members V100
+set interfaces irb unit 100 family inet address 10.1.0.1/24
+set vlans V100 vlan-id 100
+set vlans V100 l3-interface irb.100
+#
+# trunk port with a larger MTU
+set interfaces ge-0/0/1 mtu 9192
+set interfaces ge-0/0/1 unit 0 family bridge interface-mode trunk
+set interfaces ge-0/0/1 unit 0 family bridge vlan-id-list 200
+set interfaces irb unit 200 family inet address 10.2.0.1/24
+set bridge-domains BD200 vlan-id 200
+set bridge-domains BD200 routing-interface irb.200
+#
+# the smallest port wins
+set interfaces ge-0/0/2 mtu 9192
+set interfaces ge-0/0/2 unit 0 family ethernet-switching vlan members V300
+set interfaces ge-0/0/3 mtu 4000
+set interfaces ge-0/0/3 unit 0 family ethernet-switching vlan members V300
+set interfaces irb unit 300 family inet address 10.3.0.1/24
+set vlans V300 vlan-id 300
+set vlans V300 l3-interface irb.300
+#
+# no port
+set interfaces irb unit 400 family inet address 10.4.0.1/24
+set vlans V400 vlan-id 400
+set vlans V400 l3-interface irb.400
+#
+# no VLAN
+set interfaces irb unit 500 family inet address 10.5.0.1/24
+#
+# the unit's own MTU wins
+set interfaces irb unit 600 family inet mtu 1400
+set interfaces irb unit 600 family inet address 10.6.0.1/24
+set vlans V600 vlan-id 600
+set vlans V600 l3-interface irb.600
+#
+# a port named under the VLAN
+set interfaces ge-0/0/4 mtu 9192
+set interfaces ge-0/0/4 unit 0 family ethernet-switching
+set interfaces irb unit 700 family inet address 10.7.0.1/24
+set vlans V700 vlan-id 700
+set vlans V700 l3-interface irb.700
+set vlans V700 interface ge-0/0/4.0
+#
+# the native VLAN of a trunk
+set interfaces ge-0/0/5 mtu 9192
+set interfaces ge-0/0/5 native-vlan-id 800
+set interfaces ge-0/0/5 unit 0 family ethernet-switching interface-mode trunk
+set interfaces irb unit 800 family inet address 10.8.0.1/24
+set vlans V800 vlan-id 800
+set vlans V800 l3-interface irb.800
+#
+# a VLAN of a MAC-VRF instance
+set interfaces ge-0/0/6 mtu 9192
+set interfaces ge-0/0/6 unit 0 family ethernet-switching interface-mode trunk
+set interfaces ge-0/0/6 unit 0 family ethernet-switching vlan members V900
+set interfaces irb unit 900 family inet address 10.9.0.1/24
+set routing-instances MACVRF instance-type mac-vrf
+set routing-instances MACVRF service-type vlan-aware
+set routing-instances MACVRF interface ge-0/0/6.0
+set routing-instances MACVRF vlans V900 vlan-id 900
+set routing-instances MACVRF vlans V900 l3-interface irb.900
+#
+# ports listed in the bridge domain are not modeled
+set interfaces ge-0/0/7 unit 0 family inet address 10.10.1.1/31
+set interfaces irb unit 1000 family inet address 10.10.0.1/24
+set bridge-domains BD1000 vlan-id 1000
+set bridge-domains BD1000 interface ge-0/0/8.0
+set bridge-domains BD1000 routing-interface irb.1000
+#
+# a vlan-bridge port is not modeled
+set interfaces ge-0/0/9 vlan-tagging
+set interfaces ge-0/0/9 encapsulation flexible-ethernet-services
+set interfaces ge-0/0/9 unit 1100 encapsulation vlan-bridge
+set interfaces ge-0/0/9 unit 1100 vlan-id 1100
+set interfaces irb unit 1100 family inet address 10.11.0.1/24
+set bridge-domains BD1100 vlan-id 1100
+set bridge-domains BD1100 routing-interface irb.1100

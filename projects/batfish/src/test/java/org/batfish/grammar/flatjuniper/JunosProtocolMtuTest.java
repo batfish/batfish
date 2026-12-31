@@ -44,4 +44,27 @@ final class JunosProtocolMtuTest {
     assertThat(c.getAllInterfaces().get("irb.100"), hasMtu(9000));
     assertThat(c.getAllInterfaces().get("lo0.0"), hasMtu(1500));
   }
+
+  /** An irb unit without its own MTU gets the smallest protocol MTU of its VLAN's ports. */
+  @Test
+  void testIrbMtu() throws IOException {
+    String hostname = "junos-irb-mtu";
+    Batfish batfish = getBatfish(_folder, hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+
+    assertThat(c.getAllInterfaces().get("irb.100"), hasMtu(1500));
+    assertThat(c.getAllInterfaces().get("irb.200"), hasMtu(9178));
+    assertThat(c.getAllInterfaces().get("irb.300"), hasMtu(3986));
+    // no port, or no VLAN
+    assertThat(c.getAllInterfaces().get("irb.400"), hasMtu(1514));
+    assertThat(c.getAllInterfaces().get("irb.500"), hasMtu(1514));
+    // family inet mtu wins
+    assertThat(c.getAllInterfaces().get("irb.600"), hasMtu(1400));
+    assertThat(c.getAllInterfaces().get("irb.700"), hasMtu(9178));
+    assertThat(c.getAllInterfaces().get("irb.800"), hasMtu(9178));
+    assertThat(c.getAllInterfaces().get("irb.900"), hasMtu(9178));
+    // these ports are not modeled, so the default stays
+    assertThat(c.getAllInterfaces().get("irb.1000"), hasMtu(1500));
+    assertThat(c.getAllInterfaces().get("irb.1100"), hasMtu(1500));
+  }
 }
