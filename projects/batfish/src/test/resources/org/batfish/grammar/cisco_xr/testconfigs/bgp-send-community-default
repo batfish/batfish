@@ -1,0 +1,57 @@
+!! IOS XR
+hostname bgp-send-community-default
+!
+interface GigabitEthernet0/0/0/0
+ ipv4 address 10.0.0.1 255.255.255.0
+!
+interface GigabitEthernet0/0/0/1
+ vrf V
+ ipv4 address 10.0.1.1 255.255.255.0
+!
+route-policy PASS
+  pass
+end-policy
+!
+router bgp 65000
+ bgp router-id 10.255.0.1
+ address-family ipv4 unicast
+ !
+ neighbor-group IBGP
+  remote-as 65000
+  address-family ipv4 unicast
+  !
+ !
+ neighbor 10.0.0.2
+  remote-as 65000
+  address-family ipv4 unicast
+  !
+ !
+ neighbor 10.0.0.3
+  use neighbor-group IBGP
+ !
+ neighbor 10.0.0.4
+  remote-as 65001
+  address-family ipv4 unicast
+   route-policy PASS in
+   route-policy PASS out
+  !
+ !
+ neighbor 10.0.0.5
+  remote-as 65001
+  address-family ipv4 unicast
+   send-community-ebgp
+   route-policy PASS in
+   route-policy PASS out
+  !
+ !
+ vrf V
+  rd 65000:1
+  address-family ipv4 unicast
+  !
+  neighbor 10.0.1.2
+   remote-as 65000
+   address-family ipv4 unicast
+   !
+  !
+ !
+!

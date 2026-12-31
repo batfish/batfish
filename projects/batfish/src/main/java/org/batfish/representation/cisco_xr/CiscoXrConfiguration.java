@@ -1289,7 +1289,9 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
               .setAllowRemoteAsOut(ALWAYS) // TODO: support 'as-path-loopcheck out disable'
               // IOS-XR advertises inactive routes and has no command to suppress that.
               .setAdvertiseInactive(true)
-              .setSendCommunity(lpg.getSendCommunity())
+              // IOS-XR sends communities to iBGP neighbors by default.
+              .setSendCommunity(
+                  firstNonNull(lpg.getSendCommunity(), lpg.getRemoteAs().equals(localAs)))
               .setSendExtendedCommunity(lpg.getSendExtendedCommunity())
               .build();
       newNeighborBuilder.setIpv4UnicastAddressFamily(

@@ -5,6 +5,7 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.Set;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.batfish.datamodel.Ip;
 
 public abstract class BgpPeerGroup implements Serializable {
@@ -185,7 +186,8 @@ public abstract class BgpPeerGroup implements Serializable {
     return _routeReflectorClient;
   }
 
-  public Boolean getSendCommunity() {
+  /** {@code null} if not configured, in which case the default depends on the type of session. */
+  public @Nullable Boolean getSendCommunity() {
     return _sendCommunity;
   }
 

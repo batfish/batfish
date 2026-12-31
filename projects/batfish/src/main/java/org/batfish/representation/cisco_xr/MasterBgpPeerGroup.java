@@ -17,7 +17,6 @@ public class MasterBgpPeerGroup extends BgpPeerGroup {
     _defaultOriginate = false;
     _ebgpMultihop = false;
     _routeReflectorClient = false;
-    _sendCommunity = false;
     _shutdown = false;
   }
 
