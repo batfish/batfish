@@ -3394,4 +3394,16 @@ final class CiscoAsaGrammarTest {
             .getParseWarnings(),
         empty());
   }
+
+  @Test
+  void testSshClientAddressNoWarnings() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("asa-ssh");
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .getOrDefault("configs/asa-ssh", new Warnings())
+            .getParseWarnings(),
+        empty());
+  }
 }
