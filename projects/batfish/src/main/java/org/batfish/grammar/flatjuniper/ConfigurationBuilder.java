@@ -425,8 +425,10 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.BandwidthContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bbet_malformed_route_limitContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bbet_malformed_update_log_intervalContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bbet_no_malformed_route_limitContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bd_interfaceContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bd_routing_interfaceContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bd_vlan_idContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bd_vxlanContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bf_evpnContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bf_route_targetContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Bfi6u_rib_groupContext;
@@ -12379,6 +12381,16 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitS_bridge_domains(S_bridge_domainsContext ctx) {
     _currentBridgeDomain = null;
+  }
+
+  @Override
+  public void exitBd_interface(Bd_interfaceContext ctx) {
+    _currentBridgeDomain.setHasInterface(true);
+  }
+
+  @Override
+  public void exitBd_vxlan(Bd_vxlanContext ctx) {
+    _currentBridgeDomain.setHasVxlan(true);
   }
 
   @Override
