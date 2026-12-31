@@ -176,3 +176,11 @@ for:
 
 Reviewers should avoid blocking a PR that does not adhere strictly to the above recommendations
 except where the lack of documentation is likely to impose a significant burden in the future.
+
+## Markdown documentation
+
+A page about vendor-independent behavior, such as
+[forwarding analysis](../forwarding_analysis/README.md) or the
+[data plane](../data_plane/README.md), does not note how one vendor's configuration maps onto that
+behavior. Put that detail in vendor-specific documentation, such as the
+[vendor guides](../parsing/vendors/), or in the vendor's code.
