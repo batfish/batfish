@@ -4,4 +4,5 @@ ref_tests(
     name = "ref_tests",
     commands = ":commands",
     extra_deps = glob(["*.ref"]) + ["//networks:hybrid-cloud-aws"],
+    vendor_parsers = ["//projects/batfish/src/main/java/org/batfish/grammar/cisco"],
 )

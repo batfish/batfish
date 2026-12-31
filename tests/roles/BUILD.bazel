@@ -10,4 +10,5 @@ ref_tests(
         "default.json",
         "//networks:example",
     ],
+    vendor_parsers = ["//projects/batfish/src/main/java/org/batfish/grammar/cisco"],
 )

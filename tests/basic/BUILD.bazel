@@ -10,4 +10,5 @@ ref_tests(
         "//networks:example",
         "//networks:iptables-firewall",
     ],
+    vendor_parsers = ["//projects/batfish/src/main/java/org/batfish/grammar/cisco"],
 )

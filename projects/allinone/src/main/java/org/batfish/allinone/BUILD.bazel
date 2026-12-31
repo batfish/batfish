@@ -2,14 +2,21 @@ load("@rules_java//java:defs.bzl", "java_library")
 
 package(default_visibility = ["//visibility:public"])
 
+# allinone with every vendor parser.
 java_library(
     name = "allinone",
+    exports = [":allinone_core"],
+    runtime_deps = ["//projects/batfish"],
+)
+
+java_library(
+    name = "allinone_core",
     srcs = glob([
         "**/*.java",
     ]),
     resources = ["//projects/allinone/src/main/resources"],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/client",
         "//projects/common",
         "//projects/coordinator",
