@@ -219,6 +219,7 @@ import static org.batfish.representation.juniper.JuniperStructureUsage.MPLS_LSP_
 import static org.batfish.representation.juniper.JuniperStructureUsage.MPLS_LSP_SECONDARY_ADMIN_GROUP_INCLUDE_ANY;
 import static org.batfish.representation.juniper.JuniperStructureUsage.MPLS_LSP_SECONDARY_PATH;
 import static org.batfish.representation.juniper.JuniperStructureUsage.NAT_DESTINATION_RULE_SET_RULE_THEN;
+import static org.batfish.representation.juniper.JuniperStructureUsage.NAT_PROXY_ARP_INTERFACE;
 import static org.batfish.representation.juniper.JuniperStructureUsage.NAT_RULE_SET_FROM_INTERFACE;
 import static org.batfish.representation.juniper.JuniperStructureUsage.NAT_RULE_SET_FROM_ROUTING_INSTANCE;
 import static org.batfish.representation.juniper.JuniperStructureUsage.NAT_RULE_SET_TO_INTERFACE;
@@ -330,6 +331,7 @@ import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.IpProtocol;
+import org.batfish.datamodel.IpRange;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.IpsecAuthenticationAlgorithm;
 import org.batfish.datamodel.IpsecProtocol;
@@ -1196,6 +1198,8 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sen_destinationContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sen_sourceContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sen_staticContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Send_path_countContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Senp_interfaceContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Senpi_addressContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sep_ca_profileContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sep_default_policyContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Sep_from_zoneContext;
@@ -5371,6 +5375,34 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitSen_destination(Sen_destinationContext ctx) {
     _currentNat = null;
+  }
+
+  @Override
+  public void exitSenp_interface(Senp_interfaceContext ctx) {
+    String ifaceName = getInterfaceFullName(ctx.interface_id());
+    _configuration.referenceStructure(
+        INTERFACE, ifaceName, NAT_PROXY_ARP_INTERFACE, getLine(ctx.interface_id().getStop()));
+    Senpi_addressContext address = ctx.senpi_address();
+    if (address == null) {
+      return;
+    }
+    Ip low = toPrefix(address.from).getStartIp();
+    Ip high = toPrefix(address.to == null ? address.from : address.to).getEndIp();
+    if (low.compareTo(high) > 0) {
+      warnRisky(ctx, "Ignoring proxy-arp address range that ends before it starts");
+      return;
+    }
+    _currentLogicalSystem
+        .getNatProxyArp()
+        .computeIfAbsent(ifaceName, n -> new HashSet<>())
+        .add(IpRange.range(low, high));
+  }
+
+  /** Converts an {@code IP_ADDRESS} or {@code IP_PREFIX} token; an address is a /32. */
+  private static @Nonnull Prefix toPrefix(Token addressOrPrefix) {
+    return addressOrPrefix.getType() == FlatJuniperLexer.IP_PREFIX
+        ? Prefix.parse(addressOrPrefix.getText())
+        : Ip.parse(addressOrPrefix.getText()).toPrefix();
   }
 
   @Override
