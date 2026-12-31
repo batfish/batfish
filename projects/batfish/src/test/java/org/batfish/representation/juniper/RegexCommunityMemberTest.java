@@ -5,8 +5,16 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.regex.Pattern;
+import org.batfish.datamodel.bgp.community.Community;
+import org.batfish.datamodel.bgp.community.ExtendedCommunity;
+import org.batfish.datamodel.bgp.community.LargeCommunity;
+import org.batfish.datamodel.bgp.community.StandardCommunity;
+import org.batfish.datamodel.routing_policy.communities.CommunityContext;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchExprEvaluator;
 import org.junit.jupiter.api.Test;
 
 class RegexCommunityMemberTest {
@@ -82,6 +90,36 @@ class RegexCommunityMemberTest {
     assertMatches("large:65000:*:2|20", "65000:10:20");
     assertMatches("^large:65000:1:.*$", "65000:1:2");
     assertNoMatch("large:65000:1|10:5", "65000:1:2");
+  }
+
+  private static boolean matches(String junosRegex, Community community) {
+    return new RegexCommunityMember(junosRegex)
+        .toCommunityMatchExpr()
+        .accept(new CommunityMatchExprEvaluator(CommunityContext.builder().build()), community);
+  }
+
+  /** {@code *} as both fields of a regex. Device results are from vJunos-router 25.4R1.12. */
+  @Test
+  void testToCommunityMatchExprWildcards() {
+    ExtendedCommunity target = ExtendedCommunity.target(65000L, 100L);
+    ExtendedCommunity target4Byte = ExtendedCommunity.target(655360L, 100L);
+    ExtendedCommunity origin = ExtendedCommunity.of(0x0003, 65000L, 100L);
+    StandardCommunity standard = StandardCommunity.of(65000, 100);
+    LargeCommunity large = LargeCommunity.of(65000, 1, 2);
+
+    for (String regex : new String[] {"target:*:*", "target:.*:.*", "^target:*:*$"}) {
+      assertTrue(matches(regex, target), regex);
+      assertTrue(matches(regex, target4Byte), regex);
+      assertFalse(matches(regex, origin), regex);
+      assertFalse(matches(regex, standard), regex);
+      assertFalse(matches(regex, large), regex);
+    }
+    for (String regex : new String[] {"*:*", ".*:.*", "^.*:.*$"}) {
+      assertTrue(matches(regex, target), regex);
+      assertTrue(matches(regex, origin), regex);
+      assertTrue(matches(regex, standard), regex);
+      assertTrue(matches(regex, large), regex);
+    }
   }
 
   @Test

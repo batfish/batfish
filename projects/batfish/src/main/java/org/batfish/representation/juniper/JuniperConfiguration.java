@@ -171,11 +171,9 @@ import org.batfish.datamodel.route.nh.NextHopInterface;
 import org.batfish.datamodel.route.nh.NextHopIp;
 import org.batfish.datamodel.route.nh.NextHopVrf;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
-import org.batfish.datamodel.routing_policy.communities.ColonSeparatedRendering;
 import org.batfish.datamodel.routing_policy.communities.CommunityIs;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchAny;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchExpr;
-import org.batfish.datamodel.routing_policy.communities.CommunityMatchRegex;
 import org.batfish.datamodel.routing_policy.communities.CommunityNot;
 import org.batfish.datamodel.routing_policy.communities.CommunitySet;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetMatchAll;
@@ -1292,9 +1290,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
     @Override
     public CommunityMatchExpr visitRegexCommunityMember(RegexCommunityMember regexCommunityMember) {
-      // TODO: verify regex semantics and rendering
-      return new CommunityMatchRegex(
-          ColonSeparatedRendering.instance(), regexCommunityMember.getJavaRegex());
+      return regexCommunityMember.toCommunityMatchExpr();
     }
 
     private static final CommunityMemberToCommunityMatchExpr INSTANCE =
