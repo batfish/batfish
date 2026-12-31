@@ -11,7 +11,7 @@ java_library(
         ["*.java"],
     ),
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/common",
         "@maven//:org_hamcrest_hamcrest",
     ],

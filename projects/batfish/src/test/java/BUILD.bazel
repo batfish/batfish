@@ -7,14 +7,28 @@ package(
 )
 
 java_library(
+    name = "junos_grammar_testlib",
+    srcs = ["org/batfish/grammar/JunosGrammarTestUtils.java"],
+    deps = [
+        ":batfish_testlib",
+        "//projects/batfish:batfish_core",
+        "//projects/batfish/src/main/java/org/batfish/representation/juniper",
+        "//projects/common",
+    ],
+)
+
+# Depends on no vendor parser. A test lists the parsers of the formats it parses.
+java_library(
     name = "batfish_testlib",
     srcs = glob(
         ["**/*.java"],
-        exclude = ["**/*Test.java"],
+        exclude = [
+            "**/*Test.java",
+            "org/batfish/grammar/JunosGrammarTestUtils.java",
+        ],
     ),
     deps = [
-        "//projects/batfish",
-        "//projects/batfish/src/main/java/org/batfish/representation/juniper",
+        "//projects/batfish:batfish_core",
         "//projects/bdd",
         "//projects/common",
         "//projects/common/src/test/java/org/batfish/datamodel:testlib",
@@ -37,9 +51,15 @@ junit_tests(
         "//projects/batfish/src/test/resources/org/batfish/vendor/sros/grammar/testconfigs",
     ],
     tags = ["cpu:4"],
+    runtime_deps = [
+        "//projects/batfish/src/main/java/org/batfish/grammar/cisco",
+        "//projects/batfish/src/main/java/org/batfish/grammar/flatjuniper",
+        "//projects/batfish/src/main/java/org/batfish/grammar/palo_alto",
+        "//projects/batfish/src/main/java/org/batfish/vendor/cisco_nxos/grammar",
+    ],
     deps = [
         ":batfish_testlib",
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/common",
         "//projects/common/src/test:common_testlib",
         "//projects/common/src/test/java/org/batfish/common/matchers",

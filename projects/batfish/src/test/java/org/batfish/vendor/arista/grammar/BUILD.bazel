@@ -18,11 +18,12 @@ junit_tests(
     ],
     tags = ["cpu:4"],
     runtime_deps = [
+        "//projects/batfish/src/main/java/org/batfish/grammar/cisco",
         "@maven//:org_apache_logging_log4j_log4j_core",
         "@maven//:org_apache_logging_log4j_log4j_slf4j_impl",
     ],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/batfish/src/main/java/org/batfish/vendor/arista/grammar",
         "//projects/batfish/src/main/java/org/batfish/vendor/arista/representation",

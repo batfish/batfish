@@ -13,8 +13,9 @@ junit_tests(
     resources = [
         "//projects/batfish/src/test/resources:log4j_config",
     ],
+    runtime_deps = ["//projects/batfish/src/main/java/org/batfish/grammar/cisco"],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/common",
         "@maven//:com_google_code_findbugs_jsr305",
         "@maven//:io_github_java_diff_utils_java_diff_utils",

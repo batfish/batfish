@@ -16,8 +16,13 @@ junit_tests(
         "//projects/batfish/src/test/resources/org/batfish/job/palo_alto",
         "//projects/batfish/src/test/resources/org/batfish/job/vyos",
     ],
+    runtime_deps = [
+        "//projects/batfish/src/main/java/org/batfish/grammar/flatjuniper",
+        "//projects/batfish/src/main/java/org/batfish/grammar/palo_alto",
+        "//projects/batfish/src/main/java/org/batfish/vendor/sros/grammar",
+    ],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish/src/main/java/org/batfish/representation/cisco",
         "//projects/common",
         "//projects/common/src/test/java/org/batfish/common/matchers",
