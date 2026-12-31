@@ -1,0 +1,22 @@
+!
+! device: eos_portchannel_member_vlan (vEOS, EOS-4.23.0.1F)
+!
+hostname eos_portchannel_member_vlan
+!
+vlan 10
+!
+interface Port-Channel1
+   switchport mode trunk
+   switchport trunk native vlan 10
+   switchport trunk allowed vlan 10
+!
+interface Ethernet1
+   channel-group 1 mode active
+!
+interface Vlan1
+   ip address 10.0.1.1/24
+!
+interface Vlan10
+   ip address 10.0.10.1/24
+!
+end

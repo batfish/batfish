@@ -292,7 +292,8 @@ public final class AristaConfiguration extends VendorConfiguration {
 
   private static final int VLAN_NORMAL_MAX_CISCO = 1005;
 
-  private static final int VLAN_NORMAL_MIN_CISCO = 2;
+  // EOS applies autostate to the SVI of VLAN 1 too.
+  private static final int VLAN_NORMAL_MIN = 1;
 
   /**
    * Computes a mapping of interface names to the primary {@link Ip} owned by each of the interface.
@@ -1511,7 +1512,10 @@ public final class AristaConfiguration extends VendorConfiguration {
       case ACCESS:
         // switch settings
         warnSwitchportWithAddress(iface);
-        newIface.setAccessVlan(firstNonNull(iface.getAccessVlan(), 1));
+        // A port-channel member does not forward on its own, so it is in no VLAN.
+        if (iface.getChannelGroup() == null) {
+          newIface.setAccessVlan(firstNonNull(iface.getAccessVlan(), 1));
+        }
         break;
 
       case TRUNK:
@@ -2499,8 +2503,7 @@ public final class AristaConfiguration extends VendorConfiguration {
     c.setDomainName(_domainName);
     c.setExportBgpFromBgpRib(true);
     c.setGenerateBgpAggregatesFromMainRib(true);
-    c.setNormalVlanRange(
-        IntegerSpace.of(new SubRange(VLAN_NORMAL_MIN_CISCO, VLAN_NORMAL_MAX_CISCO)));
+    c.setNormalVlanRange(IntegerSpace.of(new SubRange(VLAN_NORMAL_MIN, VLAN_NORMAL_MAX_CISCO)));
     c.setTacacsServers(_tacacsServers);
     c.setTacacsSourceInterface(_tacacsSourceInterface);
     c.setNtpSourceInterface(_ntpSourceInterface);

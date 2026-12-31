@@ -1,0 +1,11 @@
+!
+! device: eos_vlan1_autostate (vEOS, EOS-4.23.0.1F)
+!
+hostname eos_vlan1_autostate
+!
+interface Ethernet1
+!
+interface Vlan1
+   ip address 10.0.1.1/24
+!
+end
