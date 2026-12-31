@@ -33,6 +33,15 @@ public final class RouterInterface implements Serializable {
     _port = port;
   }
 
+  /** The dot1q tag of the bound SAP, or {@code null} if the SAP has none. */
+  public @Nullable Integer getEncapsulationVlan() {
+    return _encapsulationVlan;
+  }
+
+  public void setEncapsulationVlan(@Nullable Integer encapsulationVlan) {
+    _encapsulationVlan = encapsulationVlan;
+  }
+
   /** The routed VPLS an IES interface is bound to, or {@code null}. */
   public @Nullable String getVpls() {
     return _vpls;
@@ -82,6 +91,7 @@ public final class RouterInterface implements Serializable {
 
   private final @Nonnull String _name;
   private @Nullable String _port;
+  private @Nullable Integer _encapsulationVlan;
   private @Nullable String _vpls;
   private boolean _adminStateEnable = true;
   private @Nullable Ip _primaryAddress;

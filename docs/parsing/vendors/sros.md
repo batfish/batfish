@@ -607,14 +607,15 @@ corresponding VRF, so VRF separation is checked substantively, not just on Base.
 
 A VPRN interface is bound to a port or LAG by `sap <port-or-lag>[:<encap>]` and
 converts like a router-interface `port` binding
-([`sros_vprn_sap_interface`][sros_vprn_sap_interface]). The encapsulation is not
+([`sros_vprn_sap_interface`][sros_vprn_sap_interface]). A single dot1q tag
+`<encap>` is the interface's encapsulation VLAN; other encapsulations are not
 modeled.
 
 ### IES interfaces and indirect static routes
 
 `service ies "<name>" interface "<name>"` is an interface of the Base router, so
 it converts into the default VRF under its bare name. A `sap` binding converts
-like a router-interface `port` binding. An interface bound to a routed VPLS
+as a VPRN interface's does. An interface bound to a routed VPLS
 (`vpls "<name>"`) is a `LOGICAL` interface with no dependency: the VPLS bridge
 domain and its SAPs are not modeled, so a Layer-1 topology gives the interface no
 adjacency. A `spoke-sdp` binding is not converted. The interface is down unless

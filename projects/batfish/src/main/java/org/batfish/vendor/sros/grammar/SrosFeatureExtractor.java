@@ -80,6 +80,8 @@ public final class SrosFeatureExtractor {
       LongSpace.of(Range.closed(1L, 4294967295L));
 
   /** IPv4 prefix length: YANG {@code prefix-length} under a router interface is {@code 0..32}. */
+  private static final IntegerSpace DOT1Q_TAG_SPACE = IntegerSpace.of(new SubRange(1, 4094));
+
   private static final IntegerSpace IPV4_PREFIX_LENGTH_SPACE = IntegerSpace.of(new SubRange(0, 32));
 
   /** Line-card and MDA slot numbers (YANG {@code uint32}; constrained to a sane positive range). */
@@ -363,6 +365,7 @@ public final class SrosFeatureExtractor {
         SrosStatementTree ifaceNode = e.getValue();
         RouterInterface iface = toRouterInterface(name, ifaceNode);
         String sapPort = toSapPort(ifaceNode);
+        extractSapEncapsulation(iface, ifaceNode);
         String vpls = singleKey(ifaceNode.getChild("vpls"));
         if (sapPort != null) {
           iface.setPort(sapPort);
@@ -428,17 +431,35 @@ public final class SrosFeatureExtractor {
       // A router interface is bound by `port`, a VPRN interface by `sap`.
       String sapPort = toSapPort(ifaceNode);
       iface.setPort(sapPort != null ? sapPort : singleValue(ifaceNode, "port"));
+      extractSapEncapsulation(iface, ifaceNode);
       router.getInterfaces().put(name, iface);
     }
   }
 
   /**
    * The port or LAG of the interface's {@code sap <port-or-lag>[:<encapsulation>]}, or {@code null}
-   * if it has no SAP. The encapsulation is not modeled.
+   * if it has no SAP.
    */
   private @Nullable String toSapPort(SrosStatementTree ifaceNode) {
     String sap = singleKey(ifaceNode.getChild("sap"));
     return sap == null ? null : unquote(sap).split(":", 2)[0];
+  }
+
+  /**
+   * Set the dot1q tag of the interface's {@code sap <port-or-lag>:<tag>}. Tag 0 is the port's
+   * untagged frames. Other encapsulations, such as QinQ {@code <outer>.<inner>}, are not modeled.
+   */
+  private void extractSapEncapsulation(RouterInterface iface, SrosStatementTree ifaceNode) {
+    String sap = singleKey(ifaceNode.getChild("sap"));
+    if (sap == null) {
+      return;
+    }
+    String[] parts = unquote(sap).split(":", 2);
+    if (parts.length < 2 || !parts[1].matches("\\d+") || parts[1].equals("0")) {
+      return;
+    }
+    toIntegerInSpace(parts[1], ifaceNode.getChild("sap"), DOT1Q_TAG_SPACE, "dot1q tag")
+        .ifPresent(iface::setEncapsulationVlan);
   }
 
   /** Build a {@link RouterInterface} with its {@code ipv4 primary} address, but no binding. */
