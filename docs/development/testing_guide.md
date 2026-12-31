@@ -114,6 +114,12 @@ Each test directory typically contains:
 - A `networks` directory: Contains input network configurations
 - A `BUILD.bazel` file: Defines the tests using the `ref_tests` rule
 
+`ref_tests(vendor_parsers = [...])` runs the commands on Batfish with only the listed vendor
+grammar libraries, so the test reruns only after a change to one of those vendors. List the
+library of every format in the test's networks: a missing one fails the test with `No parser for
+file format X is on the classpath` in its output. Without `vendor_parsers` the test runs the
+`allinone_main` binary and reruns after a change to any vendor.
+
 ### Running Reference Tests
 
 To run a specific reference test:

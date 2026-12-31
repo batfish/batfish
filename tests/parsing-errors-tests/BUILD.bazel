@@ -7,4 +7,9 @@ ref_tests(
         "*.ref",
         "networks/**",
     ]),
+    vendor_parsers = [
+        "//projects/batfish/src/main/java/org/batfish/grammar/cisco",
+        "//projects/batfish/src/main/java/org/batfish/grammar/cumulus_nclu",
+        "//projects/batfish/src/main/java/org/batfish/grammar/flatjuniper",
+    ],
 )
