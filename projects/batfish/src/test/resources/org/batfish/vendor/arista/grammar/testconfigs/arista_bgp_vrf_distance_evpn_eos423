@@ -1,0 +1,32 @@
+!RANCID-CONTENT-TYPE: arista
+!
+! device: arista_bgp_vrf_distance_evpn_eos423 (vEOS, EOS-4.23.0.1F)
+!
+hostname arista_bgp_vrf_distance_evpn_eos423
+!
+vrf instance INHERIT
+!
+vrf instance OWN
+!
+vrf instance OWN_SET
+!
+route-map SET_DISTANCE permit 10
+   set distance 30
+!
+router bgp 65000
+   distance bgp 20 210 220
+   !
+   vrf INHERIT
+      route-target import evpn 1:1
+      router-id 10.0.0.1
+   !
+   vrf OWN
+      route-target import evpn 1:1
+      distance bgp 21 211 221
+   !
+   vrf OWN_SET
+      route-target import evpn 1:1
+      route-target import evpn route-map SET_DISTANCE
+      distance bgp 21 211 221
+!
+end

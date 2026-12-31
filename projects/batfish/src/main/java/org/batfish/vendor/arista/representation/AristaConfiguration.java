@@ -173,12 +173,14 @@ import org.batfish.datamodel.routing_policy.expr.Conjunction;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.LiteralAdministrativeCost;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.statement.If;
+import org.batfish.datamodel.routing_policy.statement.SetAdministrativeCost;
 import org.batfish.datamodel.routing_policy.statement.SetMetric;
 import org.batfish.datamodel.routing_policy.statement.SetOrigin;
 import org.batfish.datamodel.routing_policy.statement.SetOspfMetricType;
@@ -1108,6 +1110,8 @@ public final class AristaConfiguration extends VendorConfiguration {
           RoutingPolicy.builder()
               .setOwner(c)
               .setName(generatedEvpnToBgpv4VrfLeakPolicyName(bgpVrf.getName()))
+              // Before the route map, so that its `set distance` wins.
+              .setStatements(evpnImportAdminCostStatements(bgpVrf))
               .addStatement(
                   // Only import EVPN routes that match any of this VRF's import route targets
                   new If(
@@ -3055,6 +3059,29 @@ public final class AristaConfiguration extends VendorConfiguration {
         .setEbgpAdminCost(firstNonNull(bgpVrf.getEbgpAdminDistance(), DEFAULT_EBGP_ADMIN))
         .setIbgpAdminCost(firstNonNull(bgpVrf.getIbgpAdminDistance(), DEFAULT_IBGP_ADMIN))
         .setLocalAdminCost(firstNonNull(bgpVrf.getLocalAdminDistance(), DEFAULT_LOCAL_BGP_ADMIN));
+  }
+
+  /**
+   * Statements for the VRF's EVPN import policy that keep imported routes at the distances they
+   * have without a {@code distance bgp} in the VRF. EOS applies the VRF's line, which builds the
+   * VRF's BGP process, only to routes from the VRF's own neighbors.
+   */
+  private @Nonnull List<Statement> evpnImportAdminCostStatements(AristaBgpVrf bgpVrf) {
+    if (bgpVrf.getEbgpAdminDistance() == null) {
+      return ImmutableList.of();
+    }
+    org.batfish.datamodel.BgpProcess inherited =
+        bgpProcessBuilder(bgpVrf.getName()).setRouterId(Ip.ZERO).build();
+    return ImmutableList.of(
+        setAdminCostIfProtocol(RoutingProtocol.BGP, inherited.getAdminCost(RoutingProtocol.BGP)),
+        setAdminCostIfProtocol(RoutingProtocol.IBGP, inherited.getAdminCost(RoutingProtocol.IBGP)),
+        setAdminCostIfProtocol(RoutingProtocol.AGGREGATE, inherited.getLocalAdminCost()));
+  }
+
+  private static @Nonnull Statement setAdminCostIfProtocol(RoutingProtocol protocol, int cost) {
+    return new If(
+        new MatchProtocol(protocol),
+        ImmutableList.of(new SetAdministrativeCost(new LiteralAdministrativeCost(cost))));
   }
 
   /**

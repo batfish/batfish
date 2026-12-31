@@ -148,6 +148,7 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -444,6 +445,57 @@ class AristaGrammarTest {
     Configuration c = parseConfig("arista_bgp_vrf_distance_eos424");
     assertThat(bgpAdminCosts(c, "NO_STANZA"), equalTo(ImmutableList.of(20, 210, 220)));
     assertThat(bgpAdminCosts(c, "VNI_ONLY"), equalTo(ImmutableList.of(20, 210, 220)));
+  }
+
+  @Test
+  void testBgpVrfDistanceEvpnImportConversion() {
+    Configuration c = parseConfig("arista_bgp_vrf_distance_evpn");
+    List<Long> routerBgp = ImmutableList.of(20L, 210L, 220L);
+    // The process distances apply to these routes without the policy setting one.
+    assertThat(evpnImportedAdmins(c, "INHERIT"), contains(nullValue(), nullValue(), nullValue()));
+    assertThat(evpnImportedAdmins(c, "OWN"), equalTo(routerBgp));
+    // The import route-map's `set distance` wins.
+    assertThat(evpnImportedAdmins(c, "OWN_SET"), contains(30L, 30L, 30L));
+  }
+
+  @Test
+  void testBgpVrfDistanceEvpnImportConversionWithoutRouterBgpDistance() {
+    Configuration c = parseConfig("arista_bgp_vrf_distance_evpn_unset");
+    assertThat(
+        evpnImportedAdmins(c, "OWN"),
+        contains(
+            (long) DEFAULT_EBGP_ADMIN, (long) DEFAULT_IBGP_ADMIN, (long) DEFAULT_LOCAL_BGP_ADMIN));
+  }
+
+  @Test
+  void testBgpVrfDistanceEvpnImportConversionEos423() {
+    Configuration c = parseConfig("arista_bgp_vrf_distance_evpn_eos423");
+    assertThat(
+        evpnImportedAdmins(c, "OWN"),
+        contains(
+            (long) DEFAULT_EBGP_ADMIN, (long) DEFAULT_IBGP_ADMIN, (long) DEFAULT_LOCAL_BGP_ADMIN));
+  }
+
+  /**
+   * The distances that the VRF's EVPN import policy sets on eBGP, iBGP, and aggregate routes, or
+   * {@code null} where it leaves the distance alone.
+   */
+  private static List<Long> evpnImportedAdmins(Configuration c, String vrf) {
+    RoutingPolicy policy = c.getRoutingPolicies().get(generatedEvpnToBgpv4VrfLeakPolicyName(vrf));
+    return Stream.of(RoutingProtocol.BGP, RoutingProtocol.IBGP, RoutingProtocol.AGGREGATE)
+        .map(protocol -> {
+          Bgpv4Route route =
+              Bgpv4Route.testBuilder()
+                  .setNetwork(Prefix.parse("10.0.0.0/32"))
+                  .setProtocol(protocol)
+                  .setCommunities(CommunitySet.of(ExtendedCommunity.target(1L, 1L)))
+                  .build();
+          Bgpv4Route.Builder output = route.toBuilder().setAdmin(0L);
+          assertTrue(policy.process(route, output, Direction.IN));
+          long admin = output.getAdmin();
+          return admin == 0L ? null : admin;
+        })
+        .collect(Collectors.toList());
   }
 
   private static List<Integer> bgpAdminCosts(Configuration c, String vrf) {
