@@ -51,20 +51,17 @@ bazel test --test_output=all //path/to:tests
 bazel test --nocache_test_results //path/to:tests
 
 # Run multiple test targets
-bazel test //projects/batfish:tests //projects/common:tests
+bazel test //projects/common/src/test:common_tests //projects/coordinator/src/test/java:coordinator_tests
 ```
 
 ### Run Batfish Server
 
 ```bash
-# Start Batfish server
-./tools/bazel_run.sh //projects/batfish:batfish
+# Start the Batfish service, which listens on loopback only
+./tools/bazel_run.sh
 
-# Start with specific port
-./tools/bazel_run.sh //projects/batfish:batfish -p 9999
-
-# Start with custom settings
-./tools/bazel_run.sh //projects/batfish:batfish -coordinatorArgs="-workerThreads 4"
+# Start it with assertions enabled and a debugger port (5009)
+./tools/bazel_run.sh -d
 ```
 
 ### Bazel Utilities
@@ -77,7 +74,7 @@ bazel clean
 bazel clean --expunge
 
 # Query dependencies
-bazel query deps(//projects/batfish:batfish)
+bazel query 'deps(//projects/batfish:batfish)'
 
 # Find all targets under a path
 bazel query 'kind(.*_test, //projects/batfish/...)'
