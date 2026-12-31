@@ -5,7 +5,9 @@ import static org.batfish.vendor.check_point_gateway.representation.CheckPointGa
 
 import com.google.common.collect.Range;
 import com.google.common.primitives.Ints;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -54,6 +56,7 @@ import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_bonding_groupContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_hostnameContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_interfaceContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_routemapContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_router_idContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_static_routeContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sb_externalContext;
@@ -73,6 +76,10 @@ import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Si
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Single_quoted_stringContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.So_areaContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.So_interfaceContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sr_action_typeContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sr_idContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sr_matchContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Srm_protocol_nameContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ssr_commentContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ssr_nexthopContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.SsrnContext;
@@ -99,6 +106,8 @@ import org.batfish.vendor.check_point_gateway.representation.NexthopBlackhole;
 import org.batfish.vendor.check_point_gateway.representation.NexthopLogical;
 import org.batfish.vendor.check_point_gateway.representation.NexthopReject;
 import org.batfish.vendor.check_point_gateway.representation.NexthopTarget;
+import org.batfish.vendor.check_point_gateway.representation.Routemap;
+import org.batfish.vendor.check_point_gateway.representation.RoutemapRule;
 import org.batfish.vendor.check_point_gateway.representation.StaticRoute;
 
 @ParametersAreNonnullByDefault
@@ -281,7 +290,14 @@ public class CheckPointGatewayConfigurationBuilder extends CheckPointGatewayPars
         _configuration.getBgpExternalPeers().computeIfAbsent(remoteAs, a -> new HashSet<>());
       } else {
         _configuration.getBgpExternalPeers().remove(remoteAs);
+        _configuration.getBgpExternalExportRoutemaps().remove(remoteAs);
       }
+    } else if (ctx.sb_routemap() != null) {
+      setBgpRoutemap(
+          _configuration
+              .getBgpExternalExportRoutemaps()
+              .computeIfAbsent(remoteAs, a -> new HashMap<>()),
+          ctx.sb_routemap());
     } else if (ctx.sb_peer() != null) {
       setBgpPeer(
           _configuration.getBgpExternalPeers().computeIfAbsent(remoteAs, a -> new HashSet<>()),
@@ -294,7 +310,10 @@ public class CheckPointGatewayConfigurationBuilder extends CheckPointGatewayPars
     if (ctx.on_or_off() != null) {
       if (!toBoolean(ctx.on_or_off())) {
         _configuration.getBgpInternalPeers().clear();
+        _configuration.getBgpInternalExportRoutemaps().clear();
       }
+    } else if (ctx.sb_routemap() != null) {
+      setBgpRoutemap(_configuration.getBgpInternalExportRoutemaps(), ctx.sb_routemap());
     } else if (ctx.sb_peer() != null) {
       setBgpPeer(_configuration.getBgpInternalPeers(), ctx.sb_peer());
     }
@@ -312,9 +331,89 @@ public class CheckPointGatewayConfigurationBuilder extends CheckPointGatewayPars
     }
   }
 
+  private void setBgpRoutemap(Map<String, Integer> exportRoutemaps, Sb_routemapContext ctx) {
+    if (ctx.IMPORT_ROUTEMAP() != null) {
+      warn(ctx, "BGP import route maps are not yet supported.");
+      return;
+    }
+    String name = toString(ctx.name);
+    if (!toBoolean(ctx.on_or_off())) {
+      exportRoutemaps.remove(name);
+      return;
+    }
+    exportRoutemaps.put(name, Integer.parseInt(ctx.uint32().getText()));
+  }
+
   @Override
-  public void exitSb_routemap(Sb_routemapContext ctx) {
-    warn(ctx, "BGP route maps are not yet supported.");
+  public void exitS_routemap(S_routemapContext ctx) {
+    String name = toString(ctx.name);
+    if (ctx.OFF() != null) {
+      _configuration.getRoutemaps().remove(name);
+      return;
+    }
+    Sr_idContext idCtx = ctx.sr_id();
+    int id = Integer.parseInt(idCtx.uint16().getText());
+    Routemap routemap = _configuration.getRoutemaps().computeIfAbsent(name, n -> new Routemap());
+    if (idCtx.on_or_off() != null && !toBoolean(idCtx.on_or_off())) {
+      routemap.getRules().remove(id);
+      return;
+    }
+    RoutemapRule rule = routemap.getRules().computeIfAbsent(id, i -> new RoutemapRule());
+    if (idCtx.sr_action_type() != null) {
+      rule.setAction(toAction(idCtx.sr_action_type()));
+    } else if (idCtx.sr_match() != null) {
+      setRoutemapMatch(rule, idCtx.sr_match());
+    } else if (idCtx.sr_action() != null) {
+      warn(ctx, "Route map actions are not yet supported.");
+    }
+  }
+
+  private void setRoutemapMatch(RoutemapRule rule, Sr_matchContext ctx) {
+    if (ctx.srm_interface() != null) {
+      Optional<String> iface = toString(ctx, ctx.srm_interface().interface_name());
+      if (!iface.isPresent()) {
+        rule.setHasUnsupportedMatch();
+      } else if (toBoolean(ctx.srm_interface().on_or_off())) {
+        rule.getMatchInterfaces().add(iface.get());
+      } else {
+        rule.getMatchInterfaces().remove(iface.get());
+      }
+      return;
+    }
+    if (ctx.srm_protocol() != null && ctx.srm_protocol().srm_protocol_name() != null) {
+      rule.getMatchProtocols().add(toProtocol(ctx.srm_protocol().srm_protocol_name()));
+      return;
+    }
+    warn(ctx.getParent(), "This route map match condition is not yet supported.");
+    rule.setHasUnsupportedMatch();
+  }
+
+  private static @Nonnull RoutemapRule.Action toAction(Sr_action_typeContext ctx) {
+    if (ctx.ALLOW() != null) {
+      return RoutemapRule.Action.ALLOW;
+    } else if (ctx.RESTRICT() != null) {
+      return RoutemapRule.Action.RESTRICT;
+    }
+    assert ctx.INACTIVE() != null;
+    return RoutemapRule.Action.INACTIVE;
+  }
+
+  private static @Nonnull RoutemapRule.Protocol toProtocol(Srm_protocol_nameContext ctx) {
+    if (ctx.AGGREGATE() != null) {
+      return RoutemapRule.Protocol.AGGREGATE;
+    } else if (ctx.BGP() != null) {
+      return RoutemapRule.Protocol.BGP;
+    } else if (ctx.DIRECT() != null) {
+      return RoutemapRule.Protocol.DIRECT;
+    } else if (ctx.OSPF2() != null) {
+      return RoutemapRule.Protocol.OSPF2;
+    } else if (ctx.OSPF2ASE() != null) {
+      return RoutemapRule.Protocol.OSPF2ASE;
+    } else if (ctx.RIP() != null) {
+      return RoutemapRule.Protocol.RIP;
+    }
+    assert ctx.STATIC() != null;
+    return RoutemapRule.Protocol.STATIC;
   }
 
   @Override

@@ -9,14 +9,18 @@ tokens {
   QUOTED_TEXT,
   SINGLE_QUOTE,
   STR_SEPARATOR,
+  UNSUPPORTED,
   WORD
 }
 
 // CheckPointGateway keywords
+ACTION: 'action' -> pushMode(M_IgnoreRest);
 ACTIVE_BACKUP: 'active-backup';
 ADD: 'add';
 ADDRESS: 'address';
+AGGREGATE: 'aggregate';
 ALL: 'all';
+ALLOW: 'allow';
 AREA: 'area';
 AS: 'as';
 AUTO_NEGOTIATION: 'auto-negotiation';
@@ -27,6 +31,7 @@ BONDING: 'bonding';
 COMMENT: 'comment' -> pushMode(M_SingleStr);
 COMMENTS: 'comments' -> pushMode(M_SingleStr);
 DEFAULT: 'default';
+DIRECT: 'direct';
 EXPORT_ROUTEMAP: 'export-routemap' -> pushMode(M_SingleStr);
 EXTERNAL: 'external';
 FAST: 'fast';
@@ -34,7 +39,9 @@ FORCE: 'force';
 GATEWAY: 'gateway';
 GROUP: 'group';
 HOSTNAME: 'hostname' -> pushMode(M_SingleStr);
+ID: 'id';
 IMPORT_ROUTEMAP: 'import-routemap' -> pushMode(M_SingleStr);
+INACTIVE: 'inactive';
 INSTANCE: 'instance';
 INTERFACE: 'interface' -> pushMode(M_SingleStr);
 INTERNAL: 'internal';
@@ -45,24 +52,31 @@ LAYER3_4: 'layer3+4';
 LINK_SPEED: 'link-speed';
 LOGICAL: 'logical' -> pushMode(M_SingleStr);
 MASK_LENGTH: 'mask-length';
+MATCH: 'match' -> pushMode(M_Match);
 MODE: 'mode';
 MTU: 'mtu';
 NEXTHOP: 'nexthop';
 OFF: 'off';
 ON: 'on';
 OSPF: 'ospf';
+OSPF2: 'ospf2';
+OSPF2ASE: 'ospf2ase';
 PEER: 'peer';
 PREFERENCE: 'preference';
 PRIORITY: 'priority';
 PROTOCOL: 'protocol';
 REJECT: 'reject';
 REMOTE_AS: 'remote-as';
+RESTRICT: 'restrict';
+RIP: 'rip';
 ROUND_ROBIN: 'round-robin';
 ROUTE_REFRESH: 'route-refresh';
+ROUTEMAP: 'routemap' -> pushMode(M_SingleStr);
 ROUTER_ID: 'router-id';
 SET: 'set';
 SLOW: 'slow';
 STATE: 'state';
+STATIC: 'static';
 STATIC_ROUTE: 'static-route';
 SUBNET_MASK: 'subnet-mask';
 VLAN: 'vlan';
@@ -138,6 +152,12 @@ fragment
 F_NonNewlineChar
 :
     ~[\r\n] // carriage return or line feed
+;
+
+fragment
+F_NonWhitespaceChar
+:
+    ~[ \t\u000C\r\n]
 ;
 
 fragment
@@ -233,3 +253,45 @@ M_SingleStrValue_WORD: F_Word -> type(WORD);
 M_SingleStrValue_WS: F_Whitespace+ -> skip, popMode;
 
 M_SingleStrValue_NEWLINE: F_Newline -> type(NEWLINE), popMode;
+
+// The rest of a "set routemap ... match" line
+mode M_Match;
+
+M_Match_INTERFACE: 'interface' -> type(INTERFACE), mode(M_SingleStr);
+
+M_Match_PROTOCOL: 'protocol' -> type(PROTOCOL), mode(M_MatchProtocol);
+
+// Any other match condition: one token for its name, and skip its arguments
+M_Match_UNSUPPORTED: F_NonWhitespaceChar+ -> type(UNSUPPORTED), mode(M_IgnoreRest);
+
+M_Match_NEWLINE: F_Newline+ -> type(NEWLINE), popMode;
+
+M_Match_WS: F_Whitespace+ -> channel(HIDDEN);
+
+mode M_MatchProtocol;
+
+M_MatchProtocol_AGGREGATE: 'aggregate' -> type(AGGREGATE), popMode;
+
+M_MatchProtocol_BGP: 'bgp' -> type(BGP), popMode;
+
+M_MatchProtocol_DIRECT: 'direct' -> type(DIRECT), popMode;
+
+M_MatchProtocol_OSPF2: 'ospf2' -> type(OSPF2), popMode;
+
+M_MatchProtocol_OSPF2ASE: 'ospf2ase' -> type(OSPF2ASE), popMode;
+
+M_MatchProtocol_RIP: 'rip' -> type(RIP), popMode;
+
+M_MatchProtocol_STATIC: 'static' -> type(STATIC), popMode;
+
+M_MatchProtocol_UNSUPPORTED: F_NonWhitespaceChar+ -> type(UNSUPPORTED), mode(M_IgnoreRest);
+
+M_MatchProtocol_NEWLINE: F_Newline+ -> type(NEWLINE), popMode;
+
+M_MatchProtocol_WS: F_Whitespace+ -> channel(HIDDEN);
+
+mode M_IgnoreRest;
+
+M_IgnoreRest_REST: F_NonNewlineChar+ -> channel(HIDDEN);
+
+M_IgnoreRest_NEWLINE: F_Newline+ -> type(NEWLINE), popMode;

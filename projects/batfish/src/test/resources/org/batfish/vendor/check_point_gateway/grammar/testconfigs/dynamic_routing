@@ -34,6 +34,19 @@ set bgp external remote-as 65003 on
 set bgp external remote-as 65003 peer 10.12.11.3 on
 set bgp external remote-as 65003 off
 #
+set routemap FROM-EBGP id 1 on
+set routemap FROM-EBGP id 1 allow
+set routemap FROM-IBGP id 1 on
+set routemap FROM-IBGP id 1 allow
+set routemap TO-EBGP id 1 on
+set routemap TO-EBGP id 1 allow
+set routemap TO-EBGP id 1 match interface loop00 on
+set routemap TO-EBGP id 1 match protocol direct
+set routemap TO-IBGP id 1 on
+set routemap TO-IBGP id 1 allow
+set routemap TO-IBGP id 1 match interface loop00 on
+set routemap TO-IBGP id 1 match protocol direct
+#
 set ospf instance default area backbone on
 set ospf instance default area 1 on
 set ospf instance default area 0.0.0.2 on

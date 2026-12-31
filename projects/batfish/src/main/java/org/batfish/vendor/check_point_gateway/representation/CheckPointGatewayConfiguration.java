@@ -116,11 +116,14 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
 
   public CheckPointGatewayConfiguration() {
     _bondingGroups = new HashMap<>();
+    _bgpExternalExportRoutemaps = new HashMap<>();
     _bgpExternalPeers = new HashMap<>();
+    _bgpInternalExportRoutemaps = new HashMap<>();
     _bgpInternalPeers = new HashSet<>();
     _interfaces = new HashMap<>();
     _ospfAreas = new HashSet<>();
     _ospfInterfaceAreas = new HashMap<>();
+    _routemaps = new HashMap<>();
     _staticRoutes = new HashMap<>();
   }
 
@@ -141,6 +144,20 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
 
   public void setAs(long as) {
     _as = as;
+  }
+
+  /** Export route maps for external BGP, by remote AS: route map name to preference. */
+  public @Nonnull Map<Long, Map<String, Integer>> getBgpExternalExportRoutemaps() {
+    return _bgpExternalExportRoutemaps;
+  }
+
+  /** Export route maps for internal BGP: route map name to preference. */
+  public @Nonnull Map<String, Integer> getBgpInternalExportRoutemaps() {
+    return _bgpInternalExportRoutemaps;
+  }
+
+  public @Nonnull Map<String, Routemap> getRoutemaps() {
+    return _routemaps;
   }
 
   /** External BGP peers, grouped by remote AS. */
@@ -1005,11 +1022,14 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
   private String _hostname;
 
   private @Nullable Long _as;
+  private @Nonnull Map<Long, Map<String, Integer>> _bgpExternalExportRoutemaps;
   private @Nonnull Map<Long, Set<Ip>> _bgpExternalPeers;
+  private @Nonnull Map<String, Integer> _bgpInternalExportRoutemaps;
   private @Nonnull Set<Ip> _bgpInternalPeers;
   private @Nonnull Set<Long> _ospfAreas;
   private @Nonnull Map<String, Long> _ospfInterfaceAreas;
   private @Nullable Ip _routerId;
+  private @Nonnull Map<String, Routemap> _routemaps;
 
   private Map<String, Interface> _interfaces;
 

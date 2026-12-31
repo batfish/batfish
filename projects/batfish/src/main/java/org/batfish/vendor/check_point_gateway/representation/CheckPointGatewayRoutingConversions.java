@@ -7,6 +7,7 @@ import static org.batfish.datamodel.bgp.NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSortedMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -24,6 +25,7 @@ import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.LongSpace;
+import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
@@ -33,6 +35,15 @@ import org.batfish.datamodel.ospf.OspfInterfaceSettings;
 import org.batfish.datamodel.ospf.OspfNetworkType;
 import org.batfish.datamodel.ospf.OspfProcess;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
+import org.batfish.datamodel.routing_policy.expr.Conjunction;
+import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
+import org.batfish.datamodel.routing_policy.expr.MatchInterface;
+import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
+import org.batfish.datamodel.routing_policy.expr.Not;
+import org.batfish.datamodel.routing_policy.statement.If;
+import org.batfish.datamodel.routing_policy.statement.SetOrigin;
+import org.batfish.datamodel.routing_policy.statement.Statement;
 import org.batfish.datamodel.routing_policy.statement.Statements;
 
 /** Converts Gaia dynamic routing configuration to the VI model. */
@@ -130,10 +141,6 @@ final class CheckPointGatewayRoutingConversions {
       w.redFlag("Ignoring BGP: no router ID is configured or can be inferred");
       return;
     }
-    w.redFlag(
-        "Batfish does not yet model what a Check Point gateway advertises with BGP (route maps and"
-            + " redistribution), so it advertises no routes");
-
     BgpProcess proc =
         BgpProcess.builder()
             .setRouterId(routerId.get())
@@ -146,20 +153,32 @@ final class CheckPointGatewayRoutingConversions {
             .build();
     c.getDefaultVrf().setBgpProcess(proc);
 
-    vc.getBgpInternalPeers().forEach(peer -> addPeer(c, proc, localAs, localAs, peer));
+    Map<String, Integer> internalRoutemaps = vc.getBgpInternalExportRoutemaps();
+    vc.getBgpInternalPeers()
+        .forEach(peer -> addPeer(vc, c, proc, localAs, localAs, peer, internalRoutemaps, w));
     vc.getBgpExternalPeers()
-        .forEach(
-            (remoteAs, peers) -> peers.forEach(peer -> addPeer(c, proc, localAs, remoteAs, peer)));
+        .forEach((remoteAs, peers) -> {
+          Map<String, Integer> routemaps =
+              vc.getBgpExternalExportRoutemaps().getOrDefault(remoteAs, ImmutableMap.of());
+          peers.forEach(peer -> addPeer(vc, c, proc, localAs, remoteAs, peer, routemaps, w));
+        });
   }
 
   private static void addPeer(
-      Configuration c, BgpProcess proc, long localAs, long remoteAs, Ip peer) {
+      CheckPointGatewayConfiguration vc,
+      Configuration c,
+      BgpProcess proc,
+      long localAs,
+      long remoteAs,
+      Ip peer,
+      Map<String, Integer> exportRoutemaps,
+      Warnings w) {
     String exportPolicy =
         generatedBgpPeerExportPolicyName(c.getDefaultVrf().getName(), peer.toString());
     RoutingPolicy.builder()
         .setOwner(c)
         .setName(exportPolicy)
-        .addStatement(Statements.ExitReject.toStaticStatement())
+        .setStatements(toExportStatements(vc, exportRoutemaps, w))
         .build();
     BgpActivePeerConfig.builder()
         .setBgpProcess(proc)
@@ -170,6 +189,84 @@ final class CheckPointGatewayRoutingConversions {
         .setIpv4UnicastAddressFamily(
             Ipv4UnicastAddressFamily.builder().setExportPolicy(exportPolicy).build())
         .build();
+  }
+
+  /**
+   * The statements of a BGP export policy that applies the given route maps in order of preference.
+   * A route that no rule matches is not advertised.
+   */
+  private static @Nonnull List<Statement> toExportStatements(
+      CheckPointGatewayConfiguration vc, Map<String, Integer> exportRoutemaps, Warnings w) {
+    if (exportRoutemaps.isEmpty()) {
+      w.redFlag(
+          "Batfish does not yet model route redistribution on Check Point gateways, so BGP peers"
+              + " with no export route map are sent no routes");
+      return ImmutableList.of(Statements.ExitReject.toStaticStatement());
+    }
+    ImmutableList.Builder<Statement> statements = ImmutableList.builder();
+    // Routes that enter BGP here have origin IGP. BGP routes keep theirs.
+    statements.add(
+        new If(
+            new Not(new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP)),
+            ImmutableList.of(new SetOrigin(new LiteralOrigin(OriginType.IGP, null)))));
+    exportRoutemaps.entrySet().stream()
+        .sorted(
+            Map.Entry.<String, Integer>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
+        .forEach(entry -> {
+          Routemap routemap = vc.getRoutemaps().get(entry.getKey());
+          if (routemap == null) {
+            w.redFlagf("BGP export route map %s is not defined", entry.getKey());
+            return;
+          }
+          routemap
+              .getRules()
+              .values()
+              .forEach(rule -> toStatement(rule).ifPresent(statements::add));
+        });
+    statements.add(Statements.ExitReject.toStaticStatement());
+    return statements.build();
+  }
+
+  /**
+   * The statement for one route map rule, or empty if the rule never decides a route. An
+   * unsupported match condition errs toward advertising less: an allow rule matches nothing, while
+   * a restrict rule applies its other conditions.
+   */
+  private static @Nonnull Optional<Statement> toStatement(RoutemapRule rule) {
+    RoutemapRule.Action action = rule.getAction();
+    if (action == null
+        || action == RoutemapRule.Action.INACTIVE
+        || (action == RoutemapRule.Action.ALLOW && rule.getHasUnsupportedMatch())) {
+      return Optional.empty();
+    }
+    ImmutableList.Builder<BooleanExpr> conditions = ImmutableList.builder();
+    // A rule with no protocol condition matches only routes of the protocol that uses the map.
+    conditions.add(
+        new MatchProtocol(
+            rule.getMatchProtocols().isEmpty()
+                ? ImmutableList.of(RoutingProtocol.BGP, RoutingProtocol.IBGP)
+                : rule.getMatchProtocols().stream()
+                    .flatMap(p -> toRoutingProtocols(p).stream())
+                    .collect(ImmutableList.toImmutableList())));
+    if (!rule.getMatchInterfaces().isEmpty()) {
+      conditions.add(new MatchInterface(rule.getMatchInterfaces()));
+    }
+    Statements result =
+        action == RoutemapRule.Action.ALLOW ? Statements.ExitAccept : Statements.ExitReject;
+    return Optional.of(
+        new If(new Conjunction(conditions.build()), ImmutableList.of(result.toStaticStatement())));
+  }
+
+  private static @Nonnull List<RoutingProtocol> toRoutingProtocols(RoutemapRule.Protocol protocol) {
+    return switch (protocol) {
+      case AGGREGATE -> ImmutableList.of(RoutingProtocol.AGGREGATE);
+      case BGP -> ImmutableList.of(RoutingProtocol.BGP, RoutingProtocol.IBGP);
+      case DIRECT -> ImmutableList.of(RoutingProtocol.CONNECTED);
+      case OSPF2 -> ImmutableList.of(RoutingProtocol.OSPF, RoutingProtocol.OSPF_IA);
+      case OSPF2ASE -> ImmutableList.of(RoutingProtocol.OSPF_E1, RoutingProtocol.OSPF_E2);
+      case RIP -> ImmutableList.of(RoutingProtocol.RIP);
+      case STATIC -> ImmutableList.of(RoutingProtocol.STATIC);
+    };
   }
 
   /** The address of this device on the subnet that contains {@code peer}. */

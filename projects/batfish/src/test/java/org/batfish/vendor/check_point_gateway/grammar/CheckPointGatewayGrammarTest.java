@@ -44,6 +44,7 @@ import static org.batfish.vendor.check_point_management.NatMethod.HIDE;
 import static org.batfish.vendor.check_point_management.TestSharedInstances.NAT_SETTINGS_TEST_INSTANCE;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -67,6 +68,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.SortedMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
@@ -100,11 +102,14 @@ import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.LongSpace;
+import org.batfish.datamodel.OriginType;
+import org.batfish.datamodel.OspfIntraAreaRoute;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.Vrf;
 import org.batfish.datamodel.VrrpGroup;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
+import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.ospf.OspfInterfaceSettings;
 import org.batfish.datamodel.ospf.OspfNetworkType;
 import org.batfish.datamodel.ospf.OspfProcess;
@@ -137,6 +142,7 @@ import org.batfish.vendor.check_point_gateway.representation.NexthopBlackhole;
 import org.batfish.vendor.check_point_gateway.representation.NexthopLogical;
 import org.batfish.vendor.check_point_gateway.representation.NexthopReject;
 import org.batfish.vendor.check_point_gateway.representation.NexthopTarget;
+import org.batfish.vendor.check_point_gateway.representation.RoutemapRule;
 import org.batfish.vendor.check_point_gateway.representation.StaticRoute;
 import org.batfish.vendor.check_point_management.AccessLayer;
 import org.batfish.vendor.check_point_management.AccessRule;
@@ -2365,24 +2371,140 @@ class CheckPointGatewayGrammarTest {
     assertThat(ibgp.getRemoteAsns(), equalTo(LongSpace.of(65001L)));
     assertThat(ibgp.getLocalIp(), equalTo(Ip.parse("10.13.21.1")));
 
-    // Route maps are not converted, so nothing is advertised
+    for (BgpActivePeerConfig peer : ImmutableList.of(ebgp, ibgp)) {
+      RoutingPolicy export =
+          c.getRoutingPolicies().get(peer.getIpv4UnicastAddressFamily().getExportPolicy());
+      Bgpv4Route.Builder out = bgpOutput("192.168.123.1/32");
+      assertTrue(
+          export.process(
+              new ConnectedRoute(Prefix.parse("192.168.123.1/32"), "loop00"), out, Direction.OUT));
+      assertThat(out.getOriginType(), equalTo(OriginType.IGP));
+      assertFalse(
+          export.process(
+              new ConnectedRoute(Prefix.parse("10.14.31.0/24"), "eth3"),
+              bgpOutput("10.14.31.0/24"),
+              Direction.OUT));
+    }
+  }
+
+  @Test
+  void testBgpImportRouteMapWarning() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("dynamic_routing");
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+    assertThat(
+        pvcae.getWarnings().get("configs/dynamic_routing"),
+        hasParseWarning(hasComment("BGP import route maps are not yet supported.")));
+    assertThat(
+        ccae, not(hasRedFlagWarning("dynamic_routing", containsString("route redistribution"))));
+  }
+
+  @Test
+  void testRouteMapExtraction() {
+    CheckPointGatewayConfiguration c = parseVendorConfig("bgp_routemap");
+
+    assertThat(
+        c.getBgpExternalExportRoutemaps(),
+        equalTo(ImmutableMap.of(65002L, ImmutableMap.of("FIRST", 1, "SECOND", 2))));
+    assertThat(c.getBgpInternalExportRoutemaps(), anEmptyMap());
+    assertThat(c.getRoutemaps(), hasKeys("FIRST", "SECOND"));
+
+    SortedMap<Integer, RoutemapRule> first = c.getRoutemaps().get("FIRST").getRules();
+    assertThat(first.keySet(), contains(2, 3, 4, 5, 10));
+    assertThat(first.get(2).getAction(), equalTo(RoutemapRule.Action.RESTRICT));
+    assertThat(first.get(2).getMatchInterfaces(), contains("eth0"));
+    assertThat(first.get(2).getMatchProtocols(), contains(RoutemapRule.Protocol.DIRECT));
+    assertFalse(first.get(2).getHasUnsupportedMatch());
+    assertThat(first.get(3).getAction(), equalTo(RoutemapRule.Action.INACTIVE));
+    assertTrue(first.get(4).getHasUnsupportedMatch());
+    assertThat(first.get(4).getMatchProtocols(), contains(RoutemapRule.Protocol.STATIC));
+    assertTrue(first.get(5).getHasUnsupportedMatch());
+    assertThat(first.get(10).getAction(), equalTo(RoutemapRule.Action.ALLOW));
+  }
+
+  @Test
+  void testRouteMapConversion() {
+    Configuration c = parseConfig("bgp_routemap");
+    BgpProcess proc = c.getDefaultVrf().getBgpProcess();
     RoutingPolicy export =
-        c.getRoutingPolicies().get(ebgp.getIpv4UnicastAddressFamily().getExportPolicy());
+        c.getRoutingPolicies()
+            .get(
+                proc.getActiveNeighbors()
+                    .get(Ip.parse("10.0.0.2"))
+                    .getIpv4UnicastAddressFamily()
+                    .getExportPolicy());
+    Prefix prefix = Prefix.parse("10.1.0.0/16");
+
+    // FIRST id 2 restricts, before SECOND would allow
     assertFalse(
         export.process(
-            new ConnectedRoute(Prefix.parse("192.168.123.1/32"), "loop00"),
-            Bgpv4Route.testBuilder().setNetwork(Prefix.parse("192.168.123.1/32")),
+            new ConnectedRoute(prefix, "eth0"), bgpOutput("10.1.0.0/16"), Direction.OUT));
+    // Not in FIRST, allowed by SECOND id 1
+    assertTrue(
+        export.process(
+            new ConnectedRoute(prefix, "eth1"), bgpOutput("10.1.0.0/16"), Direction.OUT));
+    // FIRST id 10
+    assertTrue(
+        export.process(
+            org.batfish.datamodel.StaticRoute.testBuilder()
+                .setNetwork(prefix)
+                .setNextHop(NextHopDiscard.instance())
+                .setAdministrativeCost(1)
+                .build(),
+            bgpOutput("10.1.0.0/16"),
+            Direction.OUT));
+    // A clause with no protocol match (SECOND id 2) matches only BGP routes, and keeps the origin
+    Bgpv4Route bgpRoute =
+        Bgpv4Route.testBuilder()
+            .setNetwork(prefix)
+            .setProtocol(RoutingProtocol.BGP)
+            .setOriginType(OriginType.INCOMPLETE)
+            .build();
+    Bgpv4Route.Builder out = bgpRoute.toBuilder();
+    assertTrue(export.process(bgpRoute, out, Direction.OUT));
+    assertThat(out.getOriginType(), equalTo(OriginType.INCOMPLETE));
+    // OSPF matches no clause
+    assertFalse(
+        export.process(
+            OspfIntraAreaRoute.builder()
+                .setNetwork(prefix)
+                .setNextHop(NextHopInterface.of("eth1", Ip.parse("10.0.0.9")))
+                .setArea(0)
+                .build(),
+            bgpOutput("10.1.0.0/16"),
             Direction.OUT));
   }
 
   @Test
-  void testBgpRouteMapWarning() throws IOException {
-    Batfish batfish = getBatfishForConfigurationNames("dynamic_routing");
+  void testNoExportRouteMap() throws IOException {
+    Configuration c = parseConfig("bgp_routemap");
+    RoutingPolicy export =
+        c.getRoutingPolicies()
+            .get(
+                c.getDefaultVrf()
+                    .getBgpProcess()
+                    .getActiveNeighbors()
+                    .get(Ip.parse("10.0.0.3"))
+                    .getIpv4UnicastAddressFamily()
+                    .getExportPolicy());
+    assertFalse(
+        export.process(
+            new ConnectedRoute(Prefix.parse("10.1.0.0/16"), "eth1"),
+            bgpOutput("10.1.0.0/16"),
+            Direction.OUT));
+
+    Batfish batfish = getBatfishForConfigurationNames("bgp_routemap");
     ConvertConfigurationAnswerElement ccae =
         batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
-    assertThat(
-        ccae,
-        hasRedFlagWarning("dynamic_routing", containsString("does not yet model what a Check")));
+    assertThat(ccae, hasRedFlagWarning("bgp_routemap", containsString("route redistribution")));
+  }
+
+  private static @Nonnull Bgpv4Route.Builder bgpOutput(String prefix) {
+    return Bgpv4Route.testBuilder()
+        .setNetwork(Prefix.parse(prefix))
+        .setOriginType(OriginType.INCOMPLETE);
   }
 
   @Test

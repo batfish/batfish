@@ -1,0 +1,47 @@
+#
+# Configuration of bgp_routemap
+# Language version: 13.4v1
+#
+set hostname bgp_routemap
+set as 65001
+set interface eth0 state on
+set interface eth0 ipv4-address 10.0.0.1 mask-length 24
+#
+set bgp external remote-as 65002 on
+set bgp external remote-as 65002 export-routemap "SECOND" preference 2 on
+set bgp external remote-as 65002 export-routemap "FIRST" preference 1 on
+set bgp external remote-as 65002 export-routemap "REMOVED" preference 3 on
+set bgp external remote-as 65002 export-routemap "REMOVED" preference 3 off
+set bgp external remote-as 65002 peer 10.0.0.2 on
+set bgp internal peer 10.0.0.3 on
+#
+set routemap FIRST id 10 on
+set routemap FIRST id 10 allow
+set routemap FIRST id 10 match protocol static
+set routemap FIRST id 2 on
+set routemap FIRST id 2 restrict
+set routemap FIRST id 2 match interface eth0 on
+set routemap FIRST id 2 match interface eth1 on
+set routemap FIRST id 2 match interface eth1 off
+set routemap FIRST id 2 match protocol direct
+set routemap FIRST id 3 on
+set routemap FIRST id 3 inactive
+set routemap FIRST id 3 match protocol direct
+set routemap FIRST id 4 on
+set routemap FIRST id 4 allow
+set routemap FIRST id 4 match network 10.1.0.0/16 exact on
+set routemap FIRST id 4 match protocol static
+set routemap FIRST id 5 on
+set routemap FIRST id 5 allow
+set routemap FIRST id 5 match protocol ospf3
+set routemap FIRST id 6 on
+set routemap FIRST id 6 allow
+set routemap FIRST id 6 off
+set routemap SECOND id 1 on
+set routemap SECOND id 1 allow
+set routemap SECOND id 1 match protocol direct
+set routemap SECOND id 2 on
+set routemap SECOND id 2 allow
+set routemap SECOND id 2 action metric value 5
+set routemap GONE id 1 on
+set routemap GONE off
