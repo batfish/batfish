@@ -19,7 +19,9 @@ import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.EXCEPT_RECEIVED_FRO
 import static org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker.NO_PREFERENCE;
 import static org.batfish.datamodel.bgp.NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP;
 import static org.batfish.datamodel.routing_policy.statement.Statements.ReturnFalse;
+import static org.batfish.representation.juniper.EthernetSwitching.DEFAULT_VLAN_ID;
 import static org.batfish.representation.juniper.EthernetSwitching.DEFAULT_VLAN_MEMBER;
+import static org.batfish.representation.juniper.EthernetSwitching.DEFAULT_VLAN_NAME;
 import static org.batfish.representation.juniper.JuniperStructureType.ADDRESS_BOOK;
 import static org.batfish.representation.juniper.JuniperStructureType.MAC_VRF_VLAN;
 import static org.batfish.representation.juniper.JuniperStructureType.POLICY_STATEMENT_TERM;
@@ -2347,7 +2349,10 @@ public final class JuniperConfiguration extends VendorConfiguration {
               .getVlanId());
     } else if (es != null || bs != null) {
       if (switchingMode == null || switchingMode == SwitchportMode.ACCESS) {
-        Integer accessVlan = computeAccessVlan(iface, switchingVlanMembers);
+        Integer accessVlan =
+            es != null && isInImplicitDefaultVlan(iface, es)
+                ? Integer.valueOf(DEFAULT_VLAN_ID)
+                : computeAccessVlan(iface, switchingVlanMembers);
         newIface.setAccessVlan(accessVlan);
         if (accessVlan != null) {
           newIface.setSwitchport(true);
@@ -2450,6 +2455,26 @@ public final class JuniperConfiguration extends VendorConfiguration {
               .build();
       _c.getDefaultVrf().addLayer2Vni(vniSettings);
     }
+  }
+
+  /**
+   * Whether a {@code family ethernet-switching} access port is in the VLAN {@code default} that the
+   * device creates without configuration.
+   */
+  private boolean isInImplicitDefaultVlan(Interface iface, EthernetSwitching es) {
+    // Extraction drops the VLAN settings of other units, so only unit 0 can be known to have none.
+    if (!iface.getName().endsWith(".0")
+        || !es.getVlanMembers().isEmpty()
+        || !iface.getRoutingInstance().getName().equals(Configuration.DEFAULT_VRF_NAME)
+        || _masterLogicalSystem.getNamedVlans().containsKey(DEFAULT_VLAN_NAME)) {
+      return false;
+    }
+    // A port may instead join a VLAN through `vlans <name> interface`.
+    return _masterLogicalSystem.getNamedVlans().values().stream()
+        .flatMap(vlan -> vlan.getInterfaces().stream())
+        .noneMatch(name ->
+            name.equals(iface.getName())
+                || (iface.getParent() != null && name.equals(iface.getParent().getName())));
   }
 
   private @Nullable Integer computeAccessVlan(Interface iface, List<VlanMember> vlanMembers) {

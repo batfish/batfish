@@ -12,7 +12,9 @@ import org.batfish.datamodel.SwitchportMode;
 @ParametersAreNonnullByDefault
 public final class EthernetSwitching implements Serializable {
 
-  public static VlanMember DEFAULT_VLAN_MEMBER = new VlanReference("default");
+  public static final String DEFAULT_VLAN_NAME = "default";
+  public static final int DEFAULT_VLAN_ID = 1;
+  public static VlanMember DEFAULT_VLAN_MEMBER = new VlanReference(DEFAULT_VLAN_NAME);
 
   public EthernetSwitching() {
     _vlanMembers = new LinkedList<>();

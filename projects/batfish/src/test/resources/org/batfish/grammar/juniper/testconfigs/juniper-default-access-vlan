@@ -1,0 +1,16 @@
+#RANCID-CONTENT-TYPE: juniper
+#
+set system host-name juniper-default-access-vlan
+#
+set interfaces ge-0/0/0 unit 0 family ethernet-switching
+set interfaces ge-0/0/1 unit 0 family ethernet-switching interface-mode access
+set interfaces ge-0/0/2 unit 0 family ethernet-switching
+set interfaces ge-0/0/3 unit 0 family bridge interface-mode access
+set interfaces ge-0/0/4 unit 0 family ethernet-switching
+set interfaces ge-0/0/5 unit 0 family ethernet-switching vlan members default
+#
+set vlans v10 vlan-id 10
+set vlans v10 interface ge-0/0/2.0
+#
+set routing-instances MACVRF instance-type mac-vrf
+set routing-instances MACVRF interface ge-0/0/4.0
