@@ -234,8 +234,10 @@ split as Junos (`ge-0/0/0` vs unit `ge-0/0/0.0`). Batfish models it the same way
 Junos is modeled, so a user-provided Layer-1 topology (which names the physical
 port) drives the router-interface's L3 adjacency:
 
-- A router interface with **no port binding** (`system`, loopbacks) is a single
+- The `system` interface and a `loopback` router interface are each a single
   `InterfaceType.LOOPBACK` holding the address.
+- Any other router interface with **no binding** is down: an inactive
+  `InterfaceType.LOGICAL` interface.
 - A **port-bound** router interface becomes **two** VI interfaces: an addressless
   `InterfaceType.PHYSICAL` interface named by the **port path** (the Layer-1
   endpoint), and an `InterfaceType.LOGICAL` interface named by the
