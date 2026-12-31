@@ -5575,11 +5575,10 @@ final class FlatJuniperGrammarTest {
                     .including(500)
                     .build())));
 
-    // Vlan "default" resets the vlan config
+    // Vlan "default" resets the vlan config, leaving the port in the default VLAN
     assertThat(
         c,
-        hasInterface(
-            "ge-0/10/0.0", allOf(hasAccessVlan(nullValue()), hasAllowedVlans(IntegerSpace.EMPTY))));
+        hasInterface("ge-0/10/0.0", allOf(hasAccessVlan(1), hasAllowedVlans(IntegerSpace.EMPTY))));
   }
 
   @Test
@@ -10550,6 +10549,23 @@ final class FlatJuniperGrammarTest {
     assertThat(c, hasInterface("et-0/0/5.0", isSwitchport(false)));
     assertThat(c, hasInterface("et-0/0/5.0", hasSwitchPortMode(SwitchportMode.NONE)));
     assertThat(c, hasInterface("et-0/0/5.0", hasAccessVlan(nullValue())));
+  }
+
+  @Test
+  void testDefaultAccessVlanConversion() {
+    Configuration c = parseConfig("juniper-default-access-vlan");
+
+    // No `vlan members`, or `default`, and no `vlans default`: the default VLAN, ID 1.
+    for (String name : ImmutableList.of("ge-0/0/0.0", "ge-0/0/1.0", "ge-0/0/5.0")) {
+      assertThat(c, hasInterface(name, isSwitchport()));
+      assertThat(c, hasInterface(name, hasSwitchPortMode(SwitchportMode.ACCESS)));
+      assertThat(c, hasInterface(name, hasAccessVlan(1)));
+    }
+    // Listed under `vlans v10 interface`, under `family bridge`, or in a MAC-VRF: no default VLAN.
+    for (String name : ImmutableList.of("ge-0/0/2.0", "ge-0/0/3.0", "ge-0/0/4.0")) {
+      assertThat(c, hasInterface(name, isSwitchport(false)));
+      assertThat(c, hasInterface(name, hasAccessVlan(nullValue())));
+    }
   }
 
   @Test
