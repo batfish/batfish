@@ -1,0 +1,56 @@
+#
+set system host-name irb-bridge-domain-autostate
+#
+
+# no port: down
+set interfaces irb unit 10 family inet address 10.0.10.1/24
+set bridge-domains BD10 vlan-id 10
+set bridge-domains BD10 routing-interface irb.10
+
+# family bridge trunk port: up
+set interfaces ge-0/0/0 unit 0 family bridge interface-mode trunk
+set interfaces ge-0/0/0 unit 0 family bridge vlan-id-list 20
+set interfaces irb unit 20 family inet address 10.0.20.1/24
+set bridge-domains BD20 vlan-id 20
+set bridge-domains BD20 routing-interface irb.20
+
+# family bridge access port: up
+set interfaces ge-0/0/1 unit 0 family bridge interface-mode access
+set interfaces ge-0/0/1 unit 0 family bridge vlan-id 30
+set interfaces irb unit 30 family inet address 10.0.30.1/24
+set bridge-domains BD30 vlan-id 30
+set bridge-domains BD30 routing-interface irb.30
+
+# port listed under the bridge domain: up
+set interfaces ge-0/0/2 vlan-tagging
+set interfaces ge-0/0/2 encapsulation extended-vlan-bridge
+set interfaces ge-0/0/2 unit 0 vlan-id 99
+set interfaces irb unit 40 family inet address 10.0.40.1/24
+set bridge-domains BD40 vlan-id 40
+set bridge-domains BD40 routing-interface irb.40
+set bridge-domains BD40 interface ge-0/0/2.0
+
+# vlan-bridge unit with the bridge domain's vlan-id in a virtual switch: up
+set interfaces ge-0/0/3 flexible-vlan-tagging
+set interfaces ge-0/0/3 encapsulation flexible-ethernet-services
+set interfaces ge-0/0/3 unit 50 encapsulation vlan-bridge
+set interfaces ge-0/0/3 unit 50 vlan-id 50
+set interfaces irb unit 50 family inet address 10.0.50.1/24
+set routing-instances VS instance-type virtual-switch
+set routing-instances VS interface ge-0/0/3.50
+set routing-instances VS bridge-domains BD50 vlan-id 50
+set routing-instances VS bridge-domains BD50 routing-interface irb.50
+
+# VXLAN, whose remote members are not known: up
+set interfaces irb unit 60 family inet address 10.0.60.1/24
+set bridge-domains BD60 vlan-id 60
+set bridge-domains BD60 routing-interface irb.60
+set bridge-domains BD60 vxlan vni 10060
+
+# routed subinterface with the same vlan-id is not a port: down
+set interfaces ge-0/0/4 vlan-tagging
+set interfaces ge-0/0/4 unit 70 vlan-id 70
+set interfaces ge-0/0/4 unit 70 family inet address 10.0.71.1/24
+set interfaces irb unit 70 family inet address 10.0.70.1/24
+set bridge-domains BD70 vlan-id 70
+set bridge-domains BD70 routing-interface irb.70

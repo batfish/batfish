@@ -4406,21 +4406,34 @@ public final class JuniperConfiguration extends VendorConfiguration {
       @Override
       public void visitBridgeDomainVlanIdNumber(BridgeDomainVlanIdNumber bridgeDomainVlanIdNumber) {
         int vlan = bridgeDomainVlanIdNumber.getVlan();
-        // TODO: Need to determine whether a physical interface is necessary. If so, need to process
-        //       several other configuration constructs, at least:
-        //       Method 1:
-        //       - interfaces <name> unit <num> family bridge interface-mode trunk
-        //       - interfaces <name> unit <num> family bridge vlan-id-list <vlan-num>
-        //       Method 2:
-        //       - interfaces <name> encapsulation extended-vlan-bridge
-        //       - interfaces <name> unit <num> vlan-id <vlan-num>
-        //       Method 3:
-        //       - routing-options bridge-domains <name> interface
-        //       Until then, we disable autostate by modifying normal vlan range.
         irbVlanIds.put(routingInterfaceName, vlan);
-        _c.setNormalVlanRange(_c.getNormalVlanRange().difference(IntegerSpace.of(vlan)));
+        // The irb is down if the bridge domain has no port. Autostate only counts family bridge
+        // ports.
+        // TODO: Count the other members a bridge domain may have:
+        //       - interfaces <name> unit <num> encapsulation vlan-bridge (or interfaces <name>
+        //         encapsulation extended-vlan-bridge) with unit <num> vlan-id <vlan-num>
+        //       - bridge-domains <name> interface <name>
+        //       - bridge-domains <name> vxlan (remote members)
+        //       Until then, we disable autostate for such bridge domains by modifying normal vlan
+        //       range.
+        if (bd.getHasInterface() || bd.getHasVxlan() || hasNonL3UnitWithVlanId(vlan)) {
+          _c.setNormalVlanRange(_c.getNormalVlanRange().difference(IntegerSpace.of(vlan)));
+        }
       }
     }.visit(vlanId);
+  }
+
+  /**
+   * Whether some unit has {@code vlan-id} {@code vlan} and no IP address, as a {@code vlan-bridge}
+   * unit of a bridge domain does.
+   */
+  private boolean hasNonL3UnitWithVlanId(int vlan) {
+    return _masterLogicalSystem.getInterfaces().values().stream()
+        .flatMap(iface -> iface.getUnits().values().stream())
+        .anyMatch(unit ->
+            Integer.valueOf(vlan).equals(unit.getVlanId())
+                && unit.getAllAddresses().isEmpty()
+                && unit.getAllAddresses6().isEmpty());
   }
 
   /**

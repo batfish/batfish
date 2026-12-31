@@ -11295,8 +11295,7 @@ final class FlatJuniperGrammarTest {
     String hostname = "bridge-domains";
     Configuration c = parseConfig(hostname);
     assertThat(c, hasInterface("irb.1", allOf(hasVlan(1), isActive())));
-    // TODO: Update assertions if we should instead require an active physical/l2 interface in the
-    //       bridge domain. See JuniperConfiguration.convertBridgeDomain.
+    // bd1 has vxlan, so autostate is disabled for its vlan.
     assertFalse(c.getNormalVlanRange().contains(1));
   }
 

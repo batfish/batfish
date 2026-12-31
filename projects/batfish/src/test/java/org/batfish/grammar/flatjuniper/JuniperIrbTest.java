@@ -36,6 +36,22 @@ final class JuniperIrbTest {
     assertThat(c, hasInterface("irb.5", isActive(false)));
   }
 
+  @Test
+  void testIrbBridgeDomainAutostate() {
+    Configuration c = parseConfig(_folder, "irb-bridge-domain-autostate");
+    // no port
+    assertThat(c, hasInterface("irb.10", isActive(false)));
+    // family bridge trunk and access ports
+    assertThat(c, hasInterface("irb.20", isActive()));
+    assertThat(c, hasInterface("irb.30", isActive()));
+    // members that are not modeled: listed interface, vlan-bridge unit, VXLAN
+    assertThat(c, hasInterface("irb.40", isActive()));
+    assertThat(c, hasInterface("irb.50", isActive()));
+    assertThat(c, hasInterface("irb.60", isActive()));
+    // a routed subinterface with the same vlan-id is not a port
+    assertThat(c, hasInterface("irb.70", isActive(false)));
+  }
+
   /**
    * VNI VLANs without trunk port members should have their IRB interfaces deactivated by autostate,
    * regardless of whether the VLAN has a VXLAN VNI. When runtime data reports the trunk port as
