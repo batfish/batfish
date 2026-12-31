@@ -17,6 +17,8 @@ then processed by an [extractor](../extraction/README.md).
 
 Different vendors have unique configuration formats and parsing requirements. For vendor-specific guidance, see:
 
+- [Arista](vendors/arista.md) - EOS versions in the Arista grammar and tests
+- [Cisco ASA](vendors/cisco_asa.md) - ASA-specific grammar layout
 - [Cisco IOS](vendors/cisco_ios.md) - why the `cisco` grammar is IOS-only, and what that means for the formats still routed through it
 - [Cisco IOS-XR](vendors/ios_xr.md) - IOS-XR-specific parsing and extraction details
 - [Juniper](vendors/juniper.md) - Juniper-specific parsing and extraction details

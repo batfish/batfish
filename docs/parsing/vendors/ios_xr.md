@@ -11,13 +11,16 @@ IOS-XR configurations have several unique characteristics:
 
 ## IOS-XR Grammar Structure
 
-The IOS-XR grammar is split into several files:
+The IOS-XR grammar was forked from the Cisco grammar. Read
+[Grammars Forked from the Cisco Grammar](legacy.md) before changing it.
 
-- `IosXrLexer.g4`: Defines tokens for the lexer
-- `IosXrParser.g4`: Main parser file
-- `IosXr_acl.g4`: Access Control List-specific grammar
-- `IosXr_bgp.g4`: BGP-specific grammar
-- `IosXr_ospf.g4`: OSPF-specific grammar
+The grammar is split into several files:
+
+- `CiscoXrLexer.g4`: Defines tokens for the lexer
+- `CiscoXrParser.g4`: Main parser file
+- `CiscoXr_acl.g4`: Access Control List-specific grammar
+- `CiscoXr_bgp.g4`: BGP-specific grammar
+- `CiscoXr_ospf.g4`: OSPF-specific grammar
 - And many other feature-specific grammar files
 
 ## Common IOS-XR Parsing Patterns
