@@ -2767,6 +2767,9 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
       NetworkConfigurations nc,
       Map<String, Node> allNodes) {
     RibDelta.Builder<EvpnType5Route> type5Delta = RibDelta.builder();
+    @Nullable
+    RoutingPolicy exportPolicy =
+        Optional.ofNullable(leakConfig.getExportPolicy()).flatMap(_policies::get).orElse(null);
     routesToLeak.forEach(adv -> {
       EvpnType5Route evpnRoute =
           toEvpnType5Route(
@@ -2774,6 +2777,15 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
               leakConfig.getSrcVrfRouteDistinguisher(),
               leakConfig.getAttachRouteTargets(),
               vni);
+      if (exportPolicy != null) {
+        // Runs after the route-targets are attached, so the policy may rewrite them.
+        EvpnType5Route.Builder builder = evpnRoute.toBuilder();
+        if (!exportPolicy.processBgpRoute(
+            evpnRoute, builder, null, OUT, _successfulWatchedTracks::contains)) {
+          return;
+        }
+        evpnRoute = builder.build();
+      }
       if (adv.isWithdrawn()) {
         type5Delta.remove(evpnRoute, adv.getReason());
       } else {
