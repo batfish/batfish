@@ -3819,6 +3819,23 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testEvpnConversionVlanWithoutSvi() {
+    Configuration c = parseConfig("arista_evpn_vlan_without_svi");
+    BgpActivePeerConfig peer =
+        c.getDefaultVrf().getBgpProcess().getActiveNeighbors().get(Ip.parse("10.0.0.1"));
+    assertThat(
+        peer.getEvpnAddressFamily().getL2VNIs(),
+        contains(
+            Layer2VniConfig.builder()
+                .setVrf(DEFAULT_VRF_NAME)
+                .setVni(10020)
+                .setRouteDistinguisher(RouteDistinguisher.parse("10.255.0.1:10020"))
+                .setImportRouteTarget(ExtendedCommunity.target(10020, 10020).matchString())
+                .setRouteTarget(ExtendedCommunity.target(10020, 10020))
+                .build()));
+  }
+
+  @Test
   void testBgpSendCommunityExtraction() {
     AristaConfiguration config = parseVendorConfig("arista_bgp_send_community");
     AristaBgpVrf vrf = config.getAristaBgp().getDefaultVrf();
