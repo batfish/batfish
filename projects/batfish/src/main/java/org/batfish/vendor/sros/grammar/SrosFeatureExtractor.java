@@ -375,8 +375,7 @@ public final class SrosFeatureExtractor {
           warnf(ifaceNode, "IES interface %s has no modeled binding; not converted", name);
           continue;
         }
-        Boolean ifaceUp = toEnum(ifaceNode.getChild("admin-state"), ADMIN_STATE, "admin-state");
-        iface.setAdminStateEnable(serviceUp && !Boolean.FALSE.equals(ifaceUp));
+        iface.setAdminStateEnable(serviceUp && iface.getAdminStateEnable());
         base.getInterfaces().put(name, iface);
       }
     }
@@ -464,9 +463,14 @@ public final class SrosFeatureExtractor {
         .ifPresent(iface::setEncapsulationVlan);
   }
 
-  /** Build a {@link RouterInterface} with its {@code ipv4 primary} address, but no binding. */
+  /**
+   * Build a {@link RouterInterface} with its {@code admin-state} (enabled unless explicitly {@code
+   * disable}) and {@code ipv4 primary} address, but no binding.
+   */
   private @Nonnull RouterInterface toRouterInterface(String name, SrosStatementTree ifaceNode) {
     RouterInterface iface = new RouterInterface(name);
+    Boolean adminUp = toEnum(ifaceNode.getChild("admin-state"), ADMIN_STATE, "admin-state");
+    iface.setAdminStateEnable(!Boolean.FALSE.equals(adminUp));
     SrosStatementTree primary = navigate(ifaceNode, "ipv4", "primary");
     if (primary != null) {
       iface.setPrimaryAddress(

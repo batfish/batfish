@@ -51,7 +51,7 @@ public final class RouterInterface implements Serializable {
     _vpls = vpls;
   }
 
-  /** Whether the interface, and the service containing it, are enabled. */
+  /** Whether the interface, and for an IES interface its service, are enabled. */
   public boolean getAdminStateEnable() {
     return _adminStateEnable;
   }

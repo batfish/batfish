@@ -470,8 +470,7 @@ public final class SrosConversions {
               .setName(viInterfaceName(router, ri.getName()))
               .setOwner(c)
               .setVrf(vrf)
-              // admin-state is read for IES interfaces only; others are up once configured (port
-              // admin-state is modeled on the PHYSICAL port below).
+              // Port admin-state is modeled on the PHYSICAL port below.
               .setAdminUp(ri.getAdminStateEnable());
       if (ri.getVpls() != null) {
         ib.setType(InterfaceType.LOGICAL);
