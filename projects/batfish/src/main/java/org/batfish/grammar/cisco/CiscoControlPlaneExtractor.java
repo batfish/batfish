@@ -6510,7 +6510,14 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitIp_community_list_expanded_tail(Ip_community_list_expanded_tailContext ctx) {
     LineAction action = toLineAction(ctx.ala);
-    ExpandedCommunityListLine line = new ExpandedCommunityListLine(action, ctx.regex.getText());
+    String regex = ctx.regex.getText();
+    try {
+      PatternProvider.fromString(CiscoConversions.toJavaRegex(regex));
+    } catch (PatternSyntaxException e) {
+      warn(ctx, String.format("Unsupported community-list regex: %s", regex));
+      return;
+    }
+    ExpandedCommunityListLine line = new ExpandedCommunityListLine(action, regex);
     _currentExpandedCommunityList.addLine(line);
   }
 
