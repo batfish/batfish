@@ -10174,6 +10174,35 @@ final class FlatJuniperGrammarTest {
   }
 
   @Test
+  void testRoutingInstanceVrfImportChain() {
+    Configuration c = parseConfig("junos-evpn-type5-vrf-import");
+
+    // Each instance imports what either of its policies accepts, in either order, and rejects what
+    // neither accepts.
+    for (String vrf : ImmutableList.of("R", "S")) {
+      String policyName =
+          c.getVrfs()
+              .get(vrf)
+              .getVrfLeakConfig()
+              .getEvpnToBgpv4VrfLeakConfigs()
+              .get(0)
+              .getImportPolicy();
+      RoutingPolicy policy = c.getRoutingPolicies().get(policyName);
+      for (long rt : new long[] {22, 4, 9}) {
+        Bgpv4Route route =
+            Bgpv4Route.testBuilder()
+                .setNetwork(Prefix.parse("10.1.1.0/24"))
+                .setCommunities(ImmutableSet.of(ExtendedCommunity.target(65000, rt)))
+                .build();
+        assertThat(
+            vrf + " target:65000:" + rt,
+            policy.process(route, route.toBuilder(), Direction.IN),
+            equalTo(rt != 9));
+      }
+    }
+  }
+
+  @Test
   void testSwitchOptionsVrfImportExportReferences() throws IOException {
     // GH-6305: policy-statements used by switch-options vrf-import/vrf-export must be marked as
     // referenced (not orphans), for both the single-name and bracketed-list forms.

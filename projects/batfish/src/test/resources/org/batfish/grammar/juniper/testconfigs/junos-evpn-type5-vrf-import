@@ -1,0 +1,32 @@
+#RANCID-CONTENT-TYPE: juniper
+#
+set system host-name junos-evpn-type5-vrf-import
+set interfaces lo0 unit 0 family inet address 10.255.0.2/32
+set routing-options router-id 10.255.0.2
+set routing-options autonomous-system 65000
+set switch-options vtep-source-interface lo0.0
+set switch-options route-distinguisher 10.255.0.2:100
+set switch-options vrf-target target:65000:100
+set policy-options policy-statement IMPORT-22 term a from community RT22
+set policy-options policy-statement IMPORT-22 term a then accept
+set policy-options policy-statement IMPORT-4 term a from community RT4
+set policy-options policy-statement IMPORT-4 term a then accept
+set policy-options community RT22 members target:65000:22
+set policy-options community RT4 members target:65000:4
+set routing-instances R instance-type vrf
+set routing-instances R protocols evpn ip-prefix-routes advertise direct-nexthop
+set routing-instances R protocols evpn ip-prefix-routes encapsulation vxlan
+set routing-instances R protocols evpn ip-prefix-routes vni 6000
+set routing-instances R route-distinguisher 10.255.0.2:1
+set routing-instances R vrf-target target:65000:99
+set routing-instances R vrf-import IMPORT-22
+set routing-instances R vrf-import IMPORT-4
+set routing-instances S instance-type vrf
+set routing-instances S protocols evpn ip-prefix-routes advertise direct-nexthop
+set routing-instances S protocols evpn ip-prefix-routes encapsulation vxlan
+set routing-instances S protocols evpn ip-prefix-routes vni 6001
+set routing-instances S route-distinguisher 10.255.0.2:2
+set routing-instances S vrf-target target:65000:99
+set routing-instances S vrf-import MISSING
+set routing-instances S vrf-import IMPORT-4
+set routing-instances S vrf-import IMPORT-22
