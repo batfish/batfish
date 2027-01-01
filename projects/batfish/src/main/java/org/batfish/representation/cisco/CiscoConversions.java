@@ -31,6 +31,8 @@ import static org.batfish.representation.cisco.CiscoConfiguration.computeProtoco
 import static org.batfish.representation.cisco.CiscoConfiguration.computeServiceObjectAclName;
 import static org.batfish.representation.cisco.CiscoConfiguration.computeServiceObjectGroupAclName;
 
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.ImmutableList;
@@ -706,15 +708,36 @@ public class CiscoConversions {
     return new CommunitySetAclLine(line.getAction(), toMatchExpr(toJavaRegex(line.getRegex())));
   }
 
-  static String toJavaRegex(String ciscoRegex) {
+  /** Converts an IOS regex, as used in AS-path and community lists, to a Java regex. */
+  public static String toJavaRegex(String ciscoRegex) {
+    return JAVA_REGEX_CACHE.get(ciscoRegex);
+  }
+
+  private static final LoadingCache<String, String> JAVA_REGEX_CACHE =
+      Caffeine.newBuilder().maximumSize(1 << 16).build(CiscoConversions::toJavaRegexInternal);
+
+  private static @Nonnull String toJavaRegexInternal(String ciscoRegex) {
     String withoutQuotes;
     if (ciscoRegex.charAt(0) == '"' && ciscoRegex.charAt(ciscoRegex.length() - 1) == '"') {
       withoutQuotes = ciscoRegex.substring(1, ciscoRegex.length() - 1);
     } else {
       withoutQuotes = ciscoRegex;
     }
-    String output = withoutQuotes.replaceAll("_", DEFAULT_UNDERSCORE_REPLACEMENT);
-    return output;
+    return escapeBraces(withoutQuotes).replaceAll("_", DEFAULT_UNDERSCORE_REPLACEMENT);
+  }
+
+  /** IOS reads braces as literals, whereas in Java they delimit a repetition count. */
+  private static @Nonnull String escapeBraces(String regex) {
+    StringBuilder ret = new StringBuilder();
+    boolean escaped = false;
+    for (char c : regex.toCharArray()) {
+      if (!escaped && (c == '{' || c == '}')) {
+        ret.append('\\');
+      }
+      escaped = !escaped && c == '\\';
+      ret.append(c);
+    }
+    return ret.toString();
   }
 
   static org.batfish.datamodel.hsrp.HsrpGroup toHsrpGroup(
