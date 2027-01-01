@@ -1,0 +1,33 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_route_map_set_community_combined
+!
+ip community-list CL_7 permit 7:7
+ip community-list CL_8 permit 8:8
+ip community-list CL_100 permit 100:1
+!
+route-map ADD_DELETE permit 10
+   set community 7:7 additive
+   set community 100:1 delete
+!
+route-map ADD_DELETE_SAME permit 10
+   set community 7:7 delete
+   set community 7:7 additive
+!
+route-map LIST_ADD_DELETE permit 10
+   set community community-list CL_7 additive
+   set community 100:1 delete
+!
+route-map ADD_LIST_DELETE permit 10
+   set community 7:7 additive
+   set community community-list CL_100 delete
+!
+route-map ADD_LIST_ADD permit 10
+   set community 7:7 additive
+   set community community-list CL_8 additive
+!
+route-map WITH_EXTCOMMUNITY permit 10
+   set community 7:7 additive
+   set community 100:1 delete
+   set extcommunity rt 20:20 additive
+!

@@ -167,14 +167,15 @@ public class RouteMapClause implements Serializable {
   public List<RouteMapSetLine> getSetList() {
     return Streams.concat(
             _setList.stream(),
+            // Each community line builds on the communities that the lines before it set. EOS
+            // applies a delete after an additive line of the same clause.
             Stream.of(
-                    _setCommunityDelete,
-                    _setCommunityListDelete,
                     _setCommunity,
                     _setCommunityList,
-                    _setCommunityNone)
+                    _setCommunityNone,
+                    _setCommunityDelete,
+                    _setCommunityListDelete)
                 .filter(Objects::nonNull),
-            // Last: these lines build on the communities that the lines above set.
             _setExtcommunity.stream(),
             _setLargeCommunity.stream())
         .collect(ImmutableList.toImmutableList());

@@ -427,6 +427,26 @@ class AristaRouteMapTest {
   }
 
   @Test
+  void testSetCommunityCombined() {
+    Configuration c = parseConfig("arista_route_map_set_community_combined");
+    Community c3 = StandardCommunity.of(3, 3);
+    Community c7 = StandardCommunity.of(7, 7);
+    Community c8 = StandardCommunity.of(8, 8);
+    Community c100 = StandardCommunity.of(100, 1);
+    Bgpv4Route route = routeWith(c3, c100);
+
+    assertThat(communitiesAfter(c, "ADD_DELETE", route), containsInAnyOrder(c3, c7));
+    // The delete applies after the additive line.
+    assertThat(communitiesAfter(c, "ADD_DELETE_SAME", route), containsInAnyOrder(c3, c100));
+    assertThat(communitiesAfter(c, "LIST_ADD_DELETE", route), containsInAnyOrder(c3, c7));
+    assertThat(communitiesAfter(c, "ADD_LIST_DELETE", route), containsInAnyOrder(c3, c7));
+    assertThat(communitiesAfter(c, "ADD_LIST_ADD", route), containsInAnyOrder(c3, c100, c7, c8));
+    assertThat(
+        communitiesAfter(c, "WITH_EXTCOMMUNITY", route),
+        containsInAnyOrder(c3, c7, ExtendedCommunity.target(20L, 20L)));
+  }
+
+  @Test
   void testSetLargeCommunity() {
     Configuration c = parseConfig("arista_route_map_set_large_community");
     Community standard = StandardCommunity.of(100, 1);
