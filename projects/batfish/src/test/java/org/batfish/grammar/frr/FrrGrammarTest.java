@@ -114,6 +114,7 @@ import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
+import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.ospf.OspfAreaSummary;
 import org.batfish.datamodel.ospf.OspfAreaSummary.SummaryRouteBehavior;
@@ -2396,6 +2397,53 @@ class FrrGrammarTest {
                 StandardCommunity.NO_ADVERTISE,
                 StandardCommunity.NO_EXPORT,
                 StandardCommunity.INTERNET)));
+  }
+
+  @Test
+  void testFrrVrfRouteMapSetExtcommunityRt() {
+    String name = "ROUTE-MAP-NAME";
+
+    parse(
+        String.format(
+            "route-map %s permit 10\n" + "set extcommunity rt 65101:999 4200000000:5 10.0.0.1:7\n",
+            name));
+
+    RouteMapEntry entry = _frr.getRouteMaps().get(name).getEntries().get(10);
+    assertThat(
+        entry.getSetExtcommunityRt().getCommunities(),
+        equalTo(
+            ImmutableList.of(
+                ExtendedCommunity.target(65101, 999),
+                ExtendedCommunity.target(4200000000L, 5),
+                ExtendedCommunity.parse("target:10.0.0.1:7"))));
+    assertThat(_warnings.getParseWarnings(), empty());
+  }
+
+  @Test
+  void testFrrVrfRouteMapSetExtcommunityRtInvalid() {
+    String name = "ROUTE-MAP-NAME";
+
+    parse(String.format("route-map %s permit 10\nset extcommunity rt 65101:999 foo\n", name));
+
+    RouteMapEntry entry = _frr.getRouteMaps().get(name).getEntries().get(10);
+    assertThat(entry.getSetExtcommunityRt(), nullValue());
+    assertThat(_warnings.getParseWarnings(), contains(hasComment("invalid route target 'foo'")));
+  }
+
+  @Test
+  void testFrrVrfRouteMapSetExtcommunityRtOverwrite() {
+    String name = "ROUTE-MAP-NAME";
+
+    parse(
+        String.format(
+            "route-map %s permit 10\nset extcommunity rt 1:1\nset extcommunity rt 2:2\n", name));
+
+    RouteMapEntry entry = _frr.getRouteMaps().get(name).getEntries().get(10);
+    assertThat(
+        entry.getSetExtcommunityRt().getCommunities(),
+        equalTo(ImmutableList.of(ExtendedCommunity.target(2, 2))));
+    assertThat(
+        _warnings.getParseWarnings(), contains(hasComment("overwriting set extcommunity rt")));
   }
 
   @Test

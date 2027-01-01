@@ -53,6 +53,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
+import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.antlr.v4.runtime.ParserRuleContext;
@@ -72,6 +73,7 @@ import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.Prefix6;
 import org.batfish.datamodel.SubRange;
+import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.ospf.OspfMetricType;
 import org.batfish.datamodel.routing_policy.expr.DecrementMetric;
@@ -181,6 +183,7 @@ import org.batfish.grammar.frr.FrrParser.Rms_as_path_excludeContext;
 import org.batfish.grammar.frr.FrrParser.Rms_as_path_prependContext;
 import org.batfish.grammar.frr.FrrParser.Rms_comm_listContext;
 import org.batfish.grammar.frr.FrrParser.Rms_communityContext;
+import org.batfish.grammar.frr.FrrParser.Rms_extcommunityContext;
 import org.batfish.grammar.frr.FrrParser.Rms_local_preferenceContext;
 import org.batfish.grammar.frr.FrrParser.Rms_metricContext;
 import org.batfish.grammar.frr.FrrParser.Rms_metric_typeContext;
@@ -219,6 +222,7 @@ import org.batfish.grammar.frr.FrrParser.Standard_communityContext;
 import org.batfish.grammar.frr.FrrParser.Sv_routeContext;
 import org.batfish.grammar.frr.FrrParser.Sv_vniContext;
 import org.batfish.grammar.frr.FrrParser.Uint32Context;
+import org.batfish.grammar.frr.FrrParser.WordContext;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
 import org.batfish.representation.frr.BgpAsPathAccessList;
 import org.batfish.representation.frr.BgpAsPathAccessListLine;
@@ -281,6 +285,7 @@ import org.batfish.representation.frr.RouteMapMetricType;
 import org.batfish.representation.frr.RouteMapSetCommListDelete;
 import org.batfish.representation.frr.RouteMapSetCommunity;
 import org.batfish.representation.frr.RouteMapSetExcludeAsPath;
+import org.batfish.representation.frr.RouteMapSetExtcommunityRt;
 import org.batfish.representation.frr.RouteMapSetIpNextHopLiteral;
 import org.batfish.representation.frr.RouteMapSetLocalPreference;
 import org.batfish.representation.frr.RouteMapSetMetric;
@@ -293,6 +298,9 @@ import org.batfish.representation.frr.StaticRoute;
 import org.batfish.representation.frr.Vrf;
 
 public class FrrConfigurationBuilder extends FrrParserBaseListener implements SilentSyntaxListener {
+
+  private static final Pattern ROUTE_TARGET = Pattern.compile("[0-9.]+:[0-9]+");
+
   private static final IntegerSpace OSPF_AREA_RANGE_COST_SPACE =
       IntegerSpace.of(Range.closed(0, 16777215));
   private static final IntegerSpace OSPF_REDISTRIBUTE_METRIC_SPACE =
@@ -1853,6 +1861,31 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
     }
     boolean additive = ctx.ADDITIVE() != null;
     _currentRouteMapEntry.setSetCommunity(new RouteMapSetCommunity(communities.get(), additive));
+  }
+
+  @Override
+  public void exitRms_extcommunity(Rms_extcommunityContext ctx) {
+    if (_currentRouteMapEntry.getSetExtcommunityRt() != null) {
+      _w.addWarning(ctx, getFullText(ctx), _parser, "overwriting set extcommunity rt");
+    }
+    ImmutableList.Builder<ExtendedCommunity> routeTargets = ImmutableList.builder();
+    for (WordContext word : ctx.route_targets) {
+      Optional<ExtendedCommunity> routeTarget = toRouteTarget(word.getText());
+      if (!routeTarget.isPresent()) {
+        warn(ctx, String.format("invalid route target '%s'", word.getText()));
+        return;
+      }
+      routeTargets.add(routeTarget.get());
+    }
+    _currentRouteMapEntry.setSetExtcommunityRt(new RouteMapSetExtcommunityRt(routeTargets.build()));
+  }
+
+  /** Converts {@code ASN:NN} or {@code IP-ADDRESS:NN} to a route target. */
+  private static @Nonnull Optional<ExtendedCommunity> toRouteTarget(String text) {
+    // ExtendedCommunity also accepts an "L" suffix on the ASN, which FRR does not.
+    return ROUTE_TARGET.matcher(text).matches()
+        ? ExtendedCommunity.tryParse("target:" + text)
+        : Optional.empty();
   }
 
   @Override
