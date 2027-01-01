@@ -33,6 +33,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import net.sf.javabdd.BDD;
 import org.apache.logging.log4j.LogManager;
@@ -630,7 +631,8 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
   /**
    * Compute IP addresses "assigned" to this interface for the purposes for ARP replies. This is a
    * space of IPs that an interface will send an ARP reply for. Includes IPs that an interface owns
-   * (explicitly assigned or virtual) as well as any defined link-local addresses.
+   * (explicitly assigned or virtual) as well as any link-local addresses, and IPs it borrows from
+   * another interface (unnumbered).
    */
   @VisibleForTesting
   static IpSpace computeIpsAssignedToThisInterfaceForArpReplies(
@@ -643,14 +645,12 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
         interfaceOwnedIps
             .getOrDefault(iface.getOwner().getHostname(), ImmutableMap.of())
             .getOrDefault(iface.getName(), ImmutableSet.of());
-    Set<LinkLocalAddress> linkLocalAddresses = iface.getAllLinkLocalAddresses();
-    if (concreteIps.isEmpty() && linkLocalAddresses.isEmpty()) {
-      return EmptyIpSpace.INSTANCE;
-    }
-    Set<Ip> linkLocalIps =
-        linkLocalAddresses.stream().map(LinkLocalAddress::getIp).collect(Collectors.toSet());
-    Set<Ip> allIps = Sets.union(concreteIps, linkLocalIps);
-    return ipSetToIpSpace(allIps);
+    Set<Ip> pointToPointIps =
+        Stream.concat(
+                iface.getAllLinkLocalAddresses().stream().map(LinkLocalAddress::getIp),
+                iface.getAllUnnumberedAddresses().stream().map(UnnumberedAddress::getIp))
+            .collect(Collectors.toSet());
+    return ipSetToIpSpace(Sets.union(concreteIps, pointToPointIps));
   }
 
   private static @Nonnull IpSpace ipSetToIpSpace(Set<Ip> ips) {

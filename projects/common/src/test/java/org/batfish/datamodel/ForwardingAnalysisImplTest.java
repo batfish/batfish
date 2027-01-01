@@ -638,6 +638,11 @@ class ForwardingAnalysisImplTest {
     Interface i2 = _ib.setAddresses(LinkLocalAddress.of(linkLocalIp)).build();
     IpSpace result2 = computeIpsAssignedToThisInterfaceForArpReplies(i2, interfaceOwnedIps);
     assertThat(result2, containsIp(linkLocalIp));
+
+    Ip unnumberedIp = Ip.parse("10.0.0.1");
+    Interface i3 = _ib.setAddresses(UnnumberedAddress.of("Loopback0", unnumberedIp)).build();
+    IpSpace result3 = computeIpsAssignedToThisInterfaceForArpReplies(i3, interfaceOwnedIps);
+    assertThat(result3, containsIp(unnumberedIp));
   }
 
   @Test
