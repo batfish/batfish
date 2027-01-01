@@ -98,6 +98,9 @@ public class CumulusConcatenatedConfiguration extends FrrVendorConfiguration {
   public static final Ip CLAG_LINK_LOCAL_IP = Ip.parse("169.254.40.94");
   @VisibleForTesting public static final String CLAG_DOMAIN_ID = "~CLAG_DOMAIN~";
 
+  /** MTU of a Linux VRF device, the IPv6 maximum. */
+  private static final int DEFAULT_VRF_MTU = 65575;
+
   private @Nonnull String _hostname;
 
   private final @Nonnull CumulusInterfacesConfiguration _interfacesConfiguration;
@@ -354,7 +357,7 @@ public class CumulusConcatenatedConfiguration extends FrrVendorConfiguration {
     }
   }
 
-  private static void populateVlanInterfaceProperties(Configuration c, InterfacesInterface iface) {
+  private void populateVlanInterfaceProperties(Configuration c, InterfacesInterface iface) {
     org.batfish.datamodel.Interface viIface = c.getAllInterfaces().get(iface.getName());
     viIface.updateInterfaceType(InterfaceType.VLAN);
     viIface.setVlan(iface.getVlanId());
@@ -370,6 +373,22 @@ public class CumulusConcatenatedConfiguration extends FrrVendorConfiguration {
         .forEach(allAddresses::addAll);
     viIface.setAddress(primaryAdress);
     viIface.setAllAddresses(allAddresses.build());
+
+    // A VXLAN bridge port keeps the SVI of its VLAN up. It has no VI interface, so autostate, which
+    // counts VI switchports, does not see it.
+    if (hasVxlanBridgePort(iface.getVlanId())) {
+      viIface.setAutoState(false);
+    }
+  }
+
+  private boolean hasVxlanBridgePort(@Nullable Integer vlan) {
+    if (vlan == null) {
+      return false;
+    }
+    Set<String> bridgePorts = getBridge().getPorts();
+    return getVxlans().values().stream()
+        .anyMatch(vxlan ->
+            bridgePorts.contains(vxlan.getName()) && vlan.equals(vxlan.getBridgeAccessVlan()));
   }
 
   /** properties for VRF loopback interfaces */
@@ -378,6 +397,9 @@ public class CumulusConcatenatedConfiguration extends FrrVendorConfiguration {
     viIface.updateInterfaceType(InterfaceType.LOOPBACK);
     // this loopback should be in its own vrf
     viIface.setVrf(getOrCreateVrf(c, iface.getName()));
+    if (iface.getMtu() == null) {
+      viIface.setMtu(DEFAULT_VRF_MTU);
+    }
   }
 
   private void populateSubInterfaceProperties(
