@@ -68,6 +68,8 @@ import com.google.common.collect.Lists;
 import com.google.common.graph.ValueGraph;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -88,6 +90,7 @@ import org.batfish.datamodel.AsPath;
 import org.batfish.datamodel.BgpPeerConfigId;
 import org.batfish.datamodel.BgpProcess;
 import org.batfish.datamodel.BgpSessionProperties;
+import org.batfish.datamodel.BgpSessionProperties.SessionType;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
@@ -1510,6 +1513,99 @@ class FrrGrammarTest {
             .get(policyName)
             .processBgpRoute(route, builder, null, Environment.Direction.OUT, null));
     assertThat(builder.build().getAsPath(), equalTo(AsPath.ofSingletonAsSets(65001L)));
+  }
+
+  /**
+   * Returns the route the generated EVPN export policy for neighbor 10.0.0.2 sends for {@code
+   * network} with AS path {@code 64512}, or {@code null} if the policy rejects it. The config is an
+   * eBGP neighbor, followed by {@code lines}.
+   */
+  private Bgpv4Route evpnExportResult(Prefix network, String... lines) {
+    List<String> config = new ArrayList<>();
+    config.add("router bgp 65001");
+    config.add("neighbor 10.0.0.2 remote-as 65002");
+    config.addAll(Arrays.asList(lines));
+    config.add("address-family l2vpn evpn");
+    config.add("neighbor 10.0.0.2 activate");
+    config.add("exit-address-family");
+    config.add("route-map DENY deny 10");
+    parseLines(config.toArray(new String[0]));
+    Configuration c = _config.toVendorIndependentConfigurations().get(0);
+    String policyName =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("10.0.0.2"))
+            .getEvpnAddressFamily()
+            .getExportPolicy();
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setNetwork(network)
+            .setAsPath(AsPath.ofSingletonAsSets(64512L))
+            .build();
+    BgpSessionProperties session =
+        BgpSessionProperties.builder()
+            .setLocalAs(65001L)
+            .setRemoteAs(65002L)
+            .setLocalIp(Ip.parse("10.0.0.1"))
+            .setRemoteIp(Ip.parse("10.0.0.2"))
+            .setSessionType(SessionType.EBGP_SINGLEHOP)
+            .build();
+    Bgpv4Route.Builder builder = route.toBuilder();
+    if (!c.getRoutingPolicies()
+        .get(policyName)
+        .processBgpRoute(route, builder, session, Environment.Direction.OUT, null)) {
+      return null;
+    }
+    return builder.build();
+  }
+
+  @Test
+  void testBgpEvpnExportIgnoresIpv4UnicastRouteMap() {
+    assertNotNull(
+        evpnExportResult(
+            Prefix.strict("192.0.2.0/24"),
+            "address-family ipv4 unicast",
+            "neighbor 10.0.0.2 route-map DENY out"));
+  }
+
+  @Test
+  void testBgpEvpnExportIgnoresIpv4UnicastDefaultOriginate() {
+    assertNotNull(
+        evpnExportResult(
+            Prefix.ZERO, "address-family ipv4 unicast", "neighbor 10.0.0.2 default-originate"));
+  }
+
+  @Test
+  void testBgpEvpnExportIgnoresIpv4UnicastRemovePrivateAs() {
+    assertThat(
+        evpnExportResult(
+                Prefix.strict("192.0.2.0/24"),
+                "address-family ipv4 unicast",
+                "neighbor 10.0.0.2 remove-private-AS")
+            .getAsPath(),
+        equalTo(AsPath.ofSingletonAsSets(64512L)));
+  }
+
+  @Test
+  void testBgpEvpnExportIgnoresIpv4UnicastNextHopSelf() {
+    Bgpv4Route route =
+        evpnExportResult(
+            Prefix.strict("192.0.2.0/24"),
+            "address-family ipv4 unicast",
+            "neighbor 10.0.0.2 next-hop-self");
+    assertThat(route.getNextHop(), equalTo(NextHopDiscard.instance()));
+  }
+
+  @Test
+  void testBgpEvpnExportLocalAsAndMaxMed() {
+    Bgpv4Route route =
+        evpnExportResult(
+            Prefix.strict("192.0.2.0/24"),
+            "neighbor 10.0.0.2 local-as 65101",
+            "bgp max-med administrative 777");
+    assertThat(route.getAsPath(), equalTo(AsPath.ofSingletonAsSets(65001L, 64512L)));
+    assertThat(route.getMetric(), equalTo(777L));
   }
 
   @Test

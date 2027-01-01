@@ -11,6 +11,7 @@ import static org.batfish.datamodel.MultipathEquivalentAsPathMatchMode.PATH_LENG
 import static org.batfish.datamodel.Names.generatedBgpCommonExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpDefaultRouteExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpMainRibIndependentNetworkPolicyName;
+import static org.batfish.datamodel.Names.generatedBgpPeerEvpnExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerImportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
@@ -725,7 +726,7 @@ public final class FrrConversions {
     peerConfigBuilder.setSessionVrfScope(AnyVrf.instance());
     @Nullable
     EvpnAddressFamily evpnAddressFamily =
-        toEvpnAddressFamily(c, vc, frr, neighbor, localAs, bgpVrf, newProc, exportRoutingPolicy, w);
+        toEvpnAddressFamily(c, vc, frr, neighbor, localAs, bgpVrf, newProc, w);
     peerConfigBuilder
         .setBgpProcess(newProc)
         .setClusterId(inferClusterId(bgpVrf, newProc.getRouterId(), neighbor, localAs))
@@ -842,6 +843,8 @@ public final class FrrConversions {
             .setOwner(c)
             .setName(generatedBgpPeerExportPolicyName(vrfName, neighbor.getName()));
 
+    RemovePrivateAsMode removePrivateAsMode = ipv4UnicastRemovePrivateAsMode(neighbor, bgpVrf);
+
     // If default originate is set for a neighbor, we will send it a "fresh" default route is not
     // subjected to the neighbor's outgoing route map. We will drop other default routes.
     @Nullable
@@ -854,7 +857,7 @@ public final class FrrConversions {
               "Export default route from peer with default-originate configured",
               new CallExpr(generatedBgpDefaultRouteExportPolicyName()),
               ImmutableList.<Statement>builder()
-                  .addAll(prependProcessAsOnExport(neighbor, bgpVrf, localAs))
+                  .addAll(prependProcessAsOnExport(neighbor, bgpVrf, localAs, removePrivateAsMode))
                   .add(Statements.ReturnTrue.toStaticStatement())
                   .build(),
               ImmutableList.of()));
@@ -864,7 +867,6 @@ public final class FrrConversions {
 
     // remove private as if set
     // TODO(handle different types of RemovePrivateAs)
-    RemovePrivateAsMode removePrivateAsMode = ipv4u == null ? null : ipv4u.getRemovePrivateAsMode();
     if (removePrivateAsMode == RemovePrivateAsMode.REPLACE_AS
         || removePrivateAsMode == RemovePrivateAsMode.ALL_REPLACE_AS) {
       // FRR replaces each private AS with the local AS, which keeps the AS path length. Removing
@@ -1007,7 +1009,9 @@ public final class FrrConversions {
     if (setMaxMedMetric != null) {
       acceptStatements.add(setMaxMedMetric);
     }
-    acceptStatements.addAll(prependProcessAsOnExport(neighbor, bgpVrf, localAs));
+    acceptStatements.addAll(
+        prependProcessAsOnExport(
+            neighbor, bgpVrf, localAs, ipv4UnicastRemovePrivateAsMode(neighbor, bgpVrf)));
     acceptStatements.add(Statements.ExitAccept.toStaticStatement());
 
     return acceptStatements.build();
@@ -1019,7 +1023,10 @@ public final class FrrConversions {
    * local AS, so the export policy only has to prepend the process AS.
    */
   private static @Nonnull List<Statement> prependProcessAsOnExport(
-      BgpNeighbor neighbor, BgpVrf bgpVrf, @Nullable Long localAs) {
+      BgpNeighbor neighbor,
+      BgpVrf bgpVrf,
+      @Nullable Long localAs,
+      @Nullable RemovePrivateAsMode removePrivateAsMode) {
     Long processAs = bgpVrf.getAutonomousSystem();
     if (neighbor.getLocalAs() == null
         || neighbor.getLocalAsReplaceAs()
@@ -1031,15 +1038,19 @@ public final class FrrConversions {
       return ImmutableList.of();
     }
     // FRR does not add a private process AS to a neighbor configured with remove-private-AS.
-    BgpNeighborIpv4UnicastAddressFamily ipv4u =
-        bgpVrf.getIpv4UnicastConfiguration(neighbor.getName());
-    RemovePrivateAsMode removePrivateAsMode = ipv4u == null ? null : ipv4u.getRemovePrivateAsMode();
     if (AsPath.isPrivateAs(processAs)
         && removePrivateAsMode != null
         && removePrivateAsMode != RemovePrivateAsMode.NONE) {
       return ImmutableList.of();
     }
     return ImmutableList.of(prependAs(processAs));
+  }
+
+  private static @Nullable RemovePrivateAsMode ipv4UnicastRemovePrivateAsMode(
+      BgpNeighbor neighbor, BgpVrf bgpVrf) {
+    BgpNeighborIpv4UnicastAddressFamily ipv4u =
+        bgpVrf.getIpv4UnicastConfiguration(neighbor.getName());
+    return ipv4u == null ? null : ipv4u.getRemovePrivateAsMode();
   }
 
   private static @Nonnull PrependAsPath prependAs(long as) {
@@ -1351,6 +1362,34 @@ public final class FrrConversions {
     return name;
   }
 
+  /**
+   * Returns the name of the neighbor's EVPN export policy. FRR configures route-maps,
+   * default-originate, next-hop-self, and remove-private-AS per address family, so the ones under
+   * {@code address-family ipv4 unicast} do not apply to EVPN.
+   */
+  private static @Nonnull String toEvpnExportPolicy(
+      Configuration c, BgpNeighbor neighbor, BgpVrf bgpVrf, @Nullable Long localAs) {
+    String vrfName = bgpVrf.getVrfName();
+    String name = generatedBgpPeerEvpnExportPolicyName(vrfName, neighbor.getName());
+    ImmutableList.Builder<Statement> acceptStatements = ImmutableList.builder();
+    SetMetric setMaxMedMetric = getSetMaxMedMetric(bgpVrf);
+    if (setMaxMedMetric != null) {
+      acceptStatements.add(setMaxMedMetric);
+    }
+    acceptStatements.addAll(prependProcessAsOnExport(neighbor, bgpVrf, localAs, null));
+    acceptStatements.add(Statements.ExitAccept.toStaticStatement());
+    RoutingPolicy.builder()
+        .setOwner(c)
+        .setName(name)
+        .addStatement(
+            new If(
+                new CallExpr(generatedBgpCommonExportPolicyName(vrfName)),
+                acceptStatements.build(),
+                ImmutableList.of(Statements.ExitReject.toStaticStatement())))
+        .build();
+    return name;
+  }
+
   private static @Nullable EvpnAddressFamily toEvpnAddressFamily(
       Configuration c,
       FrrVendorConfiguration vc,
@@ -1359,7 +1398,6 @@ public final class FrrConversions {
       @Nullable Long localAs,
       BgpVrf bgpVrf,
       org.batfish.datamodel.BgpProcess newProc,
-      RoutingPolicy routingPolicy,
       Warnings w) {
     BgpL2vpnEvpnAddressFamily evpnConfig = bgpVrf.getL2VpnEvpn();
     BgpNeighborL2vpnEvpnAddressFamily l2evpn = bgpVrf.getL2EvpnConfiguration(neighbor.getName());
@@ -1455,7 +1493,7 @@ public final class FrrConversions {
                 .build())
         .setRouteReflectorClient(firstNonNull(l2evpn.getRouteReflectorClient(), Boolean.FALSE))
         .setImportPolicy(toEvpnImportPolicy(c, neighbor, bgpVrf))
-        .setExportPolicy(routingPolicy.getName())
+        .setExportPolicy(toEvpnExportPolicy(c, neighbor, bgpVrf, localAs))
         .build();
   }
 
