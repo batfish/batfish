@@ -5,6 +5,10 @@ hostname arista_interface_ip_unnumbered
 interface Loopback0
   ip address 10.0.0.1/32
 !
+interface Loopback1
+  ip address 10.0.0.2/32
+  shutdown
+!
 interface Ethernet1
   no switchport
   ip address unnumbered Loopback0
@@ -14,6 +18,12 @@ interface Ethernet1
 interface Ethernet2
   no switchport
   ip address unnumbered Loopback0
+!
+interface Ethernet3
+  no switchport
+  ip address unnumbered Loopback1
+  ip ospf network point-to-point
+  ip ospf area 0.0.0.0
 !
 ip routing
 !
