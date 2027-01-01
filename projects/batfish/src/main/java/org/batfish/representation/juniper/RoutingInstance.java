@@ -96,6 +96,7 @@ public class RoutingInstance implements Serializable {
   private @Nullable ExtendedCommunity _vrfTargetImport;
   private @Nullable ExtendedCommunity _vrfTargetExport;
   private @Nullable String _vrfImportPolicy;
+  private final @Nonnull List<String> _vrfExportPolicies;
   private @Nullable Boolean _vrfPropagateTtl;
   private boolean _vrfTableLabel;
   private boolean _vrfTableLabelSourceClassUsage;
@@ -107,6 +108,7 @@ public class RoutingInstance implements Serializable {
     _dhcpRelayGroups = new TreeMap<>();
     _dhcpRelayServerGroups = new TreeMap<>();
     _dynamicTunnels = new TreeMap<>();
+    _vrfExportPolicies = new LinkedList<>();
     _explicitNullCosFamilies = EnumSet.noneOf(Family.class);
     _generatedRouteDefaults = initGeneratedRouteDefaults();
     _isisSettings = new IsisSettings();
@@ -665,6 +667,11 @@ public class RoutingInstance implements Serializable {
 
   public void setVrfTargetExport(@Nullable ExtendedCommunity vrfTargetExport) {
     _vrfTargetExport = vrfTargetExport;
+  }
+
+  /** The {@code vrf-export} policy chain, in order. */
+  public @Nonnull List<String> getVrfExportPolicies() {
+    return _vrfExportPolicies;
   }
 
   public @Nullable String getVrfImportPolicy() {

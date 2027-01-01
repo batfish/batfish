@@ -1,0 +1,9 @@
+set system host-name ce1
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.13.1/31
+set policy-options policy-statement export-static from protocol static
+set policy-options policy-statement export-static then accept
+set routing-options autonomous-system 65001
+set routing-options static route 10.9.0.0/24 discard
+set protocols bgp group pe type external
+set protocols bgp group pe export export-static
+set protocols bgp group pe neighbor 10.0.13.0 peer-as 65000
