@@ -74,6 +74,7 @@ config vpn ipsec phase2-interface
         set proposal aes128-sha256
         set dhgrp 14
         set src-subnet 10.2.0.1 255.255.255.224
+        set dst-subnet 10.1.0.0 255.255.255.224
     next
     edit "vpn-nopfs_p2"
         set phase1name "vpn-nopfs"

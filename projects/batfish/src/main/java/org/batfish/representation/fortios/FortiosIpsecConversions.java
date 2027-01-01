@@ -16,10 +16,13 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.StringUtils;
 import org.batfish.common.BatfishException;
 import org.batfish.common.Warnings;
+import org.batfish.datamodel.AclLine;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.DiffieHellmanGroup;
 import org.batfish.datamodel.EncryptionAlgorithm;
+import org.batfish.datamodel.ExprAclLine;
+import org.batfish.datamodel.HeaderSpace;
 import org.batfish.datamodel.IkeAuthenticationMethod;
 import org.batfish.datamodel.IkeHashingAlgorithm;
 import org.batfish.datamodel.IkeKeyType;
@@ -27,6 +30,8 @@ import org.batfish.datamodel.IkePhase1Key;
 import org.batfish.datamodel.IkePhase1Policy;
 import org.batfish.datamodel.IkePhase1Proposal;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.IpAccessList;
+import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpsecAuthenticationAlgorithm;
 import org.batfish.datamodel.IpsecEncapsulationMode;
 import org.batfish.datamodel.IpsecPhase2Policy;
@@ -34,6 +39,7 @@ import org.batfish.datamodel.IpsecPhase2Proposal;
 import org.batfish.datamodel.IpsecProtocol;
 import org.batfish.datamodel.IpsecStaticPeerConfig;
 import org.batfish.datamodel.LinkLocalAddress;
+import org.batfish.datamodel.acl.MatchHeaderSpace;
 
 /** Converts {@code config vpn ipsec} to the VI IKE and IPsec model. */
 final class FortiosIpsecConversions {
@@ -147,7 +153,33 @@ final class FortiosIpsecConversions {
                 .setDestinationAddress(phase1.getRemoteGw())
                 .setIkePhase1Policy(name)
                 .setIpsecPolicy(name)
+                .setPolicyAccessList(toPolicyAccessList(name, vc))
                 .build());
+  }
+
+  /**
+   * Returns the traffic matched by the phase2 selectors of a tunnel, in either direction: outbound
+   * from source to destination subnet, and inbound the reverse.
+   */
+  private static @Nonnull IpAccessList toPolicyAccessList(String tunnel, FortiosConfiguration vc) {
+    ImmutableList.Builder<AclLine> lines = ImmutableList.builder();
+    for (IpsecPhase2Interface phase2 : vc.getIpsecPhase2Interfaces().values()) {
+      if (!Objects.equals(phase2.getPhase1Name(), tunnel)) {
+        continue;
+      }
+      IpSpace local = phase2.getSrcSubnetEffective().toIpSpace();
+      IpSpace remote = phase2.getDstSubnetEffective().toIpSpace();
+      lines.add(toPermitLine(local, remote), toPermitLine(remote, local));
+    }
+    return IpAccessList.builder()
+        .setName(String.format("~IPSEC_SELECTORS~%s", tunnel))
+        .setLines(lines.build())
+        .build();
+  }
+
+  private static @Nonnull AclLine toPermitLine(IpSpace srcIps, IpSpace dstIps) {
+    return ExprAclLine.accepting(
+        new MatchHeaderSpace(HeaderSpace.builder().setSrcIps(srcIps).setDstIps(dstIps).build()));
   }
 
   /**

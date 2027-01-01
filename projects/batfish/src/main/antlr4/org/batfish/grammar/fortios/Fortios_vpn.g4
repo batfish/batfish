@@ -52,13 +52,17 @@ cvip2e: SET cvip2_set_singletons;
 cvip2_set_singletons
 :
     cvip2_set_dhgrp
+    | cvip2_set_dst_subnet
     | cvip2_set_encapsulation
     | cvip2_set_pfs
     | cvip2_set_phase1name
     | cvip2_set_proposal
+    | cvip2_set_src_subnet
 ;
 
 cvip2_set_dhgrp: DHGRP groups += uint8+ newline;
+
+cvip2_set_dst_subnet: DST_SUBNET subnet = ip_address_with_mask_or_prefix newline;
 
 cvip2_set_encapsulation: ENCAPSULATION encap = ipsec_encapsulation newline;
 
@@ -69,3 +73,5 @@ cvip2_set_pfs: PFS value = enable_or_disable newline;
 cvip2_set_phase1name: PHASE1NAME name = interface_name newline;
 
 cvip2_set_proposal: PROPOSAL proposals += str+ newline;
+
+cvip2_set_src_subnet: SRC_SUBNET subnet = ip_address_with_mask_or_prefix newline;
