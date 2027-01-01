@@ -41,6 +41,7 @@ eos_as_range_list
 eos_bgp_community
 :
   EXTENDED
+  | LARGE
   | STANDARD
   //    TODO: support for link-bandwidth
   //    | LINK_BANDWIDTH

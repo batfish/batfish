@@ -3133,25 +3133,50 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
         _currentAristaBgpNeighbor.setSendCommunity(true);
       } else if (ctx.comm.EXTENDED() != null) {
         _currentAristaBgpNeighbor.setSendExtendedCommunity(true);
+      } else if (!Boolean.TRUE.equals(_currentAristaBgpNeighbor.getSendCommunity())
+          || !Boolean.TRUE.equals(_currentAristaBgpNeighbor.getSendExtendedCommunity())) {
+        warnSendLargeCommunityUnsupported(ctx);
       }
     } else if (ctx.REMOVE() != null) {
       if (ctx.comm.STANDARD() != null) {
         _currentAristaBgpNeighbor.setSendCommunity(false);
       } else if (ctx.comm.EXTENDED() != null) {
         _currentAristaBgpNeighbor.setSendExtendedCommunity(false);
+      } else {
+        _w.addWarning(
+            ctx, getFullText(ctx), _parser, "Removing only large communities is not supported");
       }
     } else if (!ctx.communities.isEmpty()) {
+      boolean standard = false;
+      boolean extended = false;
+      boolean large = false;
       for (Eos_bgp_communityContext community : ctx.communities) {
         if (community.STANDARD() != null) {
+          standard = true;
           _currentAristaBgpNeighbor.setSendCommunity(true);
         } else if (community.EXTENDED() != null) {
+          extended = true;
           _currentAristaBgpNeighbor.setSendExtendedCommunity(true);
+        } else {
+          large = true;
         }
+      }
+      // Large communities are only sent along with both other kinds.
+      if (large && !(standard && extended)) {
+        warnSendLargeCommunityUnsupported(ctx);
       }
     } else {
       _currentAristaBgpNeighbor.setSendCommunity(true);
       _currentAristaBgpNeighbor.setSendExtendedCommunity(true);
     }
+  }
+
+  private void warnSendLargeCommunityUnsupported(Eos_rbinc_send_communityContext ctx) {
+    _w.addWarning(
+        ctx,
+        getFullText(ctx),
+        _parser,
+        "Sending large communities is only supported with both standard and extended communities");
   }
 
   @Override

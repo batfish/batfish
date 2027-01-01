@@ -4066,6 +4066,43 @@ class AristaGrammarTest {
   }
 
   @Test
+  void testBgpSendCommunityLarge() {
+    AristaConfiguration config = parseVendorConfig("arista_bgp_send_community_large");
+    AristaBgpVrf vrf = config.getAristaBgp().getDefaultVrf();
+    {
+      AristaBgpV4Neighbor neighbor = vrf.getV4neighbors().get(Ip.parse("1.1.1.1"));
+      assertTrue(neighbor.getSendCommunity());
+      assertTrue(neighbor.getSendExtendedCommunity());
+    }
+    {
+      AristaBgpV4Neighbor neighbor = vrf.getV4neighbors().get(Ip.parse("1.1.1.2"));
+      assertTrue(neighbor.getSendCommunity());
+      assertNull(neighbor.getSendExtendedCommunity());
+    }
+    {
+      AristaBgpV4Neighbor neighbor = vrf.getV4neighbors().get(Ip.parse("1.1.1.3"));
+      assertNull(neighbor.getSendCommunity());
+      assertTrue(neighbor.getSendExtendedCommunity());
+    }
+    {
+      AristaBgpV4Neighbor neighbor = vrf.getV4neighbors().get(Ip.parse("1.1.1.4"));
+      assertNull(neighbor.getSendCommunity());
+      assertNull(neighbor.getSendExtendedCommunity());
+    }
+    // 1.1.1.1 and 1.1.1.5 send all three kinds, which Batfish models
+    assertThat(
+        config.getWarnings().getParseWarnings(),
+        contains(
+            allOf(
+                hasText("send-community standard large"),
+                hasComment(containsString("large communities"))),
+            hasText("send-community extended large"),
+            hasText("send-community large"),
+            hasText("send-community add large"),
+            hasText("send-community remove large")));
+  }
+
+  @Test
   void testBgpSendCommunityConversion() {
     Configuration config = parseConfig("arista_bgp_send_community");
     BgpProcess proc = config.getDefaultVrf().getBgpProcess();
