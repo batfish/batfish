@@ -1018,7 +1018,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
                         .setSendCommunity(true)
                         .setSendExtendedCommunity(true)
                         .build())
-                .setL2Vnis(convertL2VniConfigs())
+                .setL2Vnis(convertL2VniConfigs(routingInstance))
                 .setL3Vnis(convertL3VniConfigs())
                 .setExportPolicy(peerExportPolicyName)
                 .setRouteReflectorClient(
@@ -4284,6 +4284,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
     _c.setDefaultCrossZoneAction(_masterLogicalSystem.getDefaultCrossZoneAction());
     _c.setDefaultInboundAction(_masterLogicalSystem.getDefaultInboundAction());
 
+    // Before BGP processes, whose EVPN address families list the VXLAN VNIs.
+    convertVxlan();
+
     for (Entry<String, RoutingInstance> e : _masterLogicalSystem.getRoutingInstances().entrySet()) {
       String riName = e.getKey();
       RoutingInstance ri = e.getValue();
@@ -4450,9 +4453,6 @@ public final class JuniperConfiguration extends VendorConfiguration {
     warnEmptyPrefixLists();
 
     _c.computeRoutingPolicySources(_w);
-
-    // convert vxlan.
-    convertVxlan();
 
     // convert EVPN Type-5 VRF leaking (after VRFs and policies exist)
     convertEvpnVrfLeaking();
@@ -4885,10 +4885,74 @@ public final class JuniperConfiguration extends VendorConfiguration {
     return l3vnis.build();
   }
 
-  /** Build L2 VNI configs for the EVPN address family on BGP peers. */
-  private ImmutableSortedSet<org.batfish.datamodel.bgp.Layer2VniConfig> convertL2VniConfigs() {
-    // L2 VNI support is not the focus of Type-5 but needed for EVPN AF completeness
-    return ImmutableSortedSet.of();
+  /** Build L2 VNI configs for the EVPN address family on BGP peers of {@code routingInstance}. */
+  private ImmutableSortedSet<org.batfish.datamodel.bgp.Layer2VniConfig> convertL2VniConfigs(
+      RoutingInstance routingInstance) {
+    SwitchOptions so = _masterLogicalSystem.getSwitchOptions();
+    Evpn evpn = _masterLogicalSystem.getEvpn();
+    // The VXLAN VNIs of the top-level vlans belong to the default instance.
+    if (routingInstance != _masterLogicalSystem.getDefaultRoutingInstance()
+        || so == null
+        || so.getRouteDistinguisher() == null
+        || evpn == null) {
+      return ImmutableSortedSet.of();
+    }
+    ImmutableSortedSet.Builder<org.batfish.datamodel.bgp.Layer2VniConfig> l2vnis =
+        ImmutableSortedSet.naturalOrder();
+    for (int vni : _c.getDefaultVrf().getLayer2Vnis().keySet()) {
+      boolean extended =
+          Boolean.TRUE.equals(evpn.getExtendedVniAll())
+              || (evpn.getExtendedVniList() != null && evpn.getExtendedVniList().contains(vni));
+      if (!extended) {
+        continue;
+      }
+      // vni-options overrides the switch-options vrf-target.
+      // TODO: derive the route targets of "vrf-target auto".
+      VniOptions vniOptions = _masterLogicalSystem.getVniOptions().get(vni);
+      ExtendedCommunity exportRt = null;
+      ExtendedCommunity importRt = null;
+      if (vniOptions != null) {
+        exportRt =
+            toRouteTarget(
+                vniOptions.getVrfTargetExport(), vniOptions.getVrfTargetCommunityOrAuto());
+        importRt =
+            toRouteTarget(
+                vniOptions.getVrfTargetImport(), vniOptions.getVrfTargetCommunityOrAuto());
+      }
+      if (exportRt == null) {
+        exportRt = toRouteTarget(so.getVrfTargetExport(), so.getVrfTargetCommunityOrAuto());
+      }
+      if (importRt == null) {
+        importRt = toRouteTarget(so.getVrfTargetImport(), so.getVrfTargetCommunityOrAuto());
+      }
+      if (exportRt == null) {
+        continue;
+      }
+      org.batfish.datamodel.bgp.Layer2VniConfig.Builder l2vni =
+          org.batfish.datamodel.bgp.Layer2VniConfig.builder()
+              .setVni(vni)
+              .setVrf(Configuration.DEFAULT_VRF_NAME)
+              .setRouteDistinguisher(so.getRouteDistinguisher())
+              .setRouteTarget(exportRt);
+      if (importRt != null) {
+        l2vni.setImportRouteTarget("^" + importRt.matchString() + "$");
+      }
+      l2vnis.add(l2vni.build());
+    }
+    return l2vnis.build();
+  }
+
+  /**
+   * Returns the route target of one direction: the {@code export} or {@code import} one if
+   * configured, else the one for both directions. Returns {@code null} if neither is an explicit
+   * community.
+   */
+  private static @Nullable ExtendedCommunity toRouteTarget(
+      @Nullable ExtendedCommunity directed, @Nullable ExtendedCommunityOrAuto both) {
+    if (directed != null) {
+      return directed;
+    }
+    return both == null ? null : both.getExtendedCommunity();
   }
 
   private static @Nonnull VrfLeakConfig getOrInitVrfLeakConfig(Vrf vrf) {

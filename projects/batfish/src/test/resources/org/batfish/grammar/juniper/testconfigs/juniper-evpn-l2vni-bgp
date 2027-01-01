@@ -1,0 +1,34 @@
+#
+set system host-name juniper-evpn-l2vni-bgp
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.0.0/31
+set interfaces ge-0/0/1 unit 0 family inet address 10.0.1.0/31
+set interfaces lo0 unit 0 family inet address 192.0.2.1/32
+set routing-options router-id 192.0.2.1
+set routing-options autonomous-system 65000
+set protocols bgp group overlay type internal
+set protocols bgp group overlay local-address 10.0.0.0
+set protocols bgp group overlay family evpn signaling
+set protocols bgp group overlay neighbor 10.0.0.1
+set protocols evpn encapsulation vxlan
+set protocols evpn extended-vni-list 5010
+set protocols evpn extended-vni-list 5020
+set protocols evpn vni-options vni 5010 vrf-target target:65000:5010
+set switch-options vtep-source-interface lo0.0
+set switch-options route-distinguisher 192.0.2.1:1
+set switch-options vrf-target target:65000:1
+set vlans v10 vlan-id 10
+set vlans v10 vxlan vni 5010
+set vlans v20 vlan-id 20
+set vlans v20 vxlan vni 5020
+set vlans v30 vlan-id 30
+set vlans v30 vxlan vni 5030
+set routing-instances TENANT instance-type vrf
+set routing-instances TENANT routing-options router-id 192.0.2.1
+set routing-instances TENANT route-distinguisher 192.0.2.1:100
+set routing-instances TENANT vrf-target target:65000:100
+set routing-instances TENANT interface ge-0/0/1.0
+set routing-instances TENANT protocols bgp group ce type external
+set routing-instances TENANT protocols bgp group ce peer-as 65001
+set routing-instances TENANT protocols bgp group ce family evpn signaling
+set routing-instances TENANT protocols bgp group ce neighbor 10.0.1.1
+#

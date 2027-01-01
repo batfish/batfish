@@ -7,6 +7,7 @@ import static org.batfish.datamodel.matchers.AnnotatedRouteMatchers.hasRoute;
 import static org.batfish.representation.juniper.JuniperConfiguration.DEFAULT_BGP_ADMIN_DISTANCE;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.instanceOf;
@@ -15,6 +16,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
@@ -25,6 +27,7 @@ import org.batfish.datamodel.BgpRoute;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.EvpnRoute;
+import org.batfish.datamodel.EvpnType3Route;
 import org.batfish.datamodel.EvpnType5Route;
 import org.batfish.datamodel.GenericRib;
 import org.batfish.datamodel.Ip;
@@ -133,5 +136,35 @@ class EvpnJuniperTest {
             .setWeight(0)
             .build();
     assertThat(exportedEvpnRoute, equalTo(expectedEvpnRoute));
+  }
+
+  @Test
+  void testType3RoutesAndFloodLists() throws IOException {
+    String vtep1 = "evpn-type3-juniper-vtep1";
+    String vtep2 = "evpn-type3-juniper-vtep2";
+    Batfish batfish =
+        BatfishTestUtils.getBatfishForTextConfigs(
+            _folder, TESTCONFIGS_PATH + vtep1, TESTCONFIGS_PATH + vtep2);
+    batfish.computeDataPlane(batfish.getSnapshot());
+    IncrementalDataPlane dp = (IncrementalDataPlane) batfish.loadDataPlane(batfish.getSnapshot());
+
+    assertThat(
+        dp.getEvpnRoutes().get(vtep1, DEFAULT_VRF_NAME).stream()
+            .map(r -> (EvpnType3Route) r)
+            .map(r -> List.of(r.getRouteDistinguisher(), r.getVniIp(), r.getCommunities()))
+            .collect(ImmutableSet.toImmutableSet()),
+        containsInAnyOrder(
+            List.of(
+                RouteDistinguisher.from(Ip.parse("192.0.2.1"), 1),
+                Ip.parse("192.0.2.1"),
+                CommunitySet.of(ExtendedCommunity.target(65000, 1))),
+            List.of(
+                RouteDistinguisher.from(Ip.parse("192.0.2.2"), 1),
+                Ip.parse("192.0.2.2"),
+                CommunitySet.of(ExtendedCommunity.target(65000, 1)))));
+    assertThat(
+        Iterables.getOnlyElement(dp.getLayer2Vnis().get(vtep1, DEFAULT_VRF_NAME))
+            .getBumTransportIps(),
+        contains(Ip.parse("192.0.2.2")));
   }
 }
