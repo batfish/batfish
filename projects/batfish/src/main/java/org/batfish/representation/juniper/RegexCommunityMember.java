@@ -8,17 +8,24 @@ import dk.brics.automaton.Automaton;
 import dk.brics.automaton.RegExp;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.datamodel.bgp.community.Community;
+import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.routing_policy.communities.AllExtendedCommunities;
 import org.batfish.datamodel.routing_policy.communities.ColonSeparatedRendering;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchAll;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchAny;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchExpr;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchRegex;
+import org.batfish.datamodel.routing_policy.communities.ExtendedCommunityGlobalAdministratorMatch;
 import org.batfish.datamodel.routing_policy.communities.RouteTargetExtendedCommunities;
+import org.batfish.datamodel.routing_policy.expr.IntComparator;
+import org.batfish.datamodel.routing_policy.expr.LiteralLong;
+import org.batfish.datamodel.routing_policy.expr.LongComparison;
 
 /** A {@link CommunityMember} representing a regex match condition for a {@link Community}. */
 @ParametersAreNonnullByDefault
@@ -191,6 +198,15 @@ public final class RegexCommunityMember implements CommunityMember {
     if (matchesAnyRouteTarget()) {
       return RouteTargetExtendedCommunities.instance();
     }
+    Optional<Long> routeTargetAdministrator = getRouteTargetAdministrator();
+    if (routeTargetAdministrator.isPresent()) {
+      return CommunityMatchAll.matchAll(
+          ImmutableList.of(
+              RouteTargetExtendedCommunities.instance(),
+              new ExtendedCommunityGlobalAdministratorMatch(
+                  new LongComparison(
+                      IntComparator.EQ, new LiteralLong(routeTargetAdministrator.get())))));
+    }
     CommunityMatchExpr match =
         new CommunityMatchRegex(ColonSeparatedRendering.instance(), getJavaRegex());
     if (ANY_COMMUNITY.matcher(_regex).matches()) {
@@ -200,9 +216,37 @@ public final class RegexCommunityMember implements CommunityMember {
     return match;
   }
 
+  /**
+   * Whether this regex matches {@code community} as one of the route target regexes that are
+   * converted without the community string: those of {@link #matchesAnyRouteTarget} and {@link
+   * #getRouteTargetAdministrator}.
+   */
+  boolean matchesRouteTarget(ExtendedCommunity community) {
+    if (!community.isRouteTarget()) {
+      return false;
+    }
+    return matchesAnyRouteTarget()
+        || getRouteTargetAdministrator()
+            .map(ga -> ga == community.getGlobalAdministrator())
+            .orElse(false);
+  }
+
   /** Whether this regex is {@code target:*:*}, or the same written with {@code .*}. */
-  boolean matchesAnyRouteTarget() {
+  private boolean matchesAnyRouteTarget() {
     return ANY_ROUTE_TARGET.matcher(_regex).matches();
+  }
+
+  /**
+   * The global administrator if this regex is {@code target:GA:*}, or the same written with {@code
+   * .*}, for a literal 2-byte {@code GA}. Junos prints a larger one with a suffix.
+   */
+  private @Nonnull Optional<Long> getRouteTargetAdministrator() {
+    Matcher m = ROUTE_TARGET_ADMINISTRATOR.matcher(_regex);
+    if (!m.matches()) {
+      return Optional.empty();
+    }
+    long ga = Long.parseLong(m.group("ga"));
+    return ga <= 0xFFFF ? Optional.of(ga) : Optional.empty();
   }
 
   /** A regex without a type, with any value in both fields. */
@@ -210,6 +254,9 @@ public final class RegexCommunityMember implements CommunityMember {
 
   private static final Pattern ANY_ROUTE_TARGET =
       Pattern.compile("\\^?target:(\\*|\\.\\*):(\\*|\\.\\*)\\$?");
+
+  private static final Pattern ROUTE_TARGET_ADMINISTRATOR =
+      Pattern.compile("\\^?target:(?<ga>0|[1-9][0-9]{0,4}):(\\*|\\.\\*)\\$?");
 
   public RegexCommunityMember(String regex) {
     _regex = regex;

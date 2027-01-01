@@ -122,6 +122,22 @@ class RegexCommunityMemberTest {
     }
   }
 
+  /** A literal global administrator with any local administrator. */
+  @Test
+  void testToCommunityMatchExprRouteTargetGlobalAdministrator() {
+    for (String regex : new String[] {"target:65000:*", "target:65000:.*", "^target:65000:*$"}) {
+      assertTrue(matches(regex, ExtendedCommunity.target(65000L, 100L)), regex);
+      assertTrue(matches(regex, ExtendedCommunity.target(65000L, 10L)), regex);
+      assertFalse(matches(regex, ExtendedCommunity.target(65001L, 100L)), regex);
+      assertFalse(matches(regex, ExtendedCommunity.target(655360L, 100L)), regex);
+      assertFalse(matches(regex, ExtendedCommunity.of(0x0003, 65000L, 100L)), regex);
+      assertFalse(matches(regex, StandardCommunity.of(65000, 100)), regex);
+      assertFalse(matches(regex, LargeCommunity.of(65000, 1, 2)), regex);
+    }
+    // Junos prints an administrator above 65535 with a suffix, so it is not matched as a number.
+    assertFalse(matches("target:655360:*", ExtendedCommunity.target(655360L, 100L)));
+  }
+
   @Test
   void testIsRiskyCommunityRegex() {
     assertThat(getUnintendedCommunityMatches("^1:2$"), empty());
