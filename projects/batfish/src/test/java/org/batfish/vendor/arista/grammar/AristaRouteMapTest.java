@@ -311,6 +311,28 @@ class AristaRouteMapTest {
     assertThat(
         communitiesAfter(c, "OUT_OF_RANGE", route),
         containsInAnyOrder(marker, encapsulation, rt20));
+
+    Community soo30 = ExtendedCommunity.of(0x0003, 30L, 30L);
+    assertThat(communitiesAfter(c, "SOO", route), containsInAnyOrder(marker, encapsulation, soo30));
+    assertThat(
+        communitiesAfter(c, "RT_SOO", route),
+        containsInAnyOrder(marker, encapsulation, rt20, soo30));
+    assertThat(
+        communitiesAfter(c, "SOO_ADDITIVE", route),
+        containsInAnyOrder(marker, encapsulation, soo, rt1, rt2, rt20, soo30));
+    assertThat(
+        communitiesAfter(c, "SOO_DELETE", route),
+        containsInAnyOrder(marker, encapsulation, rt1, rt2));
+    assertThat(
+        communitiesAfter(c, "SOO_FORMS", route),
+        containsInAnyOrder(
+            marker,
+            encapsulation,
+            ExtendedCommunity.of(0x0103, Ip.parse("10.0.0.1"), 2L),
+            ExtendedCommunity.of(0x0203, 4200000000L, 4L)));
+    assertThat(
+        communitiesAfter(c, "SOO_OUT_OF_RANGE", route),
+        containsInAnyOrder(marker, encapsulation, rt20));
   }
 
   private static @Nonnull Set<Community> communitiesAfter(
@@ -331,7 +353,10 @@ class AristaRouteMapTest {
                     + " most 65535 here)"),
             ParseWarningMatchers.hasComment(
                 "RISK: Invalid route target: 0.0.1.6:100000 (the number after the colon is at most"
-                    + " 65535 here)")));
+                    + " 65535 here)"),
+            ParseWarningMatchers.hasComment(
+                "RISK: Invalid site of origin: 4200000000:100000 (the number after the colon is at"
+                    + " most 65535 here)")));
   }
 
   @Test

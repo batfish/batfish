@@ -211,12 +211,16 @@ set_extcommunity_rm_stanza
    EXTCOMMUNITY
    (
       COST extended_community
-      | (RT rts += rm_route_target)+ (ADDITIVE | DELETE)?
+      |
+      (
+         RT rts += rm_extcommunity_value
+         | SOO soos += rm_extcommunity_value
+      )+ (ADDITIVE | DELETE)?
    ) NEWLINE
 ;
 
 // Unlike route_target, allows a 4-byte number after the colon. The extractor checks the range.
-rm_route_target
+rm_extcommunity_value
 :
    (IP_ADDRESS | bgp_asn) COLON uint32
 ;

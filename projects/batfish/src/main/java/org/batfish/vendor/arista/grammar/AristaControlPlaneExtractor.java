@@ -764,7 +764,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Protocol_distanceContext;
 import org.batfish.vendor.arista.grammar.AristaParser.RangeContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Redistribute_connected_is_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Redistribute_static_is_stanzaContext;
-import org.batfish.vendor.arista.grammar.AristaParser.Rm_route_targetContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Rm_extcommunity_valueContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rms_distanceContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmsap_prependContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmsapmar_listContext;
@@ -966,7 +966,7 @@ import org.batfish.vendor.arista.representation.RouteMapSetCommunityList;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityListDelete;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityNone;
 import org.batfish.vendor.arista.representation.RouteMapSetDistanceLine;
-import org.batfish.vendor.arista.representation.RouteMapSetExtcommunityRtLine;
+import org.batfish.vendor.arista.representation.RouteMapSetExtcommunityLine;
 import org.batfish.vendor.arista.representation.RouteMapSetLine;
 import org.batfish.vendor.arista.representation.RouteMapSetLocalPreferenceLine;
 import org.batfish.vendor.arista.representation.RouteMapSetMetricLine;
@@ -7322,29 +7322,34 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   @Override
   public void exitSet_extcommunity_rm_stanza(Set_extcommunity_rm_stanzaContext ctx) {
-    if (ctx.rts.isEmpty()) {
+    if (ctx.rts.isEmpty() && ctx.soos.isEmpty()) {
       return;
     }
-    ImmutableList.Builder<ExtendedCommunity> rts = ImmutableList.builder();
-    for (Rm_route_targetContext rt : ctx.rts) {
-      toRouteTarget(ctx, rt).ifPresent(rts::add);
+    ImmutableList.Builder<ExtendedCommunity> builder = ImmutableList.builder();
+    for (Rm_extcommunity_valueContext rt : ctx.rts) {
+      toExtendedCommunity(ctx, rt, 0x02, "route target").ifPresent(builder::add);
     }
-    List<ExtendedCommunity> routeTargets = rts.build();
-    if (routeTargets.isEmpty()) {
+    for (Rm_extcommunity_valueContext soo : ctx.soos) {
+      toExtendedCommunity(ctx, soo, 0x03, "site of origin").ifPresent(builder::add);
+    }
+    List<ExtendedCommunity> communities = builder.build();
+    if (communities.isEmpty()) {
       return;
     }
-    RouteMapSetExtcommunityRtLine.Mode mode =
+    RouteMapSetExtcommunityLine.Mode mode =
         ctx.ADDITIVE() != null
-            ? RouteMapSetExtcommunityRtLine.Mode.ADDITIVE
+            ? RouteMapSetExtcommunityLine.Mode.ADDITIVE
             : ctx.DELETE() != null
-                ? RouteMapSetExtcommunityRtLine.Mode.DELETE
-                : RouteMapSetExtcommunityRtLine.Mode.REPLACE;
-    _currentRouteMapClause.addSetExtcommunityRt(
-        new RouteMapSetExtcommunityRtLine(routeTargets, mode));
+                ? RouteMapSetExtcommunityLine.Mode.DELETE
+                : RouteMapSetExtcommunityLine.Mode.REPLACE;
+    _currentRouteMapClause.addSetExtcommunity(new RouteMapSetExtcommunityLine(communities, mode));
   }
 
-  private @Nonnull Optional<ExtendedCommunity> toRouteTarget(
-      ParserRuleContext messageCtx, Rm_route_targetContext ctx) {
+  private @Nonnull Optional<ExtendedCommunity> toExtendedCommunity(
+      ParserRuleContext messageCtx,
+      Rm_extcommunity_valueContext ctx,
+      int subtype,
+      String description) {
     Ip ip = ctx.IP_ADDRESS() != null ? toIp(ctx.IP_ADDRESS()) : null;
     long asn = ip != null ? 0 : toAsNum(ctx.bgp_asn());
     long la = toLong(ctx.uint32());
@@ -7355,11 +7360,15 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
           getFullText(messageCtx),
           _parser,
           String.format(
-              "Invalid route target: %s (the number after the colon is at most 65535 here)",
-              ctx.getText()));
+              "Invalid %s: %s (the number after the colon is at most 65535 here)",
+              description, ctx.getText()));
       return Optional.empty();
     }
-    return Optional.of(ip != null ? toRouteTarget(ip, la) : ExtendedCommunity.target(asn, la));
+    if (ip != null) {
+      return Optional.of(ExtendedCommunity.of(0x0100 | subtype, ip, la));
+    }
+    int type = asn <= 0xFFFFL ? 0x0000 : 0x0200;
+    return Optional.of(ExtendedCommunity.of(type | subtype, asn, la));
   }
 
   private void extractSetCommunityListAdditive(Rmsc_community_listContext ctx, List<String> names) {
