@@ -25,6 +25,7 @@ public class StaticRoute implements Serializable {
   private @Nonnull Set<String> _sdwanZones = ImmutableSet.of();
   private final @Nonnull String _seqNum;
   private @Nullable Status _status;
+  private @Nullable Integer _vrf;
 
   public static final boolean DEFAULT_BLACKHOLE = false;
   public static final int DEFAULT_DISTANCE = 10; // for non-SD-WAN routes only
@@ -32,6 +33,7 @@ public class StaticRoute implements Serializable {
   public static final Prefix DEFAULT_DST = Prefix.ZERO;
   public static final boolean DEFAULT_SDWAN_ENABLED = false;
   public static final Status DEFAULT_STATUS = Status.ENABLE;
+  public static final int DEFAULT_VRF = 0;
 
   public StaticRoute(String seqNum) {
     _seqNum = seqNum;
@@ -100,6 +102,18 @@ public class StaticRoute implements Serializable {
     return firstNonNull(_status, DEFAULT_STATUS) == Status.ENABLE;
   }
 
+  public @Nullable Integer getVrf() {
+    return _vrf;
+  }
+
+  /**
+   * Effective VRF of a blackhole route. A route through a device is in the VRF of the device
+   * instead.
+   */
+  public int getVrfEffective() {
+    return firstNonNull(_vrf, DEFAULT_VRF);
+  }
+
   public void setBlackhole(Boolean blackhole) {
     _blackhole = blackhole;
   }
@@ -130,5 +144,9 @@ public class StaticRoute implements Serializable {
 
   public void setStatus(Status status) {
     _status = status;
+  }
+
+  public void setVrf(int vrf) {
+    _vrf = vrf;
   }
 }

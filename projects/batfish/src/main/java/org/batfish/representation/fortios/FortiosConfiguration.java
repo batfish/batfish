@@ -300,10 +300,7 @@ public class FortiosConfiguration extends VendorConfiguration {
     }
 
     // Convert static routes. Must happen after all VRFs are created (interfaces must be
-    // converted). A route is in the VRF of its device. A blackhole route has no device, so it is
-    // added to every VRF of its VDOM.
-    // TODO Blackhole routes should be in the VRF they are configured for, but extraction does not
-    //  track that.
+    // converted).
     _staticRoutes.forEach((vdom, routes) -> convertVdomStaticRoutes(vdom, routes.values(), c));
 
     // Count structure references
@@ -322,8 +319,8 @@ public class FortiosConfiguration extends VendorConfiguration {
   }
 
   /**
-   * Adds the static routes of a VDOM to its VRFs. A route is in the VRF of its device. A blackhole
-   * route has no device, so it is in every VRF of the VDOM.
+   * Adds the static routes of a VDOM to its VRFs. A blackhole route is in the VRF it is configured
+   * with. Any other route is in the VRF of its device.
    */
   private void convertVdomStaticRoutes(
       String vdom, Collection<StaticRoute> routes, Configuration c) {
@@ -332,15 +329,22 @@ public class FortiosConfiguration extends VendorConfiguration {
             .flatMap(route -> expandSdwanZoneRoute(route, _sdwans.get(vdom)))
             .collect(ImmutableList.toImmutableList());
     for (StaticRoute route : expandedRoutes) {
-      Set<Vrf> vrfs;
-      if (route.getDevice() == null) {
-        vrfs =
-            c.getVrfs().values().stream()
-                .filter(vrf -> vrf.getName().startsWith(vdom + VRF_NAME_SEPARATOR))
-                .collect(ImmutableSet.toImmutableSet());
+      Set<org.batfish.datamodel.StaticRoute> viRoutes =
+          convertStaticRoutes(ImmutableList.of(route), _ipsecPhase1Interfaces);
+      if (viRoutes.isEmpty()) {
+        continue;
+      }
+      Vrf vrf;
+      if (route.getBlackholeEffective()) {
+        // The VRF of a blackhole route need not have an interface.
+        vrf =
+            c.getVrfs()
+                .computeIfAbsent(
+                    computeVrfName(vdom, route.getVrfEffective()),
+                    name -> Vrf.builder().setName(name).build());
       } else {
         Interface device = _interfaces.get(route.getDevice());
-        Vrf vrf =
+        vrf =
             device == null || device.getVdom() == null
                 ? null
                 : c.getVrfs().get(computeVrfName(device.getVdom(), device.getVrfEffective()));
@@ -348,16 +352,12 @@ public class FortiosConfiguration extends VendorConfiguration {
           // Device was not converted
           continue;
         }
-        vrfs = ImmutableSet.of(vrf);
       }
-      Set<org.batfish.datamodel.StaticRoute> viRoutes =
-          convertStaticRoutes(ImmutableList.of(route), _ipsecPhase1Interfaces);
-      vrfs.forEach(vrf ->
-          vrf.setStaticRoutes(
-              ImmutableSortedSet.<org.batfish.datamodel.StaticRoute>naturalOrder()
-                  .addAll(vrf.getStaticRoutes())
-                  .addAll(viRoutes)
-                  .build()));
+      vrf.setStaticRoutes(
+          ImmutableSortedSet.<org.batfish.datamodel.StaticRoute>naturalOrder()
+              .addAll(vrf.getStaticRoutes())
+              .addAll(viRoutes)
+              .build());
     }
   }
 

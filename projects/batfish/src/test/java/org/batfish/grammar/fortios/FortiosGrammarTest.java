@@ -3200,6 +3200,11 @@ final class FortiosGrammarTest {
 
   @Test
   void testStaticRouteVrfConversion() throws IOException {
+    Map<String, StaticRoute> routes =
+        parseVendorConfig("static_routes_vrf").getStaticRoutes().get("root");
+    assertThat(routes.get("3").getVrf(), nullValue());
+    assertThat(routes.get("4").getVrf(), equalTo(1));
+
     Configuration c = parseConfig("static_routes_vrf");
 
     org.batfish.datamodel.StaticRoute.Builder builder =
@@ -3214,20 +3219,26 @@ final class FortiosGrammarTest {
             .setNetwork(Prefix.parse("198.51.100.0/24"))
             .setNextHop(NextHopInterface.of("port2", Ip.parse("10.0.2.2")))
             .build();
-    org.batfish.datamodel.StaticRoute blackholeRoute =
+    org.batfish.datamodel.StaticRoute vrf0Blackhole =
         builder
             .setNetwork(Prefix.parse("203.0.113.0/24"))
             .setNextHop(NextHopDiscard.instance())
             .build();
+    org.batfish.datamodel.StaticRoute vrf1Blackhole =
+        builder.setNetwork(Prefix.parse("198.18.1.0/24")).build();
+    org.batfish.datamodel.StaticRoute vrf2Blackhole =
+        builder.setNetwork(Prefix.parse("198.18.2.0/24")).build();
 
-    // A route is only in the VRF of its device. A blackhole route has no device, so it is in every
-    // VRF.
+    // A route through a device is in the VRF of the device. A blackhole route is in the VRF it is
+    // configured with, by default 0. No interface is in VRF 2.
     assertThat(
         c.getVrfs().get(computeVrfName("root", 0)).getStaticRoutes(),
-        containsInAnyOrder(port1Route, blackholeRoute));
+        containsInAnyOrder(port1Route, vrf0Blackhole));
     assertThat(
         c.getVrfs().get(computeVrfName("root", 1)).getStaticRoutes(),
-        containsInAnyOrder(port2Route, blackholeRoute));
+        containsInAnyOrder(port2Route, vrf1Blackhole));
+    assertThat(
+        c.getVrfs().get(computeVrfName("root", 2)).getStaticRoutes(), contains(vrf2Blackhole));
   }
 
   // A FortiGate VM on an evaluation license cannot create a second VDOM ("Could not create VD, all
