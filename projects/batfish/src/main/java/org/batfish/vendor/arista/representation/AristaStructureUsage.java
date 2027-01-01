@@ -135,6 +135,7 @@ public enum AristaStructureUsage implements StructureUsage {
   ROUTE_MAP_ENTRY_AUTO_REF("route-map entry"),
   ROUTE_MAP_MATCH_AS_PATH_ACCESS_LIST("route-map match as-path access-list"),
   ROUTE_MAP_MATCH_COMMUNITY_LIST("route-map match community-list"),
+  ROUTE_MAP_MATCH_EXTCOMMUNITY_LIST("route-map match extcommunity-list"),
   ROUTE_MAP_MATCH_IPV4_ACCESS_LIST("route-map match ipv4 access-list"),
   ROUTE_MAP_MATCH_IPV4_PREFIX_LIST("route-map match ipv4 prefix-list"),
   ROUTE_MAP_MATCH_IPV6_ACCESS_LIST("route-map match ipv6 access-list"),

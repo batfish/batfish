@@ -4,9 +4,13 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.batfish.common.util.Resources.readResource;
 import static org.batfish.datamodel.Names.generatedBgpPeerEvpnExportPolicyName;
 import static org.batfish.datamodel.matchers.ConfigurationMatchers.hasConfigurationFormat;
+import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMatchers.hasNumReferrers;
+import static org.batfish.datamodel.matchers.ConvertConfigurationAnswerElementMatchers.hasUndefinedReference;
 import static org.batfish.datamodel.matchers.MapMatchers.hasKeys;
 import static org.batfish.main.BatfishTestUtils.DUMMY_SNAPSHOT_1;
 import static org.batfish.main.BatfishTestUtils.configureBatfishTestSettings;
+import static org.batfish.vendor.arista.representation.AristaStructureType.EXTCOMMUNITY_LIST;
+import static org.batfish.vendor.arista.representation.AristaStructureUsage.ROUTE_MAP_MATCH_EXTCOMMUNITY_LIST;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -45,6 +49,7 @@ import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RoutingProtocol;
+import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.community.Community;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.LargeCommunity;
@@ -334,6 +339,91 @@ class AristaRouteMapTest {
     assertThat(
         communitiesAfter(c, "SOO_OUT_OF_RANGE", route),
         containsInAnyOrder(marker, encapsulation, rt20));
+  }
+
+  @Test
+  void testMatchExtcommunity() {
+    Configuration c = parseConfig("arista_route_map_match_extcommunity");
+    Community rt1 = ExtendedCommunity.target(1L, 1L);
+    Community rt2 = ExtendedCommunity.target(2L, 2L);
+    Community soo = ExtendedCommunity.of(0x0003, 3L, 3L);
+    Community rtIp = ExtendedCommunity.of(0x0102, Ip.parse("10.0.0.1"), 2L);
+    Community rtLong = ExtendedCommunity.target(4200000000L, 4L);
+
+    assertMatches(c, "RT1", rt1);
+    assertMatches(c, "RT1", rt1, rt2);
+    assertDenies(c, "RT1");
+    assertDenies(c, "RT1", rt2);
+    // A site of origin is not a route target.
+    assertDenies(c, "RT1", ExtendedCommunity.of(0x0003, 1L, 1L));
+
+    // Every community on a line must be present.
+    assertMatches(c, "BOTH", rt1, soo);
+    assertDenies(c, "BOTH", rt1);
+    assertDenies(c, "BOTH", soo);
+
+    // The first line that matches decides.
+    assertMatches(c, "DENY_FIRST", rt1);
+    assertDenies(c, "DENY_FIRST", rt1, rt2);
+
+    assertMatches(c, "FORMS", rtIp);
+    assertMatches(c, "FORMS", rtLong);
+    assertDenies(c, "FORMS", rt1);
+
+    // Any one of the named lists.
+    assertMatches(c, "EITHER", rt1, soo);
+    assertMatches(c, "EITHER", rtIp);
+    assertDenies(c, "EITHER", rt1);
+
+    assertDenies(c, "UNDEFINED", rt1);
+    // The only line of BAD is invalid.
+    assertDenies(c, "BAD", rt1);
+  }
+
+  @Test
+  void testMatchExtcommunityStructures() throws IOException {
+    String hostname = "arista_route_map_match_extcommunity";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    String filename = "configs/" + hostname;
+
+    assertThat(ccae, hasNumReferrers(filename, EXTCOMMUNITY_LIST, "BOTH", 2));
+    assertThat(ccae, hasNumReferrers(filename, EXTCOMMUNITY_LIST, "UNUSED", 0));
+    assertThat(
+        ccae,
+        hasUndefinedReference(
+            filename, EXTCOMMUNITY_LIST, "NOPE", ROUTE_MAP_MATCH_EXTCOMMUNITY_LIST));
+  }
+
+  @Test
+  void testMatchExtcommunityWarnings() {
+    AristaConfiguration vc = parseVendorConfig("arista_route_map_match_extcommunity");
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        contains(
+            ParseWarningMatchers.hasComment(
+                "RISK: Invalid route target: 4200000000:100000 (the number after the colon is at"
+                    + " most 65535 here)")));
+  }
+
+  private static void assertMatches(Configuration c, String routeMap, Community... communities) {
+    processRouteIn(c.getRoutingPolicies().get(routeMap), routeWith(communities));
+  }
+
+  private static void assertDenies(Configuration c, String routeMap, Community... communities) {
+    assertRoutingPolicyDeniesRoute(c.getRoutingPolicies().get(routeMap), routeWith(communities));
+  }
+
+  private static @Nonnull Bgpv4Route routeWith(Community... communities) {
+    return Bgpv4Route.testBuilder()
+        .setOriginatorIp(Ip.ZERO)
+        .setOriginType(OriginType.INCOMPLETE)
+        .setProtocol(RoutingProtocol.BGP)
+        .setNextHop(NextHopDiscard.instance())
+        .setNetwork(Prefix.ZERO)
+        .setCommunities(ImmutableSet.copyOf(communities))
+        .build();
   }
 
   @Test

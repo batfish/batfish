@@ -1583,6 +1583,11 @@ EXTCOMMUNITY
    }
 ;
 
+EXTCOMMUNITY_LIST
+:
+   'extcommunity-list' -> pushMode ( M_ExtcommunityList )
+;
+
 EXTEND: 'extend';
 
 EXTENDED: 'extended';
@@ -6359,6 +6364,54 @@ M_Extcommunity_SOO
 M_Extcommunity_WS
 :
    F_Whitespace+ -> channel ( HIDDEN )
+;
+
+mode M_ExtcommunityList;
+
+M_ExtcommunityList_WORD
+:
+  // name, now need action
+  F_NonWhitespace+ -> type(WORD), mode(M_ExtcommunityList_Action)
+;
+
+M_ExtcommunityList_NEWLINE
+:
+  // bail in case of short line
+  F_Newline -> type(NEWLINE), popMode
+;
+
+M_ExtcommunityList_WS
+:
+  F_Whitespace+ -> channel(HIDDEN)
+;
+
+mode M_ExtcommunityList_Action;
+
+M_ExtcommunityList_Action_DENY
+:
+  'deny' -> type(DENY), mode(M_Extcommunity)
+;
+
+M_ExtcommunityList_Action_PERMIT
+:
+  'permit' -> type(PERMIT), mode(M_Extcommunity)
+;
+
+M_ExtcommunityList_Action_NEWLINE
+:
+  // bail in case of short line
+  F_Newline -> type(NEWLINE), popMode
+;
+
+M_ExtcommunityList_Action_WORD
+:
+  // not an action: lex the rest of the line normally
+  F_NonWhitespace+ -> type(WORD), popMode
+;
+
+M_ExtcommunityList_Action_WS
+:
+  F_Whitespace+ -> channel(HIDDEN)
 ;
 
 mode M_FiberNode;

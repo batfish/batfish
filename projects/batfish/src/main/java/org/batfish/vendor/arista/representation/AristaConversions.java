@@ -955,6 +955,22 @@ final class AristaConversions {
             .collect(ImmutableList.toImmutableList()));
   }
 
+  static @Nonnull CommunitySetMatchExpr toCommunitySetMatchExpr(ExtcommunityList list) {
+    return CommunitySetAcl.acl(
+        list.getLines().stream()
+            .map(AristaConversions::toCommunitySetAclLine)
+            .collect(ImmutableList.toImmutableList()));
+  }
+
+  private static @Nonnull CommunitySetAclLine toCommunitySetAclLine(ExtcommunityListLine line) {
+    return new CommunitySetAclLine(
+        line.getAction(),
+        CommunitySetMatchAll.matchAll(
+            line.getCommunities().stream()
+                .map(community -> new HasCommunity(new CommunityIs(community)))
+                .collect(ImmutableList.toImmutableList())));
+  }
+
   private static @Nonnull CommunitySetAclLine toCommunitySetAclLine(
       StandardCommunityListLine line) {
     return new CommunitySetAclLine(

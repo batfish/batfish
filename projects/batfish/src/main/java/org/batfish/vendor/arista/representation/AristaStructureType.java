@@ -15,6 +15,7 @@ public enum AristaStructureType implements StructureType {
   COMMUNITY_LIST_STANDARD("standard community-list"),
   CRYPTO_DYNAMIC_MAP_SET("crypto-dynamic-map-set"),
   CRYPTO_MAP_SET("crypto-map-set"),
+  EXTCOMMUNITY_LIST("extcommunity-list"),
   INTERFACE("interface"),
   IP_ACCESS_LIST("ipv4/6 acl"),
   IP_ACCESS_LIST_STANDARD("ip access-list standard"),
