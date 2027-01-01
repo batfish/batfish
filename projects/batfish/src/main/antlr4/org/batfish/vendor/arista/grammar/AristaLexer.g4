@@ -2310,6 +2310,8 @@ LANE: 'lane';
 
 LANZ: 'lanz';
 
+LARGE: 'large';
+
 LAPB: 'lapb';
 
 LAST_AS: 'last-as';

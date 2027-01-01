@@ -1,0 +1,26 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_bgp_send_community_large
+!
+router bgp 1
+  neighbor 1.1.1.1 remote-as 2
+  neighbor 1.1.1.1 send-community standard extended large
+
+  neighbor 1.1.1.2 remote-as 2
+  neighbor 1.1.1.2 send-community standard large
+
+  neighbor 1.1.1.3 remote-as 2
+  neighbor 1.1.1.3 send-community extended large
+
+  neighbor 1.1.1.4 remote-as 2
+  neighbor 1.1.1.4 send-community large
+
+  neighbor 1.1.1.5 remote-as 2
+  neighbor 1.1.1.5 send-community standard extended
+  neighbor 1.1.1.5 send-community add large
+
+  neighbor 1.1.1.6 remote-as 2
+  neighbor 1.1.1.6 send-community add large
+
+  neighbor 1.1.1.7 remote-as 2
+  neighbor 1.1.1.7 send-community remove large
