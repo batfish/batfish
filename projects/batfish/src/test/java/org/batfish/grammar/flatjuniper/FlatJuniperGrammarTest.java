@@ -364,6 +364,7 @@ import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.AddressFamily;
 import org.batfish.datamodel.bgp.AddressFamilyCapabilities;
 import org.batfish.datamodel.bgp.BgpConfederation;
+import org.batfish.datamodel.bgp.Layer2VniConfig;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.SessionVrfScope.OwnVrf;
 import org.batfish.datamodel.bgp.SessionVrfScope.SpecificVrf;
@@ -10633,6 +10634,46 @@ final class FlatJuniperGrammarTest {
             equalTo(
                 "Cannot create VXLAN VNIs because VTEP source interface 'lo0.1' has no primary"
                     + " address")));
+  }
+
+  @Test
+  void testEvpnL2VniBgpConversion() {
+    Configuration c = parseConfig("juniper-evpn-l2vni-bgp");
+    RouteDistinguisher rd = RouteDistinguisher.from(Ip.parse("192.0.2.1"), 1);
+
+    assertThat(
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("10.0.0.1"))
+            .getEvpnAddressFamily()
+            .getL2VNIs(),
+        containsInAnyOrder(
+            Layer2VniConfig.builder()
+                .setVni(5010)
+                .setVrf(DEFAULT_VRF_NAME)
+                .setRouteDistinguisher(rd)
+                .setRouteTarget(ExtendedCommunity.target(65000, 5010))
+                .setImportRouteTarget(
+                    "^" + ExtendedCommunity.target(65000, 5010).matchString() + "$")
+                .build(),
+            Layer2VniConfig.builder()
+                .setVni(5020)
+                .setVrf(DEFAULT_VRF_NAME)
+                .setRouteDistinguisher(rd)
+                .setRouteTarget(ExtendedCommunity.target(65000, 1))
+                .setImportRouteTarget("^" + ExtendedCommunity.target(65000, 1).matchString() + "$")
+                .build()));
+    // The VNIs are in the default instance, so a neighbor in a VRF has none of them.
+    assertThat(
+        c.getVrfs()
+            .get("TENANT")
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("10.0.1.1"))
+            .getEvpnAddressFamily()
+            .getL2VNIs(),
+        empty());
   }
 
   @Test
