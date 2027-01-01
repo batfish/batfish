@@ -21,7 +21,8 @@ ri_instance_type
 :
    INSTANCE_TYPE
    (
-      FORWARDING
+      EVPN
+      | FORWARDING
       | L2VPN
       | MAC_VRF
       | VIRTUAL_ROUTER
@@ -64,6 +65,7 @@ ri_named_routing_instance
       | ri_service_type
       | ri_snmp
       | ri_system
+      | ri_vlan_id
       | ri_vlans
       | ri_vrf_export
       | ri_vrf_import
@@ -309,6 +311,17 @@ ri_service_type
 ri_snmp
 :
    s_snmp
+;
+
+// https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vlan-id-edit-routing-instances.html
+ri_vlan_id
+:
+   VLAN_ID
+   (
+      ALL
+      | NONE
+      | id = vlan_number
+   )
 ;
 
 ri_vrf_export

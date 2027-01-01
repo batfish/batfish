@@ -891,6 +891,7 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ri_interfaceContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ri_named_routing_instanceContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ri_route_distinguisherContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ri_service_typeContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ri_vlan_idContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ri_vlansContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ri_vrf_exportContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ri_vrf_importContext;
@@ -9264,7 +9265,10 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitRi_instance_type(Ri_instance_typeContext ctx) {
     RoutingInstanceType type;
-    if (ctx.FORWARDING() != null) {
+    if (ctx.EVPN() != null) {
+      type = RoutingInstanceType.EVPN;
+      todo(ctx);
+    } else if (ctx.FORWARDING() != null) {
       type = RoutingInstanceType.FORWARDING;
     } else if (ctx.L2VPN() != null) {
       type = RoutingInstanceType.L2VPN;
@@ -9422,6 +9426,11 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   private static String toChassisPicId(DecContext fpc, DecContext pic) {
     return String.format("%d/%d", toInt(fpc), toInt(pic));
+  }
+
+  @Override
+  public void exitRi_vlan_id(Ri_vlan_idContext ctx) {
+    todo(ctx);
   }
 
   @Override

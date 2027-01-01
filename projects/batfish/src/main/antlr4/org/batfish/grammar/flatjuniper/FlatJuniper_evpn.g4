@@ -124,7 +124,8 @@ evovt_import
 p_evpn
 :
     EVPN (
-        e_default_gateway
+        apply
+        | e_default_gateway
         | e_encapsulation
         | e_extended_vni_list
         | e_ip_prefix_routes
