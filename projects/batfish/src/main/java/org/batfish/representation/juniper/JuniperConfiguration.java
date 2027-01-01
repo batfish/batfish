@@ -44,6 +44,7 @@ import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Ordering;
 import com.google.common.collect.Range;
+import com.google.common.collect.Streams;
 import java.io.Serializable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -200,6 +201,7 @@ import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
 import org.batfish.datamodel.routing_policy.expr.MatchLocalRouteSourcePrefixLength;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
+import org.batfish.datamodel.routing_policy.expr.MatchSourceProtocol;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.TrackSucceeded;
 import org.batfish.datamodel.routing_policy.statement.Comment;
@@ -4578,6 +4580,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
       }
     }
 
+    Long prependAs = getEvpnIprPrependAs(defaultVrf, defaultRi.getAs());
+
     for (Entry<String, RoutingInstance> e : _masterLogicalSystem.getRoutingInstances().entrySet()) {
       String riName = e.getKey();
       RoutingInstance ri = e.getValue();
@@ -4664,6 +4668,11 @@ public final class JuniperConfiguration extends VendorConfiguration {
         // Unusual configuration
         _w.pedantic("IP-VRF missing vrf-target or vrf-target export in routing-instance " + riName);
       } else {
+        String bgpExportPolicyName = null;
+        if (prependAs != null) {
+          bgpExportPolicyName = generatedEvpnIprBgpExportPolicyName(riName);
+          buildEvpnIprBgpExportPolicy(bgpExportPolicyName, prependAs);
+        }
         // Create Bgpv4ToEvpnVrfLeakConfig on default VRF
         getOrInitVrfLeakConfig(defaultVrf)
             .addBgpv4ToEvpnVrfLeakConfig(
@@ -4671,6 +4680,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
                     .setImportFromVrf(riName)
                     .setSrcVrfRouteDistinguisher(rd)
                     .setAttachRouteTargets(ImmutableSet.of(exportRt))
+                    .setExportPolicy(bgpExportPolicyName)
                     .build());
 
         // Create redistribution policy on tenant VRF
@@ -4783,6 +4793,45 @@ public final class JuniperConfiguration extends VendorConfiguration {
         new MatchProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP),
         ImmutableList.of(),
         ImmutableList.of(new SetOrigin(new LiteralOrigin(OriginType.IGP, null))));
+  }
+
+  /**
+   * Returns the AS that Junos prepends when it advertises a route learned from a VRF's eBGP
+   * neighbor as an EVPN type 5 route, or {@code null} if it prepends none. Junos prepends the
+   * router's AS when an iBGP EVPN session uses a different {@code local-as}.
+   */
+  private static @Nullable Long getEvpnIprPrependAs(Vrf defaultVrf, @Nullable Long routerAs) {
+    if (routerAs == null || defaultVrf.getBgpProcess() == null) {
+      return null;
+    }
+    boolean overlayUsesOtherAs =
+        Streams.stream(defaultVrf.getBgpProcess().getAllPeerConfigs())
+            .anyMatch(peer ->
+                peer.getEvpnAddressFamily() != null
+                    && peer.getLocalAs() != null
+                    && !peer.getLocalAs().equals(routerAs)
+                    && peer.getRemoteAsns().equals(LongSpace.of(peer.getLocalAs())));
+    return overlayUsesOtherAs ? routerAs : null;
+  }
+
+  /** Builds the policy applied to routes leaked from a tenant VRF's BGP RIB into EVPN type 5. */
+  private void buildEvpnIprBgpExportPolicy(String name, long prependAs) {
+    RoutingPolicy.builder()
+        .setOwner(_c)
+        .setName(name)
+        .addStatement(
+            new If(
+                // Only routes learned from eBGP neighbors have source protocol BGP.
+                new MatchSourceProtocol(RoutingProtocol.BGP),
+                ImmutableList.of(
+                    new PrependAsPath(
+                        new LiteralAsList(ImmutableList.of(new ExplicitAs(prependAs)))))))
+        .addStatement(Statements.ReturnTrue.toStaticStatement())
+        .build();
+  }
+
+  private static String generatedEvpnIprBgpExportPolicyName(String vrfName) {
+    return "~EVPN_IPR_BGP_EXPORT_POLICY:" + vrfName + "~";
   }
 
   private static String generatedEvpnIprRedistPolicyName(String vrfName) {

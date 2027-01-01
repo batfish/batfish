@@ -2,11 +2,13 @@ package org.batfish.dataplane;
 
 import static org.batfish.datamodel.FlowDisposition.DELIVERED_TO_SUBNET;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
+import static org.batfish.datamodel.matchers.BgpRouteMatchers.hasAsPath;
 import static org.batfish.datamodel.matchers.BgpRouteMatchers.isEvpnType5RouteThat;
 import static org.batfish.datamodel.matchers.HopMatchers.hasNodeName;
 import static org.batfish.datamodel.matchers.TraceMatchers.hasDisposition;
 import static org.batfish.datamodel.matchers.TraceMatchers.hasHops;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
@@ -28,6 +30,8 @@ import org.batfish.common.plugin.TracerouteEngine;
 import org.batfish.config.Settings;
 import org.batfish.datamodel.AbstractRoute;
 import org.batfish.datamodel.AnnotatedRoute;
+import org.batfish.datamodel.AsPath;
+import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.EvpnRoute;
 import org.batfish.datamodel.Flow;
 import org.batfish.datamodel.GenericRib;
@@ -79,13 +83,11 @@ class EvpnType5JuniperTest {
 
     // edge1 distributes prefix via BGP to router1.TENANT-A (group 'edge')
     // router1.TENANT-A advertises the prefix as EVPN Type 5 route to node2-1
-    Set<EvpnRoute<?, ?>> node2Routes =
-        evpnRoutes.get("node2-1", org.batfish.datamodel.Configuration.DEFAULT_VRF_NAME);
+    Set<EvpnRoute<?, ?>> node2Routes = evpnRoutes.get("node2-1", Configuration.DEFAULT_VRF_NAME);
     assertThat(node2Routes, hasItem(isEvpnType5RouteThat(hasPrefix(targetPrefix))));
 
     // node2-1 redistributes to node1-1 as EVPN
-    Set<EvpnRoute<?, ?>> node1Routes =
-        evpnRoutes.get("node1-1", org.batfish.datamodel.Configuration.DEFAULT_VRF_NAME);
+    Set<EvpnRoute<?, ?>> node1Routes = evpnRoutes.get("node1-1", Configuration.DEFAULT_VRF_NAME);
     assertThat(node1Routes, hasItem(isEvpnType5RouteThat(hasPrefix(targetPrefix))));
 
     // node1-1 installs EVPN Type 5 into its TENANT-A RIB
@@ -155,6 +157,37 @@ class EvpnType5JuniperTest {
           trace,
           hasHops(contains(hasNodeName("node1-1"), hasNodeName("router1"), hasNodeName("edge1"))));
     }
+  }
+
+  @Test
+  void testEvpnType5RouteAsPath() throws IOException {
+    Batfish batfish = loadTestrigAndComputeDataPlane();
+    IncrementalDataPlane dp = (IncrementalDataPlane) batfish.loadDataPlane(batfish.getSnapshot());
+    Set<EvpnRoute<?, ?>> routes = dp.getEvpnRoutes().get("node1-1", Configuration.DEFAULT_VRF_NAME);
+
+    // router1 learns 192.168.99.0/24 from edge1 over eBGP in TENANT-A, and prepends its own AS when
+    // it advertises it as a type 5 route.
+    assertThat(
+        routes,
+        hasItem(
+            isEvpnType5RouteThat(
+                allOf(
+                    hasPrefix(Prefix.parse("192.168.99.0/24")),
+                    hasAsPath(equalTo(AsPath.ofSingletonAsSets(65100L, 65200L)))))));
+    // router1's connected routes are not prepended.
+    assertThat(
+        routes,
+        hasItem(
+            isEvpnType5RouteThat(
+                allOf(
+                    hasPrefix(Prefix.parse("10.99.0.0/31")), hasAsPath(equalTo(AsPath.empty()))))));
+    // router1's own BGP route is unchanged.
+    assertThat(
+        dp.getBgpRoutes().get("router1", "TENANT-A"),
+        hasItem(
+            allOf(
+                hasPrefix(Prefix.parse("192.168.99.0/24")),
+                hasAsPath(equalTo(AsPath.ofSingletonAsSets(65200L))))));
   }
 
   @Test
