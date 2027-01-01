@@ -134,7 +134,7 @@ class RegexCommunityMemberTest {
       assertFalse(matches(regex, StandardCommunity.of(65000, 100)), regex);
       assertFalse(matches(regex, LargeCommunity.of(65000, 1, 2)), regex);
     }
-    // Junos prints an administrator above 65535 with a suffix, so it is not matched as a number.
+    // Junos rejects this at commit, so it is not matched as a number.
     assertFalse(matches("target:655360:*", ExtendedCommunity.target(655360L, 100L)));
   }
 
