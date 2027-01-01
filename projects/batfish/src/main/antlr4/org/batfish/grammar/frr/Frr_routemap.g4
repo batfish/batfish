@@ -25,6 +25,7 @@ s_routemap
     | rm_on_match
     | rm_set
   )*
+  (EXIT NEWLINE)?
 ;
 
 rm_call

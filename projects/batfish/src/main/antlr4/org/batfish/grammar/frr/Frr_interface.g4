@@ -16,6 +16,7 @@ s_interface
     | si_no
     | si_shutdown
   )*
+  (EXIT NEWLINE)?
 ;
 
 si_shutdown

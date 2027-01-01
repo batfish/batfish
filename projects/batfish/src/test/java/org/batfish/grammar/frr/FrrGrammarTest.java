@@ -325,6 +325,39 @@ class FrrGrammarTest {
         "router bgp 1\n address-family ipv6 unicast\n maximum-paths ibgp 4\nexit-address-family\n");
   }
 
+  /** A bare {@code exit} ends a block, as FRR writes it in the running config. */
+  @Test
+  void testExit() {
+    parseLines(
+        "interface eth1",
+        " description foo",
+        "exit",
+        "!",
+        "route-map R permit 10",
+        " set metric 20",
+        "exit",
+        "!",
+        "router bgp 1",
+        " bgp router-id 1.1.1.1",
+        "exit",
+        "!",
+        "router ospf",
+        " ospf router-id 2.2.2.2",
+        "exit");
+    assertThat(_frr.getInterfaces().keySet(), contains("eth1"));
+    assertThat(_frr.getRouteMaps().keySet(), contains("R"));
+    assertThat(_frr.getBgpProcess().getDefaultVrf().getRouterId(), equalTo(Ip.parse("1.1.1.1")));
+    assertThat(_frr.getOspfProcess().getDefaultVrf().getRouterId(), equalTo(Ip.parse("2.2.2.2")));
+  }
+
+  /** Inside an address family, a bare {@code exit} returns to the enclosing router bgp block. */
+  @Test
+  void testExit_bgpAddressFamily() {
+    parseLines(
+        "router bgp 1", " address-family ipv4 unicast", " exit", " bgp router-id 1.1.1.1", "exit");
+    assertThat(_frr.getBgpProcess().getDefaultVrf().getRouterId(), equalTo(Ip.parse("1.1.1.1")));
+  }
+
   /** Make sure that we warn when import statements are ignored but still do reference counting */
   @Test
   void testBgpAddressFamilyIpv4UnicastImport() {
