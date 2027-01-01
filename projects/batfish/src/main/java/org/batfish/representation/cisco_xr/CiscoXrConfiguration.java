@@ -437,6 +437,10 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
 
   private final Map<String, PrefixList> _prefixLists;
 
+  private final Map<String, ClassMap> _classMaps;
+
+  private final Map<String, PolicyMap> _policyMaps;
+
   private final Map<String, RoutePolicy> _routePolicies;
 
   /** Calls of route-policies with arguments from BGP neighbor configuration. */
@@ -514,6 +518,8 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
     _networkObjectGroups = new TreeMap<>();
     _objectGroups = new TreeMap<>();
     _prefixLists = new TreeMap<>();
+    _classMaps = new TreeMap<>();
+    _policyMaps = new TreeMap<>();
     _prefix6Lists = new TreeMap<>();
     _rdSets = new HashMap<>();
     _routePolicies = new TreeMap<>();
@@ -692,6 +698,14 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
 
   public Map<String, Prefix6List> getPrefix6Lists() {
     return _prefix6Lists;
+  }
+
+  public @Nonnull Map<String, ClassMap> getClassMaps() {
+    return _classMaps;
+  }
+
+  public @Nonnull Map<String, PolicyMap> getPolicyMaps() {
+    return _policyMaps;
   }
 
   public Map<String, PrefixList> getPrefixLists() {
@@ -1514,6 +1528,48 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
                     .build()));
   }
 
+  /** Returns the filter for the drops of the interface's input QoS policy, if it has any. */
+  private Optional<IpAccessList> getOrCreateQosInputFilter(
+      Interface iface, Map<String, IpAccessList> ipAccessLists) {
+    PolicyMap policyMap =
+        Optional.ofNullable(iface.getInputServicePolicy()).map(_policyMaps::get).orElse(null);
+    if (policyMap == null) {
+      return Optional.empty();
+    }
+    return CiscoXrConversions.toQosInputFilter(policyMap, _classMaps)
+        .map(acl -> ipAccessLists.computeIfAbsent(acl.getName(), name -> acl));
+  }
+
+  /**
+   * Applies the input QoS filter to the interface, in addition to any incoming filter or packet
+   * policy it already has.
+   */
+  private static void addQosInputFilter(
+      org.batfish.datamodel.Interface iface, IpAccessList qos, Configuration c) {
+    String policyName = iface.getPacketPolicyName();
+    if (policyName != null) {
+      // An interface with a packet policy does not evaluate its incoming filter.
+      String name = String.format("%s%s~", qos.getName(), policyName);
+      c.getPacketPolicies()
+          .computeIfAbsent(
+              name,
+              n ->
+                  CiscoXrConversions.toQosInputPacketPolicy(
+                      n, qos, c.getPacketPolicies().get(policyName)));
+      iface.setPacketPolicy(name);
+      return;
+    }
+    IpAccessList acl = iface.getIncomingFilter();
+    if (acl == null) {
+      iface.setIncomingFilter(qos);
+      return;
+    }
+    String name = String.format("%s%s~", qos.getName(), acl.getName());
+    iface.setIncomingFilter(
+        c.getIpAccessLists()
+            .computeIfAbsent(name, n -> CiscoXrConversions.toConjunctionAcl(n, qos, acl)));
+  }
+
   private org.batfish.datamodel.Interface toInterface(
       String ifaceName, Interface iface, Map<String, IpAccessList> ipAccessLists, Configuration c) {
     org.batfish.datamodel.Interface newIface =
@@ -1688,6 +1744,7 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
             .collect(ImmutableList.toImmutableList());
     boolean anyAbf =
         incomingAclNames.stream().anyMatch(name -> isIpv4AclUsedForAbf(_ipv4Acls.get(name)));
+    Optional<IpAccessList> qosFilter = getOrCreateQosInputFilter(iface, ipAccessLists);
     if (anyAbf && incomingAclNames.size() > 1) {
       // Create chained packet policy for ABF
       String chainedPolicyName =
@@ -1711,6 +1768,7 @@ public final class CiscoXrConfiguration extends VendorConfiguration {
       getOrCreateIncomingFilter(incomingAclNames, ipAccessLists)
           .ifPresent(newIface::setIncomingFilter);
     }
+    qosFilter.ifPresent(qos -> addQosInputFilter(newIface, qos, c));
     String outgoingFilterName = iface.getOutgoingFilter();
     if (outgoingFilterName != null) {
       Ipv4AccessList outgoingFilter = _ipv4Acls.get(outgoingFilterName);

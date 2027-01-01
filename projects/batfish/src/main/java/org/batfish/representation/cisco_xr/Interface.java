@@ -136,6 +136,8 @@ public class Interface implements Serializable {
 
   private String _incomingFilterCommon;
 
+  private @Nullable String _inputServicePolicy;
+
   private @Nullable Long _isisCost;
 
   private @Nullable IsisInterfaceMode _isisInterfaceMode;
@@ -281,6 +283,11 @@ public class Interface implements Serializable {
     return _incomingFilter;
   }
 
+  /** The name of the QoS policy-map applied to input traffic. */
+  public @Nullable String getInputServicePolicy() {
+    return _inputServicePolicy;
+  }
+
   public String getIncomingFilterCommon() {
     return _incomingFilterCommon;
   }
@@ -421,6 +428,10 @@ public class Interface implements Serializable {
 
   public void setIncomingFilter(String accessListName) {
     _incomingFilter = accessListName;
+  }
+
+  public void setInputServicePolicy(@Nullable String policyMapName) {
+    _inputServicePolicy = policyMapName;
   }
 
   public void setIncomingFilterCommon(String accessListName) {

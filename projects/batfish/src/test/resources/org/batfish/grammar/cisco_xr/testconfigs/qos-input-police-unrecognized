@@ -1,0 +1,39 @@
+!! IOS XR
+hostname qos-input-police-unrecognized
+!
+class-map match-all PARTIAL
+ match dscp ipv4 cs6
+ match foobar
+ end-class-map
+!
+class-map match-any CS6
+ match dscp ipv4 cs6
+ end-class-map
+!
+policy-map UNKNOWN-MATCH
+ class PARTIAL
+  police rate 64 kbps 
+   conform-action drop
+  ! 
+ ! 
+ end-policy-map
+!
+policy-map UNKNOWN-IN-CLASS
+ class CS6
+  police rate 64 kbps 
+   conform-action drop
+  ! 
+ ! 
+ class class-default
+  foobar
+ ! 
+ end-policy-map
+!
+interface GigabitEthernet0/0/0/0
+ service-policy input UNKNOWN-MATCH
+ ipv4 address 10.0.0.1 255.255.255.0
+!
+interface GigabitEthernet0/0/0/1
+ service-policy input UNKNOWN-IN-CLASS
+ ipv4 address 10.0.1.1 255.255.255.0
+!
