@@ -21,6 +21,7 @@ crs_set_singletons:
     | crs_set_sdwan
     | crs_set_sdwan_zone
     | crs_set_status
+    | crs_set_vrf
 ;
 
 crs_set_blackhole: BLACKHOLE enabled = enable_or_disable newline;
@@ -38,6 +39,8 @@ crs_set_sdwan: SDWAN enabled = enable_or_disable newline;
 crs_set_sdwan_zone: SDWAN_ZONE zones = zone_names newline;
 
 crs_set_status: STATUS enabled = enable_or_disable newline;
+
+crs_set_vrf: VRF value = vrf newline;
 
 // 0-4294967295 inclusive
 route_num: str;

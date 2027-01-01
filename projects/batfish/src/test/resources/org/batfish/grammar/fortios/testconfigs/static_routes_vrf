@@ -27,4 +27,14 @@ config router static
         set dst 203.0.113.0 255.255.255.0
         set blackhole enable
     next
+    edit 4
+        set dst 198.18.1.0 255.255.255.0
+        set blackhole enable
+        set vrf 1
+    next
+    edit 5
+        set dst 198.18.2.0 255.255.255.0
+        set blackhole enable
+        set vrf 2
+    next
 end

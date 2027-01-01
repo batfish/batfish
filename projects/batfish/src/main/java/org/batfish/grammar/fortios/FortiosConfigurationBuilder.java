@@ -165,6 +165,7 @@ import org.batfish.grammar.fortios.FortiosParser.Crs_set_gatewayContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_sdwanContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_sdwan_zoneContext;
 import org.batfish.grammar.fortios.FortiosParser.Crs_set_statusContext;
+import org.batfish.grammar.fortios.FortiosParser.Crs_set_vrfContext;
 import org.batfish.grammar.fortios.FortiosParser.Cs_replacemsgContext;
 import org.batfish.grammar.fortios.FortiosParser.Cs_sdwanContext;
 import org.batfish.grammar.fortios.FortiosParser.Csd_set_statusContext;
@@ -2075,6 +2076,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   public void exitCrs_set_status(Crs_set_statusContext ctx) {
     _currentStaticRoute.setStatus(
         toBoolean(ctx.enabled) ? StaticRoute.Status.ENABLE : StaticRoute.Status.DISABLE);
+  }
+
+  @Override
+  public void exitCrs_set_vrf(Crs_set_vrfContext ctx) {
+    toInteger(ctx, ctx.value).ifPresent(_currentStaticRoute::setVrf);
   }
 
   @Override
