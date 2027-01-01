@@ -470,7 +470,9 @@ p_ospf
    OSPF o_common
 ;
 
+// Batfish models OSPFv3 as OSPF, so the ipv4-unicast realm (RFC 5838) shares that model.
+// https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/realm-edit-protocols-ospf3.html
 p_ospf3
 :
-   OSPF3 o_common
+   OSPF3 (REALM IPV4_UNICAST)? o_common
 ;
