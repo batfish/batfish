@@ -305,6 +305,17 @@ class CiscoConversionsTest {
         equalTo(new CommunitySetAclLine(LineAction.DENY, toMatchExpr(toJavaRegex("^34:567_")))));
   }
 
+  @Test
+  void testToJavaRegexBraces() {
+    assertThat(toJavaRegex("{"), equalTo("\\{"));
+    assertThat(toJavaRegex("^64512{65003}$"), equalTo("^64512\\{65003\\}$"));
+    assertThat(toJavaRegex("[{}]"), equalTo("[\\{\\}]"));
+    // already escaped
+    assertThat(toJavaRegex("\\{\\}"), equalTo("\\{\\}"));
+    // an escaped backslash does not escape the brace after it
+    assertThat(toJavaRegex("\\\\{"), equalTo("\\\\\\{"));
+  }
+
   private static CiscoConfiguration basicCiscoConfig() {
     CiscoConfiguration c = new CiscoConfiguration();
     c.setHostname("cisco_conf");
