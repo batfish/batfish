@@ -525,6 +525,65 @@ class CumulusConcatenatedConfigurationTest {
   }
 
   @Test
+  void testVrfInterfaceMtu() {
+    InterfacesInterface vrf = new InterfacesInterface("BLUE");
+    vrf.setVrfTable("auto");
+    InterfacesInterface vrfWithMtu = new InterfacesInterface("RED");
+    vrfWithMtu.setVrfTable("auto");
+    vrfWithMtu.setMtu(9000);
+    Configuration c =
+        CumulusConcatenatedConfiguration.builder()
+            .setHostname("c")
+            .addInterfaces(ImmutableMap.of(vrf.getName(), vrf, vrfWithMtu.getName(), vrfWithMtu))
+            .build()
+            .toVendorIndependentConfiguration();
+
+    assertThat(c.getAllInterfaces().get("BLUE").getMtu(), equalTo(65575));
+    assertThat(c.getAllInterfaces().get("RED").getMtu(), equalTo(9000));
+  }
+
+  /** An SVI whose VLAN a VXLAN bridge port carries stays up without a switchport in the VLAN. */
+  @Test
+  void testVlanInterfaceAutostate_vxlanBridgePort() {
+    InterfacesInterface bridge = new InterfacesInterface(BRIDGE_NAME);
+    bridge.setBridgePorts(ImmutableSet.of("vxlan104001"));
+    InterfacesInterface vxlan = new InterfacesInterface("vxlan104001");
+    vxlan.setVxlanId(104001);
+    vxlan.setVxlanLocalTunnelIp(Ip.parse("10.255.0.1"));
+    vxlan.createOrGetBridgeSettings().setAccess(4001);
+    // not a port of the bridge
+    InterfacesInterface detachedVxlan = new InterfacesInterface("vxlan104002");
+    detachedVxlan.setVxlanId(104002);
+    detachedVxlan.setVxlanLocalTunnelIp(Ip.parse("10.255.0.1"));
+    detachedVxlan.createOrGetBridgeSettings().setAccess(4002);
+    InterfacesInterface vlan4001 = new InterfacesInterface("vlan4001");
+    vlan4001.setVlanId(4001);
+    InterfacesInterface vlan4002 = new InterfacesInterface("vlan4002");
+    vlan4002.setVlanId(4002);
+
+    Configuration c =
+        CumulusConcatenatedConfiguration.builder()
+            .setHostname("c")
+            .addInterfaces(
+                ImmutableMap.of(
+                    bridge.getName(),
+                    bridge,
+                    vxlan.getName(),
+                    vxlan,
+                    detachedVxlan.getName(),
+                    detachedVxlan,
+                    vlan4001.getName(),
+                    vlan4001,
+                    vlan4002.getName(),
+                    vlan4002))
+            .build()
+            .toVendorIndependentConfiguration();
+
+    assertFalse(c.getAllInterfaces().get("vlan4001").getAutoState());
+    assertTrue(c.getAllInterfaces().get("vlan4002").getAutoState());
+  }
+
+  @Test
   void testLowerCaseHostname() {
     CumulusConcatenatedConfiguration vsConfig =
         CumulusConcatenatedConfiguration.builder().setHostname("Node").build();
