@@ -2314,6 +2314,8 @@ LARGE: 'large';
 
 LAPB: 'lapb';
 
+LARGE_COMMUNITY: 'large-community';
+
 LAST_AS: 'last-as';
 
 LAST_LISTENER_QUERY_COUNT: 'last-listener-query-count';

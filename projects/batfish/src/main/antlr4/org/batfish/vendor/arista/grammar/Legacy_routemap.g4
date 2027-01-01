@@ -331,6 +331,7 @@ rm_set
     rms_as_path
     | rms_community
     | rms_distance
+    | rms_large_community
     // Legacy below
     | set_extcommunity_rm_stanza
     | set_interface_rm_stanza
@@ -423,6 +424,27 @@ rms_distance
 :
 // 1-255
   DISTANCE distance = dec NEWLINE
+;
+
+rms_large_community
+:
+  LARGE_COMMUNITY
+  (
+    rmslc_communities
+    | rmslc_none
+  )
+;
+
+rmslc_communities
+:
+  communities += literal_large_community+ (ADDITIVE | DELETE)? NEWLINE
+;
+
+rmslc_none: NONE NEWLINE;
+
+literal_large_community
+:
+  global_administrator = uint32 COLON local_data_1 = uint32 COLON local_data_2 = uint32
 ;
 
 variable_access_list

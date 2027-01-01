@@ -1,0 +1,24 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_route_map_set_large_community
+!
+route-map REPLACE permit 10
+   set large-community 65001:1:1
+!
+route-map REPLACE_TWO permit 10
+   set large-community 65001:1:1 4294967295:4294967295:4294967295
+!
+route-map ADDITIVE permit 10
+   set large-community 65001:1:1 additive
+!
+route-map DELETE permit 10
+   set large-community 1:1:1 delete
+!
+route-map NONE permit 10
+   set large-community none
+!
+route-map WITH_OTHERS permit 10
+   set community 100:2
+   set large-community 65001:1:1
+   set extcommunity rt 20:20
+!
