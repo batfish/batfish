@@ -131,7 +131,11 @@ s_ipv6
 
 ip_route
 :
-  ROUTE network = prefix (next_hop_ip = ip_address | next_hop_interface = word) (distance = uint8)?
+  ROUTE network = prefix
+  (
+    next_hop_ip = ip_address (next_hop_interface = word)?
+    | next_hop_interface = word
+  ) (distance = uint8)?
     (
       VRF vrf = word
     )? NEWLINE
