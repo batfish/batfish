@@ -1275,6 +1275,28 @@ class JuniperConfigurationTest {
   }
 
   @Test
+  void testConvertEvpnVrfLeaking_VrfExportWithoutIpPrefixRoutes() {
+    JuniperConfiguration config = createConfig();
+    config.setWarnings(new Warnings(true, true, true));
+    config._c = new Configuration("host", ConfigurationFormat.JUNIPER);
+    config
+        ._c
+        .getVrfs()
+        .put(Configuration.DEFAULT_VRF_NAME, new Vrf(Configuration.DEFAULT_VRF_NAME));
+    RoutingInstance ri = new RoutingInstance("tenant");
+    ri.getVrfExportPolicies().add("vrf-export-policy");
+    config.getMasterLogicalSystem().getRoutingInstances().put("tenant", ri);
+
+    config.convertEvpnVrfLeaking();
+
+    assertThat(
+        config.getWarnings().getUnimplementedWarnings(),
+        contains(
+            hasText(
+                "routing-instance tenant: \"vrf-export\" is only applied to EVPN type 5 routes")));
+  }
+
+  @Test
   void testConvertEvpnVrfLeaking_BgpExportPolicy() {
     // Only an iBGP EVPN session with a local-as other than the router's AS makes Junos prepend.
     assertThat(evpnIprBgpExportPolicy(65001L, 65001L), notNullValue());
