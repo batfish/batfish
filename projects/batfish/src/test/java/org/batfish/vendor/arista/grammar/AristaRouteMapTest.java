@@ -47,6 +47,7 @@ import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.bgp.community.Community;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
+import org.batfish.datamodel.bgp.community.LargeCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.routing_policy.Environment;
@@ -333,6 +334,40 @@ class AristaRouteMapTest {
     assertThat(
         communitiesAfter(c, "SOO_OUT_OF_RANGE", route),
         containsInAnyOrder(marker, encapsulation, rt20));
+  }
+
+  @Test
+  void testSetLargeCommunity() {
+    Configuration c = parseConfig("arista_route_map_set_large_community");
+    Community standard = StandardCommunity.of(100, 1);
+    Community extended = ExtendedCommunity.target(1L, 1L);
+    Community large1 = LargeCommunity.of(1, 1, 1);
+    Community large2 = LargeCommunity.of(2, 2, 2);
+    Community set = LargeCommunity.of(65001, 1, 1);
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setOriginatorIp(Ip.ZERO)
+            .setOriginType(OriginType.INCOMPLETE)
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHop(NextHopDiscard.instance())
+            .setNetwork(Prefix.ZERO)
+            .setCommunities(ImmutableSet.of(standard, extended, large1, large2))
+            .build();
+
+    assertThat(communitiesAfter(c, "REPLACE", route), containsInAnyOrder(standard, extended, set));
+    assertThat(
+        communitiesAfter(c, "REPLACE_TWO", route),
+        containsInAnyOrder(
+            standard, extended, set, LargeCommunity.of(4294967295L, 4294967295L, 4294967295L)));
+    assertThat(
+        communitiesAfter(c, "ADDITIVE", route),
+        containsInAnyOrder(standard, extended, large1, large2, set));
+    assertThat(
+        communitiesAfter(c, "DELETE", route), containsInAnyOrder(standard, extended, large2));
+    assertThat(communitiesAfter(c, "NONE", route), containsInAnyOrder(standard, extended));
+    assertThat(
+        communitiesAfter(c, "WITH_OTHERS", route),
+        containsInAnyOrder(StandardCommunity.of(100, 2), ExtendedCommunity.target(20L, 20L), set));
   }
 
   private static @Nonnull Set<Community> communitiesAfter(

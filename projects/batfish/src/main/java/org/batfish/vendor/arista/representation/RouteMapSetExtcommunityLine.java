@@ -12,10 +12,8 @@ import org.batfish.datamodel.routing_policy.communities.CommunitySet;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetDifference;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetExpr;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetUnion;
-import org.batfish.datamodel.routing_policy.communities.InputCommunities;
 import org.batfish.datamodel.routing_policy.communities.LiteralCommunitySet;
 import org.batfish.datamodel.routing_policy.communities.RouteTargetExtendedCommunities;
-import org.batfish.datamodel.routing_policy.communities.SetCommunities;
 import org.batfish.datamodel.routing_policy.communities.SiteOfOriginExtendedCommunities;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 
@@ -38,17 +36,7 @@ public final class RouteMapSetExtcommunityLine extends RouteMapSetLine {
   @Override
   public void applyTo(
       List<Statement> statements, AristaConfiguration cc, Configuration c, Warnings w) {
-    // SetCommunities reads the communities of the original route, so a second one would undo an
-    // earlier one. Replace the earlier statement with one built on its expression.
-    CommunitySetExpr input = InputCommunities.instance();
-    for (int i = statements.size() - 1; i >= 0; i--) {
-      if (statements.get(i) instanceof SetCommunities previous) {
-        input = previous.getCommunitySetExpr();
-        statements.remove(i);
-        break;
-      }
-    }
-    statements.add(new SetCommunities(apply(input)));
+    updateCommunities(statements, this::apply);
   }
 
   private @Nonnull CommunitySetExpr apply(CommunitySetExpr input) {

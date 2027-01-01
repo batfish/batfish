@@ -258,6 +258,7 @@ import org.batfish.datamodel.TcpFlags;
 import org.batfish.datamodel.TcpFlagsMatchConditions;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
+import org.batfish.datamodel.bgp.community.LargeCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.isis.IsisInterfaceMode;
 import org.batfish.datamodel.isis.IsisLevel;
@@ -714,6 +715,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Ipv6_address_virtual_sourc
 import org.batfish.vendor.arista.grammar.AristaParser.Ipv6_prefix_list_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ipv6_prefix_list_tailContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Is_type_is_stanzaContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Literal_large_communityContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Literal_standard_communityContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Logging_vrfContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Logging_vrf_hostContext;
@@ -772,6 +774,8 @@ import org.batfish.vendor.arista.grammar.AristaParser.Rmsapmar_noneContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmsc_communitiesContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmsc_community_listContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmsc_noneContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Rmslc_communitiesContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Rmslc_noneContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ro6_distribute_listContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ro_area_filterlistContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ro_area_nssaContext;
@@ -967,6 +971,7 @@ import org.batfish.vendor.arista.representation.RouteMapSetCommunityListDelete;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityNone;
 import org.batfish.vendor.arista.representation.RouteMapSetDistanceLine;
 import org.batfish.vendor.arista.representation.RouteMapSetExtcommunityLine;
+import org.batfish.vendor.arista.representation.RouteMapSetLargeCommunityLine;
 import org.batfish.vendor.arista.representation.RouteMapSetLine;
 import org.batfish.vendor.arista.representation.RouteMapSetLocalPreferenceLine;
 import org.batfish.vendor.arista.representation.RouteMapSetMetricLine;
@@ -7415,6 +7420,34 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
 
   private static @Nonnull String toString(Vrf_nameContext ctx) {
     return ctx.getText();
+  }
+
+  @Override
+  public void exitRmslc_communities(Rmslc_communitiesContext ctx) {
+    List<LargeCommunity> communities =
+        ctx.communities.stream()
+            .map(AristaControlPlaneExtractor::toLargeCommunity)
+            .collect(ImmutableList.toImmutableList());
+    RouteMapSetLargeCommunityLine.Mode mode =
+        ctx.ADDITIVE() != null
+            ? RouteMapSetLargeCommunityLine.Mode.ADDITIVE
+            : ctx.DELETE() != null
+                ? RouteMapSetLargeCommunityLine.Mode.DELETE
+                : RouteMapSetLargeCommunityLine.Mode.REPLACE;
+    _currentRouteMapClause.addSetLargeCommunity(
+        new RouteMapSetLargeCommunityLine(communities, mode));
+  }
+
+  @Override
+  public void exitRmslc_none(Rmslc_noneContext ctx) {
+    _currentRouteMapClause.addSetLargeCommunity(
+        new RouteMapSetLargeCommunityLine(
+            ImmutableList.of(), RouteMapSetLargeCommunityLine.Mode.REPLACE));
+  }
+
+  private static @Nonnull LargeCommunity toLargeCommunity(Literal_large_communityContext ctx) {
+    return LargeCommunity.of(
+        toLong(ctx.global_administrator), toLong(ctx.local_data_1), toLong(ctx.local_data_2));
   }
 
   @Override
