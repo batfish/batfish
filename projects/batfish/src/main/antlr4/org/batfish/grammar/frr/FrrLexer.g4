@@ -179,6 +179,8 @@ ERRORS: 'errors';
 
 EVPN: 'evpn';
 
+EXIT: 'exit';
+
 EXIT_ADDRESS_FAMILY: 'exit-address-family';
 
 EXIT_VRF: 'exit-vrf';

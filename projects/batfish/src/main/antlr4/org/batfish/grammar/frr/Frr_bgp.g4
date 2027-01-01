@@ -10,6 +10,7 @@ s_router_bgp
 :
   ROUTER BGP autonomous_system (VRF vrf_name)? NEWLINE
   bgp_inner*
+  (EXIT NEWLINE)?
 ;
 
 bgp_inner
@@ -172,7 +173,7 @@ rb_neighbor
 rb_address_family
 :
   ADDRESS_FAMILY rbaf
-  (EXIT_ADDRESS_FAMILY NEWLINE)?
+  ((EXIT_ADDRESS_FAMILY | EXIT) NEWLINE)?
 ;
 
 rbaf

@@ -25,6 +25,7 @@ s_router_ospf
     | ro_router_id
     | ro_redistribute
   )*
+  (EXIT NEWLINE)?
 ;
 
 ro_area
