@@ -1,0 +1,34 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_route_map_match_extcommunity
+!
+ip extcommunity-list RT1 permit rt 1:1
+ip extcommunity-list BOTH permit rt 1:1 soo 3:3
+ip extcommunity-list DENY_FIRST deny rt 2:2
+ip extcommunity-list DENY_FIRST permit rt 1:1
+ip extcommunity-list FORMS permit rt 10.0.0.1:2
+ip extcommunity-list FORMS permit rt 4200000000:4
+ip extcommunity-list UNUSED permit soo 5:5
+ip extcommunity-list BAD permit rt 4200000000:100000
+!
+route-map RT1 permit 10
+   match extcommunity RT1
+!
+route-map BOTH permit 10
+   match extcommunity BOTH
+!
+route-map DENY_FIRST permit 10
+   match extcommunity DENY_FIRST
+!
+route-map FORMS permit 10
+   match extcommunity FORMS
+!
+route-map EITHER permit 10
+   match extcommunity BOTH FORMS
+!
+route-map UNDEFINED permit 10
+   match extcommunity NOPE
+!
+route-map BAD permit 10
+   match extcommunity BAD
+!

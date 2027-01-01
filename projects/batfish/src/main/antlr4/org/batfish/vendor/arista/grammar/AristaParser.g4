@@ -7,6 +7,7 @@ Arista_aspath,
 Arista_bgp,
 Arista_cvx,
 Arista_email,
+Arista_extcommunity,
 Arista_igmp,
 Arista_interface,
 Arista_logging,
@@ -2485,6 +2486,7 @@ s_ip
     | s_ip_address_virtual_source_nat
     | s_ip_as_path
     | s_ip_domain_name
+    | s_ip_extcommunity_list
     | s_ip_igmp
     | s_ip_name_server
     | s_ip_nbar

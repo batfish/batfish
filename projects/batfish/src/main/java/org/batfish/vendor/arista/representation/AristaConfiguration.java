@@ -432,6 +432,8 @@ public final class AristaConfiguration extends VendorConfiguration {
 
   private final Map<String, StandardCommunityList> _standardCommunityLists;
 
+  private final Map<String, ExtcommunityList> _extcommunityLists;
+
   private final Map<String, StandardIpv6AccessList> _standardIpv6AccessLists;
 
   private NavigableSet<String> _tacacsServers;
@@ -477,6 +479,7 @@ public final class AristaConfiguration extends VendorConfiguration {
     _standardAccessLists = new TreeMap<>();
     _standardIpv6AccessLists = new TreeMap<>();
     _standardCommunityLists = new TreeMap<>();
+    _extcommunityLists = new TreeMap<>();
     _tacacsServers = new TreeSet<>();
     _trackingGroups = new TreeMap<>();
     _vlans = new HashMap<>();
@@ -686,6 +689,10 @@ public final class AristaConfiguration extends VendorConfiguration {
 
   public Map<String, StandardAccessList> getStandardAcls() {
     return _standardAccessLists;
+  }
+
+  public Map<String, ExtcommunityList> getExtcommunityLists() {
+    return _extcommunityLists;
   }
 
   public Map<String, StandardCommunityList> getStandardCommunityLists() {
@@ -2989,6 +2996,7 @@ public final class AristaConfiguration extends VendorConfiguration {
     }
 
     markConcreteStructure(AristaStructureType.BFD_TEMPLATE);
+    markConcreteStructure(AristaStructureType.EXTCOMMUNITY_LIST);
     markConcreteStructure(AristaStructureType.INTERFACE);
     markConcreteStructure(AristaStructureType.IP_ACCESS_LIST_STANDARD);
     markConcreteStructure(AristaStructureType.IP_ACCESS_LIST_STANDARD_LINE);
