@@ -181,6 +181,14 @@ class EvpnType5JuniperTest {
             isEvpnType5RouteThat(
                 allOf(
                     hasPrefix(Prefix.parse("10.99.0.0/31")), hasAsPath(equalTo(AsPath.empty()))))));
+    // router1 holds the route it originates without its own AS.
+    assertThat(
+        dp.getEvpnRoutes().get("router1", Configuration.DEFAULT_VRF_NAME),
+        hasItem(
+            isEvpnType5RouteThat(
+                allOf(
+                    hasPrefix(Prefix.parse("192.168.99.0/24")),
+                    hasAsPath(equalTo(AsPath.ofSingletonAsSets(65200L)))))));
     // router1's own BGP route is unchanged.
     assertThat(
         dp.getBgpRoutes().get("router1", "TENANT-A"),

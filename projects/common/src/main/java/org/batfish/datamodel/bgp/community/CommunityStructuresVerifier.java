@@ -76,6 +76,7 @@ import org.batfish.datamodel.routing_policy.expr.MatchIpv4;
 import org.batfish.datamodel.routing_policy.expr.MatchLocalPreference;
 import org.batfish.datamodel.routing_policy.expr.MatchLocalRouteSourcePrefixLength;
 import org.batfish.datamodel.routing_policy.expr.MatchMetric;
+import org.batfish.datamodel.routing_policy.expr.MatchOriginatedEvpnType5Route;
 import org.batfish.datamodel.routing_policy.expr.MatchPeerAddress;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProcessAsn;
@@ -293,6 +294,13 @@ public final class CommunityStructuresVerifier {
     @Override
     public Void visitMatchRouteType(
         MatchRouteType matchRouteType, CommunityStructuresVerifierContext arg) {
+      return null;
+    }
+
+    @Override
+    public Void visitMatchOriginatedEvpnType5Route(
+        MatchOriginatedEvpnType5Route matchOriginatedEvpnType5Route,
+        CommunityStructuresVerifierContext arg) {
       return null;
     }
 

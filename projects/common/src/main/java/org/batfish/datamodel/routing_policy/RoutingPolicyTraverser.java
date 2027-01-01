@@ -26,6 +26,7 @@ import org.batfish.datamodel.routing_policy.expr.MatchIpv4;
 import org.batfish.datamodel.routing_policy.expr.MatchLocalPreference;
 import org.batfish.datamodel.routing_policy.expr.MatchLocalRouteSourcePrefixLength;
 import org.batfish.datamodel.routing_policy.expr.MatchMetric;
+import org.batfish.datamodel.routing_policy.expr.MatchOriginatedEvpnType5Route;
 import org.batfish.datamodel.routing_policy.expr.MatchPeerAddress;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProcessAsn;
@@ -381,6 +382,12 @@ public abstract class RoutingPolicyTraverser<T, U>
 
   @Override
   public T visitMatchRouteType(MatchRouteType matchRouteType, U arg) {
+    return defaultResult();
+  }
+
+  @Override
+  public T visitMatchOriginatedEvpnType5Route(
+      MatchOriginatedEvpnType5Route matchOriginatedEvpnType5Route, U arg) {
     return defaultResult();
   }
 
