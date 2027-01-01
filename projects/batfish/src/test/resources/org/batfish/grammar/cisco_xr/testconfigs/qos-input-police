@@ -1,0 +1,121 @@
+!! IOS XR
+hostname qos-input-police
+!
+ipv4 access-list ACL
+ 10 deny ipv4 any host 10.9.9.9
+ 20 permit ipv4 any any
+!
+ipv4 access-list ABF
+ 10 permit ipv4 any any nexthop1 ipv4 10.9.9.1
+!
+class-map match-any CS6
+ description routing protocol traffic
+ match dscp ipv4 cs6
+ end-class-map
+!
+class-map match-any CS1-CS2
+ match dscp ipv4 cs1
+ match dscp ipv4 cs2 
+ end-class-map
+!
+class-map match-all ALL
+ match dscp ipv4 cs1 cs2
+ match dscp ipv4 cs2 cs3
+ end-class-map
+!
+class-map match-any NOT-CS2
+ match not dscp ipv4 cs2
+ end-class-map
+!
+policy-map DROP-CS6
+ class CS6
+  police rate 64 kbps 
+   conform-action drop
+  ! 
+ ! 
+ class class-default
+ ! 
+ end-policy-map
+!
+policy-map DROP-CS1-CS2
+ description a policy
+ class CS1-CS2
+  police rate percent 10 
+   conform-action drop
+   exceed-action drop
+  ! 
+ ! 
+ class class-default
+ ! 
+ end-policy-map
+!
+policy-map DROP-ALL
+ class ALL
+  police rate 64 kbps 
+   conform-action drop
+  ! 
+ ! 
+ end-policy-map
+!
+policy-map FIRST-MATCH
+ class CS6
+  police rate 64 kbps 
+   conform-action transmit
+   exceed-action drop
+  ! 
+ ! 
+ class class-default
+  police rate 64 kbps 
+   conform-action drop
+   violate-action drop
+  ! 
+ ! 
+ end-policy-map
+!
+policy-map NOT-MODELED
+ class NOT-CS2
+  police rate 64 kbps 
+   conform-action drop
+  ! 
+ ! 
+ class class-default
+  police rate 64 kbps 
+   conform-action drop
+  ! 
+ ! 
+ end-policy-map
+!
+interface GigabitEthernet0/0/0/0
+ service-policy input DROP-CS6
+ ipv4 address 10.0.0.1 255.255.255.0
+!
+interface GigabitEthernet0/0/0/1
+ service-policy input DROP-CS1-CS2
+ ipv4 address 10.0.1.1 255.255.255.0
+!
+interface GigabitEthernet0/0/0/2
+ service-policy input DROP-ALL
+ ipv4 address 10.0.2.1 255.255.255.0
+!
+interface GigabitEthernet0/0/0/3
+ service-policy input FIRST-MATCH
+ ipv4 address 10.0.3.1 255.255.255.0
+!
+interface GigabitEthernet0/0/0/4
+ service-policy input NOT-MODELED
+ ipv4 address 10.0.4.1 255.255.255.0
+!
+interface GigabitEthernet0/0/0/5
+ service-policy input DROP-CS6
+ ipv4 address 10.0.5.1 255.255.255.0
+ ipv4 access-group ACL ingress
+!
+interface GigabitEthernet0/0/0/6
+ service-policy output DROP-CS6
+ ipv4 address 10.0.6.1 255.255.255.0
+!
+interface GigabitEthernet0/0/0/7
+ service-policy input DROP-CS6
+ ipv4 address 10.0.7.1 255.255.255.0
+ ipv4 access-group ABF ingress
+!

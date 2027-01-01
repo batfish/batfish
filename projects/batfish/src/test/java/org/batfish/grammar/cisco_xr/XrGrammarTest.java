@@ -221,6 +221,7 @@ import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.IpProtocol;
+import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.OriginMechanism;
 import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.OspfExternalRoute;
@@ -239,6 +240,7 @@ import org.batfish.datamodel.bgp.community.Community;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.ospf.OspfMetricType;
+import org.batfish.datamodel.packet_policy.Action;
 import org.batfish.datamodel.packet_policy.Drop;
 import org.batfish.datamodel.packet_policy.FibLookup;
 import org.batfish.datamodel.packet_policy.FibLookupOverrideLookupIp;
@@ -2353,12 +2355,97 @@ final class XrGrammarTest {
         batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
 
     assertThat(pvcae, hasParseWarning(filename, containsString("Policy map of type accounting")));
-    assertThat(pvcae, hasParseWarning(filename, containsString("Policy map of type qos")));
     assertThat(pvcae, hasParseWarning(filename, containsString("Policy map of type pbr")));
     assertThat(pvcae, hasParseWarning(filename, containsString("Policy map of type redirect")));
     assertThat(pvcae, hasParseWarning(filename, containsString("Policy map of type traffic")));
     assertThat(
         pvcae, hasParseWarning(filename, containsString("Policy map of type performance-traffic")));
+  }
+
+  /** https://github.com/batfish/batfish/issues/10711 */
+  @Test
+  void testQosInputPolice() {
+    Configuration c = parseConfig("qos-input-police");
+    Function<Integer, Flow> flow =
+        dscp ->
+            Flow.builder()
+                .setIngressNode(c.getHostname())
+                .setSrcIp(Ip.parse("10.1.1.1"))
+                .setDstIp(Ip.parse("10.2.2.2"))
+                .setIpProtocol(IpProtocol.TCP)
+                .setSrcPort(49152)
+                .setDstPort(179)
+                .setDscp(dscp)
+                .build();
+    BiFunction<String, Flow, Boolean> permits =
+        (iface, f) -> {
+          IpAccessList filter = c.getAllInterfaces().get(iface).getIncomingFilter();
+          return filter.filter(f, iface, c.getIpAccessLists(), c.getIpSpaces()).getAction()
+              == LineAction.PERMIT;
+        };
+    int cs1 = 8;
+    int cs2 = 16;
+    int cs3 = 24;
+    int cs6 = 48;
+
+    assertFalse(permits.apply("GigabitEthernet0/0/0/0", flow.apply(cs6)));
+    assertTrue(permits.apply("GigabitEthernet0/0/0/0", flow.apply(cs2)));
+
+    assertFalse(permits.apply("GigabitEthernet0/0/0/1", flow.apply(cs1)));
+    assertFalse(permits.apply("GigabitEthernet0/0/0/1", flow.apply(cs2)));
+    assertTrue(permits.apply("GigabitEthernet0/0/0/1", flow.apply(cs3)));
+
+    // match-all intersects the match lines
+    assertFalse(permits.apply("GigabitEthernet0/0/0/2", flow.apply(cs2)));
+    assertTrue(permits.apply("GigabitEthernet0/0/0/2", flow.apply(cs1)));
+    assertTrue(permits.apply("GigabitEthernet0/0/0/2", flow.apply(cs3)));
+
+    // the first matching class decides; class-default takes the rest
+    assertTrue(permits.apply("GigabitEthernet0/0/0/3", flow.apply(cs6)));
+    assertFalse(permits.apply("GigabitEthernet0/0/0/3", flow.apply(cs2)));
+
+    // match not is not modeled, so neither it nor any later class drops traffic
+    assertThat(c.getAllInterfaces().get("GigabitEthernet0/0/0/4").getIncomingFilter(), nullValue());
+
+    // both the access-group and the policy apply
+    assertFalse(permits.apply("GigabitEthernet0/0/0/5", flow.apply(cs6)));
+    assertTrue(permits.apply("GigabitEthernet0/0/0/5", flow.apply(cs2)));
+    assertFalse(
+        permits.apply(
+            "GigabitEthernet0/0/0/5",
+            flow.apply(cs2).toBuilder().setDstIp(Ip.parse("10.9.9.9")).build()));
+
+    // output policies are not applied on input
+    assertThat(c.getAllInterfaces().get("GigabitEthernet0/0/0/6").getIncomingFilter(), nullValue());
+
+    // with ACL-based forwarding, the drop is part of the packet policy
+    org.batfish.datamodel.Interface abf = c.getAllInterfaces().get("GigabitEthernet0/0/0/7");
+    PacketPolicy policy = c.getPacketPolicies().get(abf.getPacketPolicyName());
+    Function<Flow, Action> evaluate =
+        f ->
+            PacketPolicyEvaluator.evaluate(
+                    f,
+                    abf.getName(),
+                    abf.getVrfName(),
+                    policy,
+                    c.getIpAccessLists(),
+                    c.getIpSpaces(),
+                    ImmutableMap.of())
+                .getAction();
+    assertThat(evaluate.apply(flow.apply(cs6)), equalTo(Drop.instance()));
+    assertThat(evaluate.apply(flow.apply(cs2)), not(equalTo(Drop.instance())));
+    // an interface without the policy keeps the ACL's own packet policy
+    assertThat(c.getPacketPolicies(), hasKey(computeAbfIpv4PolicyName("ABF")));
+  }
+
+  /** An unrecognized match line leaves the class, and the classes after it, without drops. */
+  @Test
+  void testQosInputPoliceUnrecognizedMatch() throws IOException {
+    Configuration c = parseConfigWithUnrecognizedLines("qos-input-police-unrecognized");
+    assertThat(c.getAllInterfaces().get("GigabitEthernet0/0/0/0").getIncomingFilter(), nullValue());
+    // classes before an unrecognized line in a policy-map keep their drops
+    assertThat(
+        c.getAllInterfaces().get("GigabitEthernet0/0/0/1").getIncomingFilter(), notNullValue());
   }
 
   @Test

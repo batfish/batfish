@@ -302,7 +302,55 @@ pm_type_performance_traffic
 pm_type_qos
 :
    (TYPE QOS)? mapname = variable NEWLINE
-   pm_type_null_tail*
+   (
+      pmq_class
+      | pmq_description_null
+   )*
+;
+
+pmq_class
+:
+   CLASS (TYPE QOS)?
+   (
+      CLASS_DEFAULT
+      | classname = variable
+   ) NEWLINE
+   pmqc_police*
+;
+
+pmq_description_null
+:
+   DESCRIPTION null_rest_of_line
+;
+
+pmqc_police
+:
+   POLICE null_rest_of_line
+   (
+      pmqcp_conform_action
+      | pmqcp_exceed_action_null
+      | pmqcp_violate_action_null
+   )*
+;
+
+pmqcp_conform_action
+:
+   CONFORM_ACTION
+   (
+      DROP NEWLINE
+      | TRANSMIT NEWLINE
+      | SET null_rest_of_line
+   )
+;
+
+pmqcp_exceed_action_null
+:
+   EXCEED_ACTION null_rest_of_line
+;
+
+pmqcp_violate_action_null
+:
+   VIOLATE_ACTION null_rest_of_line
 ;
 
 pm_type_redirect

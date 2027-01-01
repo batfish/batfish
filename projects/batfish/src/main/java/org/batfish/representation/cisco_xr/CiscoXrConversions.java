@@ -37,8 +37,10 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedMap;
 import com.google.common.collect.Multimap;
+import com.google.common.collect.Sets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,7 +84,10 @@ import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.VrfLeakConfig;
 import org.batfish.datamodel.acl.AclLineMatchExpr;
+import org.batfish.datamodel.acl.AclLineMatchExprs;
 import org.batfish.datamodel.acl.MatchHeaderSpace;
+import org.batfish.datamodel.acl.NotMatchExpr;
+import org.batfish.datamodel.acl.PermittedByAcl;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.eigrp.EigrpMetric;
@@ -173,6 +178,94 @@ import org.batfish.vendor.VendorStructureId;
 /** Utilities that convert CiscoXr-specific representations to vendor-independent model. */
 @ParametersAreNonnullByDefault
 public class CiscoXrConversions {
+
+  static @Nonnull String computeQosInputFilterName(String policyMapName) {
+    return String.format("~QOS_INPUT~%s~", policyMapName);
+  }
+
+  /**
+   * Converts the drops of a QoS policy-map applied to input traffic into a filter, or empty if it
+   * drops nothing.
+   *
+   * <p>A packet belongs to the first class that matches it, and to {@code class-default} if none
+   * does. After a class whose packets are unknown, nothing is dropped.
+   */
+  static @Nonnull Optional<IpAccessList> toQosInputFilter(
+      PolicyMap policyMap, Map<String, ClassMap> classMaps) {
+    List<PolicyMapClass> classes = new ArrayList<>(policyMap.getClasses().values());
+    // class-default is evaluated last
+    classes.sort(Comparator.comparing(c -> c.getName().equals(PolicyMapClass.CLASS_DEFAULT)));
+    ImmutableList.Builder<AclLine> lines = ImmutableList.builder();
+    boolean drops = false;
+    for (PolicyMapClass pmClass : classes) {
+      Optional<AclLineMatchExpr> match =
+          pmClass.getName().equals(PolicyMapClass.CLASS_DEFAULT)
+              ? Optional.of(AclLineMatchExprs.TRUE)
+              : Optional.ofNullable(classMaps.get(pmClass.getName()))
+                  .flatMap(CiscoXrConversions::toClassMapMatchExpr);
+      if (!match.isPresent()) {
+        break;
+      }
+      drops |= pmClass.getPoliceConformDrop();
+      lines.add(
+          new ExprAclLine(
+              pmClass.getPoliceConformDrop() ? LineAction.DENY : LineAction.PERMIT,
+              match.get(),
+              String.format("class %s", pmClass.getName())));
+    }
+    if (!drops) {
+      return Optional.empty();
+    }
+    lines.add(ExprAclLine.ACCEPT_ALL);
+    return Optional.of(
+        IpAccessList.builder()
+            .setName(computeQosInputFilterName(policyMap.getName()))
+            .setLines(lines.build())
+            .build());
+  }
+
+  /** Returns the expression for the packets in a class-map, or empty if they are unknown. */
+  private static @Nonnull Optional<AclLineMatchExpr> toClassMapMatchExpr(ClassMap classMap) {
+    if (classMap.getUnmodeled() || classMap.getDscpMatches().isEmpty()) {
+      return Optional.empty();
+    }
+    Set<Integer> dscps =
+        classMap.getDscpMatches().stream()
+            .reduce(classMap.getMatchAny() ? Sets::union : Sets::intersection)
+            .get();
+    // An empty set of DSCPs in a HeaderSpace does not constrain the packet.
+    return Optional.of(
+        dscps.isEmpty()
+            ? AclLineMatchExprs.FALSE
+            : new MatchHeaderSpace(HeaderSpace.builder().setDscps(dscps).build()));
+  }
+
+  /** Returns an ACL that permits the packets that both given ACLs permit. */
+  static @Nonnull IpAccessList toConjunctionAcl(String name, IpAccessList a, IpAccessList b) {
+    return IpAccessList.builder()
+        .setName(name)
+        .setLines(
+            ExprAclLine.accepting(
+                AclLineMatchExprs.and(
+                    new PermittedByAcl(a.getName()), new PermittedByAcl(b.getName()))))
+        .build();
+  }
+
+  /** Returns {@code policy} preceded by a drop of the packets that {@code qos} denies. */
+  static @Nonnull PacketPolicy toQosInputPacketPolicy(
+      String name, IpAccessList qos, PacketPolicy policy) {
+    org.batfish.datamodel.packet_policy.If drop =
+        new org.batfish.datamodel.packet_policy.If(
+            new PacketMatchExpr(new NotMatchExpr(new PermittedByAcl(qos.getName()))),
+            ImmutableList.of(new Return(Drop.instance())));
+    return new PacketPolicy(
+        name,
+        ImmutableList.<org.batfish.datamodel.packet_policy.Statement>builder()
+            .add(drop)
+            .addAll(policy.getStatements())
+            .build(),
+        policy.getDefaultAction());
+  }
 
   // Defaults from
   // https://www.cisco.com/c/en/us/support/docs/ip/open-shortest-path-first-ospf/13689-17.html

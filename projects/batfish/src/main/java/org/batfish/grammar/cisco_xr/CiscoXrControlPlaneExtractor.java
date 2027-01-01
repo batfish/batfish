@@ -134,6 +134,7 @@ import static org.batfish.representation.cisco_xr.CiscoXrStructureUsage.OSPF_DIS
 import static org.batfish.representation.cisco_xr.CiscoXrStructureUsage.OSPF_DISTRIBUTE_LIST_ACCESS_LIST_OUT;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureUsage.OSPF_DISTRIBUTE_LIST_ROUTE_POLICY_IN;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureUsage.OSPF_REDISTRIBUTE_ROUTE_POLICY;
+import static org.batfish.representation.cisco_xr.CiscoXrStructureUsage.POLICY_MAP_CLASS;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureUsage.POLICY_MAP_EVENT_CLASS;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureUsage.POLICY_MAP_EVENT_CLASS_ACTIVATE;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureUsage.ROUTER_IGMP_ACCESS_GROUP;
@@ -464,6 +465,7 @@ import org.batfish.grammar.cisco_xr.CiscoXrParser.Cm_matchContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Cmm_access_groupContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Cmm_access_listContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Cmm_activated_service_templateContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.Cmm_dscpContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Cmm_service_templateContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Community_set_elemContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Community_set_elem_halfContext;
@@ -681,6 +683,8 @@ import org.batfish.grammar.cisco_xr.CiscoXrParser.Pm_type_performance_trafficCon
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Pm_type_qosContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Pm_type_redirectContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Pm_type_trafficContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.Pmq_classContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.Pmqcp_conform_actionContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Pmtcse_classContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Pmtcsec_activateContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.PortContext;
@@ -919,6 +923,7 @@ import org.batfish.representation.cisco_xr.BridgeGroup;
 import org.batfish.representation.cisco_xr.CiscoXrConfiguration;
 import org.batfish.representation.cisco_xr.CiscoXrStructureType;
 import org.batfish.representation.cisco_xr.CiscoXrStructureUsage;
+import org.batfish.representation.cisco_xr.ClassMap;
 import org.batfish.representation.cisco_xr.CryptoMapEntry;
 import org.batfish.representation.cisco_xr.CryptoMapSet;
 import org.batfish.representation.cisco_xr.DfaRegexAsPathSetElem;
@@ -978,6 +983,8 @@ import org.batfish.representation.cisco_xr.OspfRedistributionPolicy;
 import org.batfish.representation.cisco_xr.OspfSettings;
 import org.batfish.representation.cisco_xr.PassesThroughAsPathSetElem;
 import org.batfish.representation.cisco_xr.PeerAs;
+import org.batfish.representation.cisco_xr.PolicyMap;
+import org.batfish.representation.cisco_xr.PolicyMapClass;
 import org.batfish.representation.cisco_xr.Prefix6List;
 import org.batfish.representation.cisco_xr.Prefix6ListLine;
 import org.batfish.representation.cisco_xr.PrefixList;
@@ -1341,6 +1348,9 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
   private Prefix6List _currentPrefix6List;
   private PrefixList _currentPrefixList;
   private String _currentPrefixSetName;
+  private @Nullable ClassMap _currentClassMap;
+  private @Nullable PolicyMap _currentQosPolicyMap;
+  private @Nullable PolicyMapClass _currentPolicyMapClass;
   private RipProcess _currentRipProcess;
   private Deque<RoutePolicyIfStatement> _ifs;
   private Deque<RoutePolicyElseIfBlock> _elseIfs;
@@ -2457,7 +2467,34 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
   public void enterPm_type_qos(Pm_type_qosContext ctx) {
     String name = ctx.mapname.getText();
     _configuration.defineStructure(POLICY_MAP, name, ctx);
-    warn(ctx, "Policy map of type qos is not supported");
+    _currentQosPolicyMap = _configuration.getPolicyMaps().computeIfAbsent(name, PolicyMap::new);
+  }
+
+  @Override
+  public void exitPm_type_qos(Pm_type_qosContext ctx) {
+    _currentQosPolicyMap = null;
+  }
+
+  @Override
+  public void enterPmq_class(Pmq_classContext ctx) {
+    String name = PolicyMapClass.CLASS_DEFAULT;
+    if (ctx.classname != null) {
+      name = ctx.classname.getText();
+      _configuration.referenceStructure(
+          CLASS_MAP, name, POLICY_MAP_CLASS, ctx.getStart().getLine());
+    }
+    _currentPolicyMapClass =
+        _currentQosPolicyMap.getClasses().computeIfAbsent(name, PolicyMapClass::new);
+  }
+
+  @Override
+  public void exitPmq_class(Pmq_classContext ctx) {
+    _currentPolicyMapClass = null;
+  }
+
+  @Override
+  public void exitPmqcp_conform_action(Pmqcp_conform_actionContext ctx) {
+    _currentPolicyMapClass.setPoliceConformDrop(ctx.DROP() != null);
   }
 
   @Override
@@ -2597,9 +2634,51 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
 
   @Override
   public void enterS_class_map(S_class_mapContext ctx) {
-    // TODO: do something with this.
     String name = ctx.name.getText();
     _configuration.defineStructure(CLASS_MAP, name, ctx);
+    if (ctx.TYPE() != null && ctx.QOS() == null) {
+      return;
+    }
+    _currentClassMap = _configuration.getClassMaps().computeIfAbsent(name, ClassMap::new);
+    _currentClassMap.setMatchAny(ctx.MATCH_ANY() != null);
+    if (ctx.MATCH_NONE() != null) {
+      _currentClassMap.setUnmodeled();
+    }
+  }
+
+  @Override
+  public void exitCm_match(Cm_matchContext ctx) {
+    if (ctx.NOT() != null) {
+      // TODO: https://github.com/batfish/batfish/issues/1835
+      todo(ctx);
+    }
+    if (_currentClassMap == null) {
+      return;
+    }
+    Cmm_dscpContext dscp = ctx.cmm_dscp();
+    if (ctx.NOT() != null || dscp == null || dscp.dscp_types.isEmpty()) {
+      _currentClassMap.setUnmodeled();
+      return;
+    }
+    ImmutableSet.Builder<Integer> dscps = ImmutableSet.builder();
+    for (Dscp_typeContext type : dscp.dscp_types) {
+      Optional<Integer> value = toDscpType(ctx, type);
+      if (!value.isPresent()) {
+        _currentClassMap.setUnmodeled();
+        return;
+      }
+      dscps.add(value.get());
+    }
+    _currentClassMap.addDscpMatch(dscps.build());
+  }
+
+  @Override
+  public void exitS_class_map(S_class_mapContext ctx) {
+    // Without the terminator, some of the match lines may not have been parsed.
+    if (_currentClassMap != null && ctx.cm_end_class_map().isEmpty()) {
+      _currentClassMap.setUnmodeled();
+    }
+    _currentClassMap = null;
   }
 
   @Override
@@ -3332,14 +3411,6 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
       _currentCryptoMapEntry.getTransforms().add(name);
       _configuration.referenceStructure(
           IPSEC_TRANSFORM_SET, name, CRYPTO_DYNAMIC_MAP_TRANSFORM_SET, line);
-    }
-  }
-
-  @Override
-  public void exitCm_match(Cm_matchContext ctx) {
-    if (ctx.NOT() != null) {
-      // TODO: https://github.com/batfish/batfish/issues/1835
-      todo(ctx);
     }
   }
 
@@ -4190,8 +4261,10 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
 
   @Override
   public void exitIf_service_policy(If_service_policyContext ctx) {
-    // TODO: do something with this.
     String mapname = ctx.policy_map.getText();
+    if (ctx.INPUT() != null && (ctx.TYPE() == null || ctx.QOS() != null)) {
+      _currentInterface.setInputServicePolicy(mapname);
+    }
     _configuration.referenceStructure(
         POLICY_MAP, mapname, INTERFACE_SERVICE_POLICY, ctx.getStart().getLine());
   }
@@ -8820,6 +8893,9 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     int line = token.getLine();
     String lineText = errorNode.getText().replace("\n", "").replace("\r", "").trim();
     _configuration.setUnrecognized(true);
+    if (_currentClassMap != null) {
+      _currentClassMap.setUnmodeled();
+    }
 
     if (token instanceof UnrecognizedLineToken unrecToken) {
       _w.getParseWarnings()
