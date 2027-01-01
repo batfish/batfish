@@ -1,6 +1,8 @@
 package org.batfish.representation.juniper;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
@@ -14,6 +16,8 @@ public class SwitchOptions implements Serializable {
   private @Nullable ExtendedCommunity _vrfTargetExport;
   private @Nullable String _vrfExportPolicy;
   private @Nullable String _vrfImportPolicy;
+  private final List<String> _vrfImportPolicies = new ArrayList<>();
+  private boolean _vrfTargetAuto;
 
   public String getVtepSourceInterface() {
     return _vtepSourceInterface;
@@ -38,6 +42,12 @@ public class SwitchOptions implements Serializable {
   public void setVrfTargetCommunityOrAuto(
       @Nullable ExtendedCommunityOrAuto vrfTargetCommunityOrAuto) {
     _vrfTargetCommunityOrAuto = vrfTargetCommunityOrAuto;
+    _vrfTargetAuto |= vrfTargetCommunityOrAuto != null && vrfTargetCommunityOrAuto.isAuto();
+  }
+
+  /** Whether {@code vrf-target auto} is configured, alone or beside an explicit route target. */
+  public boolean hasVrfTargetAuto() {
+    return _vrfTargetAuto;
   }
 
   public @Nullable ExtendedCommunity getVrfTargetImport() {
@@ -70,5 +80,13 @@ public class SwitchOptions implements Serializable {
 
   public void setVrfImportPolicy(@Nullable String vrfImportPolicy) {
     _vrfImportPolicy = vrfImportPolicy;
+    if (vrfImportPolicy != null) {
+      _vrfImportPolicies.add(vrfImportPolicy);
+    }
+  }
+
+  /** All the policies named by {@code vrf-import}. */
+  public List<String> getVrfImportPolicies() {
+    return _vrfImportPolicies;
   }
 }
