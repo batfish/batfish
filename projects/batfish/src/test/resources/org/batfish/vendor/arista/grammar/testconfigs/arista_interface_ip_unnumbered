@@ -9,6 +9,8 @@ interface Loopback1
   ip address 10.0.0.2/32
   shutdown
 !
+interface Loopback2
+!
 interface Ethernet1
   no switchport
   ip address unnumbered Loopback0
@@ -22,6 +24,18 @@ interface Ethernet2
 interface Ethernet3
   no switchport
   ip address unnumbered Loopback1
+  ip ospf network point-to-point
+  ip ospf area 0.0.0.0
+!
+interface Ethernet4
+  no switchport
+  ip address unnumbered Loopback2
+  ip ospf network point-to-point
+  ip ospf area 0.0.0.0
+!
+interface Ethernet5
+  no switchport
+  ip address unnumbered Loopback3
   ip ospf network point-to-point
   ip ospf area 0.0.0.0
 !
