@@ -22,7 +22,8 @@ tokens {
    TEXT,
    WIRED,
    WISPR,
-   WORD
+   WORD,
+   SOO
 } 
 
 // Cisco Keywords
@@ -6344,6 +6345,11 @@ M_ExtCommunity_NEWLINE
 M_Extcommunity_RT
 :
    'rt' -> type ( RT )
+;
+
+M_Extcommunity_SOO
+:
+   'soo' -> type ( SOO )
 ;
 
 M_Extcommunity_WS

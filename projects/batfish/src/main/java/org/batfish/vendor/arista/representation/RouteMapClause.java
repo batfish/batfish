@@ -39,7 +39,7 @@ public class RouteMapClause implements Serializable {
 
   private @Nullable RouteMapMatchCommunity _matchCommunity;
 
-  private final @Nonnull List<RouteMapSetExtcommunityRtLine> _setExtcommunityRt;
+  private final @Nonnull List<RouteMapSetExtcommunityLine> _setExtcommunity;
 
   public RouteMapClause(@Nonnull LineAction action, String name, int num) {
     _action = action;
@@ -47,7 +47,7 @@ public class RouteMapClause implements Serializable {
     _seqNum = num;
     _matchList = new ArrayList<>();
     _setList = new ArrayList<>();
-    _setExtcommunityRt = new ArrayList<>();
+    _setExtcommunity = new ArrayList<>();
   }
 
   public @Nullable RouteMapSetCommunity getSetCommunity() {
@@ -107,8 +107,8 @@ public class RouteMapClause implements Serializable {
     _setList.add(line);
   }
 
-  public void addSetExtcommunityRt(RouteMapSetExtcommunityRtLine line) {
-    _setExtcommunityRt.add(line);
+  public void addSetExtcommunity(RouteMapSetExtcommunityLine line) {
+    _setExtcommunity.add(line);
   }
 
   public @Nonnull LineAction getAction() {
@@ -156,7 +156,7 @@ public class RouteMapClause implements Serializable {
                     _setCommunityNone)
                 .filter(Objects::nonNull),
             // Last: these lines build on the communities that the lines above set.
-            _setExtcommunityRt.stream())
+            _setExtcommunity.stream())
         .collect(ImmutableList.toImmutableList());
   }
 

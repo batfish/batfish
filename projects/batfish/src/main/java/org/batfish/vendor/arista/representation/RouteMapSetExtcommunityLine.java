@@ -19,9 +19,9 @@ import org.batfish.datamodel.routing_policy.communities.SetCommunities;
 import org.batfish.datamodel.routing_policy.communities.SiteOfOriginExtendedCommunities;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 
-/** A {@code set extcommunity rt} line of a route-map. */
+/** A {@code set extcommunity} line of a route-map that sets route targets or sites of origin. */
 @ParametersAreNonnullByDefault
-public final class RouteMapSetExtcommunityRtLine extends RouteMapSetLine {
+public final class RouteMapSetExtcommunityLine extends RouteMapSetLine {
 
   public enum Mode {
     /** Replace all route targets and sites of origin. */
@@ -30,8 +30,8 @@ public final class RouteMapSetExtcommunityRtLine extends RouteMapSetLine {
     DELETE
   }
 
-  public RouteMapSetExtcommunityRtLine(Iterable<ExtendedCommunity> routeTargets, Mode mode) {
-    _routeTargets = ImmutableList.copyOf(routeTargets);
+  public RouteMapSetExtcommunityLine(Iterable<ExtendedCommunity> communities, Mode mode) {
+    _communities = ImmutableList.copyOf(communities);
     _mode = mode;
   }
 
@@ -52,17 +52,17 @@ public final class RouteMapSetExtcommunityRtLine extends RouteMapSetLine {
   }
 
   private @Nonnull CommunitySetExpr apply(CommunitySetExpr input) {
-    CommunitySet routeTargets = CommunitySet.of(_routeTargets);
+    CommunitySet communities = CommunitySet.of(_communities);
     return switch (_mode) {
-      case ADDITIVE -> CommunitySetUnion.of(input, new LiteralCommunitySet(routeTargets));
+      case ADDITIVE -> CommunitySetUnion.of(input, new LiteralCommunitySet(communities));
       case DELETE ->
-          new CommunitySetDifference(input, new CommunityIn(new LiteralCommunitySet(routeTargets)));
+          new CommunitySetDifference(input, new CommunityIn(new LiteralCommunitySet(communities)));
       case REPLACE ->
           CommunitySetUnion.of(
               new CommunitySetDifference(
                   new CommunitySetDifference(input, RouteTargetExtendedCommunities.instance()),
                   SiteOfOriginExtendedCommunities.instance()),
-              new LiteralCommunitySet(routeTargets));
+              new LiteralCommunitySet(communities));
     };
   }
 
@@ -70,10 +70,10 @@ public final class RouteMapSetExtcommunityRtLine extends RouteMapSetLine {
     return _mode;
   }
 
-  public @Nonnull List<ExtendedCommunity> getRouteTargets() {
-    return _routeTargets;
+  public @Nonnull List<ExtendedCommunity> getCommunities() {
+    return _communities;
   }
 
   private final @Nonnull Mode _mode;
-  private final @Nonnull List<ExtendedCommunity> _routeTargets;
+  private final @Nonnull List<ExtendedCommunity> _communities;
 }

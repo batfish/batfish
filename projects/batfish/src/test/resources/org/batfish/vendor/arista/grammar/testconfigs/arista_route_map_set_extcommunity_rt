@@ -28,3 +28,21 @@ route-map TWO_LINES permit 10
 route-map OUT_OF_RANGE permit 10
    set extcommunity rt 4200000000:100000 rt 0.0.1.6:100000 rt 20:20
 !
+route-map SOO permit 10
+   set extcommunity soo 30:30
+!
+route-map RT_SOO permit 10
+   set extcommunity rt 20:20 soo 30:30
+!
+route-map SOO_ADDITIVE permit 10
+   set extcommunity soo 30:30 rt 20:20 additive
+!
+route-map SOO_DELETE permit 10
+   set extcommunity soo 3:3 delete
+!
+route-map SOO_FORMS permit 10
+   set extcommunity soo 10.0.0.1:2 soo 4200000000:4
+!
+route-map SOO_OUT_OF_RANGE permit 10
+   set extcommunity soo 4200000000:100000 rt 20:20
+!
