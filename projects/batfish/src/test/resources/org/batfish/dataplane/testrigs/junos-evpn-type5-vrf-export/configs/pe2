@@ -1,0 +1,13 @@
+set system host-name pe2
+set interfaces ge-0/0/0 unit 0 family inet address 10.0.12.1/31
+set interfaces lo0 unit 0 family inet address 10.255.0.2/32
+set routing-options router-id 10.255.0.2
+set routing-options autonomous-system 65000
+set routing-options static route 10.255.0.1/32 next-hop 10.0.12.0
+set protocols bgp group overlay type internal
+set protocols bgp group overlay local-address 10.255.0.2
+set protocols bgp group overlay family evpn signaling
+set protocols bgp group overlay neighbor 10.255.0.1
+set switch-options vtep-source-interface lo0.0
+set switch-options route-distinguisher 10.255.0.2:100
+set switch-options vrf-target target:65000:100
