@@ -14,6 +14,7 @@ import static org.batfish.vendor.sonic.representation.SonicStructureUsage.fromFr
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import java.util.List;
 import java.util.Map;
@@ -226,8 +227,8 @@ public class SonicConfiguration extends FrrVendorConfiguration {
 
   @Override
   public Map<String, Vxlan> getVxlans() {
-    // we don't have vxlan support for Sonic yet, so this method shouldn't be called
-    throw new UnsupportedOperationException();
+    // VXLAN is not yet modeled for SONiC.
+    return ImmutableMap.of();
   }
 
   @Override
