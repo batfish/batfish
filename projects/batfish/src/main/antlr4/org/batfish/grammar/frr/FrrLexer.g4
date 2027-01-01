@@ -10,7 +10,8 @@ tokens {
   QUOTED_TEXT,
   REMARK_TEXT,
   WORD,
-  REGEX
+  REGEX,
+  RT
 }
 
 ACCESS_LIST
@@ -188,6 +189,16 @@ EXIT_VRF: 'exit-vrf';
 EXPANDED
 :
   'expanded' -> pushMode(M_Expanded)
+;
+
+EXTCOMMUNITY
+:
+  'extcommunity'
+  {
+    if (lastTokenType() == SET) {
+      pushMode(M_Extcommunity);
+    }
+  }
 ;
 
 EXTENDED: 'extended';
@@ -1073,6 +1084,28 @@ M_Static_Route_WS
   F_Whitespace+ -> channel ( HIDDEN )
 ;
 
+
+mode M_Extcommunity;
+
+M_Extcommunity_RT
+:
+  'rt' -> type ( RT ) , mode ( M_Words )
+;
+
+M_Extcommunity_NEWLINE
+:
+  F_Newline -> type ( NEWLINE ) , popMode
+;
+
+M_Extcommunity_WORD
+:
+  F_Word -> type ( WORD ) , mode ( M_Words )
+;
+
+M_Extcommunity_WS
+:
+  F_Whitespace+ -> channel ( HIDDEN )
+;
 
 mode M_Import;
 

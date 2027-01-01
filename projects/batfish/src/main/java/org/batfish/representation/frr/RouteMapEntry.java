@@ -32,6 +32,7 @@ public final class RouteMapEntry implements Serializable {
   private @Nullable RouteMapSetIpNextHopLiteral _setIpNextHop;
   private @Nullable RouteMapSetCommListDelete _setCommListDelete;
   private @Nullable RouteMapSetCommunity _setCommunity;
+  private @Nullable RouteMapSetExtcommunityRt _setExtcommunityRt;
   private @Nullable RouteMapSetLocalPreference _setLocalPreference;
   private @Nullable RouteMapSetOrigin _setOrigin;
   private @Nullable RouteMapSetTag _setTag;
@@ -126,6 +127,7 @@ public final class RouteMapEntry implements Serializable {
             _setMetricType,
             _setIpNextHop,
             _setCommunity,
+            _setExtcommunityRt,
             _setLocalPreference,
             _setOrigin,
             _setTag,
@@ -159,6 +161,10 @@ public final class RouteMapEntry implements Serializable {
 
   public @Nullable RouteMapSetCommunity getSetCommunity() {
     return _setCommunity;
+  }
+
+  public @Nullable RouteMapSetExtcommunityRt getSetExtcommunityRt() {
+    return _setExtcommunityRt;
   }
 
   public @Nullable RouteMapSetWeight getSetWeight() {
@@ -216,6 +222,10 @@ public final class RouteMapEntry implements Serializable {
 
   public void setSetCommunity(@Nullable RouteMapSetCommunity setCommunity) {
     _setCommunity = setCommunity;
+  }
+
+  public void setSetExtcommunityRt(@Nullable RouteMapSetExtcommunityRt setExtcommunityRt) {
+    _setExtcommunityRt = setExtcommunityRt;
   }
 
   public @Nullable RouteMapSetLocalPreference getSetLocalPreference() {

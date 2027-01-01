@@ -91,6 +91,7 @@ rm_set
     rms_as_path
     | rms_comm_list
     | rms_community
+    | rms_extcommunity
     | rms_ip
     | rms_ipv6
     | rms_local_preference
@@ -302,6 +303,11 @@ rms_comm_list
 rms_community
 :
   COMMUNITY communities += standard_community+ ADDITIVE? NEWLINE
+;
+
+rms_extcommunity
+:
+  EXTCOMMUNITY RT route_targets += word+ NEWLINE
 ;
 
 rms_local_preference
