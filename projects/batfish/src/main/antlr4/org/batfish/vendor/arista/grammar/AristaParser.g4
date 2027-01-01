@@ -3461,6 +3461,7 @@ stanza
    | ip_as_path_regex_mode_stanza
    | ip_community_list_expanded_stanza
    | ip_community_list_standard_stanza
+   | ip_extcommunity_list_stanza
    | ip_prefix_list_stanza
    | ipv6_prefix_list_stanza
    | multicast_routing_stanza

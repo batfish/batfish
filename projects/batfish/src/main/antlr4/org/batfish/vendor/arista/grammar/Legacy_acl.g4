@@ -263,6 +263,17 @@ ip_community_list_standard_stanza
      NEWLINE
 ;
 
+ip_extcommunity_list_stanza
+:
+   IP EXTCOMMUNITY_LIST name = WORD
+   action = access_list_action
+   (
+      RT rts += rm_extcommunity_value
+      | SOO soos += rm_extcommunity_value
+   )+
+   NEWLINE
+;
+
 ip_prefix_list_stanza
 :
    (

@@ -21,6 +21,7 @@ import static org.batfish.vendor.arista.representation.AristaStructureType.COMMU
 import static org.batfish.vendor.arista.representation.AristaStructureType.COMMUNITY_LIST_STANDARD;
 import static org.batfish.vendor.arista.representation.AristaStructureType.CRYPTO_DYNAMIC_MAP_SET;
 import static org.batfish.vendor.arista.representation.AristaStructureType.CRYPTO_MAP_SET;
+import static org.batfish.vendor.arista.representation.AristaStructureType.EXTCOMMUNITY_LIST;
 import static org.batfish.vendor.arista.representation.AristaStructureType.INTERFACE;
 import static org.batfish.vendor.arista.representation.AristaStructureType.IPSEC_PROFILE;
 import static org.batfish.vendor.arista.representation.AristaStructureType.IPSEC_TRANSFORM_SET;
@@ -160,6 +161,7 @@ import static org.batfish.vendor.arista.representation.AristaStructureUsage.ROUT
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.ROUTE_MAP_ENTRY_AUTO_REF;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.ROUTE_MAP_MATCH_AS_PATH_ACCESS_LIST;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.ROUTE_MAP_MATCH_COMMUNITY_LIST;
+import static org.batfish.vendor.arista.representation.AristaStructureUsage.ROUTE_MAP_MATCH_EXTCOMMUNITY_LIST;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.ROUTE_MAP_MATCH_IPV4_ACCESS_LIST;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.ROUTE_MAP_MATCH_IPV4_PREFIX_LIST;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.ROUTE_MAP_MATCH_IPV6_ACCESS_LIST;
@@ -696,6 +698,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Ip_community_list_standard
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_dhcp_relay_serverContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_domain_lookupContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_domain_nameContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Ip_extcommunity_list_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_hostnameContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_nat_poolContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ip_nat_pool_rangeContext;
@@ -726,6 +729,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Management_telnet_ip_acces
 import org.batfish.vendor.arista.grammar.AristaParser.Match_as_path_access_list_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_as_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_community_list_rm_stanzaContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Match_extcommunity_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_ip_access_list_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_ip_prefix_list_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Match_ipv6_access_list_rm_stanzaContext;
@@ -919,6 +923,8 @@ import org.batfish.vendor.arista.representation.DistributeList;
 import org.batfish.vendor.arista.representation.DistributeList.DistributeListFilterType;
 import org.batfish.vendor.arista.representation.ExpandedCommunityList;
 import org.batfish.vendor.arista.representation.ExpandedCommunityListLine;
+import org.batfish.vendor.arista.representation.ExtcommunityList;
+import org.batfish.vendor.arista.representation.ExtcommunityListLine;
 import org.batfish.vendor.arista.representation.ExtendedAccessList;
 import org.batfish.vendor.arista.representation.ExtendedAccessListLine;
 import org.batfish.vendor.arista.representation.ExtendedIpv6AccessList;
@@ -956,6 +962,7 @@ import org.batfish.vendor.arista.representation.RouteMapContinue;
 import org.batfish.vendor.arista.representation.RouteMapMatchAsLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchAsPathAccessListLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchCommunity;
+import org.batfish.vendor.arista.representation.RouteMapMatchExtcommunity;
 import org.batfish.vendor.arista.representation.RouteMapMatchIpAccessListLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchIpPrefixListLine;
 import org.batfish.vendor.arista.representation.RouteMapMatchIpv6AccessListLine;
@@ -3986,6 +3993,19 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   }
 
   @Override
+  public void exitIp_extcommunity_list_stanza(Ip_extcommunity_list_stanzaContext ctx) {
+    String name = ctx.name.getText();
+    ExtcommunityList list =
+        _configuration.getExtcommunityLists().computeIfAbsent(name, ExtcommunityList::new);
+    _configuration.defineStructure(EXTCOMMUNITY_LIST, name, ctx);
+    List<ExtendedCommunity> communities = toExtendedCommunities(ctx, ctx.rts, ctx.soos);
+    // A line with an invalid value would match more routes without it, so drop the whole line.
+    if (communities.size() == ctx.rts.size() + ctx.soos.size()) {
+      list.addLine(new ExtcommunityListLine(toLineAction(ctx.action), communities));
+    }
+  }
+
+  @Override
   public void enterIp_prefix_list_stanza(Ip_prefix_list_stanzaContext ctx) {
     String name = ctx.name.getText();
     _currentPrefixList = _configuration.getPrefixLists().computeIfAbsent(name, PrefixList::new);
@@ -6267,6 +6287,20 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   }
 
   @Override
+  public void exitMatch_extcommunity_rm_stanza(Match_extcommunity_rm_stanzaContext ctx) {
+    Set<String> names = new TreeSet<>();
+    for (VariableContext name : ctx.name_list) {
+      names.add(name.getText());
+      _configuration.referenceStructure(
+          EXTCOMMUNITY_LIST,
+          name.getText(),
+          ROUTE_MAP_MATCH_EXTCOMMUNITY_LIST,
+          name.getStart().getLine());
+    }
+    _currentRouteMapClause.setMatchExtcommunity(new RouteMapMatchExtcommunity(names));
+  }
+
+  @Override
   public void exitMatch_ip_access_list_rm_stanza(Match_ip_access_list_rm_stanzaContext ctx) {
     Set<String> names = new TreeSet<>();
     for (Variable_access_listContext v : ctx.name_list) {
@@ -7355,14 +7389,7 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
     if (ctx.rts.isEmpty() && ctx.soos.isEmpty()) {
       return;
     }
-    ImmutableList.Builder<ExtendedCommunity> builder = ImmutableList.builder();
-    for (Rm_extcommunity_valueContext rt : ctx.rts) {
-      toExtendedCommunity(ctx, rt, 0x02, "route target").ifPresent(builder::add);
-    }
-    for (Rm_extcommunity_valueContext soo : ctx.soos) {
-      toExtendedCommunity(ctx, soo, 0x03, "site of origin").ifPresent(builder::add);
-    }
-    List<ExtendedCommunity> communities = builder.build();
+    List<ExtendedCommunity> communities = toExtendedCommunities(ctx, ctx.rts, ctx.soos);
     if (communities.isEmpty()) {
       return;
     }
@@ -7373,6 +7400,21 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
                 ? RouteMapSetExtcommunityLine.Mode.DELETE
                 : RouteMapSetExtcommunityLine.Mode.REPLACE;
     _currentRouteMapClause.addSetExtcommunity(new RouteMapSetExtcommunityLine(communities, mode));
+  }
+
+  /** Returns the valid route targets and sites of origin, warning about the others. */
+  private @Nonnull List<ExtendedCommunity> toExtendedCommunities(
+      ParserRuleContext messageCtx,
+      List<Rm_extcommunity_valueContext> rts,
+      List<Rm_extcommunity_valueContext> soos) {
+    ImmutableList.Builder<ExtendedCommunity> builder = ImmutableList.builder();
+    for (Rm_extcommunity_valueContext rt : rts) {
+      toExtendedCommunity(messageCtx, rt, 0x02, "route target").ifPresent(builder::add);
+    }
+    for (Rm_extcommunity_valueContext soo : soos) {
+      toExtendedCommunity(messageCtx, soo, 0x03, "site of origin").ifPresent(builder::add);
+    }
+    return builder.build();
   }
 
   private @Nonnull Optional<ExtendedCommunity> toExtendedCommunity(
