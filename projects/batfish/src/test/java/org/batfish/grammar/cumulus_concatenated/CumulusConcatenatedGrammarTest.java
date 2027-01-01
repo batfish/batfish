@@ -3,6 +3,7 @@ package org.batfish.grammar.cumulus_concatenated;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.batfish.common.util.Resources.readResource;
 import static org.batfish.datamodel.OriginMechanism.REDISTRIBUTE;
+import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasNextHop;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasProtocol;
 import static org.batfish.datamodel.matchers.ConfigurationMatchers.hasHostname;
@@ -26,6 +27,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasEntry;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
@@ -39,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.MoreCollectors;
 import com.google.common.graph.ValueGraph;
 import java.io.File;
 import java.io.IOException;
@@ -86,6 +89,7 @@ import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.BgpConfederation;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
+import org.batfish.datamodel.route.nh.NextHopVtep;
 import org.batfish.datamodel.routing_policy.Environment.Direction;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
 import org.batfish.grammar.GrammarSettings;
@@ -191,6 +195,59 @@ class CumulusConcatenatedGrammarTest {
     Bgpv4Route.Builder builder = route.toBuilder();
     assertTrue(routingPolicy.process(route, builder, Direction.IN));
     return builder.build();
+  }
+
+  @Test
+  void testEvpnAdvertiseIpv4Unicast() throws IOException {
+    /*
+     * Two leaves with VRFs BLUE and RED, each with an L3 VNI:
+     * - r1 BLUE advertises its static routes through RM-EXPORT, which permits 192.0.2.0/26 with
+     *   set lines, denies 192.0.2.64/26, permits 192.0.2.128/26, and does not match 192.0.2.192/26
+     * - r1 RED advertises through an undefined route-map, which filters nothing
+     * - r2 advertises without a route-map
+     */
+    String r1 = "evpn_type5_r1";
+    String r2 = "evpn_type5_r2";
+    Batfish batfish = getBatfishForConfigurationNames(r1, r2);
+    batfish.computeDataPlane(batfish.getSnapshot());
+    DataPlane dp = batfish.loadDataPlane(batfish.getSnapshot());
+
+    assertThat(
+        dp.getRibs().get(r2, "BLUE").getRoutes(),
+        containsInAnyOrder(
+            hasPrefix(Prefix.parse("198.51.100.0/26")),
+            allOf(
+                hasPrefix(Prefix.parse("192.0.2.0/26")),
+                hasProtocol(RoutingProtocol.BGP),
+                hasNextHop(NextHopVtep.of(104001, Ip.parse("10.255.0.1")))),
+            allOf(
+                hasPrefix(Prefix.parse("192.0.2.128/26")),
+                hasProtocol(RoutingProtocol.BGP),
+                hasNextHop(NextHopVtep.of(104001, Ip.parse("10.255.0.1"))))));
+    assertThat(
+        dp.getRibs().get(r2, "RED").getRoutes(),
+        contains(
+            allOf(
+                hasPrefix(Prefix.parse("203.0.113.0/26")),
+                hasNextHop(NextHopVtep.of(104002, Ip.parse("10.255.0.1"))))));
+    assertThat(
+        dp.getRibs().get(r1, "BLUE").getRoutes(),
+        hasItem(
+            allOf(
+                hasPrefix(Prefix.parse("198.51.100.0/26")),
+                hasProtocol(RoutingProtocol.BGP),
+                hasNextHop(NextHopVtep.of(104001, Ip.parse("10.255.0.2"))))));
+
+    // The route-map's set lines apply to the type-5 route.
+    Bgpv4Route imported =
+        dp.getBgpRoutes().get(r2, "BLUE").stream()
+            .filter(r -> r.getNetwork().equals(Prefix.parse("192.0.2.0/26")))
+            .collect(MoreCollectors.onlyElement());
+    assertThat(imported.getMetric(), equalTo(50L));
+    assertThat(imported.getAsPath(), equalTo(AsPath.ofSingletonAsSets(65101L, 65101L, 65101L)));
+    // FRR removes the route targets from the routes it imports into a VRF.
+    assertThat(
+        imported.getCommunities().getCommunities(), contains(StandardCommunity.of(65101, 10)));
   }
 
   @Test
