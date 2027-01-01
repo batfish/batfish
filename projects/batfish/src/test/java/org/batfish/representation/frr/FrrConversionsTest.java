@@ -104,6 +104,7 @@ import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.Vrf;
 import org.batfish.datamodel.bgp.AddressFamilyCapabilities;
 import org.batfish.datamodel.bgp.BgpAggregate;
+import org.batfish.datamodel.bgp.BgpConfederation;
 import org.batfish.datamodel.bgp.Layer2VniConfig;
 import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
@@ -478,6 +479,30 @@ final class FrrConversionsTest {
       // suppress summary only filter list does not exist
       assertThat(viConfig.getRouteFilterLists(), not(hasKey(summaryOnlyRouteFilterName)));
     }
+  }
+
+  @Test
+  void testToBgpProcess_confederationPeers() {
+    NetworkFactory nf = new NetworkFactory();
+    Configuration viConfig =
+        nf.configurationBuilder()
+            .setConfigurationFormat(ConfigurationFormat.CUMULUS_CONCATENATED)
+            .build();
+    nf.vrfBuilder().setOwner(viConfig).setName(DEFAULT_VRF_NAME).build();
+
+    BgpVrf vrf = _frr.getBgpProcess().getDefaultVrf();
+    vrf.setRouterId(Ip.parse("1.1.1.1"));
+    vrf.setAutonomousSystem(65001L);
+    vrf.setConfederationId(64510L);
+    vrf.addConfederationPeer(65002L);
+    vrf.addConfederationPeer(65003L);
+
+    org.batfish.datamodel.BgpProcess viBgp =
+        toBgpProcess(viConfig, _frr, DEFAULT_VRF_NAME, vrf, new Warnings());
+
+    assertThat(
+        viBgp.getConfederation(),
+        equalTo(new BgpConfederation(64510L, ImmutableSet.of(65001L, 65002L, 65003L))));
   }
 
   /**

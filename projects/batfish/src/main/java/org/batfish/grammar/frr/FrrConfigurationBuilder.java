@@ -143,10 +143,11 @@ import org.batfish.grammar.frr.FrrParser.Rbafln_activateContext;
 import org.batfish.grammar.frr.FrrParser.Rbafln_route_mapContext;
 import org.batfish.grammar.frr.FrrParser.Rbafln_route_reflector_clientContext;
 import org.batfish.grammar.frr.FrrParser.Rbb_cluster_idContext;
-import org.batfish.grammar.frr.FrrParser.Rbb_confederationContext;
 import org.batfish.grammar.frr.FrrParser.Rbb_router_idContext;
 import org.batfish.grammar.frr.FrrParser.Rbbb_aspath_multipath_relaxContext;
 import org.batfish.grammar.frr.FrrParser.Rbbb_medContext;
+import org.batfish.grammar.frr.FrrParser.Rbbc_identifierContext;
+import org.batfish.grammar.frr.FrrParser.Rbbc_peersContext;
 import org.batfish.grammar.frr.FrrParser.Rbbl_limitContext;
 import org.batfish.grammar.frr.FrrParser.Rbbl_rangeContext;
 import org.batfish.grammar.frr.FrrParser.Rbbmm_administrativeContext;
@@ -1316,9 +1317,14 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
   }
 
   @Override
-  public void exitRbb_confederation(Rbb_confederationContext ctx) {
+  public void exitRbbc_identifier(Rbbc_identifierContext ctx) {
     Long id = toLong(ctx.id);
     _currentBgpVrf.setConfederationId(id);
+  }
+
+  @Override
+  public void exitRbbc_peers(Rbbc_peersContext ctx) {
+    ctx.peers.forEach(peer -> _currentBgpVrf.addConfederationPeer(toLong(peer)));
   }
 
   @Override

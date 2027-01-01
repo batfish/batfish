@@ -88,7 +88,21 @@ rbnob_default
 
 rbb_confederation
 :
-  CONFEDERATION IDENTIFIER id = uint32 NEWLINE
+  CONFEDERATION
+  (
+    rbbc_identifier
+    | rbbc_peers
+  )
+;
+
+rbbc_identifier
+:
+  IDENTIFIER id = uint32 NEWLINE
+;
+
+rbbc_peers
+:
+  PEERS (peers += uint32)+ NEWLINE
 ;
 
 rbb_bestpath

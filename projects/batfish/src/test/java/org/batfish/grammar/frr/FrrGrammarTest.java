@@ -3492,6 +3492,17 @@ class FrrGrammarTest {
   }
 
   @Test
+  void testBgpConfederationPeers() {
+    parseLines(
+        "router bgp 65001",
+        "bgp confederation peers 65002 65003",
+        "bgp confederation peers 4200000000");
+    assertThat(
+        _frr.getBgpProcess().getDefaultVrf().getConfederationPeers(),
+        contains(65002L, 65003L, 4200000000L));
+  }
+
+  @Test
   void testStaticRoute_vrf_noDefinition() {
     _warnings = new Warnings(false, true, false);
     parseLines("ip route 1.2.3.4/24 1.1.1.1 vrf VRF");
