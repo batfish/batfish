@@ -382,6 +382,8 @@ PASSWORD_ENCRYPTION: 'password-encryption';
 
 PEER_ADDRESS: 'peer-address';
 
+PEERS: 'peers';
+
 PEER_GROUP
 :
   'peer-group' -> pushMode(M_PeerGroup)

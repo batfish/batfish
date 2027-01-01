@@ -511,8 +511,13 @@ public final class FrrConversions {
     Long confederationId = bgpProcess.getDefaultVrf().getConfederationId();
     Long asn = bgpProcess.getDefaultVrf().getAutonomousSystem();
     if (confederationId != null && asn != null) {
-      // TODO: there probably is another way to define confederation members
-      newProc.setConfederation(new BgpConfederation(confederationId, ImmutableSet.of(asn)));
+      newProc.setConfederation(
+          new BgpConfederation(
+              confederationId,
+              ImmutableSet.<Long>builder()
+                  .add(asn)
+                  .addAll(bgpProcess.getDefaultVrf().getConfederationPeers())
+                  .build()));
     }
 
     if (bgpVrf.isIpv4UnicastActive()) {

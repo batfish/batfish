@@ -4,7 +4,9 @@ import com.google.common.collect.ImmutableMap;
 import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.common.util.CollectionUtil;
@@ -28,6 +30,7 @@ public class BgpVrf implements Serializable {
   private @Nullable Ip _clusterId;
   private final @Nonnull String _vrfName;
   private @Nullable Long _confederationId;
+  private final @Nonnull Set<Long> _confederationPeers = new TreeSet<>();
   private @Nullable Long _maxMedAdministrative;
   private @Nullable String _tableMap;
   private final @Nonnull Map<FrrRoutingProtocol, BgpRedistributionPolicy> _redistributionPolicies;
@@ -158,6 +161,15 @@ public class BgpVrf implements Serializable {
 
   public void setConfederationId(@Nullable Long confederationId) {
     _confederationId = confederationId;
+  }
+
+  /** Member ASes of the confederation configured with {@code bgp confederation peers}. */
+  public @Nonnull Set<Long> getConfederationPeers() {
+    return _confederationPeers;
+  }
+
+  public void addConfederationPeer(long asn) {
+    _confederationPeers.add(asn);
   }
 
   public @Nullable BgpNeighborIpv4UnicastAddressFamily getIpv4UnicastConfiguration(
