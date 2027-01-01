@@ -1,0 +1,14 @@
+!
+hostname ios-ip-community-list-expanded-invalid-regex
+!
+ip community-list expanded ONLY_INVALID permit 65000:**
+!
+ip community-list expanded MIXED deny 65001:**
+ip community-list expanded MIXED permit _65002:1_
+!
+route-map RM permit 10
+ match community ONLY_INVALID
+ set local-preference 200
+route-map RM permit 20
+ set local-preference 150
+!

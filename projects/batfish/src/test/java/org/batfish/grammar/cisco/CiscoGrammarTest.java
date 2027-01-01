@@ -5235,6 +5235,42 @@ final class CiscoGrammarTest {
     }
   }
 
+  /** A line whose regex cannot be compiled is warned about and ignored. */
+  @Test
+  void testIpCommunityListExpandedInvalidRegex() throws IOException {
+    String hostname = "ios-ip-community-list-expanded-invalid-regex";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    CommunityContext ctx = CommunityContext.builder().build();
+    CommunityMatchExprEvaluator eval = ctx.getCommunityMatchExprEvaluator();
+
+    CommunityMatchExpr onlyInvalid = c.getCommunityMatchExprs().get("ONLY_INVALID");
+    assertFalse(onlyInvalid.accept(eval, StandardCommunity.of(65000, 1)));
+    CommunityMatchExpr mixed = c.getCommunityMatchExprs().get("MIXED");
+    assertFalse(mixed.accept(eval, StandardCommunity.of(65001, 1)));
+    assertTrue(mixed.accept(eval, StandardCommunity.of(65002, 1)));
+
+    Bgpv4Route route =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("192.0.2.0/24"))
+            .setCommunities(ImmutableSet.of(StandardCommunity.of(65000, 1)))
+            .build();
+    Bgpv4Route.Builder out = route.toBuilder();
+    assertTrue(c.getRoutingPolicies().get("RM").process(route, out, Direction.IN));
+    assertThat(out.build().getLocalPreference(), equalTo(150L));
+
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+    assertThat(
+        pvcae,
+        hasParseWarning(
+            "configs/" + hostname, containsString("Unsupported community-list regex: 65000:**")));
+    assertThat(
+        pvcae,
+        hasParseWarning(
+            "configs/" + hostname, containsString("Unsupported community-list regex: 65001:**")));
+  }
+
   @Test
   void testIpCommunityListExpandedRegexWithSpace() throws IOException {
     String hostname = "ios-ip-community-list-expanded-space";
