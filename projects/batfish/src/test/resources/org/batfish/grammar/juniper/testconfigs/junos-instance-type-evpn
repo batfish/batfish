@@ -1,0 +1,19 @@
+#
+set system host-name junos-instance-type-evpn
+#
+set interfaces ae0 flexible-vlan-tagging
+set interfaces ae0 encapsulation flexible-ethernet-services
+set interfaces ae0 unit 100 encapsulation vlan-bridge
+set interfaces ae0 unit 100 vlan-id 100
+#
+set routing-instances EVPN100 instance-type evpn
+set routing-instances EVPN100 protocols evpn
+set routing-instances EVPN100 vlan-id 100
+set routing-instances EVPN100 interface ae0.100
+set routing-instances EVPN100 route-distinguisher 10.255.0.1:100
+set routing-instances EVPN100 vrf-target target:65000:100
+#
+set routing-instances VLAN-ALL instance-type evpn
+set routing-instances VLAN-ALL vlan-id all
+set routing-instances VLAN-NONE instance-type evpn
+set routing-instances VLAN-NONE vlan-id none
