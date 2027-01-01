@@ -238,7 +238,12 @@ public final class RegexCommunityMember implements CommunityMember {
 
   /**
    * The global administrator if this regex is {@code target:GA:*}, or the same written with {@code
-   * .*}, for a literal 2-byte {@code GA}. Junos prints a larger one with a suffix.
+   * .*}, for a literal 2-byte {@code GA}. Junos rejects a larger one at commit without the {@code
+   * L} suffix.
+   *
+   * <p>Junos matches the administrator as printed, so {@code target:65000:*} does not match {@code
+   * target:65000L:100} or {@code target:0.0.253.232:100}. The conversion of this regex matches
+   * both, because no {@link CommunityMatchExpr} tests the type of an extended community.
    */
   private @Nonnull Optional<Long> getRouteTargetAdministrator() {
     Matcher m = ROUTE_TARGET_ADMINISTRATOR.matcher(_regex);
