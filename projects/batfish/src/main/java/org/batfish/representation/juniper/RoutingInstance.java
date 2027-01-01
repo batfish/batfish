@@ -4,6 +4,7 @@ import static com.google.common.base.Preconditions.checkNotNull;
 
 import com.google.common.collect.ImmutableMap;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedList;
@@ -96,6 +97,7 @@ public class RoutingInstance implements Serializable {
   private @Nullable ExtendedCommunity _vrfTargetImport;
   private @Nullable ExtendedCommunity _vrfTargetExport;
   private @Nullable String _vrfImportPolicy;
+  private final List<String> _vrfImportPolicies = new ArrayList<>();
   private final @Nonnull List<String> _vrfExportPolicies;
   private @Nullable Boolean _vrfPropagateTtl;
   private boolean _vrfTableLabel;
@@ -680,6 +682,14 @@ public class RoutingInstance implements Serializable {
 
   public void setVrfImportPolicy(@Nullable String vrfImportPolicy) {
     _vrfImportPolicy = vrfImportPolicy;
+    if (vrfImportPolicy != null) {
+      _vrfImportPolicies.add(vrfImportPolicy);
+    }
+  }
+
+  /** All the policies named by {@code vrf-import}. */
+  public @Nonnull List<String> getVrfImportPolicies() {
+    return _vrfImportPolicies;
   }
 
   public boolean getVrfTableLabel() {

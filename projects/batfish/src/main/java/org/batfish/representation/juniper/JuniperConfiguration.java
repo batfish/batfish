@@ -56,6 +56,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -226,6 +227,7 @@ import org.batfish.datamodel.vxlan.Layer2Vni;
 import org.batfish.datamodel.vxlan.Layer3Vni;
 import org.batfish.datamodel.vxlan.Vni;
 import org.batfish.representation.juniper.BgpGroup.BgpGroupType;
+import org.batfish.representation.juniper.BgpGroup.BgpKeepType;
 import org.batfish.representation.juniper.FwTerm.Field;
 import org.batfish.representation.juniper.Interface.InterfaceType;
 import org.batfish.representation.juniper.Interface.VlanTaggingMode;
@@ -662,6 +664,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
     // Likewise, VI static routes have no AS path: prepend it on export.
     List<If> staticRouteAsPathSetters = getStaticRouteAsPathSetters(routingInstance);
 
+    String evpnImportPolicyName = buildEvpnRouteTargetImportPolicy(routingInstance);
+
     for (Entry<Prefix, IpBgpGroup> e : routingInstance.getIpBgpGroups().entrySet()) {
       Prefix prefix = e.getKey();
       IpBgpGroup ig = e.getValue();
@@ -1037,6 +1041,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
           if (viIface != null && viIface.getConcreteAddress() != null) {
             evpnAfBuilder.setNveIp(viIface.getConcreteAddress().getIp());
           }
+        }
+        if (ig.getKeep() != BgpKeepType.ALL) {
+          evpnAfBuilder.setImportPolicy(evpnImportPolicyName);
         }
         neighbor.setEvpnAddressFamily(evpnAfBuilder.build());
       }
@@ -4919,6 +4926,122 @@ public final class JuniperConfiguration extends VendorConfiguration {
                 ImmutableList.of(Statements.ReturnFalse.toStaticStatement())))
         .build();
     return name;
+  }
+
+  /**
+   * Builds the policy that discards received EVPN routes carrying no route target that this device
+   * imports, and returns its name. Junos does this unless {@code keep all} is configured, which is
+   * the default on a route reflector and on an AS boundary router.
+   *
+   * <p>Returns {@code null}, to keep every route, if {@code routingInstance} has a route reflector
+   * client or an external EVPN neighbor, or if some import route target cannot be determined.
+   */
+  private @Nullable String buildEvpnRouteTargetImportPolicy(RoutingInstance routingInstance) {
+    Collection<IpBgpGroup> neighbors = routingInstance.getIpBgpGroups().values();
+    if (neighbors.stream().noneMatch(ig -> Boolean.TRUE.equals(ig.getEvpnAf()))
+        || neighbors.stream().anyMatch(ig -> ig.getClusterId() != null)
+        || neighbors.stream()
+            .anyMatch(ig -> Boolean.TRUE.equals(ig.getEvpnAf()) && !isInternalBgpPeer(ig))) {
+      return null;
+    }
+    Optional<List<BooleanExpr>> imports = toEvpnImportRouteTargetMatches();
+    if (!imports.isPresent()) {
+      return null;
+    }
+    String name = "~EVPN_ROUTE_TARGET_IMPORT_POLICY:" + routingInstance.getName() + "~";
+    RoutingPolicy.builder()
+        .setOwner(_c)
+        .setName(name)
+        .addStatement(
+            new If(
+                new Disjunction(imports.get()),
+                ImmutableList.of(Statements.ReturnTrue.toStaticStatement())))
+        .addStatement(Statements.ReturnFalse.toStaticStatement())
+        .build();
+    return name;
+  }
+
+  private static boolean isInternalBgpPeer(IpBgpGroup ig) {
+    if (ig.getType() != null) {
+      return ig.getType() == BgpGroupType.INTERNAL;
+    }
+    return ig.getPeerAs() != null && ig.getPeerAs().equals(ig.getLocalAs());
+  }
+
+  /**
+   * Returns the conditions under which some instance imports a route, by {@code vrf-target} or
+   * {@code vrf-import}, or {@link Optional#empty()} if they cannot all be determined.
+   */
+  private Optional<List<BooleanExpr>> toEvpnImportRouteTargetMatches() {
+    Set<ExtendedCommunity> targets = new LinkedHashSet<>();
+    Set<String> policies = new LinkedHashSet<>();
+    for (RoutingInstance ri : _masterLogicalSystem.getRoutingInstances().values()) {
+      RoutingInstanceType type = ri.getInstanceType();
+      // "vrf-target auto" is not extracted from these instance types.
+      if (type == RoutingInstanceType.EVPN
+          || type == RoutingInstanceType.MAC_VRF
+          || type == RoutingInstanceType.VIRTUAL_SWITCH) {
+        return Optional.empty();
+      }
+      ExtendedCommunity target =
+          Optional.ofNullable(ri.getVrfTargetImport()).orElse(ri.getVrfTargetCommunity());
+      if (type == RoutingInstanceType.VRF
+          && target == null
+          && ri.getVrfImportPolicies().isEmpty()) {
+        return Optional.empty();
+      }
+      Optional.ofNullable(target).ifPresent(targets::add);
+      policies.addAll(ri.getVrfImportPolicies());
+    }
+
+    SwitchOptions so = _masterLogicalSystem.getSwitchOptions();
+    if (so != null) {
+      if (so.hasVrfTargetAuto()) {
+        return Optional.empty();
+      }
+      Optional.ofNullable(so.getVrfTargetImport()).ifPresent(targets::add);
+      Optional.ofNullable(toRouteTarget(null, so.getVrfTargetCommunityOrAuto()))
+          .ifPresent(targets::add);
+      policies.addAll(so.getVrfImportPolicies());
+    }
+
+    for (VniOptions vni : _masterLogicalSystem.getVniOptions().values()) {
+      ExtendedCommunityOrAuto both = vni.getVrfTargetCommunityOrAuto();
+      if (both != null && both.isAuto()) {
+        return Optional.empty();
+      }
+      Optional.ofNullable(vni.getVrfTargetImport()).ifPresent(targets::add);
+      Optional.ofNullable(toRouteTarget(null, both)).ifPresent(targets::add);
+    }
+
+    ImmutableList.Builder<BooleanExpr> matches = ImmutableList.builder();
+    for (ExtendedCommunity target : targets) {
+      matches.add(
+          new MatchCommunities(
+              InputCommunities.instance(), new HasCommunity(new CommunityIs(target))));
+    }
+    for (String policyName : policies) {
+      PolicyStatement policy = _masterLogicalSystem.getPolicyStatements().get(policyName);
+      if (policy == null) {
+        return Optional.empty();
+      }
+      for (PsTerm term :
+          Iterables.concat(policy.getTerms().values(), ImmutableList.of(policy.getDefaultTerm()))) {
+        List<PsThen> thens = term.getThens().getAllThens();
+        if (thens.stream().noneMatch(PsThenAccept.class::isInstance)
+            && thens.stream().noneMatch(PsThenDefaultActionAccept.class::isInstance)) {
+          continue;
+        }
+        // Only the communities are matched, without the actions of the policy: a term that accepts
+        // without naming one may import a route with any route target.
+        Set<PsFromCommunity> communities = term.getFroms().getFromCommunities();
+        if (communities.isEmpty()) {
+          return Optional.empty();
+        }
+        matches.add(PsFromCommunity.groupToMatchCommunities(_c, communities));
+      }
+    }
+    return Optional.of(matches.build());
   }
 
   /** Build L3 VNI configs for the EVPN address family on BGP peers. */
