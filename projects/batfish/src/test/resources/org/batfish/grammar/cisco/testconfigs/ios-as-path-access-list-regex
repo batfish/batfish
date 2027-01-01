@@ -1,0 +1,9 @@
+!
+hostname ios-as-path-access-list-regex
+!
+ip as-path access-list BRACE deny {
+ip as-path access-list BRACE permit .*
+!
+ip as-path access-list INVALID deny ^65001**$
+ip as-path access-list INVALID permit .*
+!

@@ -341,6 +341,8 @@ import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -1146,6 +1148,7 @@ import org.batfish.representation.cisco.CiscoAaaAccountingDefault;
 import org.batfish.representation.cisco.CiscoAaaAuthentication;
 import org.batfish.representation.cisco.CiscoAaaAuthenticationLogin;
 import org.batfish.representation.cisco.CiscoConfiguration;
+import org.batfish.representation.cisco.CiscoConversions;
 import org.batfish.representation.cisco.CiscoIosDynamicNat;
 import org.batfish.representation.cisco.CiscoIosNat;
 import org.batfish.representation.cisco.CiscoIosNat.Direction;
@@ -6489,6 +6492,12 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   public void exitIp_as_path_access_list_tail(Ip_as_path_access_list_tailContext ctx) {
     LineAction action = toLineAction(ctx.action);
     String regex = ctx.as_path_regex.getText().trim();
+    try {
+      Pattern.compile(CiscoConversions.toJavaRegex(regex));
+    } catch (PatternSyntaxException e) {
+      warn(ctx, String.format("Unsupported as-path regex: %s", regex));
+      return;
+    }
     IpAsPathAccessListLine line = new IpAsPathAccessListLine(action, regex);
     _currentAsPathAcl.addLine(line);
   }

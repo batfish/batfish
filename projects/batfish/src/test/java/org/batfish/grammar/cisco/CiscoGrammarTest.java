@@ -309,6 +309,7 @@ import org.batfish.datamodel.AbstractRoute;
 import org.batfish.datamodel.AbstractRouteDecorator;
 import org.batfish.datamodel.AclLine;
 import org.batfish.datamodel.AsPath;
+import org.batfish.datamodel.AsPathAccessList;
 import org.batfish.datamodel.AsSet;
 import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.BgpProcess;
@@ -6722,6 +6723,31 @@ final class CiscoGrammarTest {
             p1,
             Direction.OUT,
             65003L));
+  }
+
+  /**
+   * IOS reads {@code &#123;} in an AS-path regex as a literal. A line whose regex cannot be
+   * compiled is warned about and ignored.
+   */
+  @Test
+  void testAsPathAccessListRegex() throws IOException {
+    String hostname = "ios-as-path-access-list-regex";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+
+    AsPathAccessList brace = c.getAsPathAccessLists().get("BRACE");
+    assertTrue(brace.permits(AsPath.ofSingletonAsSets(64512L)));
+    assertFalse(
+        brace.permits(AsPath.of(ImmutableList.of(AsSet.of(64512L), AsSet.of(65003L, 65004L)))));
+
+    AsPathAccessList invalid = c.getAsPathAccessLists().get("INVALID");
+    assertThat(invalid.getLines(), hasSize(1));
+    assertTrue(invalid.permits(AsPath.ofSingletonAsSets(65001L)));
+
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()),
+        hasParseWarning(
+            "configs/" + hostname, containsString("Unsupported as-path regex: ^65001**$")));
   }
 
   /** In BGP redistribution, IOS ignores the sign of {@code set metric}. */

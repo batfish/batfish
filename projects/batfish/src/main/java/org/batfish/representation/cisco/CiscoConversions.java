@@ -706,15 +706,29 @@ public class CiscoConversions {
     return new CommunitySetAclLine(line.getAction(), toMatchExpr(toJavaRegex(line.getRegex())));
   }
 
-  static String toJavaRegex(String ciscoRegex) {
+  /** Converts an IOS regex, as used in AS-path and community lists, to a Java regex. */
+  public static String toJavaRegex(String ciscoRegex) {
     String withoutQuotes;
     if (ciscoRegex.charAt(0) == '"' && ciscoRegex.charAt(ciscoRegex.length() - 1) == '"') {
       withoutQuotes = ciscoRegex.substring(1, ciscoRegex.length() - 1);
     } else {
       withoutQuotes = ciscoRegex;
     }
-    String output = withoutQuotes.replaceAll("_", DEFAULT_UNDERSCORE_REPLACEMENT);
-    return output;
+    return escapeBraces(withoutQuotes).replaceAll("_", DEFAULT_UNDERSCORE_REPLACEMENT);
+  }
+
+  /** IOS reads braces as literals, whereas in Java they delimit a repetition count. */
+  private static @Nonnull String escapeBraces(String regex) {
+    StringBuilder ret = new StringBuilder();
+    boolean escaped = false;
+    for (char c : regex.toCharArray()) {
+      if (!escaped && (c == '{' || c == '}')) {
+        ret.append('\\');
+      }
+      escaped = !escaped && c == '\\';
+      ret.append(c);
+    }
+    return ret.toString();
   }
 
   static org.batfish.datamodel.hsrp.HsrpGroup toHsrpGroup(
