@@ -717,20 +717,17 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
 
   @Override
   public void enterRbafla_ipv4_unicast(Rbafla_ipv4_unicastContext ctx) {
-    // setting in enter instead of exit since in future we can attach a routemap
-    _currentBgpL2vpnEvpnAddressFamily.setAdvertiseIpv4Unicast(new BgpL2VpnEvpnIpv4Unicast());
+    String routeMap = null;
     if (ctx.rm != null) {
-      _w.addWarning(
-          ctx,
-          getFullText(ctx),
-          _parser,
-          "Route maps in 'advertise ipv4 unicast' are not supported");
+      routeMap = ctx.rm.getText();
       _vc.referenceStructure(
           ROUTE_MAP,
-          ctx.rm.getText(),
+          routeMap,
           BGP_ADDRESS_FAMILY_L2VPN_ADVERTISE_IPV4_UNICAST,
           ctx.getStart().getLine());
     }
+    _currentBgpL2vpnEvpnAddressFamily.setAdvertiseIpv4Unicast(
+        new BgpL2VpnEvpnIpv4Unicast(routeMap));
   }
 
   @Override

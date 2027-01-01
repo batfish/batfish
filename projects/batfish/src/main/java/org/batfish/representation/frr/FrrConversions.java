@@ -14,6 +14,7 @@ import static org.batfish.datamodel.Names.generatedBgpMainRibIndependentNetworkP
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerImportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpRedistributionPolicyName;
+import static org.batfish.datamodel.Names.generatedEvpnToBgpv4VrfLeakPolicyName;
 import static org.batfish.datamodel.bgp.AllowRemoteAsOutMode.ALWAYS;
 import static org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker.NO_PREFERENCE;
 import static org.batfish.datamodel.bgp.NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP;
@@ -45,6 +46,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
@@ -66,9 +68,11 @@ import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.BgpPassivePeerConfig;
 import org.batfish.datamodel.BgpPeerConfig;
 import org.batfish.datamodel.BgpUnnumberedPeerConfig;
+import org.batfish.datamodel.Bgpv4ToEvpnVrfLeakConfig;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRouteMetadata;
+import org.batfish.datamodel.EvpnToBgpv4VrfLeakConfig;
 import org.batfish.datamodel.GeneratedRoute;
 import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.InterfaceAddress;
@@ -82,6 +86,7 @@ import org.batfish.datamodel.PrefixSpace;
 import org.batfish.datamodel.RouteFilterLine;
 import org.batfish.datamodel.RouteFilterList;
 import org.batfish.datamodel.RoutingProtocol;
+import org.batfish.datamodel.VrfLeakConfig;
 import org.batfish.datamodel.bgp.AddressFamilyCapabilities;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.BgpConfederation;
@@ -110,15 +115,22 @@ import org.batfish.datamodel.routing_policy.communities.CommunityAcl;
 import org.batfish.datamodel.routing_policy.communities.CommunityAclLine;
 import org.batfish.datamodel.routing_policy.communities.CommunityIn;
 import org.batfish.datamodel.routing_policy.communities.CommunityIs;
+import org.batfish.datamodel.routing_policy.communities.CommunityMatchAll;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchExpr;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchRegex;
 import org.batfish.datamodel.routing_policy.communities.CommunitySet;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetAcl;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetAclLine;
+import org.batfish.datamodel.routing_policy.communities.CommunitySetDifference;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetMatchAll;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetMatchExpr;
+import org.batfish.datamodel.routing_policy.communities.ExtendedCommunityLocalAdministratorMatch;
 import org.batfish.datamodel.routing_policy.communities.HasCommunity;
+import org.batfish.datamodel.routing_policy.communities.InputCommunities;
 import org.batfish.datamodel.routing_policy.communities.LiteralCommunitySet;
+import org.batfish.datamodel.routing_policy.communities.MatchCommunities;
+import org.batfish.datamodel.routing_policy.communities.RouteTargetExtendedCommunities;
+import org.batfish.datamodel.routing_policy.communities.SetCommunities;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
 import org.batfish.datamodel.routing_policy.expr.CallExpr;
 import org.batfish.datamodel.routing_policy.expr.Conjunction;
@@ -127,10 +139,12 @@ import org.batfish.datamodel.routing_policy.expr.DiscardNextHop;
 import org.batfish.datamodel.routing_policy.expr.Disjunction;
 import org.batfish.datamodel.routing_policy.expr.ExplicitAs;
 import org.batfish.datamodel.routing_policy.expr.ExplicitPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.IntComparator;
 import org.batfish.datamodel.routing_policy.expr.LiteralAsList;
 import org.batfish.datamodel.routing_policy.expr.LiteralInt;
 import org.batfish.datamodel.routing_policy.expr.LiteralLong;
 import org.batfish.datamodel.routing_policy.expr.LiteralOrigin;
+import org.batfish.datamodel.routing_policy.expr.LongComparison;
 import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
@@ -145,6 +159,7 @@ import org.batfish.datamodel.routing_policy.statement.SetOspfMetricType;
 import org.batfish.datamodel.routing_policy.statement.SetWeight;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 import org.batfish.datamodel.routing_policy.statement.Statements;
+import org.batfish.datamodel.vxlan.Layer3Vni;
 import org.batfish.representation.frr.BgpNeighborIpv4UnicastAddressFamily.RemovePrivateAsMode;
 import org.batfish.vendor.VendorStructureId;
 
@@ -461,6 +476,8 @@ public final class FrrConversions {
               .filter(neighbor -> !(neighbor instanceof BgpPeerGroupNeighbor))
               .forEach(neighbor -> addBgpNeighbor(c, vc, frr, bgpVrf, neighbor, w));
         });
+
+    convertEvpnLeakConfigs(c, vc, frr);
   }
 
   private static @Nonnull org.batfish.datamodel.BgpProcess.Builder bgpProcessBuilder() {
@@ -1356,21 +1373,7 @@ public final class FrrConversions {
     }
     ImmutableSet.Builder<Layer2VniConfig> l2Vnis = ImmutableSet.builder();
     ImmutableSet.Builder<Layer3VniConfig> l3Vnis = ImmutableSet.builder();
-    ImmutableMap.Builder<Integer, Integer> vniToIndexBuilder = ImmutableMap.builder();
-    CommonUtil.forEachWithIndex(
-        // Keep indices in deterministic order
-        ImmutableList.sortedCopyOf(
-            Comparator.nullsLast(Comparator.naturalOrder()),
-            vc.getVxlans().values().stream()
-                .map(Vxlan::getId)
-                .collect(ImmutableSet.toImmutableSet())),
-        (index, vni) -> {
-          if (vni == null) {
-            return;
-          }
-          vniToIndexBuilder.put(vni, index);
-        });
-    Map<Integer, Integer> vniToIndex = vniToIndexBuilder.build();
+    Map<Integer, Integer> vniToIndex = computeVniToIndex(vc);
 
     if (evpnConfig.getAdvertiseAllVni()) {
       c.getDefaultVrf()
@@ -1442,6 +1445,7 @@ public final class FrrConversions {
     return EvpnAddressFamily.builder()
         .setL2Vnis(l2Vnis.build())
         .setL3Vnis(l3Vnis.build())
+        .setNveIp(computeNveIp(c))
         .setPropagateUnmatched(true)
         .setAddressFamilyCapabilities(
             AddressFamilyCapabilities.builder()
@@ -1453,6 +1457,136 @@ public final class FrrConversions {
         .setImportPolicy(toEvpnImportPolicy(c, neighbor, bgpVrf))
         .setExportPolicy(routingPolicy.getName())
         .build();
+  }
+
+  /**
+   * Returns the VTEP address for type-5 routes, or {@code null} if no L3 VNI has one. The data
+   * model has one per neighbor, so this is the local tunnel address of the lowest L3 VNI.
+   */
+  private static @Nullable Ip computeNveIp(Configuration c) {
+    return c.getVrfs().values().stream()
+        .flatMap(vrf -> vrf.getLayer3Vnis().values().stream())
+        .sorted(Comparator.comparing(Layer3Vni::getVni))
+        .map(Layer3Vni::getSourceAddress)
+        .filter(Objects::nonNull)
+        .findFirst()
+        .orElse(null);
+  }
+
+  /** Returns the index of each VNI, used to derive its route distinguisher. */
+  private static @Nonnull Map<Integer, Integer> computeVniToIndex(FrrVendorConfiguration vc) {
+    ImmutableMap.Builder<Integer, Integer> vniToIndex = ImmutableMap.builder();
+    CommonUtil.forEachWithIndex(
+        // Keep indices in deterministic order
+        ImmutableList.sortedCopyOf(
+            Comparator.nullsLast(Comparator.naturalOrder()),
+            vc.getVxlans().values().stream()
+                .map(Vxlan::getId)
+                .collect(ImmutableSet.toImmutableSet())),
+        (index, vni) -> {
+          if (vni == null) {
+            return;
+          }
+          vniToIndex.put(vni, index);
+        });
+    return vniToIndex.build();
+  }
+
+  /**
+   * Leaks routes between each VRF with an L3 VNI and the default VRF's EVPN RIB, as type-5 routes.
+   *
+   * <p>A VRF imports the type-5 routes that carry the route target of its VNI. It exports its BGP
+   * routes only with {@code advertise ipv4 unicast}, through the route-map on that line.
+   */
+  private static void convertEvpnLeakConfigs(
+      Configuration c, FrrVendorConfiguration vc, FrrConfiguration frr) {
+    BgpProcess bgpProcess = frr.getBgpProcess();
+    assert bgpProcess != null;
+    Long defaultAs = bgpProcess.getDefaultVrf().getAutonomousSystem();
+    if (c.getDefaultVrf().getBgpProcess() == null || defaultAs == null) {
+      return;
+    }
+    Map<Integer, Integer> vniToIndex = computeVniToIndex(vc);
+    for (Vrf vsVrf : frr.getVrfs().values()) {
+      String vrfName = vsVrf.getName();
+      Integer vni = vsVrf.getVni();
+      org.batfish.datamodel.Vrf vrf = c.getVrfs().get(vrfName);
+      if (vni == null
+          || vrfName.equals(DEFAULT_VRF_NAME)
+          || !vniToIndex.containsKey(vni)
+          || !vrf.getLayer3Vnis().containsKey(vni)
+          || vrf.getBgpProcess() == null) {
+        continue;
+      }
+      RouteDistinguisher rd =
+          RouteDistinguisher.from(vrf.getBgpProcess().getRouterId(), vniToIndex.get(vni));
+      // The data plane does not import into a VRF the routes that carry the VRF's own RD.
+      vrf.setRouteDistinguisher(rd);
+      getOrInitVrfLeakConfig(vrf)
+          .addEvpnToBgpv4VrfLeakConfig(
+              EvpnToBgpv4VrfLeakConfig.builder()
+                  .setImportFromVrf(DEFAULT_VRF_NAME)
+                  .setImportPolicy(generateEvpnImportRtPolicy(c, vrfName, vni))
+                  .build());
+
+      BgpVrf bgpVrf = bgpProcess.getVrfs().get(vrfName);
+      if (bgpVrf == null
+          || bgpVrf.getL2VpnEvpn() == null
+          || bgpVrf.getL2VpnEvpn().getAdvertiseIpv4Unicast() == null) {
+        continue;
+      }
+      // FRR filters nothing through an undefined route-map.
+      String routeMap = bgpVrf.getL2VpnEvpn().getAdvertiseIpv4Unicast().getRouteMap();
+      long asn = firstNonNull(bgpVrf.getAutonomousSystem(), defaultAs);
+      getOrInitVrfLeakConfig(c.getDefaultVrf())
+          .addBgpv4ToEvpnVrfLeakConfig(
+              Bgpv4ToEvpnVrfLeakConfig.builder()
+                  .setImportFromVrf(vrfName)
+                  .setSrcVrfRouteDistinguisher(rd)
+                  .setAttachRouteTargets(toRouteTarget(asn, vni))
+                  .setExportPolicy(
+                      routeMap != null && frr.getRouteMaps().containsKey(routeMap)
+                          ? routeMap
+                          : null)
+                  .build());
+    }
+  }
+
+  /**
+   * Creates a policy that accepts the routes with a route target for {@code vni}, from any AS, and
+   * returns its name. Like FRR, it removes the route targets from the routes it accepts.
+   */
+  private static @Nonnull String generateEvpnImportRtPolicy(
+      Configuration c, String vrfName, int vni) {
+    return RoutingPolicy.builder()
+        .setOwner(c)
+        .setName(generatedEvpnToBgpv4VrfLeakPolicyName(vrfName))
+        .addStatement(
+            new If(
+                new MatchCommunities(
+                    InputCommunities.instance(),
+                    new HasCommunity(
+                        new CommunityMatchAll(
+                            ImmutableList.of(
+                                RouteTargetExtendedCommunities.instance(),
+                                new ExtendedCommunityLocalAdministratorMatch(
+                                    new LongComparison(IntComparator.EQ, new LiteralLong(vni))))))),
+                ImmutableList.of(
+                    new SetCommunities(
+                        new CommunitySetDifference(
+                            InputCommunities.instance(),
+                            RouteTargetExtendedCommunities.instance())),
+                    Statements.ReturnTrue.toStaticStatement())))
+        .addStatement(Statements.ReturnFalse.toStaticStatement())
+        .build()
+        .getName();
+  }
+
+  private static @Nonnull VrfLeakConfig getOrInitVrfLeakConfig(org.batfish.datamodel.Vrf vrf) {
+    if (vrf.getVrfLeakConfig() == null) {
+      vrf.setVrfLeakConfig(new VrfLeakConfig(true));
+    }
+    return vrf.getVrfLeakConfig();
   }
 
   /**

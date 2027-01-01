@@ -594,9 +594,10 @@ class FrrGrammarTest {
         "address-family l2vpn evpn",
         "advertise ipv4 unicast route-map RM",
         "exit-address-family");
+    assertThat(_warnings.getParseWarnings(), empty());
     assertThat(
-        _warnings.getParseWarnings(),
-        contains(hasComment("Route maps in 'advertise ipv4 unicast' are not supported")));
+        _frr.getBgpProcess().getDefaultVrf().getL2VpnEvpn().getAdvertiseIpv4Unicast().getRouteMap(),
+        equalTo("RM"));
     assertThat(
         getStructureReferences(
             FrrStructureType.ROUTE_MAP,

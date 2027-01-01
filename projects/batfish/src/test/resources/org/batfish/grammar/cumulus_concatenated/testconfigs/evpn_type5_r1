@@ -1,0 +1,131 @@
+evpn_type5_r1
+# This file describes the network interfaces
+auto lo
+iface lo inet loopback
+
+auto eth1
+iface eth1
+
+auto BLUE
+iface BLUE
+    vrf-table auto
+
+auto RED
+iface RED
+    vrf-table auto
+
+auto bridge
+iface bridge
+    bridge-ports vxlan104001 vxlan104002
+    bridge-vids 4001 4002
+    bridge-vlan-aware yes
+
+auto vxlan104001
+iface vxlan104001
+    vxlan-id 104001
+    vxlan-local-tunnelip 10.255.0.1
+    bridge-access 4001
+
+auto vxlan104002
+iface vxlan104002
+    vxlan-id 104002
+    vxlan-local-tunnelip 10.255.0.1
+    bridge-access 4002
+
+auto vlan4001
+iface vlan4001
+    vlan-id 4001
+    vlan-raw-device bridge
+    vrf BLUE
+
+auto vlan4002
+iface vlan4002
+    vlan-id 4002
+    vlan-raw-device bridge
+    vrf RED
+
+# ports.conf --
+frr version 10.7.1
+frr defaults traditional
+hostname evpn_type5_r1
+service integrated-vtysh-config
+!
+ip prefix-list PL-SET seq 5 permit 192.0.2.0/26
+ip prefix-list PL-DENY seq 5 permit 192.0.2.64/26
+ip prefix-list PL-RT seq 5 permit 192.0.2.128/26
+!
+route-map RM-EXPORT permit 10
+ match ip address prefix-list PL-SET
+ set as-path prepend 65101 65101
+ set community 65101:10
+ set metric 50
+exit
+!
+route-map RM-EXPORT deny 20
+ match ip address prefix-list PL-DENY
+exit
+!
+route-map RM-EXPORT permit 30
+ match ip address prefix-list PL-RT
+exit
+!
+vrf BLUE
+ ip route 192.0.2.0/26 blackhole
+ ip route 192.0.2.64/26 blackhole
+ ip route 192.0.2.128/26 blackhole
+ ip route 192.0.2.192/26 blackhole
+ vni 104001
+exit-vrf
+!
+vrf RED
+ ip route 203.0.113.0/26 blackhole
+ vni 104002
+exit-vrf
+!
+interface eth1
+ ip address 10.0.12.0/31
+exit
+!
+interface lo
+ ip address 10.255.0.1/32
+exit
+!
+router bgp 65101
+ bgp router-id 10.255.0.1
+ neighbor 10.0.12.1 remote-as 65102
+ !
+ address-family ipv4 unicast
+  network 10.255.0.1/32
+ exit-address-family
+ !
+ address-family l2vpn evpn
+  neighbor 10.0.12.1 activate
+  advertise-all-vni
+ exit-address-family
+exit
+!
+router bgp 65101 vrf BLUE
+ bgp router-id 10.255.0.1
+ !
+ address-family ipv4 unicast
+  redistribute static
+ exit-address-family
+ !
+ address-family l2vpn evpn
+  advertise ipv4 unicast route-map RM-EXPORT
+ exit-address-family
+exit
+!
+router bgp 65101 vrf RED
+ bgp router-id 10.255.0.1
+ !
+ address-family ipv4 unicast
+  redistribute static
+ exit-address-family
+ !
+ address-family l2vpn evpn
+  advertise ipv4 unicast route-map RM-UNDEFINED
+ exit-address-family
+exit
+!
+end
