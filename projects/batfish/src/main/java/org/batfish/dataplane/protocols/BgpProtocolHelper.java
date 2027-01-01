@@ -25,6 +25,7 @@ import org.batfish.datamodel.BgpSessionProperties;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Bgpv4Route.Builder;
 import org.batfish.datamodel.EvpnRoute;
+import org.batfish.datamodel.EvpnType3Route;
 import org.batfish.datamodel.EvpnType5Route;
 import org.batfish.datamodel.GeneratedRoute;
 import org.batfish.datamodel.Ip;
@@ -563,10 +564,12 @@ public final class BgpProtocolHelper {
     // Skip setting our own next hop if it has already been set by the routing policy
     // TODO: When sending out a BGP route with a NextHopVtep, should that next hop be preserved?
     //  If so, this should step be skipped for such routes.
-    // TODO: This next hop is incorrect for EVPN type 3 routes (not critical since type 3 routes'
-    //  next hops have no function).
     if (!(routeBuilder instanceof EvpnType5Route.Builder) && routeBuilder.getNextHopIp() == null) {
-      if (isEbgp) {
+      if (originalRouteNhip == null
+          && routeBuilder instanceof EvpnType3Route.Builder type3RouteBuilder) {
+        // Originated EVPN type 3 route: the next hop is the VTEP, not the BGP peering address.
+        routeBuilder.setNextHopIp(type3RouteBuilder.getVniIp());
+      } else if (isEbgp) {
         routeBuilder.setNextHopIp(localIp);
       } else { // iBGP session
         /*
