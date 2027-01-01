@@ -1564,6 +1564,7 @@ IPSEC_POLICY: 'ipsec-policy' -> pushMode(M_Name);
 IPSEC_VPN: 'ipsec-vpn' -> pushMode(M_Name);
 
 IPV4_MULTICAST_METRIC: 'ipv4-multicast-metric';
+IPV4_UNICAST: 'ipv4-unicast';
 
 IPV6: 'ipv6';
 IPV6_MULTICAST_METRIC: 'ipv6-multicast-metric';
@@ -2973,6 +2974,7 @@ REALAUDIO: 'realaudio';
 READ_ONLY: 'read-only';
 READ_WRITE: 'read-write';
 READVERTISE: 'readvertise';
+REALM: 'realm';
 REAUTHENTICATION: 'reauthentication';
 RECEIVE: 'receive';
 RECEIVE_BUFFER: 'receive-buffer' -> pushMode(M_Bandwidth);
