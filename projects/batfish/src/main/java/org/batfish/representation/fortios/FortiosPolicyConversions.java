@@ -14,6 +14,7 @@ import static org.batfish.datamodel.acl.AclLineMatchExprs.matchIcmpType;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchIpProtocol;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrcInterface;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.matchSrcPort;
+import static org.batfish.datamodel.acl.AclLineMatchExprs.not;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.or;
 import static org.batfish.datamodel.acl.AclLineMatchExprs.permittedByAcl;
 import static org.batfish.representation.fortios.FortiosTraceElementCreators.matchPolicyTraceElement;
@@ -344,19 +345,54 @@ public final class FortiosPolicyConversions {
             .map(convertedServices::get)
             .collect(ImmutableList.toImmutableList());
 
-    if (srcAddrExprs.isEmpty() || dstAddrExprs.isEmpty() || services.isEmpty()) {
+    boolean srcNegate = policy.getSrcAddrNegateEffective();
+    boolean dstNegate = policy.getDstAddrNegateEffective();
+    boolean svcNegate = policy.getServiceNegateEffective();
+    // A field with no converted entries matches nothing, unless it is negated.
+    boolean srcMatchesNothing = srcAddrExprs.isEmpty() && !srcNegate;
+    boolean dstMatchesNothing = dstAddrExprs.isEmpty() && !dstNegate;
+    boolean svcMatchesNothing = services.isEmpty() && !svcNegate;
+    if (srcMatchesNothing || dstMatchesNothing || svcMatchesNothing) {
       String emptyField =
-          srcAddrExprs.isEmpty()
+          srcMatchesNothing
               ? "source addresses"
-              : dstAddrExprs.isEmpty() ? "destination addresses" : "services";
+              : dstMatchesNothing ? "destination addresses" : "services";
       w.redFlagf(
           "Policy %s will not match any packets because none of its %s were successfully"
               + " converted",
           numAndName, emptyField);
     }
-    matchConjuncts.add(or(srcAddrExprs));
-    matchConjuncts.add(or(dstAddrExprs));
-    matchConjuncts.add(or(svcExprs)); // TODO confirm services should be disjoined
+    // Each negate option inverts only its own field; the fields are still ANDed together.
+    boolean accepting = policy.getActionEffective() == Policy.Action.ACCEPT;
+    AclLineMatchExpr srcMatch = or(srcAddrExprs);
+    if (srcNegate) {
+      srcMatch =
+          negateAddresses(
+              srcMatch,
+              isModeled(srcAddrs, addrgrpMembers),
+              accepting,
+              "source",
+              "Source address not in srcaddr (srcaddr-negate enabled)",
+              numAndName,
+              w);
+    }
+    matchConjuncts.add(srcMatch);
+    AclLineMatchExpr dstMatch = or(dstAddrExprs);
+    if (dstNegate) {
+      dstMatch =
+          negateAddresses(
+              dstMatch,
+              isModeled(dstAddrs, addrgrpMembers),
+              accepting,
+              "destination",
+              "Destination address not in dstaddr (dstaddr-negate enabled)",
+              numAndName,
+              w);
+    }
+    matchConjuncts.add(dstMatch);
+    AclLineMatchExpr svcMatch = or(svcExprs); // TODO confirm services should be disjoined
+    matchConjuncts.add(
+        svcNegate ? not("Service not in service (service-negate enabled)", svcMatch) : svcMatch);
 
     line.setMatchCondition(and(matchConjuncts.build()));
     line.setTraceElement(matchPolicyTraceElement(policy, filename));
@@ -426,6 +462,59 @@ public final class FortiosPolicyConversions {
       case TCP -> IpProtocol.TCP;
       case UDP -> IpProtocol.UDP;
     };
+  }
+
+  /**
+   * Returns the match for a negated address field.
+   *
+   * <p>An address that Batfish cannot model converts to match nothing, so its complement is every
+   * address. An accept policy then matches nothing, so that it does not permit traffic that the
+   * device may not. A deny policy keeps the complement.
+   */
+  private static @Nonnull AclLineMatchExpr negateAddresses(
+      AclLineMatchExpr addresses,
+      boolean modeled,
+      boolean accepting,
+      String field,
+      String traceElement,
+      String numAndName,
+      Warnings w) {
+    if (!modeled) {
+      w.redFlagf(
+          "Policy %s %s because it negates %s addresses that Batfish cannot model",
+          numAndName,
+          accepting ? "will not match any packets" : "may match more packets than on the device",
+          field);
+      if (accepting) {
+        return FalseExpr.INSTANCE;
+      }
+    }
+    return not(traceElement, addresses);
+  }
+
+  /**
+   * Whether Batfish models every address that the named addresses and address groups include.
+   * Excluded members are not checked: leaving one out only narrows the negated match.
+   */
+  private static boolean isModeled(Set<String> names, Map<String, AddrgrpMember> addrgrpMembers) {
+    return names.stream()
+        .map(addrgrpMembers::get)
+        .filter(Objects::nonNull)
+        .allMatch(member -> isModeled(member, addrgrpMembers));
+  }
+
+  private static boolean isModeled(
+      AddrgrpMember member, Map<String, AddrgrpMember> addrgrpMembers) {
+    if (member instanceof Address address) {
+      return switch (address.getTypeEffective()) {
+        case IPMASK, IPRANGE, WILDCARD -> true;
+        case DYNAMIC, FQDN, GEOGRAPHY, INTERFACE_SUBNET, MAC -> false;
+      };
+    }
+    Set<String> members = ((Addrgrp) member).getMember();
+    // Guaranteed by extraction
+    assert members != null;
+    return isModeled(members, addrgrpMembers);
   }
 
   /**

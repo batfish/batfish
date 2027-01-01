@@ -100,6 +100,7 @@ import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.DiffieHellmanGroup;
+import org.batfish.datamodel.EmptyIpSpace;
 import org.batfish.datamodel.EncryptionAlgorithm;
 import org.batfish.datamodel.Flow;
 import org.batfish.datamodel.FlowDisposition;
@@ -2853,6 +2854,275 @@ final class FortiosGrammarTest {
     // A route on a zone without members is not installed
     assertThat(
         c.getVrfs().get(computeVrfName("root", Interface.DEFAULT_VRF)).getStaticRoutes(), empty());
+  }
+
+  @Test
+  void testFirewallPolicyNegateExtraction() {
+    FortiosConfiguration vc = parseVendorConfig("firewall_policy_negate");
+    Map<String, Policy> policies = vc.getPolicies();
+    assertThat(policies, hasKeys(contains("1", "2", "3", "4", "5", "6", "7", "8", "9")));
+
+    // Not configured
+    Policy none = policies.get("1");
+    assertThat(none.getSrcAddrNegate(), nullValue());
+    assertThat(none.getDstAddrNegate(), nullValue());
+    assertThat(none.getServiceNegate(), nullValue());
+    assertFalse(none.getSrcAddrNegateEffective());
+    assertFalse(none.getDstAddrNegateEffective());
+    assertFalse(none.getServiceNegateEffective());
+
+    // Each flag alone
+    assertThat(policies.get("2").getSrcAddrNegate(), equalTo(true));
+    assertThat(policies.get("2").getDstAddrNegate(), nullValue());
+    assertThat(policies.get("2").getServiceNegate(), nullValue());
+    assertThat(policies.get("3").getSrcAddrNegate(), nullValue());
+    assertThat(policies.get("3").getDstAddrNegate(), equalTo(true));
+    assertThat(policies.get("3").getServiceNegate(), nullValue());
+    // dstaddr is still extracted when dstaddr-negate precedes it
+    assertThat(policies.get("3").getDstAddr(), contains("addr2"));
+    assertThat(policies.get("4").getSrcAddrNegate(), nullValue());
+    assertThat(policies.get("4").getDstAddrNegate(), nullValue());
+    assertThat(policies.get("4").getServiceNegate(), equalTo(true));
+
+    // All three
+    assertTrue(policies.get("5").getSrcAddrNegateEffective());
+    assertTrue(policies.get("5").getDstAddrNegateEffective());
+    assertTrue(policies.get("5").getServiceNegateEffective());
+
+    // Explicit disable; the last value wins
+    Policy disabled = policies.get("6");
+    assertThat(disabled.getSrcAddrNegate(), equalTo(false));
+    assertThat(disabled.getDstAddrNegate(), equalTo(false));
+    assertThat(disabled.getServiceNegate(), equalTo(false));
+    assertFalse(disabled.getSrcAddrNegateEffective());
+  }
+
+  @Test
+  void testFirewallPolicyNegateWarnings() throws IOException {
+    String hostname = "firewall_policy_negate";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    // The negate lines are recognized, and the policies convert without warnings
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        anEmptyMap());
+    assertThat(
+        batfish
+            .loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot())
+            .getWarnings()
+            .getOrDefault(hostname, new Warnings())
+            .getRedFlagWarnings(),
+        empty());
+  }
+
+  @Test
+  void testFirewallPolicyNegateConversion() {
+    FortiosConfiguration vc = parseVendorConfig("firewall_policy_negate");
+    Map<String, AclLine> converted =
+        vc.getConvertedPolicies(
+            ImmutableSet.<String>builder()
+                .addAll(vc.getAddresses().keySet())
+                .addAll(vc.getAddrgrps().keySet())
+                .build());
+    assertThat(converted, hasKeys(containsInAnyOrder("1", "2", "3", "4", "5", "6", "7", "8", "9")));
+
+    Prefix addr1 = Prefix.parse("10.0.1.0/24");
+    Prefix addr1b = Prefix.parse("10.0.1.64/29");
+    Prefix addr2 = Prefix.parse("10.0.2.0/24");
+    Map<String, IpSpace> namedIpSpaces =
+        ImmutableMap.<String, IpSpace>builder()
+            .put("addr1", addr1.toIpSpace())
+            .put("addr1b", addr1b.toIpSpace())
+            .put("addr2", addr2.toIpSpace())
+            .put(
+                "addr_grp",
+                AclIpSpace.builder()
+                    .thenPermitting(new IpSpaceReference("addr1"))
+                    .thenPermitting(new IpSpaceReference("addr2"))
+                    .build())
+            .put(
+                "addr_grp_exclude",
+                AclIpSpace.builder()
+                    .thenRejecting(new IpSpaceReference("addr1b"))
+                    .thenPermitting(new IpSpaceReference("addr1"))
+                    .build())
+            .build();
+    IpAccessListToBdd aclToBdd =
+        new IpAccessListToBddImpl(
+            _pkt, BDDSourceManager.empty(_pkt), ImmutableMap.of(), namedIpSpaces);
+
+    BDD src1 = _srcIpBdd.toBDD(addr1);
+    BDD src1b = _srcIpBdd.toBDD(addr1b);
+    BDD src2 = _srcIpBdd.toBDD(addr2);
+    BDD dst2 = _dstIpBdd.toBDD(addr2);
+    BDD svc11 = tcpServiceBdd(11);
+    BDD svc12 = tcpServiceBdd(12);
+
+    // 1: no negation
+    BDD plain = src1.and(dst2).and(svc11);
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("1")),
+        equalTo(new PermitAndDenyBdds(plain, _zero)));
+    // 2: source must NOT be in addr1; destination and service are still required
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("2")),
+        equalTo(new PermitAndDenyBdds(src1.not().and(dst2).and(svc11), _zero)));
+    // 3: destination must NOT be in addr2
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("3")),
+        equalTo(new PermitAndDenyBdds(src1.and(dst2.not()).and(svc11), _zero)));
+    // 4: service must NOT be custom_tcp_11
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("4")),
+        equalTo(new PermitAndDenyBdds(src1.and(dst2).and(svc11.not()), _zero)));
+    // 5: all three negated, on a deny policy
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("5")),
+        equalTo(new PermitAndDenyBdds(_zero, src1.not().and(dst2.not()).and(svc11.not()))));
+    // 6: explicitly disabled negation is the same as none
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("6")),
+        equalTo(new PermitAndDenyBdds(plain, _zero)));
+    // 7: negated groups: source in neither addr1 nor addr2, service neither tcp/11 nor tcp/12
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("7")),
+        equalTo(
+            new PermitAndDenyBdds(
+                src1.or(src2).not().and(dst2).and(svc11.or(svc12).not()), _zero)));
+    // 8: negating (addr1 minus addr1b) matches sources outside addr1, plus addr1b
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("8")),
+        equalTo(new PermitAndDenyBdds(src1.diff(src1b).not().and(dst2).and(svc11), _zero)));
+    // 9: negating a list matches sources in none of its entries
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("9")),
+        equalTo(new PermitAndDenyBdds(src1.or(src2).not().and(dst2).and(svc11), _zero)));
+  }
+
+  /**
+   * A field with no converted entries matches nothing, so the policy is flagged; when that field is
+   * negated it matches everything instead, and is not flagged.
+   */
+  @Test
+  void testFirewallPolicyNegateUnconvertedAddresses() {
+    FortiosConfiguration vc = parseVendorConfig("firewall_policy_negate");
+    vc.setWarnings(new Warnings(true, true, true));
+    // No address converted: every srcaddr and dstaddr field is empty
+    Map<String, AclLine> converted = vc.getConvertedPolicies(ImmutableSet.of());
+
+    String src = "source addresses";
+    String dst = "destination addresses";
+    assertThat(
+        vc.getWarnings(),
+        hasRedFlags(
+            containsInAnyOrder(
+                unconvertedFieldWarning("1", src),
+                unconvertedFieldWarning("2", dst), // srcaddr negated
+                unconvertedFieldWarning("3", src), // dstaddr negated
+                unconvertedFieldWarning("4", src),
+                // 5 negates both address fields, so it is not flagged
+                unconvertedFieldWarning("6", src),
+                unconvertedFieldWarning("7", dst),
+                unconvertedFieldWarning("8", dst),
+                unconvertedFieldWarning("9", dst))));
+
+    // Policy 5 denies everything except custom_tcp_11
+    IpAccessListToBdd aclToBdd =
+        new IpAccessListToBddImpl(
+            _pkt, BDDSourceManager.empty(_pkt), ImmutableMap.of(), ImmutableMap.of());
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("5")),
+        equalTo(new PermitAndDenyBdds(_zero, tcpServiceBdd(11).not())));
+  }
+
+  /**
+   * The complement of an address that Batfish cannot model is every address, so an accept policy
+   * that negates one matches nothing instead. A deny policy keeps the complement.
+   */
+  @Test
+  void testFirewallPolicyNegateUnmodeledAddresses() {
+    FortiosConfiguration vc = parseVendorConfig("firewall_policy_negate_unmodeled");
+    vc.setWarnings(new Warnings(true, true, true));
+    Map<String, AclLine> converted =
+        vc.getConvertedPolicies(
+            ImmutableSet.<String>builder()
+                .addAll(vc.getAddresses().keySet())
+                .addAll(vc.getAddrgrps().keySet())
+                .build());
+
+    assertThat(
+        vc.getWarnings(),
+        hasRedFlags(
+            containsInAnyOrder(
+                WarningMatchers.hasText(
+                    "Policy 1 will not match any packets because it negates source addresses that"
+                        + " Batfish cannot model"),
+                WarningMatchers.hasText(
+                    "Policy 2 will not match any packets because it negates destination addresses"
+                        + " that Batfish cannot model"),
+                WarningMatchers.hasText(
+                    "Policy 3 may match more packets than on the device because it negates source"
+                        + " addresses that Batfish cannot model"))));
+
+    Prefix addr1 = Prefix.parse("10.0.1.0/24");
+    Map<String, IpSpace> namedIpSpaces =
+        ImmutableMap.of(
+            "all",
+            Prefix.ZERO.toIpSpace(),
+            "fqdn",
+            EmptyIpSpace.INSTANCE,
+            "grp_exclude_fqdn",
+            AclIpSpace.builder()
+                .thenRejecting(new IpSpaceReference("fqdn"))
+                .thenPermitting(addr1.toIpSpace())
+                .build());
+    IpAccessListToBdd aclToBdd =
+        new IpAccessListToBddImpl(
+            _pkt, BDDSourceManager.empty(_pkt), ImmutableMap.of(), namedIpSpaces);
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("1")),
+        equalTo(new PermitAndDenyBdds(_zero, _zero)));
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("2")),
+        equalTo(new PermitAndDenyBdds(_zero, _zero)));
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("3")).getDenyBdd(), equalTo(tcpServiceBdd(11)));
+    // Leaving an unmodeled address out of an exclude-member only narrows the complement
+    assertThat(
+        aclToBdd.toPermitAndDenyBdds(converted.get("4")).getPermitBdd(),
+        equalTo(_srcIpBdd.toBDD(addr1).not().and(tcpServiceBdd(11))));
+  }
+
+  @Test
+  void testFirewallPolicyNegateVip() throws IOException {
+    String hostname = "firewall_policy_negate_vip";
+    assertThat(parseVendorConfig(hostname).getPolicies(), hasKeys(contains("2")));
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        contains(hasComment("Policy edit block ignored: cannot negate vips")));
+  }
+
+  private static @Nonnull Matcher<Warning> unconvertedFieldWarning(String policy, String field) {
+    return WarningMatchers.hasText(
+        String.format(
+            "Policy %s will not match any packets because none of its %s were successfully"
+                + " converted",
+            policy, field));
+  }
+
+  /** BDD for a FortiOS custom service matching TCP to {@code dstPort} from the default ports. */
+  private @Nonnull BDD tcpServiceBdd(int dstPort) {
+    return _bddTestbed.toBDD(
+        HeaderSpace.builder()
+            .setIpProtocols(IpProtocol.TCP)
+            .setSrcPorts(Service.DEFAULT_SOURCE_PORT_RANGE.getSubRanges())
+            .setDstPorts(SubRange.singleton(dstPort))
+            .build());
   }
 
   @Test
