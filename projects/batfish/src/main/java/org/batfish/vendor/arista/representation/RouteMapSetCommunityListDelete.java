@@ -8,8 +8,6 @@ import org.batfish.datamodel.routing_policy.communities.CommunityMatchAny;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchExpr;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchExprReference;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetDifference;
-import org.batfish.datamodel.routing_policy.communities.InputCommunities;
-import org.batfish.datamodel.routing_policy.communities.SetCommunities;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 
 public class RouteMapSetCommunityListDelete extends RouteMapSetLine {
@@ -36,8 +34,7 @@ public class RouteMapSetCommunityListDelete extends RouteMapSetLine {
             _communityLists.stream()
                 .map(CommunityMatchExprReference::new)
                 .collect(ImmutableList.toImmutableList()));
-    statements.add(
-        new SetCommunities(new CommunitySetDifference(InputCommunities.instance(), shouldDelete)));
+    updateCommunities(statements, input -> new CommunitySetDifference(input, shouldDelete));
   }
 
   public List<String> getCommunityLists() {

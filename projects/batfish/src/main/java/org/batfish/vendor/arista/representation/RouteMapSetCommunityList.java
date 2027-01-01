@@ -11,8 +11,6 @@ import org.batfish.datamodel.routing_policy.communities.CommunitySetDifference;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetExpr;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetReference;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetUnion;
-import org.batfish.datamodel.routing_policy.communities.InputCommunities;
-import org.batfish.datamodel.routing_policy.communities.SetCommunities;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 
 public final class RouteMapSetCommunityList extends RouteMapSetLine {
@@ -47,17 +45,18 @@ public final class RouteMapSetCommunityList extends RouteMapSetLine {
             communityListName);
       }
     }
+    updateCommunities(statements, this::apply);
+  }
+
+  private @Nonnull CommunitySetExpr apply(CommunitySetExpr input) {
     CommunitySetExpr retainedCommunities =
-        _additive
-            ? InputCommunities.instance()
-            : new CommunitySetDifference(
-                InputCommunities.instance(), AllStandardCommunities.instance());
+        _additive ? input : new CommunitySetDifference(input, AllStandardCommunities.instance());
     CommunitySetExpr communitiesToSet =
         CommunitySetUnion.of(
             _communityLists.stream()
                 .map(CommunitySetReference::new)
                 .collect(ImmutableList.toImmutableList()));
-    statements.add(new SetCommunities(CommunitySetUnion.of(retainedCommunities, communitiesToSet)));
+    return CommunitySetUnion.of(retainedCommunities, communitiesToSet);
   }
 
   public boolean getAdditive() {

@@ -12,9 +12,7 @@ import org.batfish.datamodel.routing_policy.communities.CommunitySet;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetDifference;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetExpr;
 import org.batfish.datamodel.routing_policy.communities.CommunitySetUnion;
-import org.batfish.datamodel.routing_policy.communities.InputCommunities;
 import org.batfish.datamodel.routing_policy.communities.LiteralCommunitySet;
-import org.batfish.datamodel.routing_policy.communities.SetCommunities;
 import org.batfish.datamodel.routing_policy.statement.Statement;
 
 @ParametersAreNonnullByDefault
@@ -28,15 +26,14 @@ public class RouteMapSetCommunity extends RouteMapSetLine {
   @Override
   public void applyTo(
       List<Statement> statements, AristaConfiguration cc, Configuration c, Warnings w) {
+    updateCommunities(statements, this::apply);
+  }
+
+  private @Nonnull CommunitySetExpr apply(CommunitySetExpr input) {
     CommunitySetExpr retainedCommunities =
-        _additive
-            ? InputCommunities.instance()
-            : new CommunitySetDifference(
-                InputCommunities.instance(), AllStandardCommunities.instance());
-    statements.add(
-        new SetCommunities(
-            CommunitySetUnion.of(
-                retainedCommunities, new LiteralCommunitySet(CommunitySet.of(_communities)))));
+        _additive ? input : new CommunitySetDifference(input, AllStandardCommunities.instance());
+    return CommunitySetUnion.of(
+        retainedCommunities, new LiteralCommunitySet(CommunitySet.of(_communities)));
   }
 
   public boolean getAdditive() {
