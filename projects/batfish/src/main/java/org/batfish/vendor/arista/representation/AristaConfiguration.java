@@ -1518,7 +1518,9 @@ public final class AristaConfiguration extends VendorConfiguration {
         // Resolve unnumbered interface address from source interface.
         if (iface.getUnnumberedSourceInterface() != null && iface.getAddress() == null) {
           Interface sourceIface = _interfaces.get(iface.getUnnumberedSourceInterface());
-          if (sourceIface != null && sourceIface.getAddress() != null) {
+          if (sourceIface != null
+              && sourceIface.getAddress() != null
+              && !sourceIface.getShutdown()) {
             UnnumberedAddress unnumbered =
                 UnnumberedAddress.of(
                     iface.getUnnumberedSourceInterface(), sourceIface.getAddress().getIp());
@@ -1994,7 +1996,7 @@ public final class AristaConfiguration extends VendorConfiguration {
     // For unnumbered interfaces, set explicit OSPF addresses so neighbor init can find the IP.
     if (vsIface.getUnnumberedSourceInterface() != null) {
       Interface sourceIface = _interfaces.get(vsIface.getUnnumberedSourceInterface());
-      if (sourceIface != null && sourceIface.getAddress() != null) {
+      if (sourceIface != null && sourceIface.getAddress() != null && !sourceIface.getShutdown()) {
         ospfSettings.setOspfAddresses(OspfAddresses.of(ImmutableList.of(sourceIface.getAddress())));
       }
     }

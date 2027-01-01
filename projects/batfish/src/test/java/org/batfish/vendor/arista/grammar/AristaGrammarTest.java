@@ -3894,6 +3894,11 @@ class AristaGrammarTest {
     // OSPF addresses set for neighbor formation
     assertThat(eth1.getOspfSettings(), notNullValue());
     assertThat(eth1.getOspfSettings().getOspfAddresses().getAddresses(), contains(loopbackAddr));
+    // No address is borrowed from a shutdown interface
+    Interface eth3 = c.getAllInterfaces().get("Ethernet3");
+    assertThat(eth3.getAddress(), nullValue());
+    assertThat(eth3.getAllAddresses(), empty());
+    assertThat(eth3.getOspfSettings().getOspfAddresses(), nullValue());
   }
 
   @Test
