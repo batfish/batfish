@@ -16,6 +16,7 @@ import com.google.common.testing.EqualsTester;
 import java.io.IOException;
 import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.util.BatfishObjectMapper;
+import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.TunnelEncapsulationAttribute;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.routing_policy.communities.CommunitySet;
@@ -202,6 +203,16 @@ class BgpRouteTest {
     assertThat(BatfishObjectMapper.clone(withTag2, Bgpv4Route.class), equalTo(withTag2));
     Bgpv4Route withoutTag2 = b.setTag2(0).build();
     assertThat(BatfishObjectMapper.writeString(withoutTag2), not(containsString("tag2")));
+  }
+
+  @Test
+  void testSourceRouteDistinguisher() throws IOException {
+    Bgpv4Route.Builder b = Bgpv4Route.testBuilder().setNetwork(Prefix.parse("1.1.1.0/24"));
+    Bgpv4Route without = b.build();
+    Bgpv4Route with = b.setSourceRouteDistinguisher(RouteDistinguisher.parse("1.1.1.1:1")).build();
+    assertThat(with, not(equalTo(without)));
+    assertThat(with.toBuilder().build(), equalTo(with));
+    assertThat(BatfishObjectMapper.clone(with, Bgpv4Route.class), equalTo(with));
   }
 
   @Test
