@@ -123,6 +123,7 @@ evovt_import
 
 p_evpn
 :
+    // `protocols evpn` alone enables EVPN in a routing instance
     EVPN (
         e_default_gateway
         | e_encapsulation
@@ -131,5 +132,5 @@ p_evpn
         | e_multicast_mode
         | e_vni_options
         | e_duplicate_mac_detection_null
-    )
+    )?
 ;
