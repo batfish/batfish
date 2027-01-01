@@ -158,6 +158,7 @@ DST: 'dst';
 DSTADDR: 'dstaddr' -> pushMode(M_Str);
 DSTADDR_NEGATE: 'dstaddr-negate';
 DSTINTF: 'dstintf' -> pushMode(M_Str);
+DST_SUBNET: 'dst-subnet';
 DYNAMIC: 'dynamic';
 EBGP_MULTIPATH: 'ebgp-multipath';
 EDIT:
@@ -433,6 +434,7 @@ SRCADDR: 'srcaddr' -> pushMode(M_Str);
 SRCADDR_NEGATE: 'srcaddr-negate';
 SRCINTF: 'srcintf' -> pushMode(M_Str);
 SRCINTF_FILTER: 'srcintf-filter';
+SRC_SUBNET: 'src-subnet';
 SSLVPN: 'sslvpn' {
   if (lastTokenType() == REPLACEMSG) {
     pushMode(M_Str);

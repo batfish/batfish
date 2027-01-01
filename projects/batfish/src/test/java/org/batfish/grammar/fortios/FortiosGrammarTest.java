@@ -123,6 +123,7 @@ import org.batfish.datamodel.IpsecEncapsulationMode;
 import org.batfish.datamodel.IpsecPeerConfigId;
 import org.batfish.datamodel.IpsecPhase2Proposal;
 import org.batfish.datamodel.IpsecStaticPeerConfig;
+import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.LinkLocalAddress;
 import org.batfish.datamodel.Names;
 import org.batfish.datamodel.OriginType;
@@ -3519,6 +3520,71 @@ final class FortiosGrammarTest {
     assertThat(
         c.getIpsecPhase2Policies().get("to_peer").getPfsKeyGroups(),
         containsInAnyOrder(DiffieHellmanGroup.GROUP20, DiffieHellmanGroup.GROUP21));
+  }
+
+  @Test
+  void testIpsecSelectors() throws IOException {
+    Map<String, Configuration> configs = parseIpsecConfigs();
+    IpAccessList acl =
+        configs.get("ipsec_peer1").getIpsecPeerConfigs().get("vpn").getPolicyAccessList();
+    Flow.Builder flow =
+        Flow.builder()
+            .setIngressNode("ipsec_peer1")
+            .setIpProtocol(IpProtocol.ICMP)
+            .setIcmpType(8)
+            .setIcmpCode(0);
+    Ip local = Ip.parse("10.2.0.30");
+    Ip remote = Ip.parse("10.1.0.30");
+    Ip outside = Ip.parse("192.0.2.1");
+
+    // The selectors are matched in both directions.
+    assertThat(
+        acl.filter(
+                flow.setSrcIp(local).setDstIp(remote).build(),
+                null,
+                ImmutableMap.of(),
+                ImmutableMap.of())
+            .getAction(),
+        equalTo(LineAction.PERMIT));
+    assertThat(
+        acl.filter(
+                flow.setSrcIp(remote).setDstIp(local).build(),
+                null,
+                ImmutableMap.of(),
+                ImmutableMap.of())
+            .getAction(),
+        equalTo(LineAction.PERMIT));
+    assertThat(
+        acl.filter(
+                flow.setSrcIp(outside).setDstIp(remote).build(),
+                null,
+                ImmutableMap.of(),
+                ImmutableMap.of())
+            .getAction(),
+        equalTo(LineAction.DENY));
+    assertThat(
+        acl.filter(
+                flow.setSrcIp(local).setDstIp(outside).build(),
+                null,
+                ImmutableMap.of(),
+                ImmutableMap.of())
+            .getAction(),
+        equalTo(LineAction.DENY));
+
+    // A selector that is not configured matches any address.
+    assertThat(
+        configs
+            .get("ipsec_peer1")
+            .getIpsecPeerConfigs()
+            .get("vpn-nopfs")
+            .getPolicyAccessList()
+            .filter(
+                flow.setSrcIp(outside).setDstIp(outside).build(),
+                null,
+                ImmutableMap.of(),
+                ImmutableMap.of())
+            .getAction(),
+        equalTo(LineAction.PERMIT));
   }
 
   @Test

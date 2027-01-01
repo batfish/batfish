@@ -227,10 +227,12 @@ import org.batfish.grammar.fortios.FortiosParser.Cvip1_set_remote_gwContext;
 import org.batfish.grammar.fortios.FortiosParser.Cvip1_set_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.Cvip2_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_dhgrpContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_dst_subnetContext;
 import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_encapsulationContext;
 import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_pfsContext;
 import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_phase1nameContext;
 import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_proposalContext;
+import org.batfish.grammar.fortios.FortiosParser.Cvip2_set_src_subnetContext;
 import org.batfish.grammar.fortios.FortiosParser.Device_hostnameContext;
 import org.batfish.grammar.fortios.FortiosParser.Double_quoted_stringContext;
 import org.batfish.grammar.fortios.FortiosParser.Enable_or_disableContext;
@@ -1976,6 +1978,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   }
 
   @Override
+  public void exitCvip2_set_dst_subnet(Cvip2_set_dst_subnetContext ctx) {
+    _currentIpsecPhase2Interface.setDstSubnet(toPrefix(ctx.subnet));
+  }
+
+  @Override
   public void exitCvip2_set_encapsulation(Cvip2_set_encapsulationContext ctx) {
     _currentIpsecPhase2Interface.setEncapsulation(
         ctx.encap.TUNNEL_MODE() != null
@@ -1996,6 +2003,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   @Override
   public void exitCvip2_set_proposal(Cvip2_set_proposalContext ctx) {
     _currentIpsecPhase2Interface.setProposals(toStrings(ctx.proposals));
+  }
+
+  @Override
+  public void exitCvip2_set_src_subnet(Cvip2_set_src_subnetContext ctx) {
+    _currentIpsecPhase2Interface.setSrcSubnet(toPrefix(ctx.subnet));
   }
 
   private static @Nonnull List<Integer> toIntegers(List<Uint8Context> ctxs) {
