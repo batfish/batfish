@@ -1,0 +1,13 @@
+{
+  "DEVICE_METADATA": {
+    "localhost": {
+      "hostname": "bgp"
+    }
+  },
+  "INTERFACE": {
+    "Ethernet0|1.1.1.1/24": {}
+  },
+  "PORT": {
+    "Ethernet0": {}
+  }
+}

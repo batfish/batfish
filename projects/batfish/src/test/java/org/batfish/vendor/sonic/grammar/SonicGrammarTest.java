@@ -118,6 +118,17 @@ class SonicGrammarTest {
             hasDescription("basic-port")));
   }
 
+  @Test
+  void testBgp() throws IOException {
+    String snapshotName = "bgp";
+    Batfish batfish = getBatfish(snapshotName, "device/frr.conf", "device/config_db.json");
+
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get("bgp");
+    assertThat(
+        c.getDefaultVrf().getBgpProcess().getActiveNeighbors().keySet(),
+        contains(Ip.parse("1.1.1.2")));
+  }
+
   /** Test that loopback interfaces are created and put in the right VRF. */
   @Test
   void testLoopback() throws IOException {
