@@ -6,6 +6,7 @@ import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS_OR_CONFED
 import static org.batfish.datamodel.bgp.MedComparisonScope.NEIGHBOR_AS_OR_CONFEDERATION_OR_SUB_AS;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.aMapWithSize;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
@@ -715,7 +716,7 @@ class BgpRibTest {
             .setLocalPreference(1000L)
             .setOriginType(OriginType.IGP)
             .setReceivedFrom(ReceivedFromIp.of(Ip.parse("1.1.1.1")))
-            .setProtocol(RoutingProtocol.IBGP)
+            .setProtocol(RoutingProtocol.BGP)
             .build();
     Bgpv4Route worse =
         best.toBuilder()
@@ -738,6 +739,41 @@ class BgpRibTest {
     assertThat(bestPathRib.getRoutes(), contains(best));
     assertThat(bestPathRib.getArrivalTimeForTesting(), aMapWithSize(1));
     assertThat(bestPathRib.getArrivalTimeForTesting(), hasKey(best));
+  }
+
+  @Test
+  void testArrivalOrderRecordsOnlyEbgpRoutes() {
+    // Arrival order breaks ties only between eBGP routes, so no other route's arrival is kept.
+    Bgpv4Rib rib =
+        new Bgpv4Rib(
+            null,
+            BgpTieBreaker.ARRIVAL_ORDER,
+            999,
+            MultipathEquivalentAsPathMatchMode.PATH_LENGTH,
+            false,
+            MedComparisonScope.NEIGHBOR_AS,
+            LocalOriginationTypeTieBreaker.NO_PREFERENCE,
+            NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+            NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+            ResolutionRestriction.alwaysTrue());
+    Bgpv4Route ibgp =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.ZERO)
+            .setNextHop(NextHopDiscard.instance())
+            .setOriginType(OriginType.IGP)
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("1.1.1.1")))
+            .setProtocol(RoutingProtocol.IBGP)
+            .build();
+    Bgpv4Route ebgp =
+        ibgp.toBuilder()
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("1.1.1.2")))
+            .setProtocol(RoutingProtocol.BGP)
+            .build();
+
+    rib.mergeRoute(ibgp);
+    assertThat(rib.getArrivalTimeForTesting(), anEmptyMap());
+    rib.mergeRoute(ebgp);
+    assertThat(rib.getArrivalTimeForTesting().keySet(), contains(ebgp));
   }
 
   private static Bgpv4Rib bestPathRib() {
