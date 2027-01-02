@@ -5232,6 +5232,10 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
       IpWildcard ipWildcard = toIpWildcard(ctx.prefix);
       AddressBookEntry addressEntry = new AddressAddressBookEntry(name, ipWildcard);
       _currentAddressBook.getEntries().put(name, addressEntry);
+    } else if (ctx.address6 != null) {
+      addIp6Address(ctx, name, new Ip6Wildcard(toIp6(ctx.address6)));
+    } else if (ctx.prefix6 != null) {
+      addIp6Address(ctx, name, new Ip6Wildcard(toPrefix6(ctx.prefix6)));
     } else if (ctx.RANGE_ADDRESS() != null) {
       Ip lower = toIp(ctx.lower_limit);
       Ip upper = toIp(ctx.upper_limit);
@@ -5246,6 +5250,12 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
       assert ctx.description() != null;
       /* TODO - data model doesn't have a place to put this yet. */
     }
+  }
+
+  /** Stores an IPv6 address of {@link #_currentAddressBook}, which is not converted. */
+  private void addIp6Address(ParserRuleContext ctx, String name, Ip6Wildcard ip6Wildcard) {
+    _currentAddressBook.getIp6Addresses().put(name, ip6Wildcard);
+    todo(ctx);
   }
 
   private static @Nonnull IpWildcard toIpWildcard(Ip_address_and_maskContext ctx) {
@@ -11905,6 +11915,13 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitSezsa_address(Sezsa_addressContext ctx) {
     String name = toString(ctx.name);
+    if (ctx.address6 != null) {
+      addIp6Address(ctx, name, new Ip6Wildcard(toIp6(ctx.address6)));
+      return;
+    } else if (ctx.prefix6 != null) {
+      addIp6Address(ctx, name, new Ip6Wildcard(toPrefix6(ctx.prefix6)));
+      return;
+    }
     IpWildcard ipWildcard = null;
     if (ctx.ip_and_mask != null) {
       ipWildcard = toIpWildcard(ctx.ip_and_mask);

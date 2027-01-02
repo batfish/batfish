@@ -1,0 +1,23 @@
+#
+set system host-name address-book-ipv6
+#
+set security address-book global address V6-PREFIX 2001:db8:1::/64
+set security address-book global address V6-HOST-BITS 2001:db8:2::1/64
+set security address-book global address V6-ADDRESS 2001:db8:3::1
+set security address-book global address V4 10.0.0.0/24
+set security address-book global address-set MIXED address V6-PREFIX
+set security address-book global address-set MIXED address V4
+#
+set security address-book BOOK address V6-ATTACHED 2001:db8:4::/64
+set security address-book BOOK attach zone ATTACHED
+#
+set security zones security-zone ATTACHED interfaces ge-0/0/0.0
+set security zones security-zone INLINE address-book address V6-ZONE 2001:db8:5::/64
+set security zones security-zone INLINE address-book address V6-ZONE-ADDRESS 2001:db8:6::1
+set security zones security-zone INLINE address-book address-set ZONE-SET address V6-ZONE
+set security zones security-zone INLINE interfaces ge-0/0/1.0
+#
+set security policies from-zone INLINE to-zone ATTACHED policy P match source-address ZONE-SET
+set security policies from-zone INLINE to-zone ATTACHED policy P match destination-address V6-ATTACHED
+set security policies from-zone INLINE to-zone ATTACHED policy P match application any
+set security policies from-zone INLINE to-zone ATTACHED policy P then permit

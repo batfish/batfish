@@ -827,6 +827,8 @@ sead_address
       description
       | address = ip_address
       | prefix = ip_prefix
+      | address6 = ipv6_address
+      | prefix6 = ipv6_prefix
       | RANGE_ADDRESS lower_limit = ip_address TO upper_limit = ip_address
       | WILDCARD_ADDRESS ip_and_mask = ip_address_and_mask
    )
@@ -2126,6 +2128,8 @@ sezsa_address
    (
       address = ip_address
       | prefix = ip_prefix
+      | address6 = ipv6_address
+      | prefix6 = ipv6_prefix
       | WILDCARD_ADDRESS ip_and_mask = ip_address_and_mask
    )
 ;

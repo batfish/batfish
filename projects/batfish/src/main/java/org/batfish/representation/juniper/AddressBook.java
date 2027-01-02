@@ -9,12 +9,15 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.common.Warnings;
+import org.batfish.datamodel.Ip6Wildcard;
 import org.batfish.datamodel.IpWildcard;
 
 @ParametersAreNonnullByDefault
 public final class AddressBook implements Serializable {
 
   private final @Nonnull Map<String, AddressBookEntry> _entries;
+
+  private final @Nonnull Map<String, Ip6Wildcard> _ip6Addresses;
 
   private final @Nullable AddressBook _parentBook; // null for global address book
 
@@ -23,6 +26,7 @@ public final class AddressBook implements Serializable {
   public AddressBook(String name, @Nullable AddressBook parentBook) {
     _name = name;
     _entries = new TreeMap<>();
+    _ip6Addresses = new TreeMap<>();
     _parentBook = parentBook;
   }
 
@@ -45,6 +49,14 @@ public final class AddressBook implements Serializable {
 
   public @Nonnull Map<String, AddressBookEntry> getEntries() {
     return _entries;
+  }
+
+  /**
+   * The IPv6 addresses and prefixes of this book, by name. Address sets and security policies refer
+   * to them as they do to {@link #getEntries entries}. Not converted.
+   */
+  public @Nonnull Map<String, Ip6Wildcard> getIp6Addresses() {
+    return _ip6Addresses;
   }
 
   SortedSet<IpWildcard> getIpWildcards(String entryName, Warnings w) {
