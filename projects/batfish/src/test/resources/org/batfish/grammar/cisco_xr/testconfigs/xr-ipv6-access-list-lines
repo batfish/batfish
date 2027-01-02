@@ -1,0 +1,54 @@
+!RANCID-CONTENT-TYPE: cisco-xr
+!
+hostname xr-ipv6-access-list-lines
+!
+ipv6 access-list host
+ permit ipv6 host 2001:db8::1 host 2001:db8::2
+ permit ipv6 2001:db8::3 any
+!
+ipv6 access-list sequence
+ 30 permit ipv6 any host 2001:db8::30
+ 10 permit ipv6 any host 2001:db8::10
+ permit ipv6 any host 2001:db8::40
+ 20 permit ipv6 any host 2001:db8::20
+ 20 deny ipv6 any host 2001:db8::21
+!
+ipv6 access-list bad-sequence
+ 10 permit ipv6 any any
+ 2147483647 deny ipv6 any any
+!
+ipv6 access-list fragments
+ 10 permit ipv6 any any fragments
+ 20 permit ipv6 any any
+!
+ipv6 access-list icmp-names
+ 10 permit icmpv6 any any unreachable
+ 20 permit icmpv6 any any destination-unreachable
+ 30 permit icmpv6 any any administratively-prohibited
+ 40 permit icmpv6 any any beyond-scope
+ 50 permit icmpv6 any any address-unreachable
+ 60 permit icmpv6 any any port-unreachable
+ 70 permit icmpv6 any any packet-too-big
+ 80 permit icmpv6 any any time-exceeded
+ 90 permit icmpv6 any any ttl-exceeded
+ 100 permit icmpv6 any any reassembly-timeout
+ 110 permit icmpv6 any any parameter-problem
+ 120 permit icmpv6 any any echo
+ 130 permit icmpv6 any any echo-reply
+ 140 permit icmpv6 any any router-solicitation
+ 150 permit icmpv6 any any router-advertisement
+ 160 permit icmpv6 any any nd-ns
+ 170 permit icmpv6 any any nd-na
+ 180 permit icmpv6 any any redirect
+!
+ipv6 access-list icmp-numbers
+ 10 permit icmpv6 any any 128
+ 20 permit icmpv6 any any 1 4
+ 30 permit icmp any any 255 255
+!
+ipv6 access-list unimplemented
+ 10 permit ipv6 any any ttl eq 255
+ 20 permit icmpv6 any any source-quench
+ 30 permit tcp any any capture log
+ 40 permit udp any any udf foo 0x1 0x1
+!

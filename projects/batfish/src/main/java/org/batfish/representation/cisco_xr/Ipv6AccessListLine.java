@@ -32,6 +32,8 @@ public class Ipv6AccessListLine implements Serializable {
 
     private @Nullable List<SubRange> _dstPortRanges;
 
+    private boolean _fragments;
+
     private @Nullable Integer _icmpCode;
 
     private @Nullable Integer _icmpType;
@@ -44,6 +46,8 @@ public class Ipv6AccessListLine implements Serializable {
 
     private @Nullable Ipv6Nexthop _nexthop3;
 
+    private @Nullable Long _seq;
+
     private @Nullable IpProtocol _protocol;
 
     private @Nullable String _srcAddressGroup;
@@ -53,6 +57,8 @@ public class Ipv6AccessListLine implements Serializable {
     private @Nullable List<SubRange> _srcPortRanges;
 
     private @Nullable List<TcpFlagsMatchConditions> _tcpFlags;
+
+    private boolean _unimplemented;
 
     private Builder() {}
 
@@ -82,6 +88,11 @@ public class Ipv6AccessListLine implements Serializable {
 
     public Ipv6AccessListLine.Builder setDstPortRanges(List<SubRange> dstPortRanges) {
       _dstPortRanges = dstPortRanges;
+      return this;
+    }
+
+    public Ipv6AccessListLine.Builder setFragments(boolean fragments) {
+      _fragments = fragments;
       return this;
     }
 
@@ -120,6 +131,11 @@ public class Ipv6AccessListLine implements Serializable {
       return this;
     }
 
+    public Ipv6AccessListLine.Builder setSeq(long seq) {
+      _seq = seq;
+      return this;
+    }
+
     public Ipv6AccessListLine.Builder setSrcAddressGroup(String srcAddressGroup) {
       _srcAddressGroup = srcAddressGroup;
       return this;
@@ -139,6 +155,11 @@ public class Ipv6AccessListLine implements Serializable {
       _tcpFlags = tcpFlags;
       return this;
     }
+
+    public Ipv6AccessListLine.Builder setUnimplemented(boolean unimplemented) {
+      _unimplemented = unimplemented;
+      return this;
+    }
   }
 
   public static Ipv6AccessListLine.Builder builder() {
@@ -155,6 +176,8 @@ public class Ipv6AccessListLine implements Serializable {
 
   private final @Nonnull List<SubRange> _dstPortRanges;
 
+  private final boolean _fragments;
+
   private final @Nullable Integer _icmpCode;
 
   private final @Nullable Integer _icmpType;
@@ -169,6 +192,8 @@ public class Ipv6AccessListLine implements Serializable {
 
   private final @Nullable IpProtocol _protocol;
 
+  private final long _seq;
+
   private final @Nullable String _srcAddressGroup;
 
   private final @Nonnull Ip6Wildcard _srcIpWildcard;
@@ -177,12 +202,15 @@ public class Ipv6AccessListLine implements Serializable {
 
   private final @Nonnull List<TcpFlagsMatchConditions> _tcpFlags;
 
+  private final boolean _unimplemented;
+
   private Ipv6AccessListLine(Ipv6AccessListLine.Builder builder) {
     _action = requireNonNull(builder._action);
     _dscps = ImmutableSet.copyOf(requireNonNull(builder._dscps));
     _dstAddressGroup = builder._dstAddressGroup;
     _dstIpWildcard = requireNonNull(builder._dstIpWildcard);
     _dstPortRanges = ImmutableList.copyOf(requireNonNull(builder._dstPortRanges));
+    _fragments = builder._fragments;
     _icmpCode = builder._icmpCode;
     _icmpType = builder._icmpType;
     _name = requireNonNull(builder._name);
@@ -190,10 +218,12 @@ public class Ipv6AccessListLine implements Serializable {
     _nexthop2 = builder._nexthop2;
     _nexthop3 = builder._nexthop3;
     _protocol = builder._protocol;
+    _seq = requireNonNull(builder._seq);
     _srcAddressGroup = builder._srcAddressGroup;
     _srcIpWildcard = requireNonNull(builder._srcIpWildcard);
     _srcPortRanges = ImmutableList.copyOf(requireNonNull(builder._srcPortRanges));
     _tcpFlags = ImmutableList.copyOf(requireNonNull(builder._tcpFlags));
+    _unimplemented = builder._unimplemented;
   }
 
   public @Nonnull LineAction getAction() {
@@ -214,6 +244,11 @@ public class Ipv6AccessListLine implements Serializable {
 
   public @Nonnull List<SubRange> getDstPorts() {
     return _dstPortRanges;
+  }
+
+  /** Whether the line matches only non-initial fragments. */
+  public boolean getFragments() {
+    return _fragments;
   }
 
   public @Nullable Integer getIcmpCode() {
@@ -244,6 +279,10 @@ public class Ipv6AccessListLine implements Serializable {
     return Optional.ofNullable(_protocol);
   }
 
+  public long getSeq() {
+    return _seq;
+  }
+
   public @Nonnull Ip6Wildcard getSourceIpWildcard() {
     return _srcIpWildcard;
   }
@@ -258,6 +297,11 @@ public class Ipv6AccessListLine implements Serializable {
 
   public @Nonnull List<TcpFlagsMatchConditions> getTcpFlags() {
     return _tcpFlags;
+  }
+
+  /** Whether the line has a clause that Batfish does not model. */
+  public boolean getUnimplemented() {
+    return _unimplemented;
   }
 
   @Override

@@ -3950,6 +3950,9 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     Integer icmpCode = null;
     List<TcpFlagsMatchConditions> tcpFlags = new ArrayList<>();
     Set<Integer> dscps = new TreeSet<>();
+    boolean fragments = false;
+    boolean unimplemented = false;
+    // ICMPv6 types and codes are those of RFC 4443 and RFC 4861.
     for (Extended_access_list_additional_featureContext feature : ctx.features) {
       if (feature.ACK() != null) {
         tcpFlags.add(
@@ -3957,14 +3960,25 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
                 .setTcpFlags(TcpFlags.builder().setAck(true).build())
                 .setUseAck(true)
                 .build());
+      } else if (feature.ADDRESS_UNREACHABLE() != null) {
+        icmpType = 1;
+        icmpCode = 3;
+      } else if (feature.ADMINISTRATIVELY_PROHIBITED() != null) {
+        icmpType = 1;
+        icmpCode = 1;
+      } else if (feature.BEYOND_SCOPE() != null) {
+        icmpType = 1;
+        icmpCode = 2;
+      } else if (feature.CAPTURE() != null) {
+        // Does not change what the line matches.
+      } else if (feature.DESTINATION_UNREACHABLE() != null) {
+        icmpType = 1;
       } else if (feature.DSCP() != null) {
         toDscpType(ctx, feature.dscp_type()).ifPresent(dscps::add);
       } else if (feature.ECHO_REPLY() != null) {
-        icmpType = IcmpCode.ECHO_REPLY.getType();
-        icmpCode = IcmpCode.ECHO_REPLY.getCode();
+        icmpType = 129;
       } else if (feature.ECHO() != null) {
-        icmpType = IcmpCode.ECHO_REQUEST.getType();
-        icmpCode = IcmpCode.ECHO_REQUEST.getCode();
+        icmpType = 128;
       } else if (feature.ESTABLISHED() != null) {
         // must contain ACK or RST
         tcpFlags.add(
@@ -3983,42 +3997,44 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
                 .setTcpFlags(TcpFlags.builder().setFin(true).build())
                 .setUseFin(true)
                 .build());
-      } else if (feature.HOST_UNKNOWN() != null) {
-        icmpType = IcmpCode.DESTINATION_HOST_UNKNOWN.getType();
-        icmpCode = IcmpCode.DESTINATION_HOST_UNKNOWN.getCode();
-      } else if (feature.HOST_UNREACHABLE() != null) {
-        icmpType = IcmpCode.HOST_UNREACHABLE.getType();
-        icmpCode = IcmpCode.HOST_UNREACHABLE.getCode();
-      } else if (feature.LOG() != null) {
-        // Do nothing.
-      } else if (feature.NETWORK_UNKNOWN() != null) {
-        icmpType = IcmpCode.DESTINATION_NETWORK_UNKNOWN.getType();
-        icmpCode = IcmpCode.DESTINATION_NETWORK_UNKNOWN.getCode();
-      } else if (feature.NET_UNREACHABLE() != null) {
-        icmpType = IcmpCode.NETWORK_UNREACHABLE.getType();
-        icmpCode = IcmpCode.NETWORK_UNREACHABLE.getCode();
+      } else if (feature.FRAGMENTS() != null) {
+        fragments = true;
+      } else if (feature.ICMP_OFF() != null) {
+        // Whether a denied packet gets an ICMP error does not change what the line matches.
+      } else if (feature.LOG() != null || feature.LOG_INPUT() != null) {
+        // Does not change what the line matches.
+      } else if (feature.ND_NA() != null) {
+        icmpType = 136;
+      } else if (feature.ND_NS() != null) {
+        icmpType = 135;
+      } else if (feature.PACKET_TOO_BIG() != null) {
+        icmpType = 2;
       } else if (feature.PARAMETER_PROBLEM() != null) {
-        icmpType = IcmpType.PARAMETER_PROBLEM;
+        icmpType = 4;
       } else if (feature.PORT_UNREACHABLE() != null) {
-        icmpType = IcmpCode.PORT_UNREACHABLE.getType();
-        icmpCode = IcmpCode.PORT_UNREACHABLE.getCode();
+        icmpType = 1;
+        icmpCode = 4;
       } else if (feature.PSH() != null) {
         tcpFlags.add(
             TcpFlagsMatchConditions.builder()
                 .setTcpFlags(TcpFlags.builder().setPsh(true).build())
                 .setUsePsh(true)
                 .build());
+      } else if (feature.REASSEMBLY_TIMEOUT() != null) {
+        icmpType = 3;
+        icmpCode = 1;
       } else if (feature.REDIRECT() != null) {
-        icmpType = IcmpType.REDIRECT_MESSAGE;
+        icmpType = 137;
+      } else if (feature.ROUTER_ADVERTISEMENT() != null) {
+        icmpType = 134;
+      } else if (feature.ROUTER_SOLICITATION() != null) {
+        icmpType = 133;
       } else if (feature.RST() != null) {
         tcpFlags.add(
             TcpFlagsMatchConditions.builder()
                 .setTcpFlags(TcpFlags.builder().setRst(true).build())
                 .setUseRst(true)
                 .build());
-      } else if (feature.SOURCE_QUENCH() != null) {
-        icmpType = IcmpCode.SOURCE_QUENCH.getType();
-        icmpCode = IcmpCode.SOURCE_QUENCH.getCode();
       } else if (feature.SYN() != null) {
         tcpFlags.add(
             TcpFlagsMatchConditions.builder()
@@ -4026,21 +4042,34 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
                 .setUseSyn(true)
                 .build());
       } else if (feature.TIME_EXCEEDED() != null) {
-        icmpType = IcmpType.TIME_EXCEEDED;
+        icmpType = 3;
       } else if (feature.TTL_EXCEEDED() != null) {
-        icmpType = IcmpType.TIME_EXCEEDED;
-      } else if (feature.TRACEROUTE() != null) {
-        icmpType = IcmpType.TRACEROUTE;
+        icmpType = 3;
+        icmpCode = 0;
       } else if (feature.UNREACHABLE() != null) {
-        icmpType = IcmpType.DESTINATION_UNREACHABLE;
+        icmpType = 1;
+      } else if (feature.icmp_message_type != null) {
+        icmpType = toInteger(feature.icmp_message_type);
+        if (feature.icmp_message_code != null) {
+          icmpCode = toInteger(feature.icmp_message_code);
+        }
+      } else if (feature.TTL() != null) {
+        warn(ctx, "Batfish does not model packet TTLs");
+        unimplemented = true;
       } else {
-        // warn(ctx, "Unsupported clause in IPv6 extended access list: " + getFullText(feature));
+        warn(ctx, "Unsupported clause in IPv6 extended access list: " + getFullText(feature));
+        unimplemented = true;
       }
     }
+    long sequenceNumber =
+        ctx.sequence_number() != null
+            ? getSequenceNumber(ctx.sequence_number()).orElse(_currentIpv6Acl.getNextSeq())
+            : _currentIpv6Acl.getNextSeq();
     String name = getFullText(ctx).trim();
     Ipv6AccessListLine line =
         _currentIpv6AclLine
             .setName(name)
+            .setSeq(sequenceNumber)
             .setAction(action)
             .setProtocol(protocol)
             .setSrcIpWildcard(new Ip6Wildcard(srcIp, srcWildcard))
@@ -4053,6 +4082,8 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
             .setIcmpCode(icmpCode)
             .setIcmpType(icmpType)
             .setTcpFlags(tcpFlags)
+            .setFragments(fragments)
+            .setUnimplemented(unimplemented)
             .build();
     if (line.getAction() != LineAction.PERMIT && line.getNexthop1() != null) {
       warn(ctx, "ACL based forwarding can only be configured on an ACL line with a permit action");

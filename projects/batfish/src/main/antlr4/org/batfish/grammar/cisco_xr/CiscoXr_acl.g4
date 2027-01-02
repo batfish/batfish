@@ -72,7 +72,7 @@ access_list_ip6_range
    | ANY6
    |
    (
-      HOST? ipv6 = IPV6_ADDRESS
+      HOST? ip = IPV6_ADDRESS
    )
    | ipv6_prefix = IPV6_PREFIX
    |
