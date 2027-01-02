@@ -847,4 +847,70 @@ class BgpRibTest {
     assertThat(rib.getBestPathRoutes(), contains(best));
     assertThat(held, contains(good));
   }
+
+  @Test
+  void testBestPathRoutes_severalRoutesForAPrefix() {
+    Bgpv4Rib rib =
+        new Bgpv4Rib(
+            null,
+            BgpTieBreaker.ROUTER_ID,
+            null,
+            MultipathEquivalentAsPathMatchMode.EXACT_PATH,
+            false,
+            MedComparisonScope.NEIGHBOR_AS,
+            LocalOriginationTypeTieBreaker.NO_PREFERENCE,
+            NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+            NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP,
+            ResolutionRestriction.alwaysTrue());
+    Bgpv4Route.Builder rb = Bgpv4Route.testBuilder().setNetwork(Prefix.ZERO);
+    Bgpv4Route good =
+        rb.setOriginatorIp(Ip.parse("1.1.1.40"))
+            .setNextHop(NextHopIp.of(Ip.parse("1.1.1.40")))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("1.1.1.40")))
+            .build();
+    Bgpv4Route best =
+        rb.setOriginatorIp(Ip.parse("1.1.1.20"))
+            .setNextHop(NextHopIp.of(Ip.parse("1.1.1.20")))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("1.1.1.20")))
+            .build();
+    // Worse than good and with its next hop, so while good is there this route is not among the
+    // RIB's routes and merging it makes no delta.
+    Bgpv4Route goodNextHop =
+        rb.setOriginatorIp(Ip.parse("1.1.1.50"))
+            .setNextHop(NextHopIp.of(Ip.parse("1.1.1.40")))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("1.1.1.50")))
+            .build();
+    Bgpv4Route otherPrefix = rb.setNetwork(Prefix.parse("10.0.0.0/8")).build();
+
+    assertThat(rib.getNumBestPathRoutes(), equalTo(0));
+
+    rib.mergeRoute(good);
+    assertThat(rib.getBestPathRoutes(), contains(good));
+    assertThat(rib.getNumBestPathRoutes(), equalTo(1));
+
+    assertThat(rib.mergeRouteGetDelta(goodNextHop), equalTo(RibDelta.empty()));
+    assertThat(rib.getBestPathRoutes(), contains(good));
+    assertThat(rib.getNumBestPathRoutes(), equalTo(1));
+
+    rib.mergeRoute(best);
+    assertThat(rib.getBestPathRoutes(), contains(best));
+    assertThat(rib.getNumBestPathRoutes(), equalTo(1));
+
+    rib.mergeRoute(otherPrefix);
+    assertThat(rib.getBestPathRoutes(), containsInAnyOrder(best, otherPrefix));
+    assertThat(rib.getNumBestPathRoutes(), equalTo(2));
+
+    // Back down to one route for the prefix, and then none
+    rib.removeRoute(best);
+    assertThat(rib.getBestPathRoutes(), containsInAnyOrder(good, otherPrefix));
+    rib.removeRoute(good);
+    assertThat(rib.getBestPathRoutes(), containsInAnyOrder(goodNextHop, otherPrefix));
+    assertThat(rib.getNumBestPathRoutes(), equalTo(2));
+    rib.removeRoute(goodNextHop);
+    assertThat(rib.getBestPathRoutes(), contains(otherPrefix));
+    assertThat(rib.getNumBestPathRoutes(), equalTo(1));
+    rib.removeRoute(otherPrefix);
+    assertThat(rib.getBestPathRoutes(), empty());
+    assertThat(rib.getNumBestPathRoutes(), equalTo(0));
+  }
 }

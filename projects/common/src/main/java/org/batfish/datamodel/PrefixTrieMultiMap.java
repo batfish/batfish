@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -880,6 +881,45 @@ public final class PrefixTrieMultiMap<T> implements Serializable {
   public @Nonnull Set<T> get(Prefix p) {
     int node = exactMatchNode(p);
     return node == NONE ? ImmutableSet.of() : elementsAt(node);
+  }
+
+  /** The element at {@code p} if it has exactly one; null if it has none or several. */
+  @SuppressWarnings("unchecked")
+  public @Nullable T getSingle(Prefix p) {
+    int node = exactMatchNode(p);
+    if (node == NONE) {
+      return null;
+    }
+    int b = _nodes[node + 2];
+    return valued(b) && !multi(b) ? (T) _values[_nodes[node + 3]] : null;
+  }
+
+  /**
+   * Visits the elements of every prefix that has any, in the order of {@link #getAllElements()}:
+   * {@code single} gets the element of a prefix with one, {@code multiple} the elements of a prefix
+   * with more. Unlike {@link #traverseEntries} it makes no set for a single element.
+   */
+  public void forEachValue(Consumer<T> single, Consumer<Set<T>> multiple) {
+    forEachValue(_root, single, multiple);
+  }
+
+  @SuppressWarnings("unchecked")
+  private void forEachValue(int node, Consumer<T> single, Consumer<Set<T>> multiple) {
+    if (node == NONE) {
+      return;
+    }
+    int a = _nodes[node + 1];
+    int b = _nodes[node + 2];
+    forEachValue(leftOf(a), single, multiple);
+    forEachValue(rightOf(b), single, multiple);
+    if (valued(b)) {
+      Object v = _values[_nodes[node + 3]];
+      if (multi(b)) {
+        multiple.accept((ImmutableSet<T>) v);
+      } else {
+        single.accept((T) v);
+      }
+    }
   }
 
   /**

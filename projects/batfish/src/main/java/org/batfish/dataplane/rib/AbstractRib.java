@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Sets;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -201,6 +202,19 @@ public abstract class AbstractRib<R extends AbstractRouteDecorator> implements G
     }
     Set<R> backups = _backupRoutes.get(prefix);
     return backups.isEmpty() ? routes : Sets.union(routes, backups);
+  }
+
+  /** The route this RIB's tree holds for {@code prefix} if there is exactly one, else null. */
+  protected final @Nullable R getOnlyTreeRoute(Prefix prefix) {
+    return _tree.getOnlyRoute(prefix);
+  }
+
+  /**
+   * Visits the routes of every prefix that has any: {@code single} gets the route of a prefix with
+   * one, {@code multiple} the routes of a prefix with more.
+   */
+  protected final void forEachPrefixRoutes(Consumer<R> single, Consumer<Set<R>> multiple) {
+    _tree.forEachValue(single, multiple);
   }
 
   @Override

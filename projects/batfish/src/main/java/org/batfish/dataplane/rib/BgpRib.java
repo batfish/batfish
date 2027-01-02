@@ -9,6 +9,7 @@ import static org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker.PREFER_NE
 import static org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker.PREFER_REDISTRIBUTE;
 
 import com.carrotsearch.hppc.ObjectLongHashMap;
+import com.carrotsearch.hppc.ObjectObjectHashMap;
 import com.carrotsearch.hppc.cursors.ObjectLongCursor;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Comparators;
@@ -23,6 +24,7 @@ import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.function.BinaryOperator;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
@@ -78,13 +80,17 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
    */
   protected final @Nullable MultipathEquivalentAsPathMatchMode _multipathEquivalentAsPathMatchMode;
 
-  // Best BGP paths. Invariant: must be re-evaluated (per prefix) each time a route is added or
-  // evicted
-  protected final @Nonnull Map<Prefix, R> _bestPaths;
+  // Best BGP paths of the prefixes that have more than one route; the best path of any other
+  // prefix is its only route. Invariant: must be re-evaluated (per prefix) each time a route is
+  // added or evicted.
+  private final @Nonnull ObjectObjectHashMap<Prefix, R> _bestPathsOfMany;
+
+  /** The number of prefixes this RIB has a route for, each of which has one best path. */
+  private int _numBestPaths;
 
   /**
-   * Memoized {@link #getBestPathRoutes()}, dropped when {@link #_bestPaths} changes. Every BGP
-   * process asks for it at the end of every round, and most rounds change few RIBs.
+   * Memoized {@link #getBestPathRoutes()}, dropped when a best path changes. Every BGP process asks
+   * for it at the end of every round, and most rounds change few RIBs.
    */
   private transient @Nullable Set<R> _bestPathRoutes;
 
@@ -140,7 +146,7 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
         Integer.valueOf(1).equals(maxPaths) || multipathEquivalentAsPathMatchMode != null,
         "Multipath AS-Path-Match-mode must be specified for a multipath BGP RIB");
     _multipathEquivalentAsPathMatchMode = multipathEquivalentAsPathMatchMode;
-    _bestPaths = new HashMap<>(0);
+    _bestPathsOfMany = new ObjectObjectHashMap<>();
     _logicalArrivalTime = new ObjectLongHashMap<>();
     _logicalClock = 0;
     _localOriginationTypeTieBreaker = localOriginationTypeTieBreaker;
@@ -268,6 +274,7 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
     RibDelta<R> evictionDelta =
         route.isTrackableLocalRoute() ? RibDelta.empty() : evictSamePrefixReceivedFromPathId(route);
 
+    R previousBestPath = getBestPath(route.getNetwork());
     RibDelta<R> delta = actionRouteGetDelta(route, super::mergeRouteGetDelta);
     if (_tieBreaker == BgpTieBreaker.ARRIVAL_ORDER) {
       // One hash probe to look up and insert, like putIfAbsent.
@@ -277,9 +284,9 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
         _logicalClock++;
       }
     }
-    if (!delta.isEmpty()) {
-      delta.getPrefixes().forEach(this::selectBestPath);
-    }
+    // Even when the delta is empty: in a multipath RIB a route joins the others for its prefix
+    // without appearing in the delta if a better one has its next hop.
+    selectBestPath(route.getNetwork(), previousBestPath);
     return RibDelta.<R>builder().from(evictionDelta).from(delta).build();
   }
 
@@ -398,12 +405,13 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
 
   @Override
   public @Nonnull RibDelta<R> removeRouteGetDelta(R route) {
+    R previousBestPath = getBestPath(route.getNetwork());
     RibDelta<R> delta = actionRouteGetDelta(route, super::removeRouteGetDelta);
     if (_tieBreaker == BgpTieBreaker.ARRIVAL_ORDER) {
       _logicalArrivalTime.remove(route);
     }
+    selectBestPath(route.getNetwork(), previousBestPath);
     if (!delta.isEmpty()) {
-      delta.getPrefixes().forEach(this::selectBestPath);
       if (_tieBreaker == BgpTieBreaker.ARRIVAL_ORDER) {
         for (RouteAdvertisement<R> a : delta.getActions()) {
           if (a.isWithdrawn()) {
@@ -440,14 +448,14 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
       RibDelta<R> multipathDelta = mergeRouteGetDelta(route);
       return new MultipathRibDelta<>(multipathDelta, multipathDelta);
     }
-    R currentBestPathRoute = _bestPaths.get(route.getNetwork());
+    R currentBestPathRoute = getBestPath(route.getNetwork());
     RibDelta<R> multipathDelta = mergeRouteGetDelta(route);
     if (currentBestPathRoute == null) {
       // Since there was previously no best path, both deltas should be equal
       return new MultipathRibDelta<>(multipathDelta, multipathDelta);
     }
     // Check if best path changed
-    R newBestPathRoute = _bestPaths.get(route.getNetwork());
+    R newBestPathRoute = getBestPath(route.getNetwork());
     if (currentBestPathRoute.equals(newBestPathRoute)) {
       // The best path route did not change, so best path delta should be empty
       return new MultipathRibDelta<>(RibDelta.empty(), multipathDelta);
@@ -468,7 +476,7 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
       RibDelta<R> multipathDelta = removeRouteGetDelta(route);
       return new MultipathRibDelta<>(multipathDelta, multipathDelta);
     }
-    if (!route.equals(_bestPaths.get(route.getNetwork()))) {
+    if (!route.equals(getBestPath(route.getNetwork()))) {
       // Since this route is not the best path, the best path delta should be empty
       return new MultipathRibDelta<>(RibDelta.empty(), removeRouteGetDelta(route));
     }
@@ -476,7 +484,7 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
     RibDelta<R> multipathDelta = removeRouteGetDelta(route);
     RibDelta.Builder<R> bestPathDeltaBuilder =
         RibDelta.<R>builder().remove(route, RouteAdvertisement.Reason.WITHDRAW);
-    Optional.ofNullable(_bestPaths.get(route.getNetwork())).ifPresent(bestPathDeltaBuilder::add);
+    Optional.ofNullable(getBestPath(route.getNetwork())).ifPresent(bestPathDeltaBuilder::add);
     return new MultipathRibDelta<>(bestPathDeltaBuilder.build(), multipathDelta);
   }
 
@@ -499,13 +507,28 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
         .collect(ImmutableSet.toImmutableSet());
   }
 
+  /** The best path for {@code prefix}, or null if this RIB holds no route for it. */
+  private @Nullable R getBestPath(Prefix prefix) {
+    R onlyRoute = getOnlyTreeRoute(prefix);
+    return onlyRoute != null ? onlyRoute : _bestPathsOfMany.get(prefix);
+  }
+
+  /** Passes the best path of every prefix to {@code consumer}. */
+  private void forEachBestPath(Consumer<R> consumer) {
+    forEachPrefixRoutes(
+        consumer,
+        routes -> consumer.accept(_bestPathsOfMany.get(routes.iterator().next().getNetwork())));
+  }
+
   public int getNumBestPathRoutes() {
-    return _bestPaths.size();
+    return _numBestPaths;
   }
 
   public Set<R> getBestPathRoutes() {
     if (_bestPathRoutes == null) {
-      _bestPathRoutes = ImmutableSet.copyOf(_bestPaths.values());
+      ImmutableSet.Builder<R> routes = ImmutableSet.builder();
+      forEachBestPath(routes::add);
+      _bestPathRoutes = routes.build();
     }
     return _bestPathRoutes;
   }
@@ -533,19 +556,31 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
     };
   }
 
-  private void selectBestPath(Prefix prefix) {
+  /**
+   * Selects the best path for {@code prefix} again, after its routes may have changed.
+   *
+   * @param previousBestPath its best path before they did
+   */
+  private void selectBestPath(Prefix prefix, @Nullable R previousBestPath) {
+    R bestPath = getOnlyTreeRoute(prefix);
     // optimization - avoid extra computation from override of getRoutes(prefix) in this class
-    Set<R> remainingBestPaths = super.getRoutes(prefix);
-    if (remainingBestPaths.isEmpty()) {
-      // Remove best path and return
-      if (_bestPaths.remove(prefix) != null) {
-        _bestPathRoutes = null;
-      }
+    Set<R> routes = bestPath == null ? super.getRoutes(prefix) : ImmutableSet.of();
+    if (!routes.isEmpty()) {
+      // Several routes.
+      bestPath = Collections.max(routes, this::bestPathComparator);
+      _bestPathsOfMany.put(prefix, bestPath);
+    } else if (!_bestPathsOfMany.isEmpty()) {
+      // No routes, or one that is the best path.
+      _bestPathsOfMany.remove(prefix);
+    }
+    if (Objects.equals(bestPath, previousBestPath)) {
       return;
     }
-    R best = Collections.max(remainingBestPaths, this::bestPathComparator);
-    if (!best.equals(_bestPaths.put(prefix, best))) {
-      _bestPathRoutes = null;
+    _bestPathRoutes = null;
+    if (previousBestPath == null) {
+      _numBestPaths++;
+    } else if (bestPath == null) {
+      _numBestPaths--;
     }
   }
 
