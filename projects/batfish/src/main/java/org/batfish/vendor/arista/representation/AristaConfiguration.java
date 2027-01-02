@@ -3042,6 +3042,8 @@ public final class AristaConfiguration extends VendorConfiguration {
         AristaStructureUsage.ROUTE_MAP_MATCH_IPV6_ACCESS_LIST,
         AristaStructureUsage.SNMP_SERVER_COMMUNITY_ACL6,
         AristaStructureUsage.SSH_IPV6_ACL,
+        AristaStructureUsage.INTERFACE_IPV6_ACCESS_GROUP_IN,
+        AristaStructureUsage.INTERFACE_IPV6_ACCESS_GROUP_OUT,
         AristaStructureUsage.INTERFACE_IPV6_TRAFFIC_FILTER_IN,
         AristaStructureUsage.INTERFACE_IPV6_TRAFFIC_FILTER_OUT);
     markAcls(

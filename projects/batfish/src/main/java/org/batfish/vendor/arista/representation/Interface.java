@@ -145,7 +145,9 @@ public class Interface implements Serializable {
 
   private final @Nonnull Set<ConcreteInterfaceAddress6> _ipv6Addresses;
   private boolean _ipv6Enable;
+  private @Nullable String _ipv6IncomingFilter;
   private @Nullable ConcreteInterfaceAddress6 _ipv6LinkLocalAddress;
+  private @Nullable String _ipv6OutgoingFilter;
   private final @Nonnull Set<ConcreteInterfaceAddress6> _ipv6VirtualAddresses;
 
   private @Nullable String _unnumberedSourceInterface;
@@ -320,6 +322,24 @@ public class Interface implements Serializable {
 
   public void setIpv6Enable(boolean ipv6Enable) {
     _ipv6Enable = ipv6Enable;
+  }
+
+  /** Name of the IPv6 access list of {@code ipv6 access-group ... in}. */
+  public @Nullable String getIpv6IncomingFilter() {
+    return _ipv6IncomingFilter;
+  }
+
+  public void setIpv6IncomingFilter(@Nullable String ipv6IncomingFilter) {
+    _ipv6IncomingFilter = ipv6IncomingFilter;
+  }
+
+  /** Name of the IPv6 access list of {@code ipv6 access-group ... out}. */
+  public @Nullable String getIpv6OutgoingFilter() {
+    return _ipv6OutgoingFilter;
+  }
+
+  public void setIpv6OutgoingFilter(@Nullable String ipv6OutgoingFilter) {
+    _ipv6OutgoingFilter = ipv6OutgoingFilter;
   }
 
   /** Address of {@code ipv6 address ... link-local}. */

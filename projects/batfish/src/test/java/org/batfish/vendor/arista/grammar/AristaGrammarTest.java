@@ -90,6 +90,8 @@ import static org.batfish.vendor.arista.representation.AristaStructureType.BGP_L
 import static org.batfish.vendor.arista.representation.AristaStructureType.BGP_NEIGHBOR;
 import static org.batfish.vendor.arista.representation.AristaStructureType.BGP_PEER_GROUP;
 import static org.batfish.vendor.arista.representation.AristaStructureType.INTERFACE;
+import static org.batfish.vendor.arista.representation.AristaStructureType.IPV6_ACCESS_LIST;
+import static org.batfish.vendor.arista.representation.AristaStructureType.IPV6_ACCESS_LIST_EXTENDED;
 import static org.batfish.vendor.arista.representation.AristaStructureType.MAC_ACCESS_LIST;
 import static org.batfish.vendor.arista.representation.AristaStructureType.POLICY_MAP;
 import static org.batfish.vendor.arista.representation.AristaStructureType.ROUTE_MAP;
@@ -259,6 +261,7 @@ import org.batfish.vendor.arista.representation.AristaConfiguration;
 import org.batfish.vendor.arista.representation.AristaDestinationStaticNat;
 import org.batfish.vendor.arista.representation.AristaStaticSourceNat;
 import org.batfish.vendor.arista.representation.AristaStructureType;
+import org.batfish.vendor.arista.representation.AristaStructureUsage;
 import org.batfish.vendor.arista.representation.ExpandedCommunityList;
 import org.batfish.vendor.arista.representation.ExpandedCommunityListLine;
 import org.batfish.vendor.arista.representation.ExtendedIpv6AccessListLine;
@@ -707,6 +710,51 @@ class AristaGrammarTest {
             ConcreteInterfaceAddress6.parse("2001:db8:11::1/64")));
     assertThat(vlan10.getIpv6Addresses(), empty());
     assertNull(vlan10.getIpv6LinkLocalAddress());
+  }
+
+  @Test
+  void testInterfaceIpv6AccessGroupExtraction() {
+    AristaConfiguration config = parseVendorConfig("arista_interface_ipv6_access_group");
+    assertThat(config.getWarnings().getParseWarnings(), empty());
+
+    org.batfish.vendor.arista.representation.Interface ethernet1 =
+        config.getInterfaces().get("Ethernet1");
+    assertThat(ethernet1.getIpv6IncomingFilter(), equalTo("acl_in"));
+    assertThat(ethernet1.getIpv6OutgoingFilter(), equalTo("acl_out"));
+    assertThat(ethernet1.getIncomingFilter(), equalTo("v4acl"));
+    assertNull(ethernet1.getOutgoingFilter());
+
+    org.batfish.vendor.arista.representation.Interface portChannel1 =
+        config.getInterfaces().get("Port-Channel1");
+    assertThat(portChannel1.getIpv6IncomingFilter(), equalTo("acl_in"));
+    assertNull(portChannel1.getIpv6OutgoingFilter());
+
+    org.batfish.vendor.arista.representation.Interface vlan10 =
+        config.getInterfaces().get("Vlan10");
+    assertNull(vlan10.getIpv6IncomingFilter());
+    assertThat(vlan10.getIpv6OutgoingFilter(), equalTo("acl_undefined"));
+
+    assertThat(config.getInterfaces().get("Tunnel1").getIpv6OutgoingFilter(), equalTo("acl_out"));
+  }
+
+  @Test
+  void testInterfaceIpv6AccessGroupReferences() throws IOException {
+    String hostname = "arista_interface_ipv6_access_group";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ccae, hasNumReferrers(filename, IPV6_ACCESS_LIST_EXTENDED, "acl_in", 2));
+    assertThat(ccae, hasNumReferrers(filename, IPV6_ACCESS_LIST_EXTENDED, "acl_out", 2));
+    assertThat(ccae, hasNumReferrers(filename, IPV6_ACCESS_LIST_EXTENDED, "acl_unused", 0));
+    assertThat(
+        ccae,
+        hasUndefinedReference(
+            filename,
+            IPV6_ACCESS_LIST,
+            "acl_undefined",
+            AristaStructureUsage.INTERFACE_IPV6_ACCESS_GROUP_OUT));
   }
 
   @Test
