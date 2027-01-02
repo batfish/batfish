@@ -13,6 +13,7 @@ import java.util.TreeSet;
 import javax.annotation.Nullable;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.InterfaceAddress;
@@ -20,6 +21,14 @@ import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Vrf;
 
+/**
+ * An interface of a host, as listed under {@code hostInterfaces} in the host's JSON file.
+ *
+ * <p>IPv4 addresses are {@code <address>/<length>} strings in {@code prefix} (the primary address)
+ * and {@code otherPrefixes} (a list). IPv6 addresses, including link-local ones, take the same form
+ * in {@code prefix6} and {@code otherPrefixes6}. All four are optional. IPv6 addresses are not
+ * converted.
+ */
 public class HostInterface implements Serializable {
 
   private static final String PROP_BANDWIDTH = "bandwidth";
@@ -27,7 +36,9 @@ public class HostInterface implements Serializable {
   private static final String PROP_GATEWAY = "gateway";
   private static final String PROP_NAME = "name";
   private static final String PROP_OTHER_PREFIXES = "otherPrefixes";
+  private static final String PROP_OTHER_PREFIXES6 = "otherPrefixes6";
   private static final String PROP_PREFIX = "prefix";
+  private static final String PROP_PREFIX6 = "prefix6";
   private static final String PROP_SHARED = "shared";
   private static final String PROP_VRF = "vrf";
 
@@ -43,6 +54,10 @@ public class HostInterface implements Serializable {
 
   private ConcreteInterfaceAddress _address;
 
+  private @Nullable ConcreteInterfaceAddress6 _address6;
+
+  private Set<ConcreteInterfaceAddress6> _otherAddresses6;
+
   private @Nullable Integer _encapsulationVlan;
 
   private boolean _shared;
@@ -53,11 +68,17 @@ public class HostInterface implements Serializable {
   public HostInterface(@JsonProperty(PROP_NAME) String name) {
     _name = name;
     _otherAddresses = new TreeSet<>();
+    _otherAddresses6 = new TreeSet<>();
   }
 
   @JsonProperty(PROP_PREFIX)
   public InterfaceAddress getAddress() {
     return _address;
+  }
+
+  @JsonProperty(PROP_PREFIX6)
+  public @Nullable ConcreteInterfaceAddress6 getAddress6() {
+    return _address6;
   }
 
   @JsonProperty(PROP_BANDWIDTH)
@@ -88,6 +109,11 @@ public class HostInterface implements Serializable {
   @JsonProperty(PROP_OTHER_PREFIXES)
   public Set<InterfaceAddress> getOtherAddresses() {
     return _otherAddresses;
+  }
+
+  @JsonProperty(PROP_OTHER_PREFIXES6)
+  public Set<ConcreteInterfaceAddress6> getOtherAddresses6() {
+    return _otherAddresses6;
   }
 
   @JsonProperty(PROP_SHARED)
@@ -130,6 +156,16 @@ public class HostInterface implements Serializable {
     _address = address;
   }
 
+  @JsonProperty(PROP_PREFIX6)
+  public void setAddress6(@Nullable ConcreteInterfaceAddress6 address6) {
+    _address6 = address6;
+  }
+
+  @JsonProperty(PROP_OTHER_PREFIXES6)
+  public void setOtherAddresses6(Set<ConcreteInterfaceAddress6> otherAddresses6) {
+    _otherAddresses6 = otherAddresses6;
+  }
+
   @JsonProperty(PROP_SHARED)
   public void setShared(boolean shared) {
     _shared = shared;
@@ -153,7 +189,8 @@ public class HostInterface implements Serializable {
             .setEncapsulationVlan(_encapsulationVlan)
             .setProxyArp(false)
             .setVrf(configuration.getDefaultVrf());
-    if (_shared) {
+    // Source NAT uses the IPv4 address, which an IPv6-only interface does not have.
+    if (_shared && _address != null) {
       Ip publicIp = _address.getIp();
       iface.setOutgoingTransformation(always().apply(assignSourceIp(publicIp, publicIp)).build());
     }
