@@ -232,7 +232,6 @@ public class CumulusConcatenatedConfiguration extends FrrVendorConfiguration {
   @VisibleForTesting
   void initPostUpRoutes(Configuration c) {
     _interfacesConfiguration.getInterfaces().values().stream()
-        .filter(CumulusConcatenatedConfiguration::isValidVIInterface)
         .forEach(iface -> {
           if (!c.getAllInterfaces().get(iface.getName()).getActive()) {
             return;
@@ -288,22 +287,21 @@ public class CumulusConcatenatedConfiguration extends FrrVendorConfiguration {
   private void populateInterfacesInterfaceProperties(Configuration c) {
     _interfacesConfiguration.getInterfaceInitOrder().stream()
         .map(_interfacesConfiguration.getInterfaces()::get)
-        .filter(CumulusConcatenatedConfiguration::isValidVIInterface)
         .forEach(iface -> populateInterfaceProperties(c, iface));
     populateLoopbackProperties(
         _interfacesConfiguration.getInterfaces().get(LOOPBACK_INTERFACE_NAME),
         c.getAllInterfaces().get(LOOPBACK_INTERFACE_NAME));
   }
 
-  @VisibleForTesting
-  static boolean isValidVIInterface(InterfacesInterface iface) {
-    return !iface.getName().equals(BRIDGE_NAME) /* not bridge */
-        && !InterfaceConverter.isVxlan(iface) /* not vxlans */;
-  }
-
   private void populateInterfaceProperties(Configuration c, InterfacesInterface iface) {
 
     populateCommonInterfaceProperties(iface, c.getAllInterfaces().get(iface.getName()));
+
+    // the VLAN-aware bridge and VXLAN devices
+    if (iface.getName().equals(BRIDGE_NAME) || InterfaceConverter.isVxlan(iface)) {
+      c.getAllInterfaces().get(iface.getName()).updateInterfaceType(InterfaceType.LOGICAL);
+      return;
+    }
 
     // bond interfaces
     if (InterfaceConverter.isBond(iface)) {
@@ -374,8 +372,8 @@ public class CumulusConcatenatedConfiguration extends FrrVendorConfiguration {
     viIface.setAddress(primaryAdress);
     viIface.setAllAddresses(allAddresses.build());
 
-    // A VXLAN bridge port keeps the SVI of its VLAN up. It has no VI interface, so autostate, which
-    // counts VI switchports, does not see it.
+    // A VXLAN bridge port keeps the SVI of its VLAN up. Its VI interface is not a switchport, so
+    // autostate, which counts VI switchports, does not see it.
     if (hasVxlanBridgePort(iface.getVlanId())) {
       viIface.setAutoState(false);
     }
@@ -561,9 +559,8 @@ public class CumulusConcatenatedConfiguration extends FrrVendorConfiguration {
 
   @VisibleForTesting
   void initializeAllInterfaces(Configuration c) {
-    // Ensure that frrConfiguration contains every valid interface that is declared in either file.
+    // Ensure that frrConfiguration contains every interface that is declared in either file.
     _interfacesConfiguration.getInterfaces().values().stream()
-        .filter(CumulusConcatenatedConfiguration::isValidVIInterface)
         .forEach(iface -> _frrConfiguration.getOrCreateInterface(iface.getName(), iface.getVrf()));
     _frrConfiguration
         .getInterfaces()

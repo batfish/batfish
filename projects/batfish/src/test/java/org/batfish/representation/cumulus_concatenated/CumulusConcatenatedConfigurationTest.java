@@ -7,7 +7,6 @@ import static org.batfish.datamodel.matchers.InterfaceMatchers.hasBandwidth;
 import static org.batfish.datamodel.matchers.InterfaceMatchers.hasInterfaceType;
 import static org.batfish.datamodel.matchers.InterfaceMatchers.isActive;
 import static org.batfish.representation.cumulus_concatenated.CumulusConcatenatedConfiguration.convertVxlans;
-import static org.batfish.representation.cumulus_concatenated.CumulusConcatenatedConfiguration.isValidVIInterface;
 import static org.batfish.representation.cumulus_concatenated.CumulusConcatenatedConfiguration.populateLoopbackProperties;
 import static org.batfish.representation.cumulus_concatenated.InterfaceConverter.BRIDGE_NAME;
 import static org.batfish.representation.frr.FrrConfiguration.LINK_LOCAL_ADDRESS;
@@ -169,9 +168,8 @@ class CumulusConcatenatedConfigurationTest {
     assertThat(w.getRedFlagWarnings(), hasSize(1));
   }
 
-  /** Test that bridge is not included as an interface */
   @Test
-  void testInitializeAllInterfaces_noBridge() {
+  void testInitializeAllInterfaces_bridge() {
     Configuration c = new Configuration("c", ConfigurationFormat.CUMULUS_CONCATENATED);
     InterfacesInterface bridge = new InterfacesInterface(BRIDGE_NAME);
     CumulusConcatenatedConfiguration.builder()
@@ -179,7 +177,7 @@ class CumulusConcatenatedConfigurationTest {
         .addInterfaces(ImmutableMap.of(bridge.getName(), bridge))
         .build()
         .initializeAllInterfaces(c);
-    assertFalse(c.getAllInterfaces().containsKey(BRIDGE_NAME));
+    assertTrue(c.getAllInterfaces().containsKey(BRIDGE_NAME));
   }
 
   /** Interfaces in interfaceConfiguration are included */
@@ -242,7 +240,7 @@ class CumulusConcatenatedConfigurationTest {
         .addInterfaces(ImmutableMap.of(iface1.getName(), iface1))
         .build()
         .initializeAllInterfaces(c);
-    assertFalse(c.getAllInterfaces().containsKey("vni4001"));
+    assertTrue(c.getAllInterfaces().containsKey("vni4001"));
   }
 
   @Test
@@ -590,12 +588,34 @@ class CumulusConcatenatedConfigurationTest {
     assertThat(vsConfig.getHostname(), equalTo("node"));
   }
 
+  /** FRR lists the VLAN-aware bridge and the VXLAN devices as interfaces. */
   @Test
-  void testIsValidVIInterface() {
-    assertFalse(isValidVIInterface(new InterfacesInterface(BRIDGE_NAME)));
-    InterfacesInterface vxlan = new InterfacesInterface("vni4001");
-    vxlan.setVxlanId(10001);
-    assertFalse(isValidVIInterface(vxlan));
-    assertTrue(isValidVIInterface(new InterfacesInterface("iface")));
+  void testBridgeAndVxlanInterfaces() {
+    InterfacesInterface bridge = new InterfacesInterface(BRIDGE_NAME);
+    bridge.setBridgePorts(ImmutableSet.of("vxlan104001"));
+    InterfacesInterface vxlan = new InterfacesInterface("vxlan104001");
+    vxlan.setVxlanId(104001);
+    vxlan.setVxlanLocalTunnelIp(Ip.parse("10.255.0.1"));
+    vxlan.createOrGetBridgeSettings().setAccess(4001);
+    vxlan.setMtu(9000);
+
+    Configuration c =
+        CumulusConcatenatedConfiguration.builder()
+            .setHostname("c")
+            .addInterfaces(ImmutableMap.of(bridge.getName(), bridge, vxlan.getName(), vxlan))
+            .build()
+            .toVendorIndependentConfiguration();
+
+    org.batfish.datamodel.Interface viBridge = c.getAllInterfaces().get(BRIDGE_NAME);
+    assertThat(viBridge.getInterfaceType(), equalTo(InterfaceType.LOGICAL));
+    assertThat(viBridge.getMtu(), equalTo(1500));
+    assertTrue(viBridge.getAdminUp());
+    assertFalse(viBridge.getSwitchport());
+
+    org.batfish.datamodel.Interface viVxlan = c.getAllInterfaces().get("vxlan104001");
+    assertThat(viVxlan.getInterfaceType(), equalTo(InterfaceType.LOGICAL));
+    assertThat(viVxlan.getMtu(), equalTo(9000));
+    assertTrue(viVxlan.getAdminUp());
+    assertFalse(viVxlan.getSwitchport());
   }
 }
