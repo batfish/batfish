@@ -1,0 +1,63 @@
+#RANCID-CONTENT-TYPE: paloalto
+deviceconfig {
+  system {
+    hostname logical-router-advertise-network-no;
+  }
+}
+network {
+  interface {
+    ethernet {
+      ethernet1/1 {
+        layer3 {
+          ip {
+            10.0.1.1/24;
+          }
+        }
+      }
+    }
+  }
+  logical-router {
+    LR1 {
+      vrf {
+        default {
+          interface [ ethernet1/1 ];
+          bgp {
+            enable yes;
+            router-id 10.0.1.1;
+            local-as 65001;
+            always-advertise-network-route no;
+            peer-group {
+              PG1 {
+                enable yes;
+                type {
+                  ebgp;
+                }
+                peer {
+                  PEER1 {
+                    enable yes;
+                    peer-as 65002;
+                    local-address {
+                      interface ethernet1/1;
+                    }
+                    peer-address {
+                      ip 10.0.1.2;
+                    }
+                  }
+                }
+              }
+            }
+            advertise-network {
+              ipv4 {
+                network {
+                  10.10.10.0/24 {
+                    unicast yes;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

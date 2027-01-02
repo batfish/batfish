@@ -1,0 +1,36 @@
+set deviceconfig system hostname lr-route-maps
+set deviceconfig setting advance-routing yes
+set network interface ethernet ethernet1/1 layer3 ip 192.0.2.1/30
+set network interface ethernet ethernet1/2 layer3 ip 198.51.100.1/24
+set network interface ethernet ethernet1/3 layer3 ip 203.0.113.1/24
+set network routing-profile filters prefix-list PL-DEFAULT type ipv4 ipv4-entry 10 action permit
+set network routing-profile filters prefix-list PL-DEFAULT type ipv4 ipv4-entry 10 prefix entry network 0.0.0.0/0
+set network routing-profile filters prefix-list PL-LOCAL type ipv4 ipv4-entry 10 action permit
+set network routing-profile filters prefix-list PL-LOCAL type ipv4 ipv4-entry 10 prefix entry network 198.51.100.0/24
+set network routing-profile filters prefix-list PL-LOCAL type ipv4 ipv4-entry 10 prefix entry less-than-or-equal 32
+set network routing-profile filters route-maps bgp bgp-entry RM-IN route-map 10 action deny
+set network routing-profile filters route-maps bgp bgp-entry RM-IN route-map 10 match ipv4 address prefix-list PL-DEFAULT
+set network routing-profile filters route-maps bgp bgp-entry RM-IN route-map 20 action permit
+set network routing-profile filters route-maps bgp bgp-entry RM-IN route-map 20 set local-preference 200
+set network routing-profile filters route-maps bgp bgp-entry RM-OUT route-map 10 action permit
+set network routing-profile filters route-maps bgp bgp-entry RM-OUT route-map 10 match ipv4 address prefix-list PL-LOCAL
+set network routing-profile filters route-maps bgp bgp-entry RM-OUT route-map 10 set aspath-prepend [ 65001 65001 ]
+set network routing-profile filters route-maps redistribution redist-entry RM-REDIST connected-static bgp route-map 10 action permit
+set network routing-profile filters route-maps redistribution redist-entry RM-REDIST connected-static bgp route-map 10 match ipv4 address prefix-list PL-LOCAL
+set network routing-profile filters route-maps redistribution redist-entry RM-REDIST connected-static bgp route-map 10 set origin igp
+set network routing-profile bgp filtering-profile FP-PEER ipv4 unicast route-maps inbound RM-IN
+set network routing-profile bgp filtering-profile FP-PEER ipv4 unicast route-maps outbound RM-OUT
+set network routing-profile bgp redistribution-profile RP-CONNECTED ipv4 unicast connected enable yes
+set network routing-profile bgp redistribution-profile RP-CONNECTED ipv4 unicast connected route-map RM-REDIST
+set network logical-router LR1 vrf default interface [ ethernet1/1 ethernet1/2 ethernet1/3 ]
+set network logical-router LR1 vrf default bgp enable yes
+set network logical-router LR1 vrf default bgp router-id 192.0.2.1
+set network logical-router LR1 vrf default bgp local-as 65001
+set network logical-router LR1 vrf default bgp redistribution-profile ipv4 unicast RP-CONNECTED
+set network logical-router LR1 vrf default bgp peer-group PG1 type ebgp
+set network logical-router LR1 vrf default bgp peer-group PG1 filtering-profile ipv4 FP-PEER
+set network logical-router LR1 vrf default bgp peer-group PG1 enable yes
+set network logical-router LR1 vrf default bgp peer-group PG1 peer PEER1 peer-as 65002
+set network logical-router LR1 vrf default bgp peer-group PG1 peer PEER1 local-address interface ethernet1/1
+set network logical-router LR1 vrf default bgp peer-group PG1 peer PEER1 peer-address ip 192.0.2.2
+set network logical-router LR1 vrf default bgp peer-group PG1 peer PEER1 enable yes

@@ -22,6 +22,7 @@ import static org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker.NO_PREFER
 import static org.batfish.datamodel.bgp.NextHopIpTieBreaker.HIGHEST_NEXT_HOP_IP;
 import static org.batfish.representation.palo_alto.Conversions.computeAndSetPerPeerExportPolicy;
 import static org.batfish.representation.palo_alto.Conversions.computeAndSetPerPeerImportPolicy;
+import static org.batfish.representation.palo_alto.Conversions.generateBgpMainRibIndependentNetworkPolicy;
 import static org.batfish.representation.palo_alto.Conversions.getBgpCommonExportPolicy;
 import static org.batfish.representation.palo_alto.OspfVr.DEFAULT_LOOPBACK_OSPF_COST;
 import static org.batfish.representation.palo_alto.PaloAltoStructureType.ADDRESS_GROUP;
@@ -181,6 +182,8 @@ import org.batfish.datamodel.transformation.Transformation;
 import org.batfish.datamodel.transformation.TransformationStep;
 import org.batfish.representation.palo_alto.OspfAreaNssa.DefaultRouteType;
 import org.batfish.representation.palo_alto.OspfInterface.LinkType;
+import org.batfish.representation.palo_alto.RedistRule.AddressFamilyIdentifier;
+import org.batfish.representation.palo_alto.RedistRule.RouteTableType;
 import org.batfish.representation.palo_alto.SecurityRule.RuleType;
 import org.batfish.representation.palo_alto.Vsys.NamespaceType;
 import org.batfish.representation.palo_alto.Zone.Type;
@@ -272,6 +275,10 @@ public class PaloAltoConfiguration extends VendorConfiguration {
 
   private ConfigurationFormat _vendor;
 
+  private @Nullable Boolean _advanceRouting;
+
+  private final SortedMap<String, VirtualRouter> _logicalRouters;
+
   private final SortedMap<String, VirtualRouter> _virtualRouters;
 
   private final SortedMap<String, Vsys> _virtualSystems;
@@ -295,6 +302,7 @@ public class PaloAltoConfiguration extends VendorConfiguration {
     _ipsecTunnels = new TreeMap<>();
     _interfaces = new TreeMap<>();
     _hostnameMap = new HashMap<>();
+    _logicalRouters = new TreeMap<>();
     _sharedGateways = new TreeMap<>();
     _templates = new TreeMap<>();
     _templateStacks = new HashMap<>();
@@ -453,8 +461,34 @@ public class PaloAltoConfiguration extends VendorConfiguration {
     return _templates.get(name);
   }
 
+  public @Nullable Boolean getAdvanceRouting() {
+    return _advanceRouting;
+  }
+
+  public void setAdvanceRouting(@Nullable Boolean advanceRouting) {
+    _advanceRouting = advanceRouting;
+  }
+
+  public SortedMap<String, VirtualRouter> getLogicalRouters() {
+    return _logicalRouters;
+  }
+
   public SortedMap<String, VirtualRouter> getVirtualRouters() {
     return _virtualRouters;
+  }
+
+  private boolean useLogicalRouters() {
+    if (Boolean.TRUE.equals(_advanceRouting)) {
+      return true;
+    }
+    if (Boolean.FALSE.equals(_advanceRouting)) {
+      return false;
+    }
+    return _virtualRouters.isEmpty() && !_logicalRouters.isEmpty();
+  }
+
+  private SortedMap<String, VirtualRouter> getActiveRouters() {
+    return useLogicalRouters() ? _logicalRouters : _virtualRouters;
   }
 
   public SortedMap<String, Vsys> getVirtualSystems() {
@@ -2685,7 +2719,7 @@ public class PaloAltoConfiguration extends VendorConfiguration {
     } else {
       // Get the local address by choosing the IP on the specified interface.
       Optional.ofNullable(peer.getLocalInterface())
-          .map(_interfaces::get)
+          .map(this::findInterfaceByName)
           .map(Interface::getAddress)
           .map(a -> interfaceAddressToConcreteInterfaceAddress(a, vsys, _w))
           .map(ConcreteInterfaceAddress::getIp)
@@ -2724,6 +2758,34 @@ public class PaloAltoConfiguration extends VendorConfiguration {
 
     peerB.setIpv4UnicastAddressFamily(ipv4af.build());
 
+    if (vr.isLogicalRouter()) {
+      String filteringProfile =
+          peer.getIpv4FilteringProfile() != null
+              ? peer.getIpv4FilteringProfile()
+              : pg.getIpv4FilteringProfile();
+      if (filteringProfile != null) {
+        _w.redFlagf(
+            "Logical-router '%s' vrf '%s' BGP peer '%s': filtering-profile '%s' is not applied",
+            vr.getLogicalRouterName(),
+            vr.getLogicalRouterVrfName(),
+            peer.getName(),
+            filteringProfile);
+      }
+      String addressFamilyProfile =
+          peer.getIpv4AddressFamilyProfile() != null
+              ? peer.getIpv4AddressFamilyProfile()
+              : pg.getIpv4AddressFamilyProfile();
+      if (addressFamilyProfile != null) {
+        _w.redFlagf(
+            "Logical-router '%s' vrf '%s' BGP peer '%s': address-family profile '%s' is not"
+                + " applied",
+            vr.getLogicalRouterName(),
+            vr.getLogicalRouterVrfName(),
+            peer.getName(),
+            addressFamilyProfile);
+      }
+    }
+
     peerB.build(); // automatically adds itself to the process
   }
 
@@ -2749,9 +2811,9 @@ public class PaloAltoConfiguration extends VendorConfiguration {
         BgpProcess.builder()
             .setRouterId(bgp.getRouterId())
             .setEbgpAdminCost(vr.getAdminDists().getEbgp())
-            /* TODO: PAN does not let you configure local AD. Confirm IBGP AD is used */
             .setIbgpAdminCost(vr.getAdminDists().getIbgp())
-            .setLocalAdminCost(vr.getAdminDists().getIbgp())
+            .setLocalAdminCost(
+                firstNonNull(vr.getAdminDists().getBgpLocal(), vr.getAdminDists().getIbgp()))
             // arbitrary values below
             .setLocalOriginationTypeTieBreaker(NO_PREFERENCE)
             .setNetworkNextHopIpTieBreaker(HIGHEST_NEXT_HOP_IP)
@@ -2764,6 +2826,39 @@ public class PaloAltoConfiguration extends VendorConfiguration {
     // common BGP export policy (combination of all redist rules at the BgpVr level)
     RoutingPolicy commonExportPolicy = getBgpCommonExportPolicy(bgp, vr, _w, _c);
     _c.getRoutingPolicies().put(commonExportPolicy.getName(), commonExportPolicy);
+
+    if (vr.isLogicalRouter()) {
+      boolean alwaysAdvertiseNetworkRoute =
+          firstNonNull(bgp.getAlwaysAdvertiseNetworkRoute(), Boolean.TRUE);
+      if (alwaysAdvertiseNetworkRoute) {
+        List<Prefix> advertisePrefixes =
+            bgp.getRedistRules().entrySet().stream()
+                .filter(e ->
+                    e.getKey().getPrefix() != null
+                        && !Boolean.FALSE.equals(e.getValue().getEnable())
+                        && e.getValue().getAddressFamilyIdentifier() == AddressFamilyIdentifier.IPV4
+                        && (e.getValue().getRouteTableType() == RouteTableType.UNICAST
+                            || e.getValue().getRouteTableType() == RouteTableType.BOTH))
+                .map(e -> e.getKey().getPrefix())
+                .sorted()
+                .collect(ImmutableList.toImmutableList());
+        if (!advertisePrefixes.isEmpty()) {
+          advertisePrefixes.forEach(proc::addToOriginationSpace);
+          advertisePrefixes.forEach(proc::addUnconditionalNetworkStatements);
+          RoutingPolicy networkPolicy = generateBgpMainRibIndependentNetworkPolicy(bgp, vr, _c);
+          proc.setMainRibIndependentNetworkPolicy(networkPolicy.getName());
+        }
+      } else {
+        proc.setRedistributionPolicy(commonExportPolicy.getName());
+      }
+      if (bgp.getIpv4RedistributionProfile() != null) {
+        _w.redFlagf(
+            "Logical-router '%s' vrf '%s' BGP: redistribution-profile '%s' is not applied",
+            vr.getLogicalRouterName(),
+            vr.getLogicalRouterVrfName(),
+            bgp.getIpv4RedistributionProfile());
+      }
+    }
 
     bgp.getPeerGroups().forEach((name, pg) -> convertPeerGroup(pg, bgp, proc, vr));
 
@@ -2928,19 +3023,21 @@ public class PaloAltoConfiguration extends VendorConfiguration {
       return Optional.of(NextHopDiscard.instance());
     }
 
-    // Check for next-vr (VRF next hop)
+    // Check for next-vr / next-lr (VRF next hop)
     String nextVrf = sr.getNextVr();
     if (nextVrf != null) {
+      String hopKeyword = sr.getNextHopIsLogicalRouter() ? "next-lr" : "next-vr";
+      String routerType = sr.getNextHopIsLogicalRouter() ? "logical-router" : "virtual-router";
       if (nextVrf.equals(currentVrfName)) {
         _w.redFlagf(
-            "Cannot convert static route %s, as its next-vr '%s' is its own virtual-router.",
-            routeName, nextVrf);
+            "Cannot convert static route %s, as its %s '%s' is its own %s.",
+            routeName, hopKeyword, nextVrf, routerType);
         return Optional.empty();
       }
-      if (!_virtualRouters.containsKey(nextVrf)) {
+      if (!getActiveRouters().containsKey(nextVrf)) {
         _w.redFlagf(
-            "Cannot convert static route %s, as its next-vr '%s' is not a virtual-router.",
-            routeName, nextVrf);
+            "Cannot convert static route %s, as its %s '%s' is not a %s.",
+            routeName, hopKeyword, nextVrf, routerType);
         return Optional.empty();
       }
       return Optional.of(NextHopVrf.of(nextVrf));
@@ -3279,9 +3376,13 @@ public class PaloAltoConfiguration extends VendorConfiguration {
       if (template.getNtpServerSecondary() != null) {
         setNtpServerSecondary(template.getNtpServerSecondary());
       }
+      if (template.getAdvanceRouting() != null) {
+        setAdvanceRouting(template.getAdvanceRouting());
+      }
 
       // Network entities
       _interfaces.putAll(template.getInterfaces());
+      _logicalRouters.putAll(template.getLogicalRouters());
       _sharedGateways.putAll(template.getSharedGateways());
       _virtualRouters.putAll(template.getVirtualRouters());
       _cryptoProfiles.addAll(template.getCryptoProfiles());
@@ -3804,7 +3905,21 @@ public class PaloAltoConfiguration extends VendorConfiguration {
     }
 
     // Vrf conversion uses interfaces, so must be done after interface exist in VI model
-    for (VirtualRouter vr : _virtualRouters.values()) {
+    boolean useLogicalRouters = useLogicalRouters();
+    if (useLogicalRouters) {
+      _c.setExportBgpFromBgpRib(true);
+    }
+    SortedMap<String, VirtualRouter> activeRouters = getActiveRouters();
+    SortedMap<String, VirtualRouter> ignoredRouters =
+        useLogicalRouters ? _virtualRouters : _logicalRouters;
+    if (!ignoredRouters.isEmpty()) {
+      _w.redFlagf(
+          "Ignoring %s stanzas (%s) because %s engine is active",
+          useLogicalRouters ? "virtual-router" : "logical-router",
+          String.join(", ", ignoredRouters.keySet()),
+          useLogicalRouters ? "logical-router" : "virtual-router");
+    }
+    for (VirtualRouter vr : activeRouters.values()) {
       _c.getVrfs().put(vr.getName(), toVrf(vr));
     }
 
@@ -3879,6 +3994,7 @@ public class PaloAltoConfiguration extends VendorConfiguration {
     markConcreteStructure(PaloAltoStructureType.SECURITY_RULE);
     markConcreteStructure(PaloAltoStructureType.TEMPLATE);
     markConcreteStructure(PaloAltoStructureType.ZONE);
+    markConcreteStructure(PaloAltoStructureType.LOGICAL_ROUTER);
     markConcreteStructure(PaloAltoStructureType.VIRTUAL_ROUTER);
 
     // Handle marking for structures that may exist in one of a couple namespaces

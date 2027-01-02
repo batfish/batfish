@@ -19,7 +19,11 @@ public class BgpPeer implements Serializable {
   private static final boolean DEFAULT_ENABLE = false;
 
   public BgpPeer(String name) {
-    _enable = DEFAULT_ENABLE;
+    this(name, DEFAULT_ENABLE);
+  }
+
+  public BgpPeer(String name, boolean defaultEnable) {
+    _enable = defaultEnable;
     _name = name;
   }
 
@@ -41,6 +45,22 @@ public class BgpPeer implements Serializable {
 
   public void setEnableSenderSideLoopDetection(boolean enableSenderSideLoopDetection) {
     _enableSenderSideLoopDetection = enableSenderSideLoopDetection;
+  }
+
+  public @Nullable String getIpv4AddressFamilyProfile() {
+    return _ipv4AddressFamilyProfile;
+  }
+
+  public void setIpv4AddressFamilyProfile(@Nullable String ipv4AddressFamilyProfile) {
+    _ipv4AddressFamilyProfile = ipv4AddressFamilyProfile;
+  }
+
+  public @Nullable String getIpv4FilteringProfile() {
+    return _ipv4FilteringProfile;
+  }
+
+  public void setIpv4FilteringProfile(@Nullable String ipv4FilteringProfile) {
+    _ipv4FilteringProfile = ipv4FilteringProfile;
   }
 
   public @Nullable InterfaceAddress getLocalAddress() {
@@ -100,6 +120,8 @@ public class BgpPeer implements Serializable {
   private BgpConnectionOptions _connectionOptions = new BgpConnectionOptions();
   private boolean _enable;
   private @Nullable Boolean _enableSenderSideLoopDetection;
+  private @Nullable String _ipv4AddressFamilyProfile;
+  private @Nullable String _ipv4FilteringProfile;
   private @Nullable InterfaceAddress _localAddress;
   private @Nullable String _localInterface;
   private final @Nonnull String _name;

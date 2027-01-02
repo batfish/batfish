@@ -20,6 +20,8 @@ import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasN
 import static org.batfish.datamodel.matchers.AbstractRouteDecoratorMatchers.hasPrefix;
 import static org.batfish.datamodel.matchers.AclLineMatchers.hasTraceElement;
 import static org.batfish.datamodel.matchers.BgpProcessMatchers.hasRouterId;
+import static org.batfish.datamodel.matchers.BgpRouteMatchers.hasOriginType;
+import static org.batfish.datamodel.matchers.BgpRouteMatchers.isBgpv4RouteThat;
 import static org.batfish.datamodel.matchers.ConfigurationMatchers.hasHostname;
 import static org.batfish.datamodel.matchers.ConfigurationMatchers.hasInterface;
 import static org.batfish.datamodel.matchers.ConfigurationMatchers.hasIpAccessList;
@@ -199,6 +201,7 @@ import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.ConnectedRouteMetadata;
+import org.batfish.datamodel.DataPlane;
 import org.batfish.datamodel.DeviceModel;
 import org.batfish.datamodel.DiffieHellmanGroup;
 import org.batfish.datamodel.Edge;
@@ -231,6 +234,7 @@ import org.batfish.datamodel.IpsecProtocol;
 import org.batfish.datamodel.IpsecStaticPeerConfig;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.LongSpace;
+import org.batfish.datamodel.OriginMechanism;
 import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.RoutingProtocol;
@@ -358,8 +362,7 @@ final class PaloAltoGrammarTest {
     }
   }
 
-  private PaloAltoConfiguration parsePaloAltoConfig(String hostname) {
-    String src = readResource(TESTCONFIGS_PREFIX + hostname, UTF_8);
+  private PaloAltoConfiguration parsePaloAltoConfigText(String src, String filename) {
     Settings settings = new Settings();
     configureBatfishTestSettings(settings);
     PaloAltoCombinedParser parser = new PaloAltoCombinedParser(src, settings, null);
@@ -371,12 +374,16 @@ final class PaloAltoGrammarTest {
     extractor.processParseTree(DUMMY_SNAPSHOT_1, tree);
     PaloAltoConfiguration pac = (PaloAltoConfiguration) extractor.getVendorConfiguration();
     pac.setVendor(ConfigurationFormat.PALO_ALTO);
-    pac.setFilename(TESTCONFIGS_PREFIX + hostname);
-    // crash if not serializable
+    pac.setFilename(filename);
     pac = SerializationUtils.clone(pac);
     pac.setRuntimeData(SnapshotRuntimeData.EMPTY_SNAPSHOT_RUNTIME_DATA);
     pac.setWarnings(parseWarnings);
     return pac;
+  }
+
+  private PaloAltoConfiguration parsePaloAltoConfig(String hostname) {
+    String src = readResource(TESTCONFIGS_PREFIX + hostname, UTF_8);
+    return parsePaloAltoConfigText(src, TESTCONFIGS_PREFIX + hostname);
   }
 
   private @Nonnull PaloAltoConfiguration parseNestedConfig(String hostname) {
@@ -398,6 +405,7 @@ final class PaloAltoGrammarTest {
     PaloAltoConfiguration pac = (PaloAltoConfiguration) extractor.getVendorConfiguration();
     pac.setVendor(ConfigurationFormat.PALO_ALTO);
     pac.setFilename(TESTCONFIGS_PREFIX + hostname);
+    pac.setWarnings(w);
     return pac;
   }
 
@@ -5773,5 +5781,470 @@ final class PaloAltoGrammarTest {
     assertThat(
         warnings,
         hasRedFlag(hasText(containsString("NEXTHOP-NETMASK' is not a valid host address"))));
+  }
+
+  @Test
+  void testLogicalRouterBgp() throws IOException {
+    String hostname = "logical-router-bgp";
+    PaloAltoConfiguration vc = parseNestedConfig(hostname);
+    assertThat(vc.getWarnings().getParseWarnings(), empty());
+
+    VirtualRouter lr = vc.getLogicalRouters().get("LR1");
+    assertThat(lr, notNullValue());
+    assertThat(lr.getBgp(), notNullValue());
+    assertThat(lr.getBgp().getRoutingOptions().getAsFormat(), equalTo(AsFormat.FOUR_BYTE_AS));
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    assertThat(c.getVrfs(), not(hasKey(NULL_VRF_NAME)));
+    assertThat(c.getAllInterfaces().get("ethernet1/1").getVrfName(), equalTo("LR1"));
+
+    BgpProcess proc = c.getVrfs().get("LR1").getBgpProcess();
+    assertThat(proc, notNullValue());
+    assertThat(proc, hasRouterId(Ip.parse("10.0.1.1")));
+    assertThat(proc.getEbgpAdminCost(), equalTo(20));
+    assertThat(proc.getIbgpAdminCost(), equalTo(200));
+    assertThat(proc.getLocalAdminCost(), equalTo(20));
+    assertThat(proc.getActiveNeighbors().keySet(), contains(Ip.parse("10.0.1.2")));
+    BgpActivePeerConfig peer = proc.getActiveNeighbors().get(Ip.parse("10.0.1.2"));
+    assertThat(peer.getDescription(), equalTo("PEER1"));
+    assertThat(peer.getGroup(), equalTo("PG1"));
+    assertThat(peer.getLocalAs(), equalTo(65001L));
+    assertThat(peer.getRemoteAsns(), equalTo(LongSpace.of(65002L)));
+    assertThat(peer.getLocalIp(), equalTo(Ip.parse("10.0.1.1")));
+    assertTrue(peer.getEbgpMultihop());
+
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    String filename = "configs/" + hostname;
+    assertThat(ccae, hasDefinedStructure(filename, PaloAltoStructureType.LOGICAL_ROUTER, "LR1"));
+    assertThat(
+        ccae,
+        hasReferencedStructure(
+            filename,
+            PaloAltoStructureType.LOGICAL_ROUTER,
+            "LR1",
+            PaloAltoStructureUsage.VSYS_IMPORT_LOGICAL_ROUTER));
+  }
+
+  @Test
+  void testLogicalRouterAdvertiseNetwork() throws IOException {
+    String hostname = "logical-router-advertise-network";
+    PaloAltoConfiguration vc = parseNestedConfig(hostname);
+    assertThat(
+        vc.getWarnings().getParseWarnings(), contains(hasComment(containsString("ospf-inter"))));
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    assertTrue(c.getExportBgpFromBgpRib());
+    BgpProcess proc = c.getVrfs().get("LR1").getBgpProcess();
+    assertThat(proc, notNullValue());
+    assertThat(proc.getEbgpAdminCost(), equalTo(20));
+    assertThat(proc.getIbgpAdminCost(), equalTo(200));
+    assertThat(proc.getLocalAdminCost(), equalTo(150));
+
+    // always-advertise-network-route defaults to yes: 10.10.10.0/24 is originated unconditionally
+    // even though it is not in the main RIB; 10.10.20.0/24 has unicast no and is not originated.
+    assertThat(proc.getUnconditionalNetworkStatements(), contains(Prefix.parse("10.10.10.0/24")));
+    assertThat(proc.getMainRibIndependentNetworkPolicy(), notNullValue());
+    assertThat(proc.getRedistributionPolicy(), nullValue());
+
+    batfish.computeDataPlane(batfish.getSnapshot());
+    DataPlane dp = batfish.loadDataPlane(batfish.getSnapshot());
+    Bgpv4Route originated = Iterables.getOnlyElement(dp.getBgpRoutes().get(hostname, "LR1"));
+    assertThat(
+        originated,
+        isBgpv4RouteThat(allOf(hasPrefix(Prefix.parse("10.10.10.0/24")), hasOriginType(IGP))));
+    assertThat(originated.getOriginMechanism(), equalTo(OriginMechanism.NETWORK));
+  }
+
+  @Test
+  void testLogicalRouterAdvertiseNetworkNo() throws IOException {
+    String hostname = "logical-router-advertise-network-no";
+    PaloAltoConfiguration vc = parseNestedConfig(hostname);
+    assertThat(vc.getWarnings().getParseWarnings(), empty());
+    assertThat(
+        vc.getLogicalRouters().get("LR1").getBgp().getAlwaysAdvertiseNetworkRoute(),
+        equalTo(false));
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    BgpProcess proc = c.getVrfs().get("LR1").getBgpProcess();
+    assertThat(proc, notNullValue());
+    assertThat(proc.getUnconditionalNetworkStatements(), empty());
+    assertThat(proc.getMainRibIndependentNetworkPolicy(), nullValue());
+    assertThat(proc.getRedistributionPolicy(), equalTo("~BGP_COMMON_EXPORT_POLICY:LR1~"));
+
+    // 10.10.10.0/24 is not in the main RIB, so with always-advertise-network-route no it is not
+    // originated.
+    batfish.computeDataPlane(batfish.getSnapshot());
+    DataPlane dp = batfish.loadDataPlane(batfish.getSnapshot());
+    assertThat(dp.getBgpRoutes().get(hostname, "LR1"), empty());
+
+    // Exact-match behavior is preserved when a matching route is present in the main RIB.
+    RoutingPolicy commonExportPolicy = c.getRoutingPolicies().get("~BGP_COMMON_EXPORT_POLICY:LR1~");
+    assertThat(commonExportPolicy, notNullValue());
+
+    org.batfish.datamodel.StaticRoute.Builder srb =
+        org.batfish.datamodel.StaticRoute.testBuilder()
+            .setNetwork(Prefix.parse("10.10.10.0/24"))
+            .setAdmin(10)
+            .setMetric(0L);
+    Bgpv4Route.Builder bgpBuilder = Bgpv4Route.testBuilder();
+    assertTrue(commonExportPolicy.process(srb.build(), bgpBuilder, Direction.OUT));
+    assertThat(bgpBuilder.getOriginType(), equalTo(IGP));
+
+    ConnectedRoute connected =
+        ConnectedRoute.builder()
+            .setNetwork(Prefix.parse("10.10.10.0/24"))
+            .setNextHopInterface("ethernet1/1")
+            .build();
+    assertTrue(commonExportPolicy.process(connected, Bgpv4Route.testBuilder(), Direction.OUT));
+
+    // More-specific and unrelated prefixes are rejected.
+    assertFalse(
+        commonExportPolicy.process(
+            srb.setNetwork(Prefix.parse("10.10.10.0/25")).build(),
+            Bgpv4Route.testBuilder(),
+            Direction.OUT));
+    assertFalse(
+        commonExportPolicy.process(
+            srb.setNetwork(Prefix.parse("10.10.99.0/24")).build(),
+            Bgpv4Route.testBuilder(),
+            Direction.OUT));
+  }
+
+  @Test
+  void testLogicalRouterNextLr() throws IOException {
+    String hostname = "logical-router-next-lr";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    assertThat(
+        c,
+        hasVrf(
+            "LR1",
+            hasStaticRoutes(
+                contains(
+                    allOf(
+                        hasPrefix(Prefix.parse("10.2.0.0/24")),
+                        hasNextHop(NextHopVrf.of("LR2")),
+                        hasAdministrativeCost(15),
+                        hasMetric(10L))))));
+
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    assertThat(
+        ccae,
+        hasReferencedStructure(
+            "configs/" + hostname,
+            PaloAltoStructureType.LOGICAL_ROUTER,
+            "LR2",
+            PaloAltoStructureUsage.STATIC_ROUTE_NEXT_LR));
+    assertThat(
+        ccae,
+        hasUndefinedReference(
+            "configs/" + hostname, PaloAltoStructureType.LOGICAL_ROUTER, "NO_SUCH_LR"));
+    Warnings warnings = ccae.getWarnings().get(hostname);
+    assertThat(
+        warnings.getRedFlagWarnings().stream()
+            .map(Warning::getText)
+            .collect(ImmutableList.toImmutableList()),
+        containsInAnyOrder(
+            "Cannot convert static route to-missing, as its next-lr 'NO_SUCH_LR' is not a"
+                + " logical-router.",
+            "Cannot convert static route to-self, as its next-lr 'LR1' is its own"
+                + " logical-router."));
+  }
+
+  @Test
+  void testLogicalRouterLongNames() {
+    String hostname = "logical-router-long-names";
+    String pg63 = "pg-" + "a".repeat(60);
+    String peer63 = "pr-" + "b".repeat(60);
+    String pg64 = "pg-" + "c".repeat(61);
+    String peer64 = "pr-" + "d".repeat(61);
+
+    PaloAltoConfiguration vc = parseNestedConfig(hostname);
+    BgpVr bgp = vc.getLogicalRouters().get("LR1").getBgp();
+    assertThat(bgp.getPeerGroups().keySet(), contains(pg63));
+    assertThat(bgp.getPeerGroups().get(pg63).getPeers().keySet(), contains(peer63));
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        hasItem(
+            hasComment(
+                containsString(
+                    "Expected bgp peer-group with length in range 1-63, but got '" + pg64 + "'"))));
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        hasItem(
+            hasComment(
+                containsString(
+                    "Expected bgp peer with length in range 1-63, but got '" + peer64 + "'"))));
+
+    Configuration c = parseConfig(hostname);
+    BgpProcess proc = c.getVrfs().get("LR1").getBgpProcess();
+    assertThat(proc.getActiveNeighbors().keySet(), contains(Ip.parse("10.0.1.2")));
+  }
+
+  @Test
+  void testVirtualRouterBgpLimits() {
+    String hostname = "virtual-router-bgp-limits";
+    String peer32 = "peer-" + "x".repeat(27);
+
+    PaloAltoConfiguration vc = parseNestedConfig(hostname);
+    BgpVr bgp = vc.getVirtualRouters().get("VR1").getBgp();
+    assertThat(bgp.getRoutingOptions().getAsFormat(), equalTo(AsFormat.TWO_BYTE_AS));
+    assertThat(bgp.getLocalAs(), nullValue());
+    assertThat(bgp.getPeerGroups().get("PG1").getPeers(), anEmptyMap());
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        hasItem(
+            hasComment(
+                containsString(
+                    "Expected 2-byte BGP AS number in range 1-65535, but got '4200000001'"))));
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        hasItem(
+            hasComment(
+                containsString(
+                    "Expected bgp peer with length in range 1-31, but got '" + peer32 + "'"))));
+  }
+
+  @Test
+  void testLogicalRouter4ByteAsn() {
+    Configuration c = parseConfig("logical-router-4byte-asn");
+    BgpProcess proc = c.getVrfs().get("LR1").getBgpProcess();
+    assertThat(proc, notNullValue());
+    BgpActivePeerConfig peer = proc.getActiveNeighbors().get(Ip.parse("10.0.1.2"));
+    assertThat(peer, notNullValue());
+    assertThat(peer.getLocalAs(), equalTo(4200000001L));
+    assertThat(peer.getRemoteAsns(), equalTo(LongSpace.of(4200000002L)));
+  }
+
+  @Test
+  void testLogicalRouterNondefaultVrf() {
+    String hostname = "logical-router-nondefault-vrf";
+    PaloAltoConfiguration vc = parseNestedConfig(hostname);
+    assertThat(vc.getLogicalRouters().keySet(), contains("LR1:tenantA"));
+    assertThat(
+        vc.getWarnings().getParseWarnings(), contains(hasComment(containsString("LR1:tenantA"))));
+
+    Configuration c = parseConfig(hostname);
+    assertThat(c.getVrfs().keySet(), contains("LR1:tenantA"));
+    assertThat(c.getAllInterfaces().get("ethernet1/1").getVrfName(), equalTo("LR1:tenantA"));
+  }
+
+  @Test
+  void testLogicalRouterEngineSelection() throws IOException {
+    {
+      String hostname = "logical-router-engine-on";
+      Batfish batfish = getBatfishForConfigurationNames(hostname);
+      Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+      assertThat(c.getVrfs().keySet(), contains("LR1"));
+      assertThat(c.getAllInterfaces().get("ethernet1/1").getVrfName(), equalTo("LR1"));
+      Warnings warnings =
+          batfish
+              .loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot())
+              .getWarnings()
+              .get(hostname);
+      assertThat(warnings, hasRedFlag(hasText(containsString("Ignoring virtual-router stanzas"))));
+    }
+    {
+      String hostname = "logical-router-engine-off";
+      Batfish batfish = getBatfishForConfigurationNames(hostname);
+      Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+      assertThat(c.getVrfs().keySet(), contains("VR1"));
+      assertThat(c.getAllInterfaces().get("ethernet1/1").getVrfName(), equalTo("VR1"));
+      Warnings warnings =
+          batfish
+              .loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot())
+              .getWarnings()
+              .get(hostname);
+      assertThat(warnings, hasRedFlag(hasText(containsString("Ignoring logical-router stanzas"))));
+    }
+  }
+
+  @Test
+  void testLogicalRouterRoutingProfile() {
+    String hostname = "logical-router-routing-profile";
+    PaloAltoConfiguration vc = parseNestedConfig(hostname);
+    List<ParseWarning> parseWarnings = vc.getWarnings().getParseWarnings();
+    assertThat(parseWarnings, not(hasItem(hasComment("This syntax is unrecognized"))));
+    assertThat(
+        parseWarnings,
+        hasItem(hasComment(containsString("address-family profile 'AF-PROF' is not applied"))));
+    assertThat(
+        parseWarnings,
+        hasItem(hasComment(containsString("filtering-profile 'FP-PROF' is not applied"))));
+    assertThat(
+        parseWarnings,
+        hasItem(hasComment(containsString("timer-profile 'TIMER-PROF' is not applied"))));
+    assertThat(
+        parseWarnings,
+        hasItem(hasComment(containsString("redistribution-profile 'REDIST-PROF' is not applied"))));
+    assertThat(
+        parseWarnings,
+        hasItem(hasComment(containsString("OSPF under logical-router is currently ignored"))));
+    assertThat(vc.getLogicalRouters().get("LR1").getOspf(), nullValue());
+
+    Configuration c = parseConfig(hostname);
+    Vrf vrf = c.getVrfs().get("LR1");
+    assertThat(vrf, notNullValue());
+    assertThat(vrf.getOspfProcesses(), anEmptyMap());
+    assertThat(vrf.getBgpProcess(), notNullValue());
+    assertThat(vrf.getBgpProcess().getActiveNeighbors().keySet(), contains(Ip.parse("10.0.1.2")));
+    assertThat(c.getRoutingPolicies(), not(hasKey("RM-IN")));
+    assertThat(c.getRoutingPolicies(), not(hasKey("RM-OUT")));
+    assertNull(
+        vrf.getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("10.0.1.2"))
+            .getIpv4UnicastAddressFamily()
+            .getImportPolicy());
+  }
+
+  @Test
+  void testLogicalRouterRouteMaps122() throws IOException {
+    String configName = "logical-router-route-maps-12-2";
+    String hostname = "lr-route-maps";
+    PaloAltoConfiguration vc = parsePaloAltoConfig(configName);
+    List<ParseWarning> parseWarnings = vc.getWarnings().getParseWarnings();
+    assertThat(parseWarnings, not(hasItem(hasComment("This syntax is unrecognized"))));
+
+    BgpVr bgp = vc.getLogicalRouters().get("LR1").getBgp();
+    assertThat(bgp, notNullValue());
+    assertThat(bgp.getIpv4RedistributionProfile(), equalTo("RP-CONNECTED"));
+    assertThat(bgp.getPeerGroups().get("PG1").getIpv4FilteringProfile(), equalTo("FP-PEER"));
+
+    Batfish batfish = getBatfishForConfigurationNames(configName);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get(hostname);
+    Vrf vrf = c.getVrfs().get("LR1");
+    assertThat(vrf, notNullValue());
+    BgpProcess proc = vrf.getBgpProcess();
+    assertThat(proc, notNullValue());
+    assertThat(proc.getActiveNeighbors().keySet(), contains(Ip.parse("192.0.2.2")));
+    assertThat(c.getRoutingPolicies(), not(hasKey("RM-IN")));
+    assertThat(c.getRoutingPolicies(), not(hasKey("RM-OUT")));
+    assertThat(c.getRoutingPolicies(), not(hasKey("RM-REDIST")));
+    assertNull(
+        proc.getActiveNeighbors()
+            .get(Ip.parse("192.0.2.2"))
+            .getIpv4UnicastAddressFamily()
+            .getImportPolicy());
+
+    Warnings warnings =
+        batfish
+            .loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot())
+            .getWarnings()
+            .get(hostname);
+    assertThat(
+        warnings.getRedFlagWarnings().stream()
+            .map(Warning::getText)
+            .collect(ImmutableList.toImmutableList()),
+        containsInAnyOrder(
+            "Logical-router 'LR1' vrf 'default' BGP: redistribution-profile 'RP-CONNECTED' is not"
+                + " applied",
+            "Logical-router 'LR1' vrf 'default' BGP peer 'PEER1': filtering-profile 'FP-PEER' is"
+                + " not applied"));
+  }
+
+  @Test
+  void testLogicalRouterAdminDistanceDefaultsAndRange() {
+    String lrText =
+        String.join(
+                "\n",
+                "set deviceconfig system hostname lr-ad",
+                "set deviceconfig setting advance-routing yes",
+                "set network logical-router LR1 vrf default bgp enable yes",
+                "set network logical-router LR1 vrf default bgp router-id 10.0.0.1",
+                "set network logical-router LR1 vrf default bgp local-as 65001",
+                "set network logical-router LR2 vrf default admin-dists bgp-external 1",
+                "set network logical-router LR2 vrf default admin-dists bgp-local 255",
+                "set network logical-router LR2 vrf default admin-dists static 0",
+                "set network logical-router LR2 vrf default bgp enable yes",
+                "set network logical-router LR2 vrf default bgp router-id 10.0.0.2",
+                "set network logical-router LR2 vrf default bgp local-as 65002")
+            + "\n";
+    PaloAltoConfiguration lrVc = parsePaloAltoConfigText(lrText, "lr-ad");
+    assertThat(
+        lrVc.getWarnings().getParseWarnings(),
+        contains(hasComment("Expected admin-dist in range 1-255, but got '0'")));
+    Configuration lrConfig = lrVc.toVendorIndependentConfigurations().get(0);
+    BgpProcess lr1Bgp = lrConfig.getVrfs().get("LR1").getBgpProcess();
+    assertThat(lr1Bgp.getEbgpAdminCost(), equalTo(20));
+    assertThat(lr1Bgp.getIbgpAdminCost(), equalTo(200));
+    assertThat(lr1Bgp.getLocalAdminCost(), equalTo(20));
+    BgpProcess lr2Bgp = lrConfig.getVrfs().get("LR2").getBgpProcess();
+    assertThat(lr2Bgp.getEbgpAdminCost(), equalTo(1));
+    assertThat(lr2Bgp.getLocalAdminCost(), equalTo(255));
+
+    String vrText =
+        String.join(
+                "\n",
+                "set deviceconfig system hostname vr-ad",
+                "set network virtual-router VR1 protocol bgp enable yes",
+                "set network virtual-router VR1 protocol bgp router-id 10.0.0.1",
+                "set network virtual-router VR1 protocol bgp local-as 65001",
+                "set network virtual-router VR2 admin-dists ebgp 1",
+                "set network virtual-router VR2 admin-dists ibgp 255")
+            + "\n";
+    PaloAltoConfiguration vrVc = parsePaloAltoConfigText(vrText, "vr-ad");
+    assertThat(
+        vrVc.getWarnings().getParseWarnings(),
+        contains(
+            hasComment("Expected admin-dist in range 10-240, but got '1'"),
+            hasComment("Expected admin-dist in range 10-240, but got '255'")));
+    Configuration vrConfig = vrVc.toVendorIndependentConfigurations().get(0);
+    BgpProcess vr1Bgp = vrConfig.getVrfs().get("VR1").getBgpProcess();
+    assertThat(vr1Bgp.getEbgpAdminCost(), equalTo(21));
+    assertThat(vr1Bgp.getIbgpAdminCost(), equalTo(200));
+    assertThat(vr1Bgp.getLocalAdminCost(), equalTo(200));
+  }
+
+  @Test
+  void testLogicalRouterBgpDefaultEnable() {
+    String hostname = "logical-router-bgp-default-enable";
+    PaloAltoConfiguration vc = parseNestedConfig(hostname);
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        not(hasItem(hasComment("This syntax is unrecognized"))));
+
+    VirtualRouter lr = vc.getLogicalRouters().get("default");
+    assertThat(lr, notNullValue());
+    BgpVr bgp = lr.getBgp();
+    assertThat(bgp, notNullValue());
+
+    BgpPeerGroup pgDefault = bgp.getPeerGroups().get("PG_DEFAULT");
+    assertThat(pgDefault, notNullValue());
+    assertTrue(pgDefault.getEnable());
+    BgpPeer peerDefault = pgDefault.getPeers().get("PEER_DEFAULT");
+    assertThat(peerDefault, notNullValue());
+    assertTrue(peerDefault.getEnable());
+    BgpPeer peerDisabled = pgDefault.getPeers().get("PEER_DISABLED");
+    assertThat(peerDisabled, notNullValue());
+    assertFalse(peerDisabled.getEnable());
+
+    BgpPeerGroup pgDisabled = bgp.getPeerGroups().get("PG_DISABLED");
+    assertThat(pgDisabled, notNullValue());
+    assertFalse(pgDisabled.getEnable());
+    BgpPeer peerInDisabledPg = pgDisabled.getPeers().get("PEER_IN_DISABLED_PG");
+    assertThat(peerInDisabledPg, notNullValue());
+    assertFalse(peerInDisabledPg.getEnable());
+    BgpPeer defaultPeerInDisabledPg = pgDisabled.getPeers().get("PEER_DEFAULT_IN_DISABLED_PG");
+    assertThat(defaultPeerInDisabledPg, notNullValue());
+    assertTrue(defaultPeerInDisabledPg.getEnable());
+
+    Configuration c = parseConfig(hostname);
+    Vrf vrf = c.getVrfs().get("default");
+    assertThat(vrf, notNullValue());
+    BgpProcess proc = vrf.getBgpProcess();
+    assertThat(proc, notNullValue());
+    assertThat(proc.getActiveNeighbors().keySet(), contains(Ip.parse("10.0.1.2")));
+    BgpActivePeerConfig peer = proc.getActiveNeighbors().get(Ip.parse("10.0.1.2"));
+    assertThat(peer.getDescription(), equalTo("PEER_DEFAULT"));
+    assertThat(peer.getGroup(), equalTo("PG_DEFAULT"));
+    assertThat(peer.getLocalAs(), equalTo(65001L));
+    assertThat(peer.getRemoteAsns(), equalTo(LongSpace.of(65002L)));
+    assertThat(peer.getLocalIp(), equalTo(Ip.parse("10.0.1.1")));
   }
 }
