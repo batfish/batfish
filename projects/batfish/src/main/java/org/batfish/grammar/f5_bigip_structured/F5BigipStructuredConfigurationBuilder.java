@@ -200,6 +200,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import java.util.Arrays;
 import java.util.Objects;
+import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -211,6 +212,7 @@ import org.batfish.common.Warnings;
 import org.batfish.common.Warnings.ParseWarning;
 import org.batfish.common.util.BatfishObjectMapper;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.IpProtocol;
@@ -2970,7 +2972,13 @@ public class F5BigipStructuredConfigurationBuilder extends F5BigipStructuredPars
 
   @Override
   public void exitNs_address6(Ns_address6Context ctx) {
-    // TODO: implement IPv6 interface address
+    String text = ctx.interface_address.getText();
+    Optional<ConcreteInterfaceAddress6> address = ConcreteInterfaceAddress6.tryParse(text);
+    if (address.isPresent()) {
+      _currentSelf.setAddress6(address.get());
+    } else {
+      warn(ctx, "Invalid IPv6 interface address: " + text);
+    }
     todo(ctx);
   }
 

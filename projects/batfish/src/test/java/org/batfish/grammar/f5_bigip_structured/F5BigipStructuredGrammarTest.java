@@ -1,6 +1,7 @@
 package org.batfish.grammar.f5_bigip_structured;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.batfish.common.matchers.ParseWarningMatchers.hasComment;
 import static org.batfish.common.util.Resources.readResource;
 import static org.batfish.datamodel.Interface.DependencyType.AGGREGATE;
 import static org.batfish.datamodel.InterfaceType.AGGREGATED;
@@ -190,6 +191,8 @@ import org.batfish.common.plugin.IBatfish;
 import org.batfish.config.Settings;
 import org.batfish.datamodel.AbstractRoute;
 import org.batfish.datamodel.Bgpv4Route;
+import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.DataPlane;
@@ -255,6 +258,7 @@ import org.batfish.representation.f5_bigip.HaGroupPool;
 import org.batfish.representation.f5_bigip.HaGroupTrunk;
 import org.batfish.representation.f5_bigip.ManagementIp;
 import org.batfish.representation.f5_bigip.Route;
+import org.batfish.representation.f5_bigip.Self;
 import org.batfish.representation.f5_bigip.TrafficGroup;
 import org.batfish.representation.f5_bigip.UnicastAddress;
 import org.batfish.representation.f5_bigip.Virtual;
@@ -2728,6 +2732,37 @@ final class F5BigipStructuredGrammarTest {
 
     // detect all structure references
     assertThat(ans, hasNumReferrers(file, RULE, used, 1));
+  }
+
+  @Test
+  void testSelfAddress6() throws IOException {
+    String hostname = "f5_bigip_structured_self_address6";
+    F5BigipConfiguration vc = parseVendorConfig(hostname);
+    Map<String, Self> selves = vc.getSelves();
+
+    Self self4 = selves.get("/Common/self4");
+    assertThat(self4.getAddress(), equalTo(ConcreteInterfaceAddress.parse("192.0.2.1/24")));
+    assertThat(self4.getAddress6(), nullValue());
+
+    Self self6 = selves.get("/Common/self6");
+    assertThat(self6.getAddress(), nullValue());
+    assertThat(self6.getAddress6(), equalTo(ConcreteInterfaceAddress6.parse("2001:db8::1/64")));
+    assertThat(self6.getVlan(), equalTo("/Common/vlan1"));
+
+    assertThat(
+        selves.get("/Common/self6_host").getAddress6(),
+        equalTo(ConcreteInterfaceAddress6.parse("2001:db8:1::2/128")));
+
+    // A prefix length of 0 is not an interface address
+    assertThat(selves.get("/Common/self6_len_zero").getAddress6(), nullValue());
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings(),
+        hasItem(hasComment("Invalid IPv6 interface address: 2001:db8::3/0")));
   }
 
   @Test

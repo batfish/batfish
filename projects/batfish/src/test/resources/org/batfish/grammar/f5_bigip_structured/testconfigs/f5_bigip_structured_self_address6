@@ -1,0 +1,24 @@
+#TMSH-VERSION: 13.1.1
+
+sys global-settings {
+    hostname f5_bigip_structured_self_address6
+}
+net self /Common/self4 {
+    address 192.0.2.1/24
+    vlan /Common/vlan1
+}
+net self /Common/self6 {
+    address 2001:db8::1/64
+    vlan /Common/vlan1
+}
+net self /Common/self6_host {
+    address 2001:DB8:1::2/128
+    vlan /Common/vlan1
+}
+net self /Common/self6_len_zero {
+    address 2001:db8::3/0
+    vlan /Common/vlan1
+}
+net vlan /Common/vlan1 {
+    tag 1
+}
