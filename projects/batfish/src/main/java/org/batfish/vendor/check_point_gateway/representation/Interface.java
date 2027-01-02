@@ -4,6 +4,7 @@ import java.io.Serializable;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 
 /** Check Point gateway datamodel component containing interface configuration */
 public class Interface implements Serializable {
@@ -26,6 +27,10 @@ public class Interface implements Serializable {
 
   public @Nullable ConcreteInterfaceAddress getAddress() {
     return _address;
+  }
+
+  public @Nullable ConcreteInterfaceAddress6 getAddress6() {
+    return _address6;
   }
 
   /**
@@ -88,6 +93,10 @@ public class Interface implements Serializable {
     _address = address;
   }
 
+  public void setAddress6(ConcreteInterfaceAddress6 address6) {
+    _address6 = address6;
+  }
+
   public void setAutoNegotiate(boolean autoNegotiate) {
     _autoNegotiate = autoNegotiate;
   }
@@ -135,6 +144,7 @@ public class Interface implements Serializable {
   }
 
   private @Nullable ConcreteInterfaceAddress _address;
+  private @Nullable ConcreteInterfaceAddress6 _address6;
   private @Nullable Boolean _autoNegotiate;
   private @Nullable String _comments;
   private @Nullable LinkSpeed _linkSpeed;

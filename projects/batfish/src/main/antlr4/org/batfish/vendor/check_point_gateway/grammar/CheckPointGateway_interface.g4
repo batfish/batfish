@@ -20,6 +20,7 @@ si
     si_auto_negotiation
     | si_comments
     | si_ipv4_address
+    | si_ipv6_address
     | si_link_speed
     | si_mtu
     | si_state
@@ -36,6 +37,8 @@ siia_mask: siia_mask_length | siia_subnet_mask;
 siia_mask_length: MASK_LENGTH ip_mask_length;
 
 siia_subnet_mask: SUBNET_MASK ip_address;
+
+si_ipv6_address: IPV6_ADDRESS ip6_address MASK_LENGTH ip6_mask_length;
 
 si_link_speed: LINK_SPEED link_speed FORCE?;
 

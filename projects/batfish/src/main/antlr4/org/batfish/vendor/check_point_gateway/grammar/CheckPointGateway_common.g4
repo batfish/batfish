@@ -21,9 +21,11 @@ on_or_off: ON | OFF;
 ip_address: IP_ADDRESS;
 ip_prefix: IP_PREFIX;
 subnet_mask: IP_ADDRESS;
+ip6_address: IP6_ADDRESS;
 
 uint8: UINT8;
 ip_mask_length: uint8;
+ip6_mask_length: uint8;
 // 1-8
 static_route_priority: uint8;
 

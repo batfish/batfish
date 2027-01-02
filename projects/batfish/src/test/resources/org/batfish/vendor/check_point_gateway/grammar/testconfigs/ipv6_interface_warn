@@ -1,0 +1,11 @@
+#
+# Configuration of ipv6_interface_warn
+# Language version: 13.4v1
+#
+set hostname ipv6_interface_warn
+set interface eth0 ipv6-address 2001:db8:0:1::1 mask-length 0
+set interface eth0 ipv6-address 2001:db8:0:1::1 mask-length 129
+#
+add bonding group 1
+add bonding group 1 interface eth1
+set interface eth1 ipv6-address 2001:db8:0:2::1 mask-length 64

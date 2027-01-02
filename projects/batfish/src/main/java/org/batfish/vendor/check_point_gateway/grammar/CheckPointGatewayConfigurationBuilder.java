@@ -24,9 +24,12 @@ import org.antlr.v4.runtime.tree.TerminalNode;
 import org.batfish.common.Warnings;
 import org.batfish.common.Warnings.ParseWarning;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.grammar.BatfishCombinedParser;
 import org.batfish.grammar.SilentSyntaxListener;
 import org.batfish.grammar.UnrecognizedLineToken;
@@ -43,6 +46,8 @@ import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ch
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Double_quoted_stringContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.HostnameContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Interface_nameContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ip6_addressContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ip6_mask_lengthContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ip_addressContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ip_mask_lengthContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Ip_prefixContext;
@@ -56,6 +61,7 @@ import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_bonding_groupContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_hostnameContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_interfaceContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_ipv6_stateContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_routemapContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_router_idContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.S_static_routeContext;
@@ -69,6 +75,7 @@ import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Sb
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Si_auto_negotiationContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Si_commentsContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Si_ipv4_addressContext;
+import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Si_ipv6_addressContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Si_link_speedContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Si_mtuContext;
 import org.batfish.vendor.check_point_gateway.grammar.CheckPointGatewayParser.Si_stateContext;
@@ -464,6 +471,11 @@ public class CheckPointGatewayConfigurationBuilder extends CheckPointGatewayPars
   }
 
   @Override
+  public void exitS_ipv6_state(S_ipv6_stateContext ctx) {
+    _configuration.setIpv6State(toBoolean(ctx.on_or_off()));
+  }
+
+  @Override
   public void enterA_interface(A_interfaceContext ctx) {
     String ifaceName = toString(ctx.interface_name().word());
     _currentInterface = _configuration.getInterfaces().get(ifaceName);
@@ -548,6 +560,18 @@ public class CheckPointGatewayConfigurationBuilder extends CheckPointGatewayPars
     Optional<Integer> subnetBits = toSubnetBits(ctx, ctx.siia_mask());
     subnetBits.ifPresent(
         sb -> _currentInterface.setAddress(ConcreteInterfaceAddress.create(ip, sb)));
+  }
+
+  @Override
+  public void exitSi_ipv6_address(Si_ipv6_addressContext ctx) {
+    if (_currentInterfaceInBondingGroup) {
+      warn(ctx, "Interface is a member of a bonding group and cannot be configured directly.");
+      return;
+    }
+    Ip6 ip = toIp6(ctx.ip6_address());
+    toInteger(ctx, ctx.ip6_mask_length())
+        .ifPresent(
+            length -> _currentInterface.setAddress6(ConcreteInterfaceAddress6.create(ip, length)));
   }
 
   @Override
@@ -783,6 +807,11 @@ public class CheckPointGatewayConfigurationBuilder extends CheckPointGatewayPars
     return toIntegerInSpace(messageCtx, ctx.uint8(), MASK_LENGTH_SPACE, "mask-length");
   }
 
+  private @Nonnull Optional<Integer> toInteger(
+      ParserRuleContext messageCtx, Ip6_mask_lengthContext ctx) {
+    return toIntegerInSpace(messageCtx, ctx.uint8(), IPV6_MASK_LENGTH_SPACE, "mask-length");
+  }
+
   private @Nonnull Optional<Integer> toIntegerInSpace(
       ParserRuleContext messageCtx, Uint8Context ctx, IntegerSpace space, String name) {
     return toIntegerInSpace(messageCtx, ctx.getText(), space, name);
@@ -809,6 +838,10 @@ public class CheckPointGatewayConfigurationBuilder extends CheckPointGatewayPars
 
   private static @Nonnull Ip toIp(Ip_addressContext ctx) {
     return Ip.parse(ctx.getText());
+  }
+
+  private static @Nonnull Ip6 toIp6(Ip6_addressContext ctx) {
+    return Ip6.parse(ctx.getText());
   }
 
   private boolean toBoolean(On_or_offContext ctx) {
@@ -927,6 +960,8 @@ public class CheckPointGatewayConfigurationBuilder extends CheckPointGatewayPars
   private static final IntegerSpace BONDING_GROUP_NUMBER_SPACE =
       IntegerSpace.of(Range.closed(0, 1024));
   private static final IntegerSpace MASK_LENGTH_SPACE = IntegerSpace.of(Range.closed(1, 32));
+  private static final IntegerSpace IPV6_MASK_LENGTH_SPACE =
+      IntegerSpace.of(Range.closed(1, Prefix6.MAX_PREFIX_LENGTH));
   private static final IntegerSpace MTU_SPACE = IntegerSpace.of(Range.closed(68, 16000));
   private static final IntegerSpace STATIC_ROUTE_NEXTHOP_PRIORITY_SPACE =
       IntegerSpace.of(Range.closed(1, 8));

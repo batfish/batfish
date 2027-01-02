@@ -91,6 +91,7 @@ import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.BgpProcess;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.DeviceModel;
@@ -456,6 +457,62 @@ class CheckPointGatewayGrammarTest {
                 allOf(
                     hasComment("Illegal value for interface name"),
                     hasText(containsString("interface invalid+name"))))));
+  }
+
+  @Test
+  void testIpv6InterfaceExtraction() {
+    CheckPointGatewayConfiguration c = parseVendorConfig("ipv6_interface");
+    Map<String, Interface> ifaces = c.getInterfaces();
+
+    assertThat(c.getIpv6State(), equalTo(true));
+    Interface eth0 = ifaces.get("eth0");
+    assertThat(eth0.getAddress(), equalTo(ConcreteInterfaceAddress.parse("192.168.1.1/24")));
+    assertThat(eth0.getAddress6(), equalTo(ConcreteInterfaceAddress6.parse("2001:db8:0:1::1/64")));
+    assertThat(
+        ifaces.get("eth1").getAddress6(),
+        equalTo(ConcreteInterfaceAddress6.parse("2001:db8:0:2::1/128")));
+    assertNull(ifaces.get("eth1").getAddress());
+    assertThat(
+        ifaces.get("eth2.10").getAddress6(),
+        equalTo(ConcreteInterfaceAddress6.parse("2001:db8:0:3::1/1")));
+    assertThat(
+        ifaces.get("bond1").getAddress6(),
+        equalTo(ConcreteInterfaceAddress6.parse("2001:db8:0:4::1/64")));
+    assertThat(
+        ifaces.get("lo").getAddress6(),
+        equalTo(ConcreteInterfaceAddress6.parse("2001:db8::ffff/128")));
+    assertNull(ifaces.get("eth3").getAddress6());
+    assertThat(c.getWarnings().getParseWarnings(), emptyIterable());
+  }
+
+  @Test
+  void testIpv6StateExtraction() {
+    assertThat(parseVendorConfig("ipv6_state_off").getIpv6State(), equalTo(false));
+    assertNull(parseVendorConfig("hostname").getIpv6State());
+  }
+
+  @Test
+  void testIpv6InterfaceWarning() throws IOException {
+    String hostname = "ipv6_interface_warn";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Warnings warnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    assertThat(
+        warnings,
+        hasParseWarnings(
+            containsInAnyOrder(
+                hasComment("Expected mask-length in range 1-128, but got '0'"),
+                hasComment("Expected mask-length in range 1-128, but got '129'"),
+                hasComment(
+                    "Interface is a member of a bonding group and cannot be configured"
+                        + " directly."))));
+    CheckPointGatewayConfiguration c = parseVendorConfig(hostname);
+    assertNull(c.getInterfaces().get("eth0").getAddress6());
+    assertNull(c.getInterfaces().get("eth1").getAddress6());
   }
 
   @Test
