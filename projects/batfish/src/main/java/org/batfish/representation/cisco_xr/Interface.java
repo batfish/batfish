@@ -163,7 +163,13 @@ public class Interface implements Serializable {
 
   private final @Nonnull Set<Prefix6> _ipv6Eui64Prefixes;
 
+  private @Nullable String _ipv6IncomingFilter;
+
+  private @Nullable String _ipv6IncomingFilterCommon;
+
   private @Nullable Ip6 _ipv6LinkLocalAddress;
+
+  private @Nullable String _ipv6OutgoingFilter;
 
   private boolean _proxyArp;
 
@@ -237,6 +243,18 @@ public class Interface implements Serializable {
 
   public void setIpv6Enabled(boolean ipv6Enabled) {
     _ipv6Enabled = ipv6Enabled;
+  }
+
+  public void setIpv6IncomingFilter(@Nullable String accessListName) {
+    _ipv6IncomingFilter = accessListName;
+  }
+
+  public void setIpv6IncomingFilterCommon(@Nullable String accessListName) {
+    _ipv6IncomingFilterCommon = accessListName;
+  }
+
+  public void setIpv6OutgoingFilter(@Nullable String accessListName) {
+    _ipv6OutgoingFilter = accessListName;
   }
 
   public void setIpv6LinkLocalAddress(@Nullable Ip6 ipv6LinkLocalAddress) {
@@ -334,6 +352,21 @@ public class Interface implements Serializable {
   /** Prefixes of addresses whose interface ID is derived using EUI-64. */
   public @Nonnull Set<Prefix6> getIpv6Eui64Prefixes() {
     return _ipv6Eui64Prefixes;
+  }
+
+  /** The name of the IPv6 access list applied to input traffic. */
+  public @Nullable String getIpv6IncomingFilter() {
+    return _ipv6IncomingFilter;
+  }
+
+  /** The name of the common IPv6 access list applied to input traffic. */
+  public @Nullable String getIpv6IncomingFilterCommon() {
+    return _ipv6IncomingFilterCommon;
+  }
+
+  /** The name of the IPv6 access list applied to output traffic. */
+  public @Nullable String getIpv6OutgoingFilter() {
+    return _ipv6OutgoingFilter;
   }
 
   /** The configured link-local address, which overrides the automatically generated one. */
