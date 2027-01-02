@@ -256,6 +256,16 @@ set_ip_precedence_stanza
    ) NEWLINE
 ;
 
+set_ipv6_next_hop_peer_address_stanza
+:
+   IPV6 NEXT_HOP PEER_ADDRESS NEWLINE
+;
+
+set_ipv6_next_hop_rm_stanza
+:
+   IPV6 NEXT_HOP nexthop = IPV6_ADDRESS NEWLINE
+;
+
 set_ipv6_rm_stanza
 :
    IPV6 null_rest_of_line
@@ -338,6 +348,8 @@ rm_set
     | set_ip_default_nexthop_stanza
     | set_ip_df_rm_stanza
     | set_ip_precedence_stanza
+    | set_ipv6_next_hop_peer_address_stanza
+    | set_ipv6_next_hop_rm_stanza
     | set_ipv6_rm_stanza
     | set_local_preference_rm_stanza
     | set_metric_rm_stanza

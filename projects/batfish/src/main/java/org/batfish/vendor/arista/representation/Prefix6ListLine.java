@@ -13,7 +13,10 @@ public class Prefix6ListLine implements Serializable {
 
   private Prefix6 _prefix;
 
-  public Prefix6ListLine(LineAction action, Prefix6 prefix, SubRange lengthRange) {
+  private final long _seq;
+
+  public Prefix6ListLine(long seq, LineAction action, Prefix6 prefix, SubRange lengthRange) {
+    _seq = seq;
     _action = action;
     _prefix = prefix;
     _lengthRange = lengthRange;
@@ -29,5 +32,9 @@ public class Prefix6ListLine implements Serializable {
 
   public Prefix6 getPrefix() {
     return _prefix;
+  }
+
+  public long getSeq() {
+    return _seq;
   }
 }

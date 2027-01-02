@@ -1,0 +1,18 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_ipv6_prefix_list_seq
+!
+ipv6 prefix-list PL
+   seq 30 permit 2001:db8:3::/48 eq 64
+   seq 10 deny 2001:db8:1::/64
+   seq 20 permit 2001:db8:2::/48 ge 56 le 64
+   permit 2001:db8:4::/64
+   seq 20 deny 2001:db8:5::/48 le 64
+!
+ipv6 prefix-list UNNUMBERED
+   permit 2001:db8:1::/64
+   deny 2001:db8:2::/64
+!
+ipv6 prefix-list ONELINE seq 20 permit 2001:db8:2::/64
+ipv6 prefix-list ONELINE seq 10 permit 2001:db8:1::/64
+!

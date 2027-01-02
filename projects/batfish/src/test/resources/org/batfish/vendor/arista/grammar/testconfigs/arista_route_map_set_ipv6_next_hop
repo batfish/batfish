@@ -1,0 +1,14 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_route_map_set_ipv6_next_hop
+!
+route-map ADDRESS permit 10
+   set ipv6 next-hop 2001:DB8::1
+!
+route-map PEER permit 10
+   set ipv6 next-hop peer-address
+!
+route-map BOTH permit 10
+   set ip next-hop 192.0.2.1
+   set ipv6 next-hop 2001:db8::2
+!

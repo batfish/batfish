@@ -866,6 +866,8 @@ import org.batfish.vendor.arista.grammar.AristaParser.S_vrf_definitionContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Sd_switchport_blankContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Sd_switchport_shutdownContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Set_extcommunity_rm_stanzaContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Set_ipv6_next_hop_peer_address_stanzaContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Set_ipv6_next_hop_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Set_local_preference_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Set_metric_rm_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Set_metric_type_rm_stanzaContext;
@@ -986,6 +988,8 @@ import org.batfish.vendor.arista.representation.RouteMapSetCommunityListDelete;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityNone;
 import org.batfish.vendor.arista.representation.RouteMapSetDistanceLine;
 import org.batfish.vendor.arista.representation.RouteMapSetExtcommunityLine;
+import org.batfish.vendor.arista.representation.RouteMapSetIpv6NextHopLine;
+import org.batfish.vendor.arista.representation.RouteMapSetIpv6NextHopPeerAddress;
 import org.batfish.vendor.arista.representation.RouteMapSetLargeCommunityLine;
 import org.batfish.vendor.arista.representation.RouteMapSetLine;
 import org.batfish.vendor.arista.representation.RouteMapSetLocalPreferenceLine;
@@ -6282,7 +6286,8 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
       maxLen = toInteger(ctx.eqpl);
     }
     SubRange lengthRange = new SubRange(minLen, maxLen);
-    Prefix6ListLine line = new Prefix6ListLine(action, prefix6, lengthRange);
+    long seq = ctx.seqnum != null ? toLong(ctx.seqnum) : _currentPrefix6List.getNextSeq();
+    Prefix6ListLine line = new Prefix6ListLine(seq, action, prefix6, lengthRange);
     _currentPrefix6List.addLine(line);
   }
 
@@ -7684,6 +7689,17 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   @Override
   public void exitSet_metric_type_rm_stanza(Set_metric_type_rm_stanzaContext ctx) {
     todo(ctx);
+  }
+
+  @Override
+  public void exitSet_ipv6_next_hop_peer_address_stanza(
+      Set_ipv6_next_hop_peer_address_stanzaContext ctx) {
+    _currentRouteMapClause.addSetLine(new RouteMapSetIpv6NextHopPeerAddress());
+  }
+
+  @Override
+  public void exitSet_ipv6_next_hop_rm_stanza(Set_ipv6_next_hop_rm_stanzaContext ctx) {
+    _currentRouteMapClause.addSetLine(new RouteMapSetIpv6NextHopLine(toIp6(ctx.nexthop)));
   }
 
   @Override
