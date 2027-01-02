@@ -158,7 +158,20 @@ public final class PrefixTrieMultiMap<T> implements Serializable {
   private int _numSlots;
   private int _numElements;
 
+  /** Whether {@link #_keys} is kept. See {@link #keyOf}. */
+  private final boolean _keepKeys;
+
   public PrefixTrieMultiMap() {
+    this(true);
+  }
+
+  /**
+   * @param keepKeys whether to remember the {@link Prefix} instance each prefix was added with, so
+   *     that traversals return it. Without them a traversal allocates an equal {@link Prefix} for
+   *     each prefix it names, and the trie is smaller by a reference per prefix.
+   */
+  public PrefixTrieMultiMap(boolean keepKeys) {
+    _keepKeys = keepKeys;
     clear();
   }
 
@@ -177,7 +190,7 @@ public final class PrefixTrieMultiMap<T> implements Serializable {
       out.writeInt(_nodes[i]);
     }
     for (int s = 0; s < _numSlots; s++) {
-      Prefix key = _keys[s];
+      Prefix key = _keepKeys ? _keys[s] : null;
       if (key == null) {
         out.writeByte(-1);
       } else {
@@ -207,12 +220,15 @@ public final class PrefixTrieMultiMap<T> implements Serializable {
     for (int i = 0; i < _used; i++) {
       _nodes[i] = in.readInt();
     }
-    _keys = new Prefix[_numSlots];
+    _keys = _keepKeys ? new Prefix[_numSlots] : EMPTY_KEYS;
     _values = new Object[_numSlots];
     for (int s = 0; s < _numSlots; s++) {
       byte len = in.readByte();
       if (len >= 0) {
-        _keys[s] = Prefix.create(Ip.create(in.readInt()), len);
+        Prefix key = Prefix.create(Ip.create(in.readInt()), len);
+        if (_keepKeys) {
+          _keys[s] = key;
+        }
       }
       int count = in.readInt();
       if (count == VALUE_SINGLE) {
@@ -370,12 +386,12 @@ public final class PrefixTrieMultiMap<T> implements Serializable {
   }
 
   /**
-   * The prefix of node {@code n}. Nodes that have held elements return the caller's {@link Prefix}
-   * instance; branching nodes return a fresh, equal instance that bypasses the {@link Prefix}
-   * cache.
+   * The prefix of node {@code n}. In a trie that keeps its keys, nodes that have held elements
+   * return the caller's {@link Prefix} instance. Branching nodes, and every node of a trie that
+   * does not, return a fresh, equal instance that bypasses the {@link Prefix} cache.
    */
   private @Nonnull Prefix keyOf(int n) {
-    if (slotted(_nodes[n + 2])) {
+    if (_keepKeys && slotted(_nodes[n + 2])) {
       Prefix k = _keys[_nodes[n + 3]];
       if (k != null) {
         return k;
@@ -395,7 +411,9 @@ public final class PrefixTrieMultiMap<T> implements Serializable {
     if (_numSlots == _values.length) {
       int newCapacity = grownCapacity(_values.length, _numSlots + 1);
       _values = Arrays.copyOf(_values, newCapacity);
-      _keys = Arrays.copyOf(_keys, newCapacity);
+      if (_keepKeys) {
+        _keys = Arrays.copyOf(_keys, newCapacity);
+      }
     }
     return _numSlots++;
   }
@@ -423,7 +441,9 @@ public final class PrefixTrieMultiMap<T> implements Serializable {
   /** Create a slotted node for {@code p}, remembering the instance as its key. */
   private int newKeyedNode(Prefix p) {
     int n = newNode(bitsOf(p), p.getPrefixLength(), true);
-    _keys[_nodes[n + 3]] = p;
+    if (_keepKeys) {
+      _keys[_nodes[n + 3]] = p;
+    }
     return n;
   }
 
@@ -455,7 +475,9 @@ public final class PrefixTrieMultiMap<T> implements Serializable {
     }
     if (_numSlots < _values.length) {
       _values = Arrays.copyOf(_values, _numSlots);
-      _keys = Arrays.copyOf(_keys, _numSlots);
+      if (_keepKeys) {
+        _keys = Arrays.copyOf(_keys, _numSlots);
+      }
     }
   }
 
@@ -580,9 +602,11 @@ public final class PrefixTrieMultiMap<T> implements Serializable {
         if (!slotted(nodes[node + 2])) {
           node = relocateWithSlot(node, parent, rightSide);
         }
-        int slot = _nodes[node + 3];
-        if (_keys[slot] == null) {
-          _keys[slot] = p;
+        if (_keepKeys) {
+          int slot = _nodes[node + 3];
+          if (_keys[slot] == null) {
+            _keys[slot] = p;
+          }
         }
         return node;
       }
