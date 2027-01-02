@@ -954,6 +954,7 @@ i_ipv6
   (
     iip6_address
     | iip6_dhcp_null
+    | iip6_link_local
     | iip6_mld_null
     | iip6_nd_null
     | iip6_pim_null
@@ -970,20 +971,37 @@ iip6_address
   (
     i_ipv6_address_concrete
     | i_ipv6_address_dhcp
+    | i_ipv6_address_use_link_local_only
   )
 ;
 
 i_ipv6_address_concrete
 :
-  addr = interface_ipv6_address SECONDARY?
+  addr = interface_ipv6_address EUI64?
   (
-    TAG tag = uint32
-  )? NEWLINE
+    ROUTE_PREFERENCE rp = uint8
+    | SECONDARY
+    | TAG tag = uint32
+  )* NEWLINE
 ;
 
 i_ipv6_address_dhcp
 :
   DHCP NEWLINE
+;
+
+i_ipv6_address_use_link_local_only
+:
+  USE_LINK_LOCAL_ONLY NEWLINE
+;
+
+iip6_link_local
+:
+  LINK_LOCAL
+  (
+    addr = ipv6_address
+    | USE_BIA
+  ) NEWLINE
 ;
 
 iip6_dhcp_null

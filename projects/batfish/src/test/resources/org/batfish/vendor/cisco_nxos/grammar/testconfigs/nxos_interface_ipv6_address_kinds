@@ -1,0 +1,32 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_interface_ipv6_address_kinds
+!
+interface Ethernet1/1
+  no switchport
+  ipv6 address 2001:db8:1::/64 eui64
+  ipv6 address 2001:db8:2::/64 eui64 route-preference 5 secondary tag 6
+  ipv6 address 2001:db8:3::1/64 secondary route-preference 7
+  ipv6 address 2001:db8:4::1/64 secondary
+  ipv6 link-local fe80::1
+!
+interface Ethernet1/2
+  no switchport
+  ipv6 address 2001:db8:5::1/64 route-preference 8 tag 9
+  ipv6 link-local use-bia
+!
+interface Ethernet1/3
+  no switchport
+  ipv6 address use-link-local-only
+!
+interface Ethernet1/4
+  no switchport
+  ! the later link-local statement replaces the earlier one
+  ipv6 link-local fe80::2
+  ipv6 link-local use-bia
+!
+interface Ethernet1/5
+  no switchport
+  ipv6 link-local use-bia
+  ipv6 link-local fe80::3
+!

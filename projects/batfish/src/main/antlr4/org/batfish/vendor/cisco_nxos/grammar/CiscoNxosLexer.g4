@@ -722,6 +722,8 @@ ETHERNET
 
 ETHERTYPE: 'ethertype';
 
+EUI64: 'eui64';
+
 EVENT: 'event';
 
 EVENT_HISTORY: 'event-history';
@@ -1207,6 +1209,8 @@ LINE_PROTOCOL: 'line-protocol';
 LINK: 'link';
 
 LINK_FLAP: 'link-flap';
+
+LINK_LOCAL: 'link-local';
 
 LINK_LOCAL_GROUPS_SUPPRESSION: 'link-local-groups-suppression';
 
@@ -2585,6 +2589,8 @@ USE_IPV6ACL
 :
   'use-ipv6acl' -> pushMode ( M_Word )
 ;
+
+USE_LINK_LOCAL_ONLY: 'use-link-local-only';
 
 USE_VRF
 :

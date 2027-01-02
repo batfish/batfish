@@ -161,6 +161,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasKey;
@@ -3119,6 +3120,82 @@ final class CiscoNxosGrammarTest {
       assertThat(iface.getIpv6AddressSecondaries(), empty());
       assertTrue(iface.getIpv6AddressDhcp());
     }
+  }
+
+  @Test
+  void testInterfaceIpv6AddressKindsExtraction() {
+    String hostname = "nxos_interface_ipv6_address_kinds";
+    CiscoNxosConfiguration vc = parseVendorConfig(hostname);
+
+    {
+      Interface iface = vc.getInterfaces().get("Ethernet1/1");
+      InterfaceIpv6AddressWithAttributes primary =
+          new InterfaceIpv6AddressWithAttributes(Ip6.parse("2001:db8:1::"), 64);
+      primary.setEui64(true);
+      InterfaceIpv6AddressWithAttributes eui64Secondary =
+          new InterfaceIpv6AddressWithAttributes(Ip6.parse("2001:db8:2::"), 64);
+      eui64Secondary.setEui64(true);
+      eui64Secondary.setRoutePreference(5);
+      eui64Secondary.setTag(6L);
+      InterfaceIpv6AddressWithAttributes preferenceSecondary =
+          new InterfaceIpv6AddressWithAttributes(Ip6.parse("2001:db8:3::1"), 64);
+      preferenceSecondary.setRoutePreference(7);
+      InterfaceIpv6AddressWithAttributes plainSecondary =
+          new InterfaceIpv6AddressWithAttributes(Ip6.parse("2001:db8:4::1"), 64);
+      assertThat(iface.getIpv6Address(), equalTo(primary));
+      assertThat(
+          iface.getIpv6AddressSecondaries(),
+          containsInAnyOrder(eui64Secondary, preferenceSecondary, plainSecondary));
+      assertThat(iface.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("fe80::1")));
+      assertFalse(iface.getIpv6LinkLocalUseBia());
+      assertFalse(iface.getIpv6AddressUseLinkLocalOnly());
+    }
+    {
+      Interface iface = vc.getInterfaces().get("Ethernet1/2");
+      InterfaceIpv6AddressWithAttributes primary =
+          new InterfaceIpv6AddressWithAttributes(Ip6.parse("2001:db8:5::1"), 64);
+      primary.setRoutePreference(8);
+      primary.setTag(9L);
+      assertThat(iface.getIpv6Address(), equalTo(primary));
+      assertThat(iface.getIpv6LinkLocalAddress(), nullValue());
+      assertTrue(iface.getIpv6LinkLocalUseBia());
+    }
+    {
+      Interface iface = vc.getInterfaces().get("Ethernet1/3");
+      assertTrue(iface.getIpv6AddressUseLinkLocalOnly());
+      assertThat(iface.getIpv6Address(), nullValue());
+      assertThat(iface.getIpv6LinkLocalAddress(), nullValue());
+    }
+    {
+      Interface iface = vc.getInterfaces().get("Ethernet1/4");
+      assertThat(iface.getIpv6LinkLocalAddress(), nullValue());
+      assertTrue(iface.getIpv6LinkLocalUseBia());
+    }
+    {
+      Interface iface = vc.getInterfaces().get("Ethernet1/5");
+      assertThat(iface.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("fe80::3")));
+      assertFalse(iface.getIpv6LinkLocalUseBia());
+    }
+    // Nothing is computed from these statements, so each line has a warning.
+    assertThat(
+        vc.getWarnings().getParseWarnings().stream()
+            .map(ParseWarning::getText)
+            .collect(ImmutableList.toImmutableList()),
+        contains(
+            "ipv6 address 2001:db8:1::/64 eui64",
+            "ipv6 address 2001:db8:2::/64 eui64 route-preference 5 secondary tag 6",
+            "ipv6 address 2001:db8:3::1/64 secondary route-preference 7",
+            "ipv6 link-local fe80::1",
+            "ipv6 address 2001:db8:5::1/64 route-preference 8 tag 9",
+            "ipv6 link-local use-bia",
+            "ipv6 address use-link-local-only",
+            "ipv6 link-local fe80::2",
+            "ipv6 link-local use-bia",
+            "ipv6 link-local use-bia",
+            "ipv6 link-local fe80::3"));
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        everyItem(hasComment("This feature is not currently supported")));
   }
 
   @Test

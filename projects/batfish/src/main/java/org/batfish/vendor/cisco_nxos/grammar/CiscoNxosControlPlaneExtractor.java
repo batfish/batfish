@@ -363,8 +363,10 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_ip_hold_timeConte
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_ip_passive_interfaceContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_ip_policyContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_ip_proxy_arpContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_ipv6Context;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_ipv6_address_concreteContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_ipv6_address_dhcpContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_ipv6_address_use_link_local_onlyContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_mtuContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_no_autostateContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.I_no_descriptionContext;
@@ -401,6 +403,7 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ihg_priorityContext
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ihg_timersContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ihg_trackContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ihgam_key_chainContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6_link_localContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6r_isisContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6r_ospfv3Context;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip_port_access_groupContext;
@@ -6163,7 +6166,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   public void exitI_ipv6_address_concrete(I_ipv6_address_concreteContext ctx) {
     InterfaceIpv6AddressWithAttributes address6 = toInterfaceIpv6Address(ctx.addr);
     _currentInterfaces.forEach(iface -> iface.setIpv6AddressDhcp(false));
-    if (ctx.SECONDARY() != null) {
+    if (!ctx.SECONDARY().isEmpty()) {
       // secondary addresses are appended
       _currentInterfaces.forEach(iface -> iface.getIpv6AddressSecondaries().add(address6));
     } else {
@@ -6173,6 +6176,34 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     if (ctx.tag != null) {
       address6.setTag(toLong(ctx.tag));
     }
+    if (ctx.EUI64() != null) {
+      address6.setEui64(true);
+    }
+    if (ctx.rp != null) {
+      address6.setRoutePreference(toInteger(ctx.rp));
+    }
+    if (ctx.EUI64() != null || ctx.rp != null) {
+      // Warn on the whole line, which starts at i_ipv6.
+      todo((I_ipv6Context) ctx.getParent().getParent());
+    }
+  }
+
+  @Override
+  public void exitI_ipv6_address_use_link_local_only(
+      I_ipv6_address_use_link_local_onlyContext ctx) {
+    _currentInterfaces.forEach(iface -> iface.setIpv6AddressUseLinkLocalOnly(true));
+    todo((I_ipv6Context) ctx.getParent().getParent());
+  }
+
+  @Override
+  public void exitIip6_link_local(Iip6_link_localContext ctx) {
+    // An interface has one link-local address, so either form replaces the other.
+    Ip6 address = ctx.addr == null ? null : toIp6(ctx.addr);
+    _currentInterfaces.forEach(iface -> {
+      iface.setIpv6LinkLocalAddress(address);
+      iface.setIpv6LinkLocalUseBia(ctx.USE_BIA() != null);
+    });
+    todo((I_ipv6Context) ctx.getParent());
   }
 
   @Override
