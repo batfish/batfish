@@ -915,8 +915,10 @@ import org.batfish.representation.cisco_xr.AsPathSet;
 import org.batfish.representation.cisco_xr.AsPathSetExpr;
 import org.batfish.representation.cisco_xr.AsPathSetReference;
 import org.batfish.representation.cisco_xr.AsPathSetVariable;
+import org.batfish.representation.cisco_xr.BgpAddressFamilySettings;
 import org.batfish.representation.cisco_xr.BgpAggregateIpv4Network;
 import org.batfish.representation.cisco_xr.BgpAggregateIpv6Network;
+import org.batfish.representation.cisco_xr.BgpIpv6UnicastAddressFamily;
 import org.batfish.representation.cisco_xr.BgpNetwork;
 import org.batfish.representation.cisco_xr.BgpNetwork6;
 import org.batfish.representation.cisco_xr.BgpPeerGroup;
@@ -1344,6 +1346,10 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
   private IpsecTransformSet _currentIpsecTransformSet;
   private IpsecProfile _currentIpsecProfile;
   private Ipv6BgpPeerGroup _currentIpv6PeerGroup;
+
+  /** Set while in the {@code address-family ipv6 unicast} of a BGP neighbor or group. */
+  private @Nullable BgpIpv6UnicastAddressFamily _currentIpv6UnicastAddressFamily;
+
   private Interface _currentIsisInterface;
   private IsisProcess _currentIsisProcess;
   private Keyring _currentKeyring;
@@ -1667,6 +1673,20 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     } else {
       pushPeer(_currentPeerGroup);
     }
+    // The master peer group holds the settings of the process, not of a neighbor or group.
+    boolean ipv6Unicast =
+        af.IPV6() != null && af.LABELED_UNICAST() == null && af.MULTICAST() == null;
+    _currentIpv6UnicastAddressFamily =
+        ipv6Unicast && !(_currentPeerGroup instanceof MasterBgpPeerGroup)
+            ? _currentPeerGroup.getOrCreateIpv6UnicastAddressFamily()
+            : null;
+  }
+
+  /** Where to store a statement that is configured per address family. */
+  private @Nonnull BgpAddressFamilySettings currentBgpAddressFamily() {
+    return _currentIpv6UnicastAddressFamily != null
+        ? _currentIpv6UnicastAddressFamily
+        : _currentPeerGroup;
   }
 
   @Override
@@ -3102,11 +3122,13 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
 
   @Override
   public void exitAddress_family_rb_stanza(Address_family_rb_stanzaContext ctx) {
+    _currentIpv6UnicastAddressFamily = null;
     popPeer();
   }
 
   @Override
   public void exitBgp_vrf_address_family(Bgp_vrf_address_familyContext ctx) {
+    _currentIpv6UnicastAddressFamily = null;
     popPeer();
   }
 
@@ -3208,7 +3230,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
 
   @Override
   public void exitAllowas_in_bgp_tail(Allowas_in_bgp_tailContext ctx) {
-    _currentPeerGroup.setAllowAsIn(true);
+    currentBgpAddressFamily().setAllowAsIn(true);
     if (ctx.num != null) {
       todo(ctx);
     }
@@ -3550,8 +3572,11 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
       String name = toString(ctx.policy);
       _configuration.referenceStructure(
           ROUTE_POLICY, name, BGP_DEFAULT_ORIGINATE_ROUTE_POLICY, ctx.start.getLine());
+      if (_currentIpv6UnicastAddressFamily != null) {
+        _currentIpv6UnicastAddressFamily.setDefaultOriginateMap(name);
+      }
     }
-    _currentPeerGroup.setDefaultOriginate(true);
+    currentBgpAddressFamily().setDefaultOriginate(true);
   }
 
   @Override
@@ -4900,6 +4925,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
 
   @Override
   public void exitNeighbor_block_address_family(Neighbor_block_address_familyContext ctx) {
+    _currentIpv6UnicastAddressFamily = null;
     if (_inBlockNeighbor) {
       popPeer();
     } else {
@@ -5202,7 +5228,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
   @Override
   public void exitNext_hop_self_bgp_tail(Next_hop_self_bgp_tailContext ctx) {
     boolean val = ctx.NO() == null;
-    _currentPeerGroup.setNextHopSelf(val);
+    currentBgpAddressFamily().setNextHopSelf(val);
   }
 
   @Override
@@ -5885,7 +5911,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
 
   @Override
   public void exitRemove_private_as_bgp_tail(Remove_private_as_bgp_tailContext ctx) {
-    _currentPeerGroup.setRemovePrivateAs(true);
+    currentBgpAddressFamily().setRemovePrivateAs(true);
   }
 
   @Override
@@ -6124,10 +6150,10 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     }
     CiscoXrStructureUsage usage;
     if (ctx.IN() != null) {
-      _currentPeerGroup.setInboundRouteMap(call.getInstanceName());
+      currentBgpAddressFamily().setInboundRouteMap(call.getInstanceName());
       usage = BGP_NEIGHBOR_ROUTE_POLICY_IN;
     } else {
-      _currentPeerGroup.setOutboundRouteMap(call.getInstanceName());
+      currentBgpAddressFamily().setOutboundRouteMap(call.getInstanceName());
       usage = BGP_NEIGHBOR_ROUTE_POLICY_OUT;
     }
     _configuration.referenceStructure(ROUTE_POLICY, name, usage, ctx.name.getStart().getLine());
@@ -6149,7 +6175,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
 
   @Override
   public void exitRoute_reflector_client_bgp_tail(Route_reflector_client_bgp_tailContext ctx) {
-    _currentPeerGroup.setRouteReflectorClient(true);
+    currentBgpAddressFamily().setRouteReflectorClient(true);
   }
 
   @Override
@@ -6423,11 +6449,11 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
       extended = true;
     }
     if (standard) {
-      _currentPeerGroup.setSendCommunity(true);
+      currentBgpAddressFamily().setSendCommunity(true);
     }
     if (extended) {
       // inheritance-disable stops the value from being inherited from a group.
-      _currentPeerGroup.setSendExtendedCommunity(ctx.INHERITANCE_DISABLE() == null);
+      currentBgpAddressFamily().setSendExtendedCommunity(ctx.INHERITANCE_DISABLE() == null);
     }
   }
 
@@ -6624,6 +6650,8 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
       _currentNamedPeerGroup.setGroupName(groupName);
     } else if (_currentDynamicIpPeerGroup != null) {
       _currentDynamicIpPeerGroup.setGroupName(groupName);
+    } else if (_currentDynamicIpv6PeerGroup != null) {
+      _currentDynamicIpv6PeerGroup.setGroupName(groupName);
     } else {
       throw new BatfishException("Unexpected context for use neighbor group");
     }
@@ -6645,6 +6673,10 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     _configuration.referenceStructure(BGP_SESSION_GROUP, groupName, BGP_USE_SESSION_GROUP, line);
     if (_currentIpPeerGroup != null) {
       _currentIpPeerGroup.setPeerSession(groupName);
+    } else if (_currentIpv6PeerGroup != null) {
+      _currentIpv6PeerGroup.setPeerSession(groupName);
+      // IPv6 neighbors are not converted.
+      todo(ctx);
     } else if (_currentNamedPeerGroup != null) {
       _currentNamedPeerGroup.setPeerSession(groupName);
     } else if (_currentPeerGroup == proc.getMasterBgpPeerGroup()) {
@@ -6854,6 +6886,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
 
   private void resetPeerGroups() {
     _currentDynamicIpPeerGroup = null;
+    _currentDynamicIpv6PeerGroup = null;
     _currentIpPeerGroup = null;
     _currentIpv6PeerGroup = null;
     _currentNamedPeerGroup = null;

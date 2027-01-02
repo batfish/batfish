@@ -1,0 +1,103 @@
+!! IOS XR
+hostname bgp-ipv6-neighbors
+!
+route-policy V4_IN
+  pass
+end-policy
+!
+route-policy V4_OUT
+  pass
+end-policy
+!
+route-policy V6_IN
+  pass
+end-policy
+!
+route-policy V6_OUT
+  pass
+end-policy
+!
+route-policy V6_DEFAULT
+  pass
+end-policy
+!
+router bgp 1
+ address-family ipv4 unicast
+ !
+ address-family ipv6 unicast
+ !
+ session-group SESSION
+  remote-as 2
+  description from session-group
+ !
+ neighbor-group DUAL
+  address-family ipv4 unicast
+   route-policy V4_IN in
+   route-policy V4_OUT out
+  !
+  address-family ipv6 unicast
+   route-policy V6_IN in
+   route-policy V6_OUT out
+  !
+ !
+ neighbor-group V6
+  remote-as 3
+  address-family ipv6 unicast
+   route-policy V6_IN in
+   route-policy V6_OUT out
+   next-hop-self
+   default-originate route-policy V6_DEFAULT
+   route-reflector-client
+   send-community-ebgp
+   send-extended-community-ebgp
+   remove-private-AS
+   allowas-in
+  !
+ !
+ neighbor 2001:db8::1
+  use session-group SESSION
+  address-family ipv6 unicast
+   route-policy V6_IN in
+   route-policy UNDEFINED out
+   default-originate
+   send-extended-community-ebgp inheritance-disable
+  !
+  description after address-family
+ !
+ neighbor 2001:db8:1::/64
+  use neighbor-group V6
+ !
+ neighbor 2001:db8::2
+  use neighbor-group V6
+  address-family ipv6 unicast
+   no next-hop-self
+  !
+ !
+ neighbor 10.0.0.1
+  remote-as 4
+  address-family ipv4 unicast
+   route-policy V4_IN in
+  !
+  address-family ipv6 unicast
+   route-policy V6_IN in
+   next-hop-self
+  !
+ !
+ neighbor 10.0.0.2
+  remote-as 4
+  address-family ipv4 unicast
+   route-policy V4_IN in
+  !
+ !
+ vrf VRF1
+  rd 1:1
+  address-family ipv6 unicast
+  !
+  neighbor 2001:db8:2::1
+   remote-as 5
+   address-family ipv6 unicast
+    route-policy V6_OUT out
+   !
+  !
+ !
+!

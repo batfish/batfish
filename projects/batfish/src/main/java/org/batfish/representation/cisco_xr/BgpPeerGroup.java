@@ -8,7 +8,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.Ip;
 
-public abstract class BgpPeerGroup implements Serializable {
+public abstract class BgpPeerGroup implements BgpAddressFamilySettings, Serializable {
 
   protected Boolean _active;
   protected Boolean _additionalPathsReceive;
@@ -23,16 +23,15 @@ public abstract class BgpPeerGroup implements Serializable {
   protected String _description;
   protected Boolean _ebgpMultihop;
   private String _groupName;
-  private String _inboundRoute6Map;
   protected String _inboundRouteMap;
   private transient boolean _inherited;
+  private @Nullable BgpIpv6UnicastAddressFamily _ipv6UnicastAddressFamily;
   private Long _localAs;
   private Integer _maximumPaths;
   private Integer _maximumPathsEbgp;
   private Integer _maximumPathsEibgp;
   private Integer _maximumPathsIbgp;
   private Boolean _nextHopSelf;
-  protected String _outboundRoute6Map;
   protected String _outboundRouteMap;
   private String _peerSession;
   protected Long _remoteAs;
@@ -97,16 +96,24 @@ public abstract class BgpPeerGroup implements Serializable {
     return _groupName;
   }
 
-  public String getInboundRoute6Map() {
-    return _inboundRoute6Map;
-  }
-
   public String getInboundRouteMap() {
     return _inboundRouteMap;
   }
 
   public boolean getInherited() {
     return _inherited;
+  }
+
+  /** {@code null} if the address family is not enabled. */
+  public @Nullable BgpIpv6UnicastAddressFamily getIpv6UnicastAddressFamily() {
+    return _ipv6UnicastAddressFamily;
+  }
+
+  public @Nonnull BgpIpv6UnicastAddressFamily getOrCreateIpv6UnicastAddressFamily() {
+    if (_ipv6UnicastAddressFamily == null) {
+      _ipv6UnicastAddressFamily = new BgpIpv6UnicastAddressFamily();
+    }
+    return _ipv6UnicastAddressFamily;
   }
 
   public Long getLocalAs() {
@@ -133,10 +140,6 @@ public abstract class BgpPeerGroup implements Serializable {
 
   public Boolean getNextHopSelf() {
     return _nextHopSelf;
-  }
-
-  public String getOutboundRoute6Map() {
-    return _outboundRoute6Map;
   }
 
   public String getOutboundRouteMap() {
@@ -241,8 +244,8 @@ public abstract class BgpPeerGroup implements Serializable {
     if (_inboundRouteMap == null) {
       _inboundRouteMap = pg.getInboundRouteMap();
     }
-    if (_inboundRoute6Map == null) {
-      _inboundRoute6Map = pg.getInboundRoute6Map();
+    if (pg.getIpv6UnicastAddressFamily() != null) {
+      getOrCreateIpv6UnicastAddressFamily().inheritUnsetFields(pg.getIpv6UnicastAddressFamily());
     }
     if (_localAs == null) {
       _localAs = pg.getLocalAs();
@@ -264,9 +267,6 @@ public abstract class BgpPeerGroup implements Serializable {
     }
     if (_outboundRouteMap == null) {
       _outboundRouteMap = pg.getOutboundRouteMap();
-    }
-    if (_outboundRoute6Map == null) {
-      _outboundRoute6Map = pg.getOutboundRoute6Map();
     }
     if (_remoteAs == null) {
       _remoteAs = pg.getRemoteAs();
@@ -324,6 +324,7 @@ public abstract class BgpPeerGroup implements Serializable {
     _additionalPathsSend = additionalPathsSend;
   }
 
+  @Override
   public void setAllowAsIn(boolean allowAsIn) {
     _allowAsIn = allowAsIn;
   }
@@ -340,6 +341,7 @@ public abstract class BgpPeerGroup implements Serializable {
     _defaultMetric = defaultMetric;
   }
 
+  @Override
   public void setDefaultOriginate(boolean b) {
     _defaultOriginate = b;
   }
@@ -360,10 +362,7 @@ public abstract class BgpPeerGroup implements Serializable {
     _groupName = groupName;
   }
 
-  public void setInboundRoute6Map(String inboundRoute6Map) {
-    _inboundRoute6Map = inboundRoute6Map;
-  }
-
+  @Override
   public void setInboundRouteMap(String name) {
     _inboundRouteMap = name;
   }
@@ -388,14 +387,12 @@ public abstract class BgpPeerGroup implements Serializable {
     _maximumPathsIbgp = maximumPathsIbgp;
   }
 
+  @Override
   public void setNextHopSelf(boolean nextHopSelf) {
     _nextHopSelf = nextHopSelf;
   }
 
-  public void setOutboundRoute6Map(String outboundRoute6Map) {
-    _outboundRoute6Map = outboundRoute6Map;
-  }
-
+  @Override
   public void setOutboundRouteMap(String name) {
     _outboundRouteMap = name;
   }
@@ -408,18 +405,22 @@ public abstract class BgpPeerGroup implements Serializable {
     _remoteAs = remoteAS;
   }
 
+  @Override
   public void setRemovePrivateAs(boolean removePrivateAs) {
     _removePrivateAs = removePrivateAs;
   }
 
+  @Override
   public void setRouteReflectorClient(boolean b) {
     _routeReflectorClient = b;
   }
 
+  @Override
   public void setSendCommunity(boolean sendCommunity) {
     _sendCommunity = sendCommunity;
   }
 
+  @Override
   public void setSendExtendedCommunity(boolean sendExtendedCommunity) {
     _sendExtendedCommunity = sendExtendedCommunity;
   }

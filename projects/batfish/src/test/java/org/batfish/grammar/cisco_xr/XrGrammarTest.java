@@ -64,6 +64,8 @@ import static org.batfish.representation.cisco_xr.CiscoXrConversions.aclLineName
 import static org.batfish.representation.cisco_xr.CiscoXrConversions.generatedVrrpOrHsrpTrackInterfaceDownName;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureType.AS_PATH_SET;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureType.BGP_NEIGHBOR;
+import static org.batfish.representation.cisco_xr.CiscoXrStructureType.BGP_NEIGHBOR_GROUP;
+import static org.batfish.representation.cisco_xr.CiscoXrStructureType.BGP_SESSION_GROUP;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureType.CLASS_MAP;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureType.COMMUNITY_SET;
 import static org.batfish.representation.cisco_xr.CiscoXrStructureType.DYNAMIC_TEMPLATE;
@@ -276,12 +278,15 @@ import org.batfish.representation.cisco_xr.AsPathSetExpr;
 import org.batfish.representation.cisco_xr.AsPathSetReference;
 import org.batfish.representation.cisco_xr.AsPathSetVariable;
 import org.batfish.representation.cisco_xr.BgpAggregateIpv4Network;
+import org.batfish.representation.cisco_xr.BgpIpv6UnicastAddressFamily;
+import org.batfish.representation.cisco_xr.BgpProcess;
 import org.batfish.representation.cisco_xr.BridgeDomain;
 import org.batfish.representation.cisco_xr.CiscoXrConfiguration;
 import org.batfish.representation.cisco_xr.CiscoXrStructureType;
 import org.batfish.representation.cisco_xr.DfaRegexAsPathSetElem;
 import org.batfish.representation.cisco_xr.DistributeList;
 import org.batfish.representation.cisco_xr.DistributeList.DistributeListFilterType;
+import org.batfish.representation.cisco_xr.DynamicIpv6BgpPeerGroup;
 import org.batfish.representation.cisco_xr.ExtcommunitySetRt;
 import org.batfish.representation.cisco_xr.ExtcommunitySetRtElemAsColon;
 import org.batfish.representation.cisco_xr.ExtcommunitySetRtElemAsDotColon;
@@ -292,14 +297,17 @@ import org.batfish.representation.cisco_xr.HsrpGroup;
 import org.batfish.representation.cisco_xr.HsrpInterface;
 import org.batfish.representation.cisco_xr.InlineAsPathSet;
 import org.batfish.representation.cisco_xr.IosRegexAsPathSetElem;
+import org.batfish.representation.cisco_xr.IpBgpPeerGroup;
 import org.batfish.representation.cisco_xr.Ipv4AccessList;
 import org.batfish.representation.cisco_xr.Ipv4AccessListLine;
 import org.batfish.representation.cisco_xr.Ipv6AccessList;
 import org.batfish.representation.cisco_xr.Ipv6AccessListLine;
+import org.batfish.representation.cisco_xr.Ipv6BgpPeerGroup;
 import org.batfish.representation.cisco_xr.LengthAsPathSetElem;
 import org.batfish.representation.cisco_xr.LiteralUint16;
 import org.batfish.representation.cisco_xr.LiteralUint16Range;
 import org.batfish.representation.cisco_xr.LiteralUint32;
+import org.batfish.representation.cisco_xr.NamedBgpPeerGroup;
 import org.batfish.representation.cisco_xr.NeighborIsAsPathSetElem;
 import org.batfish.representation.cisco_xr.OriginatesFromAsPathSetElem;
 import org.batfish.representation.cisco_xr.OspfArea;
@@ -853,6 +861,112 @@ final class XrGrammarTest {
   void testBgpNeighborCrash() {
     // Don't crash.
     parseConfig("bgp-neighbor-crash");
+  }
+
+  @Test
+  void testBgpIpv6NeighborExtraction() {
+    CiscoXrConfiguration vc = parseVendorConfig("bgp-ipv6-neighbors");
+    BgpProcess proc = vc.getDefaultVrf().getBgpProcess();
+
+    // both families in one neighbor-group are stored apart
+    NamedBgpPeerGroup dual = proc.getNamedPeerGroups().get("DUAL");
+    assertThat(dual.getInboundRouteMap(), equalTo("V4_IN"));
+    assertThat(dual.getOutboundRouteMap(), equalTo("V4_OUT"));
+    assertThat(dual.getIpv6UnicastAddressFamily().getInboundRouteMap(), equalTo("V6_IN"));
+    assertThat(dual.getIpv6UnicastAddressFamily().getOutboundRouteMap(), equalTo("V6_OUT"));
+
+    NamedBgpPeerGroup group = proc.getNamedPeerGroups().get("V6");
+    assertThat(group.getInboundRouteMap(), nullValue());
+    assertThat(group.getOutboundRouteMap(), nullValue());
+    assertThat(group.getNextHopSelf(), nullValue());
+    assertThat(group.getRouteReflectorClient(), nullValue());
+    assertThat(group.getSendCommunity(), nullValue());
+    assertThat(group.getSendExtendedCommunity(), nullValue());
+    assertThat(group.getRemovePrivateAs(), nullValue());
+    assertThat(group.getAllowAsIn(), nullValue());
+    assertThat(group.getDefaultOriginate(), nullValue());
+    BgpIpv6UnicastAddressFamily groupAf = group.getIpv6UnicastAddressFamily();
+    assertThat(groupAf.getInboundRouteMap(), equalTo("V6_IN"));
+    assertThat(groupAf.getOutboundRouteMap(), equalTo("V6_OUT"));
+    assertTrue(groupAf.getNextHopSelf());
+    assertTrue(groupAf.getDefaultOriginate());
+    assertThat(groupAf.getDefaultOriginateMap(), equalTo("V6_DEFAULT"));
+    assertTrue(groupAf.getRouteReflectorClient());
+    assertTrue(groupAf.getSendCommunity());
+    assertTrue(groupAf.getSendExtendedCommunity());
+    assertTrue(groupAf.getRemovePrivateAs());
+    assertTrue(groupAf.getAllowAsIn());
+
+    Ipv6BgpPeerGroup neighbor = proc.getIpv6PeerGroups().get(Ip6.parse("2001:db8::1"));
+    assertThat(neighbor.getPeerSession(), equalTo("SESSION"));
+    assertThat(neighbor.getDescription(), equalTo("after address-family"));
+    assertThat(neighbor.getInboundRouteMap(), nullValue());
+    assertThat(neighbor.getOutboundRouteMap(), nullValue());
+    BgpIpv6UnicastAddressFamily neighborAf = neighbor.getIpv6UnicastAddressFamily();
+    assertThat(neighborAf.getInboundRouteMap(), equalTo("V6_IN"));
+    assertThat(neighborAf.getOutboundRouteMap(), equalTo("UNDEFINED"));
+    assertTrue(neighborAf.getDefaultOriginate());
+    assertThat(neighborAf.getDefaultOriginateMap(), nullValue());
+    assertFalse(neighborAf.getSendExtendedCommunity());
+    neighbor.inheritUnsetFields(proc, vc);
+    assertThat(neighbor.getRemoteAs(), equalTo(2L));
+
+    // prefix neighbor inherits the IPv6 address family of its neighbor-group
+    DynamicIpv6BgpPeerGroup dynamic =
+        proc.getDynamicIpv6PeerGroups().get(Prefix6.parse("2001:db8:1::/64"));
+    assertThat(dynamic.getGroupName(), equalTo("V6"));
+    assertThat(dynamic.getIpv6UnicastAddressFamily(), nullValue());
+    dynamic.inheritUnsetFields(proc, vc);
+    assertThat(dynamic.getIpv6UnicastAddressFamily().getInboundRouteMap(), equalTo("V6_IN"));
+
+    // settings of the neighbor override those of the neighbor-group, which is not modified
+    Ipv6BgpPeerGroup override = proc.getIpv6PeerGroups().get(Ip6.parse("2001:db8::2"));
+    override.inheritUnsetFields(proc, vc);
+    assertFalse(override.getIpv6UnicastAddressFamily().getNextHopSelf());
+    assertThat(override.getIpv6UnicastAddressFamily().getOutboundRouteMap(), equalTo("V6_OUT"));
+    assertTrue(groupAf.getNextHopSelf());
+
+    IpBgpPeerGroup ipv4Neighbor = proc.getIpPeerGroups().get(Ip.parse("10.0.0.1"));
+    assertThat(ipv4Neighbor.getInboundRouteMap(), equalTo("V4_IN"));
+    assertThat(ipv4Neighbor.getNextHopSelf(), nullValue());
+    assertThat(ipv4Neighbor.getIpv6UnicastAddressFamily().getInboundRouteMap(), equalTo("V6_IN"));
+    assertTrue(ipv4Neighbor.getIpv6UnicastAddressFamily().getNextHopSelf());
+    IpBgpPeerGroup ipv4Only = proc.getIpPeerGroups().get(Ip.parse("10.0.0.2"));
+    assertThat(ipv4Only.getInboundRouteMap(), equalTo("V4_IN"));
+    assertThat(ipv4Only.getIpv6UnicastAddressFamily(), nullValue());
+
+    Ipv6BgpPeerGroup vrfNeighbor =
+        vc.getVrfs()
+            .get("VRF1")
+            .getBgpProcess()
+            .getIpv6PeerGroups()
+            .get(Ip6.parse("2001:db8:2::1"));
+    assertThat(vrfNeighbor.getOutboundRouteMap(), nullValue());
+    assertThat(vrfNeighbor.getIpv6UnicastAddressFamily().getOutboundRouteMap(), equalTo("V6_OUT"));
+  }
+
+  @Test
+  void testBgpIpv6NeighborReferencesAndWarnings() throws IOException {
+    String hostname = "bgp-ipv6-neighbors";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+    // default-originate route-policy, and session-group in an IPv6 neighbor
+    assertThat(
+        pvcae.getWarnings().get(filename).getParseWarnings(),
+        contains(
+            hasText("default-originate route-policy V6_DEFAULT"),
+            hasText("use session-group SESSION")));
+
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    assertThat(ccae, hasNumReferrers(filename, ROUTE_POLICY, "V6_IN", 4));
+    assertThat(ccae, hasNumReferrers(filename, ROUTE_POLICY, "V6_OUT", 3));
+    assertThat(ccae, hasNumReferrers(filename, ROUTE_POLICY, "V6_DEFAULT", 1));
+    assertThat(ccae, hasUndefinedReference(filename, ROUTE_POLICY, "UNDEFINED"));
+    assertThat(ccae, hasNumReferrers(filename, BGP_SESSION_GROUP, "SESSION", 1));
+    assertThat(ccae, hasNumReferrers(filename, BGP_NEIGHBOR_GROUP, "V6", 2));
   }
 
   @Test
