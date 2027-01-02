@@ -5,6 +5,8 @@ import org.batfish.vendor.StructureUsage;
 public enum FortiosStructureUsage implements StructureUsage {
   ADDRGRP_EXCLUDE_MEMBER("addrgrp exclude-member"),
   ADDRGRP_MEMBER("addrgrp member"),
+  ADDRGRP6_EXCLUDE_MEMBER("addrgrp6 exclude-member"),
+  ADDRGRP6_MEMBER("addrgrp6 member"),
   ADDRESS_ASSOCIATED_INTERFACE("address associated-interface"),
   BGP_NEIGHBOR_ROUTE_MAP_IN("bgp neighbor route-map-in"),
   BGP_NEIGHBOR_ROUTE_MAP_OUT("bgp neighbor route-map-out"),

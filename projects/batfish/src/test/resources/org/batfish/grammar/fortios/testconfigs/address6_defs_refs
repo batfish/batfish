@@ -1,0 +1,35 @@
+config system global
+    set hostname "address6_defs_refs"
+end
+config firewall address
+    edit "ipv4-only"
+        set subnet 192.0.2.0 255.255.255.0
+    next
+end
+config firewall address6
+    edit "a1"
+    next
+    edit "a2"
+    next
+    edit "unused"
+    next
+end
+config firewall addrgrp6
+    edit "inner"
+        set member "a1"
+        set exclude enable
+        set exclude-member "a2"
+    next
+    edit "outer"
+        set member "inner"
+    next
+    edit "undefined-member"
+        set member "ipv4-only"
+    next
+    edit "undefined-exclude"
+        set member "a1"
+        set exclude enable
+        set exclude-member "UNDEFINED"
+    next
+    rename "inner" to "renamed"
+end

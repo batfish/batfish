@@ -1,0 +1,32 @@
+config global
+    config system global
+        set hostname "address6_vdom"
+    end
+end
+config vdom
+    edit root
+    next
+    edit vd1
+    next
+end
+config vdom
+    edit root
+        config firewall address6
+            edit "a1"
+                set ip6 2001:db8:1::/64
+            next
+        end
+    next
+    edit vd1
+        config firewall address6
+            edit "a1"
+                set ip6 2001:db8:2::/64
+            next
+        end
+        config firewall addrgrp6
+            edit "g1"
+                set member "a1"
+            next
+        end
+    next
+end

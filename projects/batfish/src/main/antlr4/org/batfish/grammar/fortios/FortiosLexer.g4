@@ -47,14 +47,16 @@ ACCESS_LIST: 'access-list';
 ACCESS_PROXY: 'access-proxy';
 ACTION: 'action';
 ADDRESS: 'address';
-ADDRESS6: 'address6' {
-  // ignore config firewall address6
+ADDRESS6: 'address6';
+ADDRESS6_TEMPLATE: 'address6-template' {
+  // ignore config firewall address6-template
   if (lastTokenType() == FIREWALL && secondToLastTokenType() == CONFIG) {
     setType(IGNORED_CONFIG_BLOCK);
     pushMode(M_IgnoredConfigBlock);
   }
 };
 ADDRGRP: 'addrgrp';
+ADDRGRP6: 'addrgrp6';
 AFTER: 'after' -> pushMode(M_SingleStr);
 AGGREGATE: 'aggregate';
 ALERTMAIL: 'alertmail' {
@@ -112,6 +114,11 @@ BGP: 'bgp';
 BLACKHOLE: 'blackhole';
 BROADCAST: 'broadcast';
 BUFFER: 'buffer' -> pushMode(M_Str);
+CACHE_TTL: 'cache-ttl' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 CATEGORY: 'category' {
   // ignore config firewall service category
   if (lastTokenType() == SERVICE && secondToLastTokenType() == FIREWALL) {
@@ -195,6 +202,11 @@ END:
   }
 ;
 END_IP: 'end-ip';
+EPG_NAME: 'epg-name' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 EXACT_MATCH: 'exact-match';
 EXCLUDE: 'exclude';
 EXCLUDE_MEMBER: 'exclude-member' -> pushMode(M_Str);
@@ -230,7 +242,17 @@ GLOBAL:
 ;
 GROUP: 'group';
 HELLO_INTERVAL: 'hello-interval' -> pushMode(M_Str);
+HOST: 'host' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 HOSTNAME: 'hostname' -> pushMode(M_Str);
+HOST_TYPE: 'host-type' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 HTTP: 'http' {
   if (lastTokenType() == REPLACEMSG) {
     pushMode(M_Str);
@@ -283,14 +305,22 @@ IPV6: 'ipv6' {
     }
   }
 };
+IP6: 'ip6';
+IPPREFIX: 'ipprefix';
 IP_UPPER: 'IP';
 IPSEC: 'ipsec';
 LE: 'le';
+LIST: 'list';
 LOAD_BALANCE: 'load-balance';
 LOCATION: 'location';
 LOCAL_GW: 'local-gw';
 LOOPBACK: 'loopback';
 MAC: 'mac';
+MACADDR: 'macaddr' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 MAIL: 'mail' {
   if (lastTokenType() == REPLACEMSG) {
     pushMode(M_Str);
@@ -347,6 +377,11 @@ NP6: 'np6' {
     pushMode(M_IgnoredConfigBlock);
   }
 };
+OBJ_ID: 'obj-id' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 OSPF: 'ospf';
 OSPF_INTERFACE: 'ospf-interface';
 PASSIVE_INTERFACE: 'passive-interface' -> pushMode(M_Str);
@@ -398,6 +433,11 @@ ROUTE_MAP:
 ;
 ROUTE_MAP_IN: 'route-map-in' -> pushMode(M_Str);
 ROUTE_MAP_OUT: 'route-map-out' -> pushMode(M_Str);
+ROUTE_TAG: 'route-tag' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 ROUTEMAP: 'routemap' -> pushMode(M_Str);
 ROUTER: 'router';
 ROUTER_ID: 'router-id';
@@ -405,6 +445,11 @@ RULE: 'rule';
 SCTP: 'sctp';
 SCTP_PORTRANGE: 'sctp-portrange';
 SDN: 'sdn';
+SDN_TAG: 'sdn-tag' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 SDWAN: 'sdwan' {
   if (lastTokenType() == SYSTEM && secondToLastTokenType() == CONFIG) {
     sdwanOpened();
@@ -445,6 +490,7 @@ SPAM: 'spam' {
     pushMode(M_Str);
   }
 };
+SPECIFIC: 'specific';
 SPEED: 'speed';
 SRC_FILTER: 'src-filter';
 SRCADDR: 'srcaddr' -> pushMode(M_Str);
@@ -476,6 +522,7 @@ STORAGE: 'storage' {
   }
 };
 SUBNET: 'subnet';
+SUBNET_SEGMENT: 'subnet-segment';
 SUB_TYPE: 'sub-type';
 SWITCH_CONTROLLER: 'switch-controller' {
   // ignore config switch-controller
@@ -486,9 +533,24 @@ SWITCH_CONTROLLER: 'switch-controller' {
 };
 SYSTEM: 'system';
 TAGGING: 'tagging';
+TAGS: 'tags' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 TCP: 'tcp';
 TCP_PORTRANGE: 'tcp-portrange';
 TCP_UDP_SCTP: 'TCP/UDP/SCTP';
+TEMPLATE: 'template' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
+TENANT: 'tenant' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 TO: 'to' -> pushMode(M_SingleStr);
 TRANSPORT_MODE: 'transport-mode';
 TRAFFIC_QUOTA: 'traffic-quota' {
@@ -511,6 +573,11 @@ UTM: 'utm' {
   }
 };
 UUID: 'uuid' -> pushMode(M_Str);
+VALUE: 'value' {
+  if (lastTokenType() == SET) {
+    pushMode(M_Str);
+  }
+};
 VDOM:
   'vdom'
   {
