@@ -1052,6 +1052,7 @@ import org.batfish.representation.cisco_asa.ExtendedAccessListLine;
 import org.batfish.representation.cisco_asa.ExtendedIpv6AccessList;
 import org.batfish.representation.cisco_asa.ExtendedIpv6AccessListLine;
 import org.batfish.representation.cisco_asa.FqdnNetworkObject;
+import org.batfish.representation.cisco_asa.HostIpv6NetworkObject;
 import org.batfish.representation.cisco_asa.HostNetworkObject;
 import org.batfish.representation.cisco_asa.HsrpGroup;
 import org.batfish.representation.cisco_asa.IcmpServiceObjectGroupLine;
@@ -1105,6 +1106,7 @@ import org.batfish.representation.cisco_asa.ProtocolObjectGroup;
 import org.batfish.representation.cisco_asa.ProtocolObjectGroupProtocolLine;
 import org.batfish.representation.cisco_asa.ProtocolObjectGroupReferenceLine;
 import org.batfish.representation.cisco_asa.ProtocolOrServiceObjectGroupServiceSpecifier;
+import org.batfish.representation.cisco_asa.RangeIpv6NetworkObject;
 import org.batfish.representation.cisco_asa.RangeNetworkObject;
 import org.batfish.representation.cisco_asa.RipProcess;
 import org.batfish.representation.cisco_asa.RouteMap;
@@ -1151,6 +1153,7 @@ import org.batfish.representation.cisco_asa.StandardIpv6AccessList;
 import org.batfish.representation.cisco_asa.StandardIpv6AccessListLine;
 import org.batfish.representation.cisco_asa.StaticRoute;
 import org.batfish.representation.cisco_asa.StubSettings;
+import org.batfish.representation.cisco_asa.SubnetIpv6NetworkObject;
 import org.batfish.representation.cisco_asa.SubnetNetworkObject;
 import org.batfish.representation.cisco_asa.SyslogTransportProtocol;
 import org.batfish.representation.cisco_asa.TcpServiceObjectGroupLine;
@@ -2784,6 +2787,15 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
               .toIpSpace();
     } else if (ctx.address != null) {
       ipSpace = IpWildcard.parse(ctx.address.getText()).toIpSpace();
+    } else if (ctx.address6 != null || ctx.prefix6 != null) {
+      _currentNetworkObjectGroup
+          .getIpv6Lines()
+          .add(
+              ctx.address6 != null
+                  ? Prefix6.create(toIp6(ctx.address6), Prefix6.MAX_PREFIX_LENGTH)
+                  : Prefix6.parse(ctx.prefix6.getText()));
+      warn(ctx, "Unimplemented object-group network line.");
+      return;
     } else if (ctx.name != null) {
       String name = ctx.name.getText();
       ipSpace = new IpSpaceReference(name);
@@ -2900,7 +2912,14 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
 
   @Override
   public void exitOn_fqdn(On_fqdnContext ctx) {
-    _configuration.getNetworkObjects().put(_currentNetworkObjectName, new FqdnNetworkObject());
+    // The device resolves IPv4 addresses if no family is configured.
+    FqdnNetworkObject.AddressFamily family =
+        ctx.V6() != null
+            ? FqdnNetworkObject.AddressFamily.IPV6
+            : FqdnNetworkObject.AddressFamily.IPV4;
+    _configuration
+        .getNetworkObjects()
+        .put(_currentNetworkObjectName, new FqdnNetworkObject(ctx.fqdn.getText(), family));
     warn(ctx, "Unknown how to resolve domain name to IP address");
   }
 
@@ -2911,7 +2930,9 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
           .getNetworkObjects()
           .put(_currentNetworkObjectName, new HostNetworkObject(Ip.parse(ctx.address.getText())));
     } else {
-      // IPv6
+      _configuration
+          .getIpv6NetworkObjects()
+          .put(_currentNetworkObjectName, new HostIpv6NetworkObject(toIp6(ctx.address6)));
       warn(ctx, "Unimplemented network object line");
     }
   }
@@ -3034,6 +3055,14 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
 
   @Override
   public void exitOn_range(On_rangeContext ctx) {
+    if (ctx.start6 != null) {
+      _configuration
+          .getIpv6NetworkObjects()
+          .put(
+              _currentNetworkObjectName,
+              new RangeIpv6NetworkObject(toIp6(ctx.start6), toIp6(ctx.end6)));
+      return;
+    }
     _configuration
         .getNetworkObjects()
         .put(
@@ -3051,7 +3080,11 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
               new SubnetNetworkObject(
                   Prefix.create(Ip.parse(ctx.address.getText()), Ip.parse(ctx.mask.getText()))));
     } else {
-      // IPv6
+      _configuration
+          .getIpv6NetworkObjects()
+          .put(
+              _currentNetworkObjectName,
+              new SubnetIpv6NetworkObject(Prefix6.parse(ctx.prefix6.getText())));
       warn(ctx, "Unimplemented network object line");
     }
   }

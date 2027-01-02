@@ -784,7 +784,11 @@ on_nat
 
 on_range
 :
-   RANGE start = IP_ADDRESS end = IP_ADDRESS NEWLINE
+   RANGE
+   (
+      start = IP_ADDRESS end = IP_ADDRESS
+      | start6 = IPV6_ADDRESS end6 = IPV6_ADDRESS
+   ) NEWLINE
 ;
 
 on_subnet

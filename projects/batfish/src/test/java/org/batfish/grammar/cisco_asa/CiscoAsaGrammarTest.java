@@ -180,6 +180,7 @@ import org.batfish.datamodel.MultipathEquivalentAsPathMatchMode;
 import org.batfish.datamodel.OriginMechanism;
 import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.datamodel.ReceivedFromSelf;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.StaticRoute;
@@ -216,15 +217,19 @@ import org.batfish.representation.cisco_asa.DnsServerGroup;
 import org.batfish.representation.cisco_asa.EigrpProcess;
 import org.batfish.representation.cisco_asa.ExpandedCommunityList;
 import org.batfish.representation.cisco_asa.ExpandedCommunityListLine;
+import org.batfish.representation.cisco_asa.FqdnNetworkObject;
+import org.batfish.representation.cisco_asa.HostIpv6NetworkObject;
 import org.batfish.representation.cisco_asa.Logging;
 import org.batfish.representation.cisco_asa.LoggingHost;
 import org.batfish.representation.cisco_asa.NameServer;
 import org.batfish.representation.cisco_asa.NetworkObject;
 import org.batfish.representation.cisco_asa.NetworkObjectAddressSpecifier;
+import org.batfish.representation.cisco_asa.NetworkObjectGroup;
 import org.batfish.representation.cisco_asa.NetworkObjectGroupAddressSpecifier;
 import org.batfish.representation.cisco_asa.NtpAuthenticationKey;
 import org.batfish.representation.cisco_asa.NtpAuthenticationKey.HashAlgorithm;
 import org.batfish.representation.cisco_asa.OspfNetworkType;
+import org.batfish.representation.cisco_asa.RangeIpv6NetworkObject;
 import org.batfish.representation.cisco_asa.RouteMap;
 import org.batfish.representation.cisco_asa.RouteMapClause;
 import org.batfish.representation.cisco_asa.RouteMapMatchCommunityListLine;
@@ -232,6 +237,7 @@ import org.batfish.representation.cisco_asa.RouteMapSetAdditiveCommunityLine;
 import org.batfish.representation.cisco_asa.RouteMapSetCommunityLine;
 import org.batfish.representation.cisco_asa.StandardCommunityList;
 import org.batfish.representation.cisco_asa.StandardCommunityListLine;
+import org.batfish.representation.cisco_asa.SubnetIpv6NetworkObject;
 import org.batfish.representation.cisco_asa.SyslogTransportProtocol;
 import org.batfish.representation.cisco_asa.WildcardAddressSpecifier;
 import org.junit.jupiter.api.Test;
@@ -332,6 +338,61 @@ final class CiscoAsaGrammarTest {
         contains(
             hasComment("Unsupported: default trust in ipv6 address autoconfig"),
             hasComment("Unsupported: default trust in ipv6 address autoconfig")));
+  }
+
+  @Test
+  void testIpv6NetworkObjects() {
+    AsaConfiguration vc = parseVendorConfig("asa-ipv6-network-objects");
+
+    assertThat(vc.getIpv6NetworkObjects(), hasKeys("HOST6", "SUBNET6", "RANGE6"));
+    assertThat(
+        ((HostIpv6NetworkObject) vc.getIpv6NetworkObjects().get("HOST6")).getHost(),
+        equalTo(Ip6.parse("2001:db8::1")));
+    assertThat(
+        ((SubnetIpv6NetworkObject) vc.getIpv6NetworkObjects().get("SUBNET6")).getSubnet(),
+        equalTo(Prefix6.parse("2001:db8:1::/64")));
+    RangeIpv6NetworkObject range =
+        (RangeIpv6NetworkObject) vc.getIpv6NetworkObjects().get("RANGE6");
+    assertThat(range.getStart(), equalTo(Ip6.parse("2001:db8:2::1")));
+    assertThat(range.getEnd(), equalTo(Ip6.parse("2001:db8:2::ff")));
+
+    assertThat(vc.getNetworkObjects(), hasKeys("FQDN6", "FQDN4", "FQDN_DEFAULT"));
+    FqdnNetworkObject fqdn6 = (FqdnNetworkObject) vc.getNetworkObjects().get("FQDN6");
+    assertThat(fqdn6.getAddressFamily(), equalTo(FqdnNetworkObject.AddressFamily.IPV6));
+    assertThat(fqdn6.getDomainName(), equalTo("six.example.com"));
+    FqdnNetworkObject fqdn4 = (FqdnNetworkObject) vc.getNetworkObjects().get("FQDN4");
+    assertThat(fqdn4.getAddressFamily(), equalTo(FqdnNetworkObject.AddressFamily.IPV4));
+    assertThat(fqdn4.getDomainName(), equalTo("four.example.com"));
+    FqdnNetworkObject fqdnDefault = (FqdnNetworkObject) vc.getNetworkObjects().get("FQDN_DEFAULT");
+    assertThat(fqdnDefault.getAddressFamily(), equalTo(FqdnNetworkObject.AddressFamily.IPV4));
+
+    NetworkObjectGroup group = vc.getNetworkObjectGroups().get("MIXED");
+    assertThat(
+        group.getIpv6Lines(),
+        contains(Prefix6.parse("2001:db8::1/128"), Prefix6.parse("2001:db8:1::/64")));
+    assertThat(
+        group.getLines(),
+        contains(
+            IpWildcard.parse("192.0.2.1").toIpSpace(),
+            IpWildcard.parse("198.51.100.0/24").toIpSpace()));
+  }
+
+  @Test
+  void testIpv6NetworkObjectsWarnings() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("asa-ipv6-network-objects");
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+
+    assertThat(
+        pvcae.getWarnings().get("configs/asa-ipv6-network-objects").getParseWarnings(),
+        contains(
+            hasText("host 2001:db8::1"),
+            hasText("subnet 2001:db8:1::/64"),
+            hasText("fqdn v6 six.example.com"),
+            hasText("fqdn v4 four.example.com"),
+            hasText("fqdn default.example.com"),
+            hasText("network-object host 2001:db8::1"),
+            hasText("network-object 2001:db8:1::/64")));
   }
 
   @Test

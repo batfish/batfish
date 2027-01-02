@@ -1,0 +1,23 @@
+! Network object and object-group forms with IPv6 addresses
+ASA Version 9.20
+!
+hostname asa-ipv6-network-objects
+!
+object network HOST6
+ host 2001:db8::1
+object network SUBNET6
+ subnet 2001:db8:1::/64
+object network RANGE6
+ range 2001:db8:2::1 2001:db8:2::ff
+object network FQDN6
+ fqdn v6 six.example.com
+object network FQDN4
+ fqdn v4 four.example.com
+object network FQDN_DEFAULT
+ fqdn default.example.com
+!
+object-group network MIXED
+ network-object host 2001:db8::1
+ network-object 2001:db8:1::/64
+ network-object host 192.0.2.1
+ network-object 198.51.100.0 255.255.255.0

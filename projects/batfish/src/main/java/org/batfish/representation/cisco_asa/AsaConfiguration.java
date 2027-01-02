@@ -510,6 +510,8 @@ public final class AsaConfiguration extends VendorConfiguration {
 
   private final Map<String, NetworkObject> _networkObjects;
 
+  private final Map<String, Ipv6NetworkObject> _ipv6NetworkObjects;
+
   private String _ntpSourceInterface;
 
   private boolean _ntpAuthenticate;
@@ -605,6 +607,7 @@ public final class AsaConfiguration extends VendorConfiguration {
     _networkObjectGroups = new TreeMap<>();
     _networkObjectInfos = new TreeMap<>();
     _networkObjects = new TreeMap<>();
+    _ipv6NetworkObjects = new TreeMap<>();
     _ntpAuthenticationKeys = new TreeMap<>();
     _ntpTrustedKeys = new TreeSet<>();
     _ntpServers = new TreeMap<>();
@@ -4135,6 +4138,11 @@ public final class AsaConfiguration extends VendorConfiguration {
 
   public Map<String, NetworkObjectInfo> getNetworkObjectInfos() {
     return _networkObjectInfos;
+  }
+
+  /** Network objects that hold IPv6 addresses, kept apart from {@link #getNetworkObjects()}. */
+  public Map<String, Ipv6NetworkObject> getIpv6NetworkObjects() {
+    return _ipv6NetworkObjects;
   }
 
   public Map<String, NetworkObject> getNetworkObjects() {
