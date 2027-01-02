@@ -543,6 +543,8 @@ AUTO_UPGRADE: 'auto-upgrade';
 
 AUTOCLASSIFY: 'autoclassify';
 
+AUTOCONFIG: 'autoconfig';
+
 AUTOHANGUP: 'autohangup';
 
 AUTONOMOUS_SYSTEM: 'autonomous-system';
@@ -1858,6 +1860,8 @@ ETHERNET_SERVICES: 'ethernet-services';
 
 ETYPE: 'etype';
 
+EUI_64: 'eui-64';
+
 EVALUATE: 'evaluate';
 
 EVENT: 'event';
@@ -2959,6 +2963,8 @@ LINK_BANDWIDTH: 'link-bandwidth';
 LINK_FAIL: 'link-fail';
 
 LINK_FAULT_SIGNALING: 'link-fault-signaling';
+
+LINK_LOCAL: 'link-local';
 
 LINK_TYPE: 'link-type';
 
