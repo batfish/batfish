@@ -1,6 +1,7 @@
 package org.batfish.dataplane.rib;
 
 import com.carrotsearch.hppc.ObjectHashSet;
+import com.carrotsearch.hppc.ObjectObjectHashMap;
 import com.carrotsearch.hppc.cursors.ObjectCursor;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableSet;
@@ -9,9 +10,7 @@ import java.util.AbstractCollection;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Iterator;
-import java.util.Map;
 import javax.annotation.Nonnull;
 import javax.annotation.ParametersAreNonnullByDefault;
 
@@ -31,7 +30,8 @@ final class CompactSetMultimap<K, V> {
   /** The most values a key holds in a list before they move to a set. */
   @VisibleForTesting static final int MAX_LIST_SIZE = 8;
 
-  private final Map<K, Object> _map = new HashMap<>();
+  // Open addressing rather than a java.util.HashMap, which spends a node on every key.
+  private final ObjectObjectHashMap<K, Object> _map = new ObjectObjectHashMap<>();
 
   /** Adds {@code value} under {@code key}. Returns whether it was not already there. */
   @SuppressWarnings("unchecked")

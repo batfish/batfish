@@ -4,11 +4,17 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.common.collect.ImmutableList;
+import java.util.ArrayList;
+import java.util.List;
 import org.batfish.datamodel.ConnectedRoute;
+import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Prefix;
 import org.junit.jupiter.api.Test;
 
@@ -149,5 +155,23 @@ final class BackupRoutesTest {
 
     assertThat(backups.values(), empty());
     assertThat(backups.get(P1), empty());
+  }
+
+  /** Two RIBs given the same backups must hand them to the data plane in the same order. */
+  @Test
+  void testValuesOrderIsRepeatable() {
+    List<List<ConnectedRoute>> orders = new ArrayList<>();
+    for (int i = 0; i < 10; i++) {
+      BackupRoutes<ConnectedRoute> backups = new BackupRoutes<>();
+      for (int j = 0; j < 100; j++) {
+        Prefix prefix = Prefix.create(Ip.create(0x0A000000L + (j << 8)), 24);
+        backups.put(prefix, route(prefix, "i1"));
+      }
+      orders.add(ImmutableList.copyOf(backups.values()));
+    }
+    assertThat(orders.get(0), hasSize(100));
+    for (List<ConnectedRoute> order : orders) {
+      assertThat(order, equalTo(orders.get(0)));
+    }
   }
 }
