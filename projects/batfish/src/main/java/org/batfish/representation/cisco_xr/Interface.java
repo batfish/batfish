@@ -9,9 +9,12 @@ import java.util.TreeSet;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.SwitchportEncapsulationType;
 import org.batfish.datamodel.SwitchportMode;
@@ -154,6 +157,14 @@ public class Interface implements Serializable {
 
   private ConcreteInterfaceAddress _address;
 
+  private final @Nonnull Set<ConcreteInterfaceAddress6> _ipv6Addresses;
+
+  private boolean _ipv6Enabled;
+
+  private final @Nonnull Set<Prefix6> _ipv6Eui64Prefixes;
+
+  private @Nullable Ip6 _ipv6LinkLocalAddress;
+
   private boolean _proxyArp;
 
   private Set<ConcreteInterfaceAddress> _secondaryAddresses;
@@ -212,6 +223,8 @@ public class Interface implements Serializable {
     _autoState = true;
     _declaredNames = ImmutableSortedSet.of();
     _dhcpRelayAddresses = new TreeSet<>();
+    _ipv6Addresses = new LinkedHashSet<>();
+    _ipv6Eui64Prefixes = new LinkedHashSet<>();
     _isisInterfaceMode = IsisInterfaceMode.UNSET;
     _name = name;
     _secondaryAddresses = new LinkedHashSet<>();
@@ -220,6 +233,14 @@ public class Interface implements Serializable {
     _switchportMode = SwitchportMode.NONE;
     _switchport = false;
     _spanningTreePortfast = c.getSpanningTreePortfastDefault();
+  }
+
+  public void setIpv6Enabled(boolean ipv6Enabled) {
+    _ipv6Enabled = ipv6Enabled;
+  }
+
+  public void setIpv6LinkLocalAddress(@Nullable Ip6 ipv6LinkLocalAddress) {
+    _ipv6LinkLocalAddress = ipv6LinkLocalAddress;
   }
 
   public void setAllowedVlans(@Nullable IntegerSpace allowedVlans) {
@@ -298,6 +319,26 @@ public class Interface implements Serializable {
 
   public IsisInterfaceMode getIsisInterfaceMode() {
     return _isisInterfaceMode;
+  }
+
+  /** Global IPv6 addresses configured in full. */
+  public @Nonnull Set<ConcreteInterfaceAddress6> getIpv6Addresses() {
+    return _ipv6Addresses;
+  }
+
+  /** Whether {@code ipv6 enable} is configured. Configuring an address does not set this. */
+  public boolean getIpv6Enabled() {
+    return _ipv6Enabled;
+  }
+
+  /** Prefixes of addresses whose interface ID is derived using EUI-64. */
+  public @Nonnull Set<Prefix6> getIpv6Eui64Prefixes() {
+    return _ipv6Eui64Prefixes;
+  }
+
+  /** The configured link-local address, which overrides the automatically generated one. */
+  public @Nullable Ip6 getIpv6LinkLocalAddress() {
+    return _ipv6LinkLocalAddress;
   }
 
   /** Indicates if this interface is an l2transport interface. */

@@ -13,3 +13,15 @@ interface GigabitEthernet0/0/0/0
  ipv6 address beee:beef::1/64 route-tag 5
  ipv6 address 2::3 link-local
 !
+interface GigabitEthernet0/0/0/1
+ ipv6 address 2001:db8:0:1::/64 eui-64
+ ipv6 address 2001:db8:0:2::/64 eui-64 route-tag 5
+ ipv6 address fe80::1 link-local route-tag 5
+!
+interface GigabitEthernet0/0/0/2
+ ipv6 enable
+!
+interface GigabitEthernet0/0/0/3
+ ipv6 address 2001:db8::1/0
+ ipv6 address 2001:db8::1 200
+!
