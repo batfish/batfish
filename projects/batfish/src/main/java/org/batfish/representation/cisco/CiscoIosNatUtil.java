@@ -94,6 +94,12 @@ final class CiscoIosNatUtil {
     return clauseExprs.isEmpty() ? Optional.empty() : Optional.of(or(clauseExprs));
   }
 
+  /** IPv6 set lines are not converted, so they do not affect IPv4 NAT. */
+  private static boolean isIpv6SetLine(RouteMapSetLine line) {
+    return line instanceof RouteMapSetIpv6NextHopLine
+        || line instanceof RouteMapSetIpv6NextHopPeerAddress;
+  }
+
   /**
    * Converts the given {@link RouteMapClause} to an {@link AclLineMatchExpr}. Returns an empty
    * Optional if the clause can't be converted.
@@ -111,7 +117,7 @@ final class CiscoIosNatUtil {
           "Ignoring NAT rule with route-map %s %d: deny clauses not supported in this" + " context",
           rmName, clause.getSeqNum());
       return Optional.empty();
-    } else if (!clause.getSetList().isEmpty()) {
+    } else if (!clause.getSetList().stream().allMatch(CiscoIosNatUtil::isIpv6SetLine)) {
       // TODO Check if set lines take effect in context of NAT rule-matching
       w.redFlagf(
           "Ignoring NAT rule with route-map %s %d: set lines not supported in this context",

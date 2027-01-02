@@ -1,0 +1,25 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-route-map-set-ipv6-next-hop
+!
+route-map ONE permit 10
+ set ipv6 next-hop 2001:DB8::1
+!
+route-map MANY permit 10
+ set ipv6 next-hop 2001:DB8::1 2001:DB8::2 FE80::3
+!
+route-map PEER permit 10
+ set ipv6 next-hop peer-address
+!
+route-map BOTH permit 10
+ set ip next-hop 192.0.2.1
+ set ipv6 next-hop 2001:DB8::1
+!
+! forms that are not extracted
+route-map OTHER permit 10
+ set ipv6 next-hop encapsulate l3vpn PROFILE
+ set ipv6 next-hop recursive 2001:DB8::1
+ set ipv6 next-hop verify-availability 2001:DB8::1 10 track 1
+ set ipv6 default next-hop 2001:DB8::1
+ set ipv6 precedence 5
+!
