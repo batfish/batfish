@@ -1,8 +1,10 @@
 package org.batfish.grammar.cumulus_interfaces;
 
+import static org.batfish.common.matchers.ParseWarningMatchers.hasComment;
 import static org.batfish.datamodel.Configuration.DEFAULT_VRF_NAME;
 import static org.batfish.datamodel.matchers.MapMatchers.hasKeys;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
@@ -19,6 +21,7 @@ import java.util.Set;
 import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.DefinedStructureInfo;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.MacAddress;
@@ -217,14 +220,62 @@ class CumulusInterfacesGrammarTest {
 
   @Test
   void testIfaceAddressV6() {
-    parse("iface swp1\n address ::1/128\n");
-    assertThat(_warnings.getParseWarnings().size(), equalTo(0));
+    String input = "iface swp1\n address 10.0.0.1/30\n address 2001:DB8::1/126\n";
+    InterfacesInterface iface = parse(input).getInterfaces().get("swp1");
+    assertThat(iface.getAddresses(), contains(ConcreteInterfaceAddress.parse("10.0.0.1/30")));
+    assertThat(
+        iface.getIpv6Addresses(), contains(ConcreteInterfaceAddress6.parse("2001:db8::1/126")));
   }
 
   @Test
   void testIfaceAddressV6_128() {
-    parse("iface swp1\n address ::1\n");
-    assertThat(_warnings.getParseWarnings().size(), equalTo(0));
+    String input = "iface swp1\n address ::1\n address fe80::1/64\n";
+    InterfacesInterface iface = parse(input).getInterfaces().get("swp1");
+    assertThat(
+        iface.getIpv6Addresses(),
+        contains(
+            ConcreteInterfaceAddress6.parse("::1/128"),
+            ConcreteInterfaceAddress6.parse("fe80::1/64")));
+    assertThat(iface.getAddresses(), empty());
+  }
+
+  @Test
+  void testIfaceAddressV6_zeroLength() {
+    String input = "iface swp1\n address 2001:db8::1/0\n";
+    InterfacesInterface iface = parse(input).getInterfaces().get("swp1");
+    assertThat(iface.getIpv6Addresses(), empty());
+    assertThat(
+        _warnings.getParseWarnings(),
+        contains(hasComment("Invalid IPv6 interface address: 2001:db8::1/0")));
+  }
+
+  @Test
+  void testIfaceInet6() {
+    String input =
+        "iface swp1 inet static\n"
+            + " address 10.0.0.1/30\n"
+            + "iface swp1 inet6 static\n"
+            + " address 2001:db8::1/64\n"
+            + "iface swp2 inet6 dhcp\n"
+            + " mtu 9000\n"
+            + "iface lo inet6 loopback\n"
+            + " address 2001:db8::2/128\n";
+    CumulusInterfacesConfiguration interfaces = parse(input);
+    assertThat(interfaces.getInterfaces(), hasKeys("swp1", "swp2", "lo"));
+    InterfacesInterface swp1 = interfaces.getInterfaces().get("swp1");
+    assertThat(swp1.getAddresses(), contains(ConcreteInterfaceAddress.parse("10.0.0.1/30")));
+    assertThat(
+        swp1.getIpv6Addresses(), contains(ConcreteInterfaceAddress6.parse("2001:db8::1/64")));
+    assertThat(interfaces.getInterfaces().get("swp2").getMtu(), equalTo(9000));
+    assertThat(
+        interfaces.getInterfaces().get("lo").getIpv6Addresses(),
+        contains(ConcreteInterfaceAddress6.parse("2001:db8::2/128")));
+    assertThat(
+        getDefinedStructureInfo(CumulusStructureType.INTERFACE, "swp1")
+            .getDefinitionLines()
+            .enumerate(),
+        contains(1, 2, 3, 4));
+    assertThat(_warnings.getParseWarnings(), empty());
   }
 
   @Test
@@ -254,6 +305,42 @@ class CumulusInterfacesGrammarTest {
             ImmutableMap.of(
                 MacAddress.parse("00:00:00:00:00:00"),
                 ImmutableSet.of(ConcreteInterfaceAddress.parse("1.2.3.4/32")))));
+  }
+
+  @Test
+  void testIfaceAddressVirtualV6() {
+    String input =
+        "iface vlan500\n"
+            + " address-virtual 00:00:5e:00:01:00 2001:db8::f/32 192.0.2.254/24\n"
+            + " address-virtual 00:00:5e:00:01:00 2001:db8:1::f/64\n"
+            + " address-virtual 00:00:5e:00:01:01 2001:db8:2::f\n";
+    InterfacesInterface iface = parse(input).getInterfaces().get("vlan500");
+    assertThat(
+        iface.getAddressVirtuals(),
+        equalTo(
+            ImmutableMap.of(
+                MacAddress.parse("00:00:5e:00:01:00"),
+                ImmutableSet.of(ConcreteInterfaceAddress.parse("192.0.2.254/24")))));
+    assertThat(
+        iface.getIpv6AddressVirtuals(),
+        equalTo(
+            ImmutableMap.of(
+                MacAddress.parse("00:00:5e:00:01:00"),
+                ImmutableSet.of(
+                    ConcreteInterfaceAddress6.parse("2001:db8::f/32"),
+                    ConcreteInterfaceAddress6.parse("2001:db8:1::f/64")),
+                MacAddress.parse("00:00:5e:00:01:01"),
+                ImmutableSet.of(ConcreteInterfaceAddress6.parse("2001:db8:2::f/128")))));
+  }
+
+  @Test
+  void testIfaceAddressVirtualV6_zeroLength() {
+    String input = "iface vlan1\n address-virtual 00:00:00:00:00:00 2001:db8::1/0\n";
+    InterfacesInterface iface = parse(input).getInterfaces().get("vlan1");
+    assertThat(iface.getIpv6AddressVirtuals(), anEmptyMap());
+    assertThat(
+        _warnings.getParseWarnings(),
+        contains(hasComment("Invalid IPv6 interface address: 2001:db8::1/0")));
   }
 
   @Test

@@ -21,6 +21,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.InterfaceAddress;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.MacAddress;
@@ -37,6 +38,8 @@ public final class InterfacesInterface implements Serializable {
 
   private @Nonnull List<ConcreteInterfaceAddress> _addresses;
   private @Nullable Map<MacAddress, Set<InterfaceAddress>> _addressVirtuals;
+  private final @Nonnull Map<MacAddress, Set<ConcreteInterfaceAddress6>> _ipv6AddressVirtuals;
+  private @Nonnull List<ConcreteInterfaceAddress6> _ipv6Addresses;
   private @Nullable InterfaceBridgeSettings _bridgeSettings;
   private @Nullable InterfaceClagSettings _clagSettings;
   private @Nullable Integer _clagId;
@@ -58,12 +61,26 @@ public final class InterfacesInterface implements Serializable {
   public InterfacesInterface(@Nonnull String name) {
     _name = name;
     _addresses = ImmutableList.of();
+    _ipv6AddressVirtuals = new HashMap<>();
+    _ipv6Addresses = ImmutableList.of();
     _postUpIpRoutes = ImmutableList.of();
   }
 
   public void addAddress(ConcreteInterfaceAddress address) {
     _addresses =
         ImmutableList.<ConcreteInterfaceAddress>builder().addAll(_addresses).add(address).build();
+  }
+
+  public void addIpv6Address(ConcreteInterfaceAddress6 address) {
+    _ipv6Addresses =
+        ImmutableList.<ConcreteInterfaceAddress6>builder()
+            .addAll(_ipv6Addresses)
+            .add(address)
+            .build();
+  }
+
+  public void addIpv6AddressVirtual(MacAddress macAddress, ConcreteInterfaceAddress6 address) {
+    _ipv6AddressVirtuals.computeIfAbsent(macAddress, k -> new HashSet<>()).add(address);
   }
 
   public @Nonnull InterfaceBridgeSettings createOrGetBridgeSettings() {
@@ -86,6 +103,14 @@ public final class InterfacesInterface implements Serializable {
 
   public @Nullable Map<MacAddress, Set<InterfaceAddress>> getAddressVirtuals() {
     return _addressVirtuals;
+  }
+
+  public @Nonnull List<ConcreteInterfaceAddress6> getIpv6Addresses() {
+    return _ipv6Addresses;
+  }
+
+  public @Nonnull Map<MacAddress, Set<ConcreteInterfaceAddress6>> getIpv6AddressVirtuals() {
+    return _ipv6AddressVirtuals;
   }
 
   public @Nullable Set<String> getBondSlaves() {

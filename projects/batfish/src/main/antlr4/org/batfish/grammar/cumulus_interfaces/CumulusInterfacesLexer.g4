@@ -125,6 +125,8 @@ INTERFACE
 
 INET: 'inet';
 
+INET6: 'inet6';
+
 IP: 'ip';
 
 LINK: 'link';

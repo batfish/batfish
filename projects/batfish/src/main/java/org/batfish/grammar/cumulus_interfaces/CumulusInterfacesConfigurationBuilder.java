@@ -10,6 +10,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Range;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
@@ -21,10 +22,13 @@ import org.antlr.v4.runtime.tree.ErrorNode;
 import org.batfish.common.Warnings;
 import org.batfish.common.Warnings.ParseWarning;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.MacAddress;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.grammar.BatfishCombinedParser;
 import org.batfish.grammar.SilentSyntaxListener;
 import org.batfish.grammar.UnrecognizedLineToken;
@@ -54,6 +58,7 @@ import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.I_vrfConte
 import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.I_vrf_tableContext;
 import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.I_vxlan_idContext;
 import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.I_vxlan_local_tunnel_ipContext;
+import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.Interface_address6Context;
 import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.Interface_addressContext;
 import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.Interface_nameContext;
 import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.Ipuir_addContext;
@@ -62,6 +67,7 @@ import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.Number_or_
 import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.PrefixContext;
 import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.S_autoContext;
 import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.S_ifaceContext;
+import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.Si_inet6Context;
 import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.Si_inetContext;
 import org.batfish.grammar.cumulus_interfaces.CumulusInterfacesParser.Si_no_inetContext;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
@@ -138,6 +144,23 @@ public final class CumulusInterfacesConfigurationBuilder extends CumulusInterfac
     }
   }
 
+  /** Returns empty, and warns, if {@code ctx} is not a valid interface address. */
+  private @Nonnull Optional<ConcreteInterfaceAddress6> toConcreteInterfaceAddress6(
+      ParserRuleContext messageCtx, Interface_address6Context ctx) {
+    if (ctx.addr_128 != null) {
+      return Optional.of(
+          ConcreteInterfaceAddress6.create(
+              Ip6.parse(ctx.addr_128.getText()), Prefix6.MAX_PREFIX_LENGTH));
+    }
+    assert ctx.addr_mask != null;
+    Optional<ConcreteInterfaceAddress6> address =
+        ConcreteInterfaceAddress6.tryParse(ctx.addr_mask.getText());
+    if (!address.isPresent()) {
+      warn(messageCtx, "Invalid IPv6 interface address: " + ctx.addr_mask.getText());
+    }
+    return address;
+  }
+
   private static @Nonnull Ip toIp(AddressContext ctx) {
     return Ip.parse(ctx.getText());
   }
@@ -203,6 +226,16 @@ public final class CumulusInterfacesConfigurationBuilder extends CumulusInterfac
   }
 
   @Override
+  public void enterSi_inet6(Si_inet6Context ctx) {
+    checkArgument(_currentIfaceName != null, "not find interface name");
+    if (ctx.LOOPBACK() != null && !_currentIfaceName.equals(LOOPBACK_INTERFACE_NAME)) {
+      _w.addWarning(
+          ctx, ctx.getStart().getText(), _parser, "expected loopback device to have name 'lo'");
+    }
+    _currentIface = _config.getInterfacesConfiguration().createOrGetInterface(_currentIfaceName);
+  }
+
+  @Override
   public void enterSi_no_inet(Si_no_inetContext ctx) {
     checkArgument(_currentIfaceName != null, "not find interface name");
     _currentIface = _config.getInterfacesConfiguration().createOrGetInterface(_currentIfaceName);
@@ -214,19 +247,20 @@ public final class CumulusInterfacesConfigurationBuilder extends CumulusInterfac
       _currentIface.addAddress(toConcreteInterfaceAddress(ctx.v4));
     } else {
       assert ctx.v6 != null;
-      // ignore v6
+      toConcreteInterfaceAddress6(ctx, ctx.v6).ifPresent(_currentIface::addIpv6Address);
     }
   }
 
   @Override
   public void exitI_address_virtual(I_address_virtualContext ctx) {
-    List<Interface_addressContext> v4 = ctx.interface_address();
-    v4.forEach(address ->
-        _currentIface.setAddressVirtual(
-            MacAddress.parse(ctx.MAC_ADDRESS().getText()), toConcreteInterfaceAddress(address)));
-    if (ctx.v6 != null) {
-      // ignore v6
-    }
+    MacAddress mac = MacAddress.parse(ctx.MAC_ADDRESS().getText());
+    ctx.interface_address()
+        .forEach(
+            address -> _currentIface.setAddressVirtual(mac, toConcreteInterfaceAddress(address)));
+    ctx.interface_address6()
+        .forEach(address ->
+            toConcreteInterfaceAddress6(ctx, address)
+                .ifPresent(v6 -> _currentIface.addIpv6AddressVirtual(mac, v6)));
   }
 
   @Override
