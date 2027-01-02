@@ -1,0 +1,52 @@
+# RANCID-CONTENT-TYPE: juniper
+set system host-name aggregate-generated-routes-ipv6
+#
+set policy-options policy-statement AGG6 then accept
+set policy-options policy-statement GEN6 then accept
+set policy-options policy-statement AGGDEF6 then accept
+set policy-options policy-statement GENDEF6 then accept
+set routing-options rib-groups RG4 import-rib inet.0
+set routing-options rib-groups RG6 import-rib inet6.0
+#
+set routing-options aggregate defaults preference 10
+set routing-options generate defaults metric 11
+set routing-options rib inet6.0 aggregate defaults active
+set routing-options rib inet6.0 aggregate defaults as-path path 65001
+set routing-options rib inet6.0 aggregate defaults community 65001:1
+set routing-options rib inet6.0 aggregate defaults discard
+set routing-options rib inet6.0 aggregate defaults policy AGGDEF6
+set routing-options rib inet6.0 aggregate defaults preference 20
+set routing-options rib inet6.0 aggregate defaults tag 21
+set routing-options rib inet6.0 generate defaults passive
+set routing-options rib inet6.0 generate defaults community 65001:2
+set routing-options rib inet6.0 generate defaults discard
+set routing-options rib inet6.0 generate defaults metric 30
+set routing-options rib inet6.0 generate defaults policy GENDEF6
+set routing-options rib inet6.0 generate defaults tag 31
+#
+set routing-options rib inet6.0 aggregate route 2001:db8:1::/48
+set routing-options rib inet6.0 aggregate route 2001:db8:2::/48 passive
+set routing-options rib inet6.0 aggregate route 2001:db8:2::/48 as-path path "65002 65003"
+set routing-options rib inet6.0 aggregate route 2001:db8:2::/48 community 65002:1
+set routing-options rib inet6.0 aggregate route 2001:db8:2::/48 discard
+set routing-options rib inet6.0 aggregate route 2001:db8:2::/48 policy AGG6
+set routing-options rib inet6.0 aggregate route 2001:db8:2::/48 preference 40
+set routing-options rib inet6.0 aggregate route 2001:db8:2::/48 tag 41
+set routing-options rib inet6.0 aggregate route 2001:db8:3::1 active
+set routing-options rib inet6.0 generate route 2001:db8:4::/48
+set routing-options rib inet6.0 generate route 2001:db8:5::/48 active
+set routing-options rib inet6.0 generate route 2001:db8:5::/48 community 65002:2
+set routing-options rib inet6.0 generate route 2001:db8:5::/48 discard
+set routing-options rib inet6.0 generate route 2001:db8:5::/48 metric 50
+set routing-options rib inet6.0 generate route 2001:db8:5::/48 policy GEN6
+set routing-options rib inet6.0 generate route 2001:db8:5::/48 tag 51
+set routing-options rib inet6.0 generate route 2001:db8:6::1 passive
+#
+set routing-options interface-routes rib-group inet RG4
+set routing-options interface-routes rib-group inet6 RG6
+set routing-options interface-routes family inet6 export lan
+#
+set routing-instances ri1 instance-type virtual-router
+set routing-instances ri1 routing-options interface-routes family inet6 export point-to-point
+set routing-instances ri1 routing-options rib ri1.inet6.0 aggregate route 2001:db8:7::/48
+set routing-instances ri1 routing-options rib ri1.inet6.0 generate route 2001:db8:8::/48

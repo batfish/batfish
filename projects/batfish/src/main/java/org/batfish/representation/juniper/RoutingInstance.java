@@ -31,6 +31,7 @@ public class RoutingInstance implements Serializable {
   private @Nullable Long _as;
   private AggregateRoute _aggregateRouteDefaults;
   private @Nonnull Map<RoutingProtocol, String> _appliedRibGroups;
+  private final @Nonnull Map<RoutingProtocol, String> _appliedRibGroups6;
   private boolean _bgpAlwaysCompareMed;
   private boolean _bgpCompareClusterLengthBeforeOriginatorId;
   private boolean _bgpExternalRouterId;
@@ -46,7 +47,9 @@ public class RoutingInstance implements Serializable {
   private @Nullable String _dynamicTunnelsForwardingRib;
   private @Nullable String _dynamicTunnelsInetImportPolicy;
   private boolean _exportLocalRoutesLan;
+  private boolean _exportLocalRoutesLan6;
   private boolean _exportLocalRoutesPointToPoint;
+  private boolean _exportLocalRoutesPointToPoint6;
   private final Set<Family> _explicitNullCosFamilies;
   private String _forwardingTableExportPolicy;
   private GeneratedRoute _generatedRouteDefaults;
@@ -104,6 +107,7 @@ public class RoutingInstance implements Serializable {
   public RoutingInstance(@Nonnull String name) {
     _aggregateRouteDefaults = initAggregateRouteDefaults();
     _appliedRibGroups = new EnumMap<>(RoutingProtocol.class);
+    _appliedRibGroups6 = new EnumMap<>(RoutingProtocol.class);
     _confederationMembers = new TreeSet<>();
     _dhcpRelayGroups = new TreeMap<>();
     _dhcpRelayServerGroups = new TreeMap<>();
@@ -163,6 +167,11 @@ public class RoutingInstance implements Serializable {
     return _appliedRibGroups;
   }
 
+  /** The rib-groups applied to IPv6 routes. Not converted. */
+  public @Nonnull Map<RoutingProtocol, String> getAppliedRibGroups6() {
+    return _appliedRibGroups6;
+  }
+
   public boolean getBgpAlwaysCompareMed() {
     return _bgpAlwaysCompareMed;
   }
@@ -189,6 +198,10 @@ public class RoutingInstance implements Serializable {
 
   public void applyRibGroup(RoutingProtocol protocol, String ribGroupName) {
     _appliedRibGroups.put(protocol, ribGroupName);
+  }
+
+  public void applyRibGroup6(RoutingProtocol protocol, String ribGroupName) {
+    _appliedRibGroups6.put(protocol, ribGroupName);
   }
 
   public SortedMap<String, DhcpRelayGroup> getDhcpRelayGroups() {
@@ -221,6 +234,16 @@ public class RoutingInstance implements Serializable {
 
   public boolean getExportLocalRoutesPointToPoint() {
     return _exportLocalRoutesPointToPoint;
+  }
+
+  /** {@code interface-routes family inet6 export lan}. Not converted. */
+  public boolean getExportLocalRoutesLan6() {
+    return _exportLocalRoutesLan6;
+  }
+
+  /** {@code interface-routes family inet6 export point-to-point}. Not converted. */
+  public boolean getExportLocalRoutesPointToPoint6() {
+    return _exportLocalRoutesPointToPoint6;
   }
 
   public Set<Family> getExplicitNullCosFamilies() {
@@ -427,6 +450,14 @@ public class RoutingInstance implements Serializable {
     _exportLocalRoutesPointToPoint = exportLocalRoutesPointToPoint;
   }
 
+  public void setExportLocalRoutesLan6(boolean exportLocalRoutesLan6) {
+    _exportLocalRoutesLan6 = exportLocalRoutesLan6;
+  }
+
+  public void setExportLocalRoutesPointToPoint6(boolean exportLocalRoutesPointToPoint6) {
+    _exportLocalRoutesPointToPoint6 = exportLocalRoutesPointToPoint6;
+  }
+
   public void setForwardingTableExportPolicy(String forwardingTableExportPolicy) {
     _forwardingTableExportPolicy = forwardingTableExportPolicy;
   }
@@ -559,21 +590,13 @@ public class RoutingInstance implements Serializable {
     return _generatedRouteDefaults;
   }
 
-  /** Helper to initialize aggregated/generated route defaults, which happen to be the same */
-  private static void initAbstractAggregateRouteDefaults(@Nonnull AbstractAggregateRoute route) {
-    route.setActive(true);
-    route.setAsPath(null);
-    route.setMetric(AggregateRoute.DEFAULT_AGGREGATE_ROUTE_COST);
-    route.setPreference(AggregateRoute.DEFAULT_AGGREGATE_ROUTE_PREFERENCE);
-  }
-
   /**
    * Initialize defaults for aggregate routes and return in an {@link AggregateRoute} whose fields
    * can be inherited.
    */
   private static @Nonnull AggregateRoute initAggregateRouteDefaults() {
     AggregateRoute route = new AggregateRoute(Prefix.ZERO);
-    initAbstractAggregateRouteDefaults(route);
+    route.initDefaults();
     return route;
   }
 
@@ -583,7 +606,7 @@ public class RoutingInstance implements Serializable {
    */
   private static @Nonnull GeneratedRoute initGeneratedRouteDefaults() {
     GeneratedRoute route = new GeneratedRoute(Prefix.ZERO);
-    initAbstractAggregateRouteDefaults(route);
+    route.initDefaults();
     return route;
   }
 

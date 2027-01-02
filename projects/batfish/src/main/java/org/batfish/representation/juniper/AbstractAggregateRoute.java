@@ -11,11 +11,10 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.datamodel.AsPath;
-import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.bgp.community.Community;
 
 @ParametersAreNonnullByDefault
-public abstract class AbstractAggregateRoute implements Serializable {
+public abstract class AbstractAggregateRoute<P extends Serializable> implements Serializable {
 
   static final int DEFAULT_AGGREGATE_ROUTE_COST = 0;
 
@@ -35,11 +34,11 @@ public abstract class AbstractAggregateRoute implements Serializable {
 
   private Integer _preference;
 
-  private final Prefix _prefix;
+  private final P _prefix;
 
   private Long _tag;
 
-  public AbstractAggregateRoute(Prefix prefix) {
+  public AbstractAggregateRoute(P prefix) {
     _prefix = prefix;
     _policies = new LinkedList<>();
     _communities = new HashSet<>();
@@ -73,7 +72,7 @@ public abstract class AbstractAggregateRoute implements Serializable {
     return _preference;
   }
 
-  public final @Nonnull Prefix getPrefix() {
+  public final @Nonnull P getPrefix() {
     return _prefix;
   }
 
@@ -81,7 +80,14 @@ public abstract class AbstractAggregateRoute implements Serializable {
     return _tag;
   }
 
-  protected final void inheritUnsetFieldsSuper(AbstractAggregateRoute parent) {
+  /** Sets the attributes that Junos gives a route of this kind when none are configured. */
+  final void initDefaults() {
+    setActive(true);
+    setMetric(DEFAULT_AGGREGATE_ROUTE_COST);
+    setPreference(DEFAULT_AGGREGATE_ROUTE_PREFERENCE);
+  }
+
+  protected final void inheritUnsetFieldsSuper(AbstractAggregateRoute<P> parent) {
     _active = firstNonNull(_active, parent._active);
     _asPath = _asPath != null ? _asPath : parent._asPath;
     if (_communities.isEmpty()) {

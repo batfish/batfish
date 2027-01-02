@@ -187,6 +187,7 @@ import static org.batfish.representation.juniper.JuniperStructureType.LOGIN_CLAS
 import static org.batfish.representation.juniper.JuniperStructureType.POLICY_STATEMENT;
 import static org.batfish.representation.juniper.JuniperStructureType.POLICY_STATEMENT_TERM;
 import static org.batfish.representation.juniper.JuniperStructureType.PREFIX_LIST;
+import static org.batfish.representation.juniper.JuniperStructureType.RIB_GROUP;
 import static org.batfish.representation.juniper.JuniperStructureType.ROUTING_INSTANCE;
 import static org.batfish.representation.juniper.JuniperStructureType.RTF_PREFIX_LIST;
 import static org.batfish.representation.juniper.JuniperStructureType.SECURITY_POLICY_TERM;
@@ -437,6 +438,7 @@ import org.batfish.main.Batfish;
 import org.batfish.main.BatfishTestUtils;
 import org.batfish.main.TestrigText;
 import org.batfish.representation.juniper.Accounting;
+import org.batfish.representation.juniper.AggregateRouteV6;
 import org.batfish.representation.juniper.AllVlans;
 import org.batfish.representation.juniper.ApplicationSetMember;
 import org.batfish.representation.juniper.BaseApplication;
@@ -474,6 +476,7 @@ import org.batfish.representation.juniper.FwFromZone;
 import org.batfish.representation.juniper.FwTerm;
 import org.batfish.representation.juniper.FwThenAccept;
 import org.batfish.representation.juniper.FwThenPolicer;
+import org.batfish.representation.juniper.GeneratedRouteV6;
 import org.batfish.representation.juniper.IcmpLarge;
 import org.batfish.representation.juniper.InterfaceOspfNeighbor;
 import org.batfish.representation.juniper.InterfaceRange;
@@ -4400,6 +4403,142 @@ final class FlatJuniperGrammarTest {
     RoutingPolicy rp6 = config.getRoutingPolicies().get(ar6.getGenerationPolicy());
     ConnectedRoute cr6 = new ConnectedRoute(Prefix.parse("6.0.0.0/32"), "blah");
     assertThat(rp6.process(cr6, Bgpv4Route.testBuilder(), Direction.OUT), equalTo(true));
+  }
+
+  @Test
+  void testAggregateAndGeneratedRoutesIpv6Extraction() {
+    JuniperConfiguration vc = parseJuniperConfig("aggregate-generated-routes-ipv6");
+    RoutingInstance ri = vc.getMasterLogicalSystem().getDefaultRoutingInstance();
+    RoutingInformationBase rib = ri.getRibs().get(RoutingInformationBase.RIB_IPV6_UNICAST);
+
+    // The IPv4 defaults are not overwritten by those of inet6.0.
+    assertThat(ri.getAggregateRouteDefaults().getPreference(), equalTo(10));
+    assertThat(ri.getAggregateRouteDefaults().getCommunities(), empty());
+    assertThat(ri.getAggregateRouteDefaults().getDrop(), nullValue());
+    assertThat(ri.getGeneratedRouteDefaults().getMetric(), equalTo(11));
+    assertThat(ri.getGeneratedRouteDefaults().getActive(), equalTo(true));
+
+    AggregateRouteV6 aggregateDefaults = rib.getAggregateRouteDefaultsV6();
+    assertThat(aggregateDefaults.getActive(), equalTo(true));
+    assertThat(aggregateDefaults.getAsPath(), equalTo(AsPath.ofSingletonAsSets(65001L)));
+    assertThat(aggregateDefaults.getCommunities(), contains(StandardCommunity.of(65001, 1)));
+    assertThat(aggregateDefaults.getDrop(), equalTo(true));
+    assertThat(aggregateDefaults.getMetric(), equalTo(0));
+    assertThat(aggregateDefaults.getPolicies(), contains("AGGDEF6"));
+    assertThat(aggregateDefaults.getPreference(), equalTo(20));
+    assertThat(aggregateDefaults.getTag(), equalTo(21L));
+
+    GeneratedRouteV6 generatedDefaults = rib.getGeneratedRouteDefaultsV6();
+    assertThat(generatedDefaults.getActive(), equalTo(false));
+    assertThat(generatedDefaults.getCommunities(), contains(StandardCommunity.of(65001, 2)));
+    assertThat(generatedDefaults.getDrop(), equalTo(true));
+    assertThat(generatedDefaults.getMetric(), equalTo(30));
+    assertThat(generatedDefaults.getPolicies(), contains("GENDEF6"));
+    assertThat(generatedDefaults.getPreference(), equalTo(130));
+    assertThat(generatedDefaults.getTag(), equalTo(31L));
+
+    assertThat(rib.getAggregateRoutes(), anEmptyMap());
+    assertThat(
+        rib.getAggregateRoutesV6().keySet(),
+        contains(
+            Prefix6.parse("2001:db8:1::/48"),
+            Prefix6.parse("2001:db8:2::/48"),
+            Prefix6.parse("2001:db8:3::1/128")));
+    AggregateRouteV6 bare = rib.getAggregateRoutesV6().get(Prefix6.parse("2001:db8:1::/48"));
+    assertThat(bare.getPrefix(), equalTo(Prefix6.parse("2001:db8:1::/48")));
+    assertThat(bare.getActive(), nullValue());
+    assertThat(bare.getCommunities(), empty());
+    assertThat(bare.getPreference(), nullValue());
+    AggregateRouteV6 aggregate = rib.getAggregateRoutesV6().get(Prefix6.parse("2001:db8:2::/48"));
+    assertThat(aggregate.getActive(), equalTo(false));
+    assertThat(aggregate.getAsPath(), equalTo(AsPath.ofSingletonAsSets(65002L, 65003L)));
+    assertThat(aggregate.getCommunities(), contains(StandardCommunity.of(65002, 1)));
+    assertThat(aggregate.getDrop(), equalTo(true));
+    assertThat(aggregate.getPolicies(), contains("AGG6"));
+    assertThat(aggregate.getPreference(), equalTo(40));
+    assertThat(aggregate.getTag(), equalTo(41L));
+    assertThat(
+        rib.getAggregateRoutesV6().get(Prefix6.parse("2001:db8:3::1/128")).getActive(),
+        equalTo(true));
+
+    assertThat(rib.getGeneratedRoutes(), anEmptyMap());
+    assertThat(
+        rib.getGeneratedRoutesV6().keySet(),
+        contains(
+            Prefix6.parse("2001:db8:4::/48"),
+            Prefix6.parse("2001:db8:5::/48"),
+            Prefix6.parse("2001:db8:6::1/128")));
+    GeneratedRouteV6 generated = rib.getGeneratedRoutesV6().get(Prefix6.parse("2001:db8:5::/48"));
+    assertThat(generated.getPrefix(), equalTo(Prefix6.parse("2001:db8:5::/48")));
+    assertThat(generated.getActive(), equalTo(true));
+    assertThat(generated.getCommunities(), contains(StandardCommunity.of(65002, 2)));
+    assertThat(generated.getDrop(), equalTo(true));
+    assertThat(generated.getMetric(), equalTo(50));
+    assertThat(generated.getPolicies(), contains("GEN6"));
+    assertThat(generated.getTag(), equalTo(51L));
+    assertThat(
+        rib.getGeneratedRoutesV6().get(Prefix6.parse("2001:db8:6::1/128")).getActive(),
+        equalTo(false));
+
+    assertThat(ri.getAppliedRibGroups(), hasEntry(RoutingProtocol.CONNECTED, "RG4"));
+    assertThat(ri.getAppliedRibGroups(), hasEntry(RoutingProtocol.LOCAL, "RG4"));
+    assertThat(ri.getAppliedRibGroups6(), hasEntry(RoutingProtocol.CONNECTED, "RG6"));
+    assertThat(ri.getAppliedRibGroups6(), hasEntry(RoutingProtocol.LOCAL, "RG6"));
+    assertTrue(ri.getExportLocalRoutesLan6());
+    assertFalse(ri.getExportLocalRoutesPointToPoint6());
+    assertFalse(ri.getExportLocalRoutesLan());
+
+    RoutingInstance ri1 = vc.getMasterLogicalSystem().getRoutingInstances().get("ri1");
+    assertTrue(ri1.getExportLocalRoutesPointToPoint6());
+    assertFalse(ri1.getExportLocalRoutesLan6());
+    assertFalse(ri1.getExportLocalRoutesPointToPoint());
+    RoutingInformationBase ri1Rib = ri1.getRibs().get("ri1.inet6.0");
+    assertThat(ri1Rib.getAggregateRoutesV6(), hasKey(Prefix6.parse("2001:db8:7::/48")));
+    assertThat(ri1Rib.getGeneratedRoutesV6(), hasKey(Prefix6.parse("2001:db8:8::/48")));
+  }
+
+  @Test
+  void testAggregateAndGeneratedRoutesIpv6References() throws IOException {
+    String hostname = "aggregate-generated-routes-ipv6";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        not(hasKey(filename)));
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    for (String policy : ImmutableList.of("AGG6", "GEN6", "AGGDEF6", "GENDEF6")) {
+      assertThat(ccae, hasNumReferrers(filename, POLICY_STATEMENT, policy, 1));
+    }
+    assertThat(ccae, hasNumReferrers(filename, RIB_GROUP, "RG6", 1));
+  }
+
+  @Test
+  void testAggregateAndGeneratedRoutesIpv6Unsupported() throws IOException {
+    String hostname = "aggregate-generated-routes-ipv6-unsupported";
+    JuniperConfiguration vc = parseJuniperConfig(hostname);
+    RoutingInformationBase rib =
+        vc.getMasterLogicalSystem()
+            .getDefaultRoutingInstance()
+            .getRibs()
+            .get(RoutingInformationBase.RIB_IPV4_UNICAST);
+    assertThat(rib.getAggregateRoutesV6(), anEmptyMap());
+    assertThat(rib.getGeneratedRoutesV6(), anEmptyMap());
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname)
+            .getParseWarnings()
+            .stream()
+            .map(ParseWarning::getComment)
+            .collect(ImmutableList.toImmutableList()),
+        containsInAnyOrder(
+            "IPv6 aggregate routes are only supported in an inet6 routing table",
+            "IPv6 generated routes are only supported in an inet6 routing table",
+            "Only export is supported for interface-routes family inet6"));
   }
 
   @Test

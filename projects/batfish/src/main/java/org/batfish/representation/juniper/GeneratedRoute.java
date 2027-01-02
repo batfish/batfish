@@ -4,7 +4,7 @@ import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.datamodel.Prefix;
 
 @ParametersAreNonnullByDefault
-public final class GeneratedRoute extends AbstractAggregateRoute {
+public final class GeneratedRoute extends AbstractAggregateRoute<Prefix> {
 
   public GeneratedRoute(Prefix prefix) {
     super(prefix);

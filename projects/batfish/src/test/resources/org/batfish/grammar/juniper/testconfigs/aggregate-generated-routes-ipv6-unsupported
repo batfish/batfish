@@ -1,0 +1,6 @@
+# RANCID-CONTENT-TYPE: juniper
+set system host-name aggregate-generated-routes-ipv6-unsupported
+#
+set routing-options aggregate route 2001:db8:1::/48
+set routing-options generate route 2001:db8:2::/48
+set routing-options interface-routes family inet6 import-primary POLICY
