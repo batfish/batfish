@@ -640,6 +640,45 @@ final class XrGrammarTest {
   }
 
   @Test
+  void testInterfaceIpv6AclExtraction() {
+    CiscoXrConfiguration c = parseVendorConfig("interface-ipv6-acl");
+
+    org.batfish.representation.cisco_xr.Interface ge0 =
+        c.getInterfaces().get("GigabitEthernet0/0/0/0");
+    assertThat(ge0.getIpv6IncomingFilterCommon(), equalTo("common-acl"));
+    assertThat(ge0.getIpv6IncomingFilter(), equalTo("acl-in"));
+    assertThat(ge0.getIpv6OutgoingFilter(), equalTo("acl-out"));
+    assertThat(ge0.getIncomingFilterCommon(), nullValue());
+    assertThat(ge0.getIncomingFilter(), nullValue());
+    assertThat(ge0.getOutgoingFilter(), nullValue());
+
+    org.batfish.representation.cisco_xr.Interface ge1 =
+        c.getInterfaces().get("GigabitEthernet0/0/0/1");
+    assertThat(ge1.getIpv6IncomingFilterCommon(), equalTo("common-acl"));
+    assertThat(ge1.getIpv6IncomingFilter(), nullValue());
+    assertThat(ge1.getIpv6OutgoingFilter(), nullValue());
+
+    org.batfish.representation.cisco_xr.Interface ge2 =
+        c.getInterfaces().get("GigabitEthernet0/0/0/2");
+    assertThat(ge2.getIpv6IncomingFilterCommon(), nullValue());
+    assertThat(ge2.getIpv6IncomingFilter(), equalTo("acl-in"));
+    assertThat(ge2.getIpv6OutgoingFilter(), equalTo("acl-out"));
+
+    org.batfish.representation.cisco_xr.Interface ge3 =
+        c.getInterfaces().get("GigabitEthernet0/0/0/3");
+    assertThat(ge3.getIpv6IncomingFilterCommon(), equalTo("common-acl"));
+    assertThat(ge3.getIpv6IncomingFilter(), equalTo("acl-in"));
+    assertThat(ge3.getIpv6OutgoingFilter(), nullValue());
+
+    // IPv4 access groups are stored apart
+    org.batfish.representation.cisco_xr.Interface ge4 =
+        c.getInterfaces().get("GigabitEthernet0/0/0/4");
+    assertThat(ge4.getIpv6IncomingFilterCommon(), nullValue());
+    assertThat(ge4.getIpv6IncomingFilter(), nullValue());
+    assertThat(ge4.getIpv6OutgoingFilter(), nullValue());
+  }
+
+  @Test
   void testAclExtraction() {
     CiscoXrConfiguration c = parseVendorConfig("acl");
     assertThat(c.getIpv4Acls(), hasKeys("acl"));

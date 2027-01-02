@@ -4182,6 +4182,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     int line = ctx.start.getLine();
     if (ctx.common_acl != null) {
       String name = toString(ctx.common_acl);
+      _currentInterface.setIpv6IncomingFilterCommon(name);
       _configuration.referenceStructure(
           IPV6_ACCESS_LIST, name, INTERFACE_IPV6_ACCESS_GROUP_COMMON, line);
     }
@@ -4189,9 +4190,11 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
       String name = toString(ctx.interface_acl);
       CiscoXrStructureUsage usage;
       if (ctx.INGRESS() != null) {
+        _currentInterface.setIpv6IncomingFilter(name);
         usage = INTERFACE_IPV6_ACCESS_GROUP_INGRESS;
       } else {
         assert ctx.EGRESS() != null;
+        _currentInterface.setIpv6OutgoingFilter(name);
         usage = INTERFACE_IPV6_ACCESS_GROUP_EGRESS;
       }
       _configuration.referenceStructure(IPV6_ACCESS_LIST, name, usage, line);

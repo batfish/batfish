@@ -1,0 +1,29 @@
+!RANCID-CONTENT-TYPE: cisco-xr
+!
+hostname interface-ipv6-acl
+!
+ipv4 access-list acl4-in
+ipv4 access-list acl4-out
+!
+ipv6 access-list common-acl
+ipv6 access-list acl-in
+ipv6 access-list acl-out
+!
+interface GigabitEthernet0/0/0/0
+ ipv6 access-group common common-acl acl-in ingress
+ ipv6 access-group acl-out egress
+!
+interface GigabitEthernet0/0/0/1
+ ipv6 access-group common common-acl ingress
+!
+interface GigabitEthernet0/0/0/2
+ ipv6 access-group acl-in ingress interface-statistics
+ ipv6 access-group acl-out egress interface-statistics
+!
+interface GigabitEthernet0/0/0/3
+ ipv6 access-group common common-acl acl-in ingress interface-statistics
+!
+interface GigabitEthernet0/0/0/4
+ ipv4 access-group acl4-in ingress
+ ipv4 access-group acl4-out egress
+!
