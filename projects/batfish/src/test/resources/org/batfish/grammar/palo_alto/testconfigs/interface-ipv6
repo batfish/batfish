@@ -1,0 +1,41 @@
+set deviceconfig system hostname interface-ipv6
+set address ADDR6 description ipv6-address-object
+set network interface ethernet ethernet1/1 layer3 ipv6 enabled yes
+set network interface ethernet ethernet1/1 layer3 ipv6 interface-id 00:26:08:FF:FE:DE:4E:29
+set network interface ethernet ethernet1/1 layer3 ipv6 address 2001:db8:1::1/64 enable-on-interface yes
+set network interface ethernet ethernet1/1 layer3 ipv6 address 2001:db8:2::/64 prefix
+set network interface ethernet ethernet1/1 layer3 ipv6 address 2001:db8:2::/64 enable-on-interface no
+set network interface ethernet ethernet1/1 layer3 ipv6 address 2001:db8:3::1/128 anycast
+set network interface ethernet ethernet1/1 layer3 ipv6 address ADDR6
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.1 ipv6 enabled yes
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.1 ipv6 interface-id EUI-64
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.1 ipv6 address 2001:db8:4::1/64 enable-on-interface yes
+set network interface ethernet ethernet1/1 layer3 units ethernet1/1.1 ipv6 address ADDR6
+set network interface aggregate-ethernet ae1 layer3 ipv6 enabled yes
+set network interface aggregate-ethernet ae1 layer3 ipv6 interface-id EUI-64
+set network interface aggregate-ethernet ae1 layer3 ipv6 address 2001:db8:5::1/64 enable-on-interface yes
+set network interface aggregate-ethernet ae1 layer3 ipv6 address ADDR6
+set network interface aggregate-ethernet ae1 layer3 units ae1.1 ipv6 enabled yes
+set network interface aggregate-ethernet ae1 layer3 units ae1.1 ipv6 interface-id EUI-64
+set network interface aggregate-ethernet ae1 layer3 units ae1.1 ipv6 address 2001:db8:6::1/64 enable-on-interface yes
+set network interface aggregate-ethernet ae1 layer3 units ae1.1 ipv6 address ADDR6
+set network interface loopback ipv6 enabled yes
+set network interface loopback ipv6 interface-id EUI-64
+set network interface loopback ipv6 address 2001:db8:7::1/64 enable-on-interface yes
+set network interface loopback ipv6 address ADDR6
+set network interface loopback units loopback.1 ipv6 enabled yes
+set network interface loopback units loopback.1 ipv6 interface-id EUI-64
+set network interface loopback units loopback.1 ipv6 address 2001:db8:8::1/64 enable-on-interface yes
+set network interface loopback units loopback.1 ipv6 address ADDR6
+set network interface tunnel units tunnel.1 ipv6 enabled yes
+set network interface tunnel units tunnel.1 ipv6 interface-id EUI-64
+set network interface tunnel units tunnel.1 ipv6 address 2001:db8:9::1/64 enable-on-interface yes
+set network interface tunnel units tunnel.1 ipv6 address ADDR6
+set network interface vlan ipv6 enabled yes
+set network interface vlan ipv6 interface-id EUI-64
+set network interface vlan ipv6 address 2001:db8:10::1/64 enable-on-interface yes
+set network interface vlan ipv6 address ADDR6
+set network interface vlan units vlan.1 ipv6 enabled yes
+set network interface vlan units vlan.1 ipv6 interface-id EUI-64
+set network interface vlan units vlan.1 ipv6 address 2001:db8:11::1/64 enable-on-interface yes
+set network interface vlan units vlan.1 ipv6 address ADDR6

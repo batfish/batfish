@@ -123,6 +123,8 @@ ALWAYS_COMPARE_MED: 'always-compare-med';
 
 ANY: 'any';
 
+ANYCAST: 'anycast';
+
 APPLICATION: 'application';
 
 APPLICATION_FILTER: 'application-filter';
@@ -279,6 +281,10 @@ EGP: 'egp';
 
 ENABLE: 'enable';
 
+ENABLED: 'enabled';
+
+ENABLE_ON_INTERFACE: 'enable-on-interface';
+
 ENABLE_SENDER_SIDE_LOOP_DETECTION: 'enable-sender-side-loop-detection';
 
 ENCRYPTION: 'encryption';
@@ -425,6 +431,8 @@ INCOMPLETE: 'incomplete';
 INSTALL_ROUTE: 'install-route';
 
 INTERFACE: 'interface';
+
+INTERFACE_ID: 'interface-id';
 
 INTERZONE: 'interzone';
 
@@ -616,6 +624,8 @@ POLICY: 'policy';
 PORT: 'port';
 
 POST_RULEBASE: 'post-rulebase';
+
+PREFIX: 'prefix';
 
 PRE_RULEBASE: 'pre-rulebase';
 

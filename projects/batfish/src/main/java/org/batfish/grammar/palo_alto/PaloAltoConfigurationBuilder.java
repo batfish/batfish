@@ -62,8 +62,10 @@ import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.IPSEC_
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.IPSEC_TUNNEL_TUNNEL_INTERFACE;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.LAYER2_INTERFACE_ZONE;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.LAYER3_INTERFACE_ADDRESS;
+import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.LAYER3_INTERFACE_IPV6_ADDRESS;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.LAYER3_INTERFACE_ZONE;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.LOOPBACK_INTERFACE_ADDRESS;
+import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.LOOPBACK_INTERFACE_IPV6_ADDRESS;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.NAT_RULE_DESTINATION;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.NAT_RULE_DESTINATION_TRANSLATION;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.NAT_RULE_FROM_ZONE;
@@ -88,10 +90,12 @@ import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.STATIC
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.TAP_INTERFACE_ZONE;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.TEMPLATE_STACK_TEMPLATES;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.TUNNEL_INTERFACE_ADDRESS;
+import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.TUNNEL_INTERFACE_IPV6_ADDRESS;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.VIRTUAL_ROUTER_INTERFACE;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.VIRTUAL_ROUTER_SELF_REFERENCE;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.VIRTUAL_WIRE_INTERFACE_ZONE;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.VLAN_INTERFACE_ADDRESS;
+import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.VLAN_INTERFACE_IPV6_ADDRESS;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.VSYS_IMPORT_INTERFACE;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.ZONE_INTERFACE;
 import static org.batfish.representation.palo_alto.Zone.Type.EXTERNAL;
@@ -103,6 +107,7 @@ import static org.batfish.representation.palo_alto.Zone.Type.VIRTUAL_WIRE;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Range;
+import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -120,11 +125,13 @@ import org.batfish.common.BatfishException;
 import org.batfish.common.Warnings;
 import org.batfish.common.Warnings.ParseWarning;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.DiffieHellmanGroup;
 import org.batfish.datamodel.EncryptionAlgorithm;
 import org.batfish.datamodel.IkeHashingAlgorithm;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpsecAuthenticationAlgorithm;
 import org.batfish.datamodel.IpsecEncapsulationMode;
@@ -192,6 +199,13 @@ import org.batfish.grammar.palo_alto.PaloAltoParser.Cp_encryptionContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Cp_encryption_algoContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Cp_hashContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Cp_lifetimeContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.If6_addressContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.If6_enabledContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.If6_interface_idContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.If6a_advertiseContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.If6a_anycastContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.If6a_enable_on_interfaceContext;
+import org.batfish.grammar.palo_alto.PaloAltoParser.If6a_prefixContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.If_commentContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.If_tagContext;
 import org.batfish.grammar.palo_alto.PaloAltoParser.Interface_addressContext;
@@ -464,6 +478,7 @@ import org.batfish.representation.palo_alto.HighAvailability;
 import org.batfish.representation.palo_alto.IkeGateway;
 import org.batfish.representation.palo_alto.Interface;
 import org.batfish.representation.palo_alto.InterfaceAddress;
+import org.batfish.representation.palo_alto.InterfaceIpv6Address;
 import org.batfish.representation.palo_alto.IpPrefix;
 import org.batfish.representation.palo_alto.IpsecTunnel;
 import org.batfish.representation.palo_alto.NatRule;
@@ -565,6 +580,7 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
   private DestinationTranslation _currentNatRuleDestinationTranslation;
   private boolean _currentNtpServerPrimary;
   private Interface _currentParentInterface;
+  private @Nullable InterfaceIpv6Address _currentIpv6Address;
   private PolicyRule _currentPolicyRule;
   private boolean _currentPolicyRuleImport;
   private OspfArea _currentOspfArea;
@@ -2221,6 +2237,97 @@ public class PaloAltoConfigurationBuilder extends PaloAltoParserBaseListener
     _currentParentInterface = null;
     _currentInterface = null;
   }
+
+  @Override
+  public void enterIf6_address(If6_addressContext ctx) {
+    if (ctx.address == null) {
+      return;
+    }
+    String text = getText(ctx.address);
+    // Object names cannot contain a colon.
+    if (!text.contains(":")) {
+      _currentIpv6Address =
+          _currentInterface.getOrAddIpv6Address(text, InterfaceIpv6Address.addressObject(text));
+      referenceStructure(
+          ADDRESS_OBJECT,
+          computeObjectName(_currentVsys, text),
+          ipv6AddressUsage(_currentInterface.getType()),
+          getLine(ctx.address.start));
+      return;
+    }
+    Optional<ConcreteInterfaceAddress6> address = ConcreteInterfaceAddress6.tryParse(text);
+    if (!address.isPresent()) {
+      warn(ctx, "Expected an IPv6 address with a prefix length");
+      return;
+    }
+    _currentIpv6Address =
+        _currentInterface.getOrAddIpv6Address(text, InterfaceIpv6Address.literal(address.get()));
+  }
+
+  @Override
+  public void exitIf6_address(If6_addressContext ctx) {
+    _currentIpv6Address = null;
+  }
+
+  private static @Nonnull PaloAltoStructureUsage ipv6AddressUsage(Interface.Type type) {
+    switch (type) {
+      case LOOPBACK:
+        return LOOPBACK_INTERFACE_IPV6_ADDRESS;
+      case TUNNEL:
+      case TUNNEL_UNIT:
+        return TUNNEL_INTERFACE_IPV6_ADDRESS;
+      case VLAN:
+      case VLAN_UNIT:
+        return VLAN_INTERFACE_IPV6_ADDRESS;
+      default:
+        return LAYER3_INTERFACE_IPV6_ADDRESS;
+    }
+  }
+
+  @Override
+  public void exitIf6a_advertise(If6a_advertiseContext ctx) {
+    warn(ctx, "Batfish does not model router advertisement of IPv6 addresses");
+  }
+
+  @Override
+  public void exitIf6a_anycast(If6a_anycastContext ctx) {
+    if (_currentIpv6Address != null) {
+      _currentIpv6Address.setAnycast(true);
+    }
+  }
+
+  @Override
+  public void exitIf6a_enable_on_interface(If6a_enable_on_interfaceContext ctx) {
+    if (_currentIpv6Address != null) {
+      _currentIpv6Address.setEnableOnInterface(toBoolean(ctx.yes_or_no()));
+    }
+  }
+
+  @Override
+  public void exitIf6a_prefix(If6a_prefixContext ctx) {
+    if (_currentIpv6Address != null) {
+      _currentIpv6Address.setPrefix(true);
+    }
+  }
+
+  @Override
+  public void exitIf6_enabled(If6_enabledContext ctx) {
+    _currentInterface.setIpv6Enabled(toBoolean(ctx.yes_or_no()));
+  }
+
+  @Override
+  public void exitIf6_interface_id(If6_interface_idContext ctx) {
+    String text = getText(ctx.id);
+    if (text.equals("EUI-64")) {
+      _currentInterface.setIpv6InterfaceId(null);
+    } else if (EUI_64.matcher(text).matches()) {
+      _currentInterface.setIpv6InterfaceId(Ip6.create(new BigInteger(text.replace(":", ""), 16)));
+    } else {
+      warn(ctx, "Expected EUI-64 or a 64-bit interface ID");
+    }
+  }
+
+  private static final Pattern EUI_64 = Pattern.compile("(\\p{XDigit}{2}:){7}\\p{XDigit}{2}");
 
   @Override
   public void enterSnicp_global_protect(Snicp_global_protectContext ctx) {

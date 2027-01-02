@@ -2,13 +2,16 @@ package org.batfish.representation.palo_alto;
 
 import java.io.Serializable;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
+import org.batfish.datamodel.Ip6;
 
 /** PAN datamodel component containing interface configuration */
 @ParametersAreNonnullByDefault
@@ -33,6 +36,9 @@ public final class Interface implements Serializable {
   private final @Nonnull Set<InterfaceAddress> _allAddresses;
   private @Nullable String _comment;
   private @Nullable Boolean _ha;
+  private final @Nonnull Map<String, InterfaceIpv6Address> _ipv6Addresses;
+  private @Nullable Boolean _ipv6Enabled;
+  private @Nullable Ip6 _ipv6InterfaceId;
   private @Nullable Integer _mtu;
   private final @Nonnull String _name;
   private @Nullable Interface _parent;
@@ -44,6 +50,7 @@ public final class Interface implements Serializable {
   public Interface(String name, Type type) {
     _active = true;
     _allAddresses = new LinkedHashSet<>();
+    _ipv6Addresses = new LinkedHashMap<>();
     _mtu = DEFAULT_INTERFACE_MTU;
     _name = name;
     _type = type;
@@ -87,6 +94,37 @@ public final class Interface implements Serializable {
 
   public void setHa(@Nullable Boolean ha) {
     _ha = ha;
+  }
+
+  /** IPv6 address entries, keyed by the address or address object name as configured. */
+  public @Nonnull Map<String, InterfaceIpv6Address> getIpv6Addresses() {
+    return Collections.unmodifiableMap(_ipv6Addresses);
+  }
+
+  /** Returns the IPv6 address entry with the given key, adding it if absent. */
+  public @Nonnull InterfaceIpv6Address getOrAddIpv6Address(
+      String key, InterfaceIpv6Address address) {
+    return _ipv6Addresses.computeIfAbsent(key, k -> address);
+  }
+
+  public @Nullable Boolean getIpv6Enabled() {
+    return _ipv6Enabled;
+  }
+
+  public void setIpv6Enabled(@Nullable Boolean ipv6Enabled) {
+    _ipv6Enabled = ipv6Enabled;
+  }
+
+  /**
+   * The configured 64-bit interface ID, in the low bits of the address. {@code null} means the
+   * default, the EUI-64 derived from the MAC address.
+   */
+  public @Nullable Ip6 getIpv6InterfaceId() {
+    return _ipv6InterfaceId;
+  }
+
+  public void setIpv6InterfaceId(@Nullable Ip6 ipv6InterfaceId) {
+    _ipv6InterfaceId = ipv6InterfaceId;
   }
 
   public @Nullable Integer getMtu() {
