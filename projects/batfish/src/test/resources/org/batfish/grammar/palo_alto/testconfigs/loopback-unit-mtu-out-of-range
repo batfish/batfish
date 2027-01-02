@@ -1,0 +1,4 @@
+set deviceconfig system hostname loopback-unit-mtu-out-of-range
+
+set network interface loopback units loopback.1 mtu 9217
+set network interface loopback units loopback.2 mtu 575
