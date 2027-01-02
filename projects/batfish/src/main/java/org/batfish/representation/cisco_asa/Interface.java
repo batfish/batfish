@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -13,9 +14,11 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.common.BatfishException;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.SwitchportEncapsulationType;
 import org.batfish.datamodel.SwitchportMode;
@@ -210,6 +213,20 @@ public class Interface implements Serializable {
 
   private ConcreteInterfaceAddress _address;
 
+  private boolean _ipv6AddressAutoconfig;
+
+  private final @Nonnull SortedSet<ConcreteInterfaceAddress6> _ipv6Addresses;
+
+  private boolean _ipv6Enable;
+
+  private final @Nonnull SortedSet<ConcreteInterfaceAddress6> _ipv6Eui64Addresses;
+
+  private @Nullable Ip6 _ipv6LinkLocalAddress;
+
+  private final @Nonnull SortedMap<ConcreteInterfaceAddress6, Ip6> _ipv6StandbyAddresses;
+
+  private @Nullable Ip6 _ipv6StandbyLinkLocalAddress;
+
   private boolean _proxyArp;
 
   private String _routingPolicy;
@@ -300,6 +317,9 @@ public class Interface implements Serializable {
     _declaredNames = ImmutableSortedSet.of();
     _dhcpRelayAddresses = new TreeSet<>();
     _hsrpGroups = new TreeMap<>();
+    _ipv6Addresses = new TreeSet<>();
+    _ipv6Eui64Addresses = new TreeSet<>();
+    _ipv6StandbyAddresses = new TreeMap<>();
     _isisInterfaceMode = IsisInterfaceMode.UNSET;
     _memberInterfaces = new HashSet<>();
     _name = name;
@@ -359,6 +379,77 @@ public class Interface implements Serializable {
 
   public String getDescription() {
     return _description;
+  }
+
+  /** Whether {@code ipv6 address autoconfig} is configured. */
+  public boolean getIpv6AddressAutoconfig() {
+    return _ipv6AddressAutoconfig;
+  }
+
+  public void setIpv6AddressAutoconfig(boolean ipv6AddressAutoconfig) {
+    _ipv6AddressAutoconfig = ipv6AddressAutoconfig;
+  }
+
+  /**
+   * The configured global IPv6 addresses. For those also in {@link #getIpv6Eui64Addresses}, the
+   * device derives the interface identifier, and the configured address supplies the prefix.
+   */
+  public @Nonnull SortedSet<ConcreteInterfaceAddress6> getIpv6Addresses() {
+    return _ipv6Addresses;
+  }
+
+  /** Adds a global address, with the address of the standby unit if one is configured. */
+  public void addIpv6Address(ConcreteInterfaceAddress6 address, @Nullable Ip6 standby) {
+    _ipv6Addresses.add(address);
+    if (standby != null) {
+      _ipv6StandbyAddresses.put(address, standby);
+    }
+  }
+
+  /** Adds a global address configured with {@code eui-64}. */
+  public void addIpv6Eui64Address(ConcreteInterfaceAddress6 address) {
+    _ipv6Addresses.add(address);
+    _ipv6Eui64Addresses.add(address);
+  }
+
+  /**
+   * Whether {@code ipv6 enable} is configured. IPv6 is also on for an interface with an address or
+   * autoconfiguration.
+   */
+  public boolean getIpv6Enable() {
+    return _ipv6Enable;
+  }
+
+  public void setIpv6Enable(boolean ipv6Enable) {
+    _ipv6Enable = ipv6Enable;
+  }
+
+  /** The subset of {@link #getIpv6Addresses} configured with {@code eui-64}. */
+  public @Nonnull SortedSet<ConcreteInterfaceAddress6> getIpv6Eui64Addresses() {
+    return _ipv6Eui64Addresses;
+  }
+
+  /** The configured link-local address, which replaces the automatically generated one. */
+  public @Nullable Ip6 getIpv6LinkLocalAddress() {
+    return _ipv6LinkLocalAddress;
+  }
+
+  public void setIpv6LinkLocalAddress(@Nullable Ip6 ipv6LinkLocalAddress) {
+    _ipv6LinkLocalAddress = ipv6LinkLocalAddress;
+  }
+
+  /** The standby unit's address for each of {@link #getIpv6Addresses} that has one. */
+  public @Nonnull SortedMap<ConcreteInterfaceAddress6, Ip6> getIpv6StandbyAddresses() {
+    return _ipv6StandbyAddresses;
+  }
+
+  /** The standby unit's link-local address. */
+  public @Nullable Ip6 getIpv6StandbyLinkLocalAddress() {
+    return _ipv6StandbyLinkLocalAddress;
+  }
+
+  public void setIpv6StandbyLinkLocalAddress(@Nullable Ip6 ipv6StandbyLinkLocalAddress) {
+    _ipv6StandbyLinkLocalAddress = ipv6StandbyLinkLocalAddress;
   }
 
   public SortedSet<Ip> getDhcpRelayAddresses() {

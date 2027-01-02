@@ -585,8 +585,40 @@ if_ipv6
 
 if_ipv6_inner
 :
-   if_ipv6_enable
+   if_ipv6_address
+   | if_ipv6_enable
    | if_ipv6_traffic_filter
+;
+
+if_ipv6_address
+:
+   ADDRESS
+   (
+      if_ipv6_address_autoconfig
+      | if_ipv6_address_eui64
+      | if_ipv6_address_global
+      | if_ipv6_address_link_local
+   )
+;
+
+if_ipv6_address_autoconfig
+:
+   AUTOCONFIG (DEFAULT TRUST (DHCP | IGNORE))? NEWLINE
+;
+
+if_ipv6_address_eui64
+:
+   prefix = IPV6_PREFIX EUI_64 NEWLINE
+;
+
+if_ipv6_address_global
+:
+   prefix = IPV6_PREFIX (STANDBY standby_address = IPV6_ADDRESS)? NEWLINE
+;
+
+if_ipv6_address_link_local
+:
+   address = IPV6_ADDRESS LINK_LOCAL (STANDBY standby_address = IPV6_ADDRESS)? NEWLINE
 ;
 
 if_ipv6_enable

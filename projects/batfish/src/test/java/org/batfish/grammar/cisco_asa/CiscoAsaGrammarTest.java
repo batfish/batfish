@@ -124,6 +124,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
 import java.io.File;
@@ -153,6 +154,7 @@ import org.batfish.datamodel.AbstractRoute;
 import org.batfish.datamodel.AsPath;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.DataPlane;
@@ -165,6 +167,7 @@ import org.batfish.datamodel.Interface.Dependency;
 import org.batfish.datamodel.Interface.DependencyType;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpSpace;
@@ -183,6 +186,7 @@ import org.batfish.datamodel.StaticRoute;
 import org.batfish.datamodel.acl.AclLineMatchExpr;
 import org.batfish.datamodel.acl.AclTracer;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
+import org.batfish.datamodel.answers.ParseVendorConfigurationAnswerElement;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.MedComparisonScope;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
@@ -272,6 +276,62 @@ final class CiscoAsaGrammarTest {
         .setIcmpType(icmpType)
         .setIcmpCode(0)
         .build();
+  }
+
+  @Test
+  void testInterfaceIpv6Address() {
+    Map<String, org.batfish.representation.cisco_asa.Interface> ifaces =
+        parseVendorConfig("asa-interface-ipv6-address").getInterfaces();
+
+    org.batfish.representation.cisco_asa.Interface i0 = ifaces.get("GigabitEthernet0/0");
+    assertThat(
+        i0.getIpv6Addresses(),
+        contains(
+            ConcreteInterfaceAddress6.parse("2001:db8:1::1/64"),
+            ConcreteInterfaceAddress6.parse("2001:db8:2::1/127"),
+            ConcreteInterfaceAddress6.parse("2001:db8:3::/64")));
+    assertThat(
+        i0.getIpv6StandbyAddresses(),
+        equalTo(
+            ImmutableMap.of(
+                ConcreteInterfaceAddress6.parse("2001:db8:1::1/64"), Ip6.parse("2001:db8:1::2"))));
+    assertThat(
+        i0.getIpv6Eui64Addresses(), contains(ConcreteInterfaceAddress6.parse("2001:db8:3::/64")));
+    assertThat(i0.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("fe80::1")));
+    assertThat(i0.getIpv6StandbyLinkLocalAddress(), equalTo(Ip6.parse("fe80::2")));
+    assertTrue(i0.getIpv6Enable());
+    assertFalse(i0.getIpv6AddressAutoconfig());
+    assertThat(i0.getAddress(), equalTo(ConcreteInterfaceAddress.parse("192.0.2.1/24")));
+
+    org.batfish.representation.cisco_asa.Interface i1 = ifaces.get("GigabitEthernet0/1");
+    assertThat(i1.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("fe80::3")));
+    assertThat(i1.getIpv6StandbyLinkLocalAddress(), nullValue());
+    assertThat(i1.getIpv6Addresses(), empty());
+    assertFalse(i1.getIpv6Enable());
+
+    assertTrue(ifaces.get("GigabitEthernet0/2").getIpv6AddressAutoconfig());
+    assertTrue(ifaces.get("GigabitEthernet0/3").getIpv6AddressAutoconfig());
+    assertTrue(ifaces.get("GigabitEthernet0/4").getIpv6AddressAutoconfig());
+    assertTrue(ifaces.get("GigabitEthernet0/5").getIpv6Enable());
+
+    org.batfish.representation.cisco_asa.Interface i6 = ifaces.get("GigabitEthernet0/6");
+    assertThat(i6.getIpv6Addresses(), empty());
+    assertThat(i6.getIpv6LinkLocalAddress(), nullValue());
+    assertFalse(i6.getIpv6AddressAutoconfig());
+    assertFalse(i6.getIpv6Enable());
+  }
+
+  @Test
+  void testInterfaceIpv6AddressWarnings() throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames("asa-interface-ipv6-address");
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+
+    assertThat(
+        pvcae.getWarnings().get("configs/asa-interface-ipv6-address").getParseWarnings(),
+        contains(
+            hasComment("Unsupported: default trust in ipv6 address autoconfig"),
+            hasComment("Unsupported: default trust in ipv6 address autoconfig")));
   }
 
   @Test

@@ -321,6 +321,7 @@ import org.batfish.datamodel.AaaAuthenticationLoginList;
 import org.batfish.datamodel.AuthenticationMethod;
 import org.batfish.datamodel.BgpTieBreaker;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.DiffieHellmanGroup;
@@ -610,6 +611,11 @@ import org.batfish.grammar.cisco_asa.AsaParser.If_ip_summary_addressContext;
 import org.batfish.grammar.cisco_asa.AsaParser.If_ip_verifyContext;
 import org.batfish.grammar.cisco_asa.AsaParser.If_ip_vrf_forwardingContext;
 import org.batfish.grammar.cisco_asa.AsaParser.If_ip_vrf_sitemapContext;
+import org.batfish.grammar.cisco_asa.AsaParser.If_ipv6_address_autoconfigContext;
+import org.batfish.grammar.cisco_asa.AsaParser.If_ipv6_address_eui64Context;
+import org.batfish.grammar.cisco_asa.AsaParser.If_ipv6_address_globalContext;
+import org.batfish.grammar.cisco_asa.AsaParser.If_ipv6_address_link_localContext;
+import org.batfish.grammar.cisco_asa.AsaParser.If_ipv6_enableContext;
 import org.batfish.grammar.cisco_asa.AsaParser.If_ipv6_traffic_filterContext;
 import org.batfish.grammar.cisco_asa.AsaParser.If_isis_metricContext;
 import org.batfish.grammar.cisco_asa.AsaParser.If_member_interfaceContext;
@@ -5293,6 +5299,43 @@ public class AsaControlPlaneExtractor extends AsaParserBaseListener
     if (ctx.TAG() != null) {
       warn(ctx, "Unsupported: tag declared in interface IP address");
     }
+  }
+
+  @Override
+  public void exitIf_ipv6_address_autoconfig(If_ipv6_address_autoconfigContext ctx) {
+    _currentInterfaces.forEach(i -> i.setIpv6AddressAutoconfig(true));
+    if (ctx.DEFAULT() != null) {
+      warn(ctx, "Unsupported: default trust in ipv6 address autoconfig");
+    }
+  }
+
+  @Override
+  public void exitIf_ipv6_address_eui64(If_ipv6_address_eui64Context ctx) {
+    // The device rejects an address that cannot be parsed here, such as one with prefix length 0.
+    ConcreteInterfaceAddress6.tryParse(ctx.prefix.getText())
+        .ifPresent(address -> _currentInterfaces.forEach(i -> i.addIpv6Eui64Address(address)));
+  }
+
+  @Override
+  public void exitIf_ipv6_address_global(If_ipv6_address_globalContext ctx) {
+    Ip6 standby = ctx.standby_address == null ? null : toIp6(ctx.standby_address);
+    ConcreteInterfaceAddress6.tryParse(ctx.prefix.getText())
+        .ifPresent(address -> _currentInterfaces.forEach(i -> i.addIpv6Address(address, standby)));
+  }
+
+  @Override
+  public void exitIf_ipv6_address_link_local(If_ipv6_address_link_localContext ctx) {
+    Ip6 address = toIp6(ctx.address);
+    Ip6 standby = ctx.standby_address == null ? null : toIp6(ctx.standby_address);
+    for (Interface iface : _currentInterfaces) {
+      iface.setIpv6LinkLocalAddress(address);
+      iface.setIpv6StandbyLinkLocalAddress(standby);
+    }
+  }
+
+  @Override
+  public void exitIf_ipv6_enable(If_ipv6_enableContext ctx) {
+    _currentInterfaces.forEach(i -> i.setIpv6Enable(true));
   }
 
   @Override
