@@ -32,6 +32,26 @@ public final class InterfaceIpv6AddressWithAttributes implements Serializable {
     return _address6;
   }
 
+  /**
+   * Whether the configured address is a prefix whose interface identifier the device forms from its
+   * MAC address in modified EUI-64 format.
+   */
+  public boolean getEui64() {
+    return _eui64;
+  }
+
+  public void setEui64(boolean eui64) {
+    _eui64 = eui64;
+  }
+
+  public int getRoutePreference() {
+    return _routePreference;
+  }
+
+  public void setRoutePreference(@Nullable Integer routePreference) {
+    _routePreference = firstNonNull(routePreference, 0);
+  }
+
   public long getTag() {
     return _tag;
   }
@@ -47,6 +67,8 @@ public final class InterfaceIpv6AddressWithAttributes implements Serializable {
   private final @Nonnull Ip6 _address6;
 
   private final int _prefixLength;
+  private boolean _eui64;
+  private int _routePreference;
   private long _tag;
 
   @Override
@@ -59,12 +81,14 @@ public final class InterfaceIpv6AddressWithAttributes implements Serializable {
     InterfaceIpv6AddressWithAttributes that = (InterfaceIpv6AddressWithAttributes) o;
     return _address6.equals(that._address6)
         && _prefixLength == that._prefixLength
+        && _eui64 == that._eui64
+        && _routePreference == that._routePreference
         && _tag == that._tag;
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(_address6, _prefixLength, _tag);
+    return Objects.hash(_address6, _prefixLength, _eui64, _routePreference, _tag);
   }
 
   @Override
@@ -73,6 +97,8 @@ public final class InterfaceIpv6AddressWithAttributes implements Serializable {
         .omitNullValues()
         .add("address6", _address6)
         .add("prefixLength", _prefixLength)
+        .add("eui64", _eui64)
+        .add("routePreference", _routePreference)
         .add("tag", _tag)
         .toString();
   }

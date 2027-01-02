@@ -12,6 +12,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.isis.IsisLevel;
 
 /** A layer-2- or layer-3-capable network interface */
@@ -161,6 +162,9 @@ public final class Interface implements Serializable {
   private @Nullable Boolean _ipForward;
   private @Nullable InterfaceIpv6AddressWithAttributes _ipv6Address;
   private boolean _ipv6AddressDhcp;
+  private boolean _ipv6AddressUseLinkLocalOnly;
+  private @Nullable Ip6 _ipv6LinkLocalAddress;
+  private boolean _ipv6LinkLocalUseBia;
   private final @Nonnull Set<InterfaceIpv6AddressWithAttributes> _ipv6AddressSecondaries;
   private @Nullable Boolean _ipProxyArp;
   private @Nullable String _isisProcess;
@@ -322,6 +326,21 @@ public final class Interface implements Serializable {
 
   public boolean getIpv6AddressDhcp() {
     return _ipv6AddressDhcp;
+  }
+
+  /** Whether IPv6 is enabled with {@code ipv6 address use-link-local-only}. */
+  public boolean getIpv6AddressUseLinkLocalOnly() {
+    return _ipv6AddressUseLinkLocalOnly;
+  }
+
+  /** The configured IPv6 link-local address. */
+  public @Nullable Ip6 getIpv6LinkLocalAddress() {
+    return _ipv6LinkLocalAddress;
+  }
+
+  /** Whether the link-local address is formed from the burned-in MAC address. */
+  public boolean getIpv6LinkLocalUseBia() {
+    return _ipv6LinkLocalUseBia;
   }
 
   public @Nonnull Set<InterfaceIpv6AddressWithAttributes> getIpv6AddressSecondaries() {
@@ -577,6 +596,18 @@ public final class Interface implements Serializable {
 
   public void setIpv6Address(@Nullable InterfaceIpv6AddressWithAttributes ipv6Address) {
     _ipv6Address = ipv6Address;
+  }
+
+  public void setIpv6AddressUseLinkLocalOnly(boolean ipv6AddressUseLinkLocalOnly) {
+    _ipv6AddressUseLinkLocalOnly = ipv6AddressUseLinkLocalOnly;
+  }
+
+  public void setIpv6LinkLocalAddress(@Nullable Ip6 ipv6LinkLocalAddress) {
+    _ipv6LinkLocalAddress = ipv6LinkLocalAddress;
+  }
+
+  public void setIpv6LinkLocalUseBia(boolean ipv6LinkLocalUseBia) {
+    _ipv6LinkLocalUseBia = ipv6LinkLocalUseBia;
   }
 
   public void setIpv6AddressDhcp(boolean ipv6AddressDhcp) {
