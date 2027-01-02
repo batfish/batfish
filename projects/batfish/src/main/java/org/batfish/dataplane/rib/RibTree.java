@@ -8,6 +8,7 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -126,6 +127,17 @@ final class RibTree<R extends AbstractRouteDecorator> implements Serializable {
   /** Retrieve stored routes for a particular prefix only. */
   public Set<R> getRoutes(Prefix prefix) {
     return _root.get(prefix);
+  }
+
+  /** The route stored for {@code prefix} if there is exactly one, else null. */
+  @Nullable
+  R getOnlyRoute(Prefix prefix) {
+    return _root.getSingle(prefix);
+  }
+
+  /** As {@link PrefixTrieMultiMap#forEachValue}. */
+  void forEachValue(Consumer<R> single, Consumer<Set<R>> multiple) {
+    _root.forEachValue(single, multiple);
   }
 
   /**

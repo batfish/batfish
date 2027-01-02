@@ -1019,4 +1019,32 @@ class PrefixTrieMultiMapTest {
         org.apache.commons.lang3.SerializationUtils.clone(new PrefixTrieMultiMap<String>()),
         equalTo(new PrefixTrieMultiMap<String>()));
   }
+
+  @Test
+  void testGetSingleAndForEachValue() {
+    PrefixTrieMultiMap<Integer> map = new PrefixTrieMultiMap<>();
+    List<Object> visited = new ArrayList<>();
+    map.forEachValue(visited::add, visited::add);
+    assertThat(visited, empty());
+    assertThat(map.getSingle(Prefix.ZERO), nullValue());
+
+    Prefix one = Prefix.parse("10.1.0.0/16");
+    Prefix two = Prefix.parse("10.0.0.0/8");
+    Prefix none = Prefix.parse("20.0.0.0/8");
+    map.put(one, 1);
+    map.put(two, 2);
+    map.put(two, 3);
+    // Once held an element, and so still has a node
+    map.put(none, 4);
+    map.remove(none, 4);
+
+    assertThat(map.getSingle(one), equalTo(1));
+    assertThat(map.getSingle(two), nullValue());
+    assertThat(map.getSingle(none), nullValue());
+    assertThat(map.getSingle(Prefix.parse("10.1.1.0/24")), nullValue());
+
+    // The element of a prefix with one, the set of a prefix with several, in post-order
+    map.forEachValue(visited::add, visited::add);
+    assertThat(visited, contains(1, ImmutableSet.of(2, 3)));
+  }
 }
