@@ -6067,10 +6067,16 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
 
   @Override
   public void exitIf_ipv6_traffic_filter(If_ipv6_traffic_filterContext ctx) {
-    CiscoStructureUsage usage =
-        ctx.IN() != null ? INTERFACE_IPV6_TRAFFIC_FILTER_IN : INTERFACE_IPV6_TRAFFIC_FILTER_OUT;
-    _configuration.referenceStructure(
-        IPV6_ACCESS_LIST, ctx.acl.getText(), usage, ctx.acl.getStart().getLine());
+    String name = ctx.acl.getText();
+    CiscoStructureUsage usage;
+    if (ctx.IN() != null) {
+      _currentInterfaces.forEach(i -> i.setIpv6IncomingFilter(name));
+      usage = INTERFACE_IPV6_TRAFFIC_FILTER_IN;
+    } else {
+      _currentInterfaces.forEach(i -> i.setIpv6OutgoingFilter(name));
+      usage = INTERFACE_IPV6_TRAFFIC_FILTER_OUT;
+    }
+    _configuration.referenceStructure(IPV6_ACCESS_LIST, name, usage, ctx.acl.getStart().getLine());
   }
 
   @Override

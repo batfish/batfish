@@ -2434,6 +2434,46 @@ final class CiscoGrammarTest {
   }
 
   @Test
+  void testIosInterfaceIpv6TrafficFilter() {
+    String hostname = "ios-interface-ipv6-traffic-filter";
+    CiscoConfiguration c = parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS);
+    Map<String, org.batfish.representation.cisco.Interface> ifaces = c.getInterfaces();
+
+    org.batfish.representation.cisco.Interface i0 = ifaces.get("GigabitEthernet0/0");
+    assertThat(i0.getIpv6IncomingFilter(), equalTo("V6_IN"));
+    assertThat(i0.getIpv6OutgoingFilter(), equalTo("V6_OUT"));
+    assertThat(i0.getIncomingFilter(), equalTo("V4_IN"));
+    assertThat(i0.getOutgoingFilter(), nullValue());
+
+    org.batfish.representation.cisco.Interface i1 = ifaces.get("GigabitEthernet0/1");
+    assertThat(i1.getIpv6IncomingFilter(), equalTo("V6_UNDEFINED"));
+    assertThat(i1.getIpv6OutgoingFilter(), nullValue());
+    assertThat(i1.getIncomingFilter(), nullValue());
+
+    org.batfish.representation.cisco.Interface i2 = ifaces.get("GigabitEthernet0/2");
+    assertThat(i2.getIpv6IncomingFilter(), nullValue());
+    assertThat(i2.getIpv6OutgoingFilter(), equalTo("V6_OUT"));
+    assertThat(i2.getIpv6Addresses(), contains(ConcreteInterfaceAddress6.parse("2001:db8::1/64")));
+  }
+
+  @Test
+  void testIosInterfaceIpv6TrafficFilterReferences() throws IOException {
+    String hostname = "ios-interface-ipv6-traffic-filter";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(pvcae.getWarnings(), anEmptyMap());
+    assertThat(ccae, hasNumReferrers(filename, IPV6_ACCESS_LIST_EXTENDED, "V6_IN", 1));
+    assertThat(ccae, hasNumReferrers(filename, IPV6_ACCESS_LIST_EXTENDED, "V6_OUT", 2));
+    assertThat(ccae, hasNumReferrers(filename, IPV6_ACCESS_LIST_EXTENDED, "V6_UNUSED", 0));
+    assertThat(ccae, hasUndefinedReference(filename, IPV6_ACCESS_LIST, "V6_UNDEFINED"));
+  }
+
+  @Test
   void testIosInterfaceIpv6Address() {
     String hostname = "ios-interface-ipv6-address";
     CiscoConfiguration c = parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS);

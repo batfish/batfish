@@ -1,0 +1,28 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-interface-ipv6-traffic-filter
+!
+ipv6 access-list V6_IN
+ permit ipv6 any any
+!
+ipv6 access-list V6_OUT
+ permit ipv6 any any
+!
+ipv6 access-list V6_UNUSED
+ permit ipv6 any any
+!
+ip access-list extended V4_IN
+ permit ip any any
+!
+interface GigabitEthernet0/0
+ ip access-group V4_IN in
+ ipv6 traffic-filter V6_IN in
+ ipv6 traffic-filter V6_OUT out
+!
+interface GigabitEthernet0/1
+ ipv6 traffic-filter V6_UNDEFINED in
+!
+interface GigabitEthernet0/2
+ ipv6 traffic-filter V6_OUT out
+ ipv6 address 2001:db8::1/64
+!

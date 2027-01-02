@@ -191,7 +191,11 @@ public class Interface implements Serializable {
 
   private final @Nonnull SortedSet<ConcreteInterfaceAddress6> _ipv6Eui64Addresses;
 
+  private @Nullable String _ipv6IncomingFilter;
+
   private @Nullable Ip6 _ipv6LinkLocalAddress;
+
+  private @Nullable String _ipv6OutgoingFilter;
 
   private boolean _proxyArp;
 
@@ -384,6 +388,24 @@ public class Interface implements Serializable {
   /** The subset of {@link #getIpv6Addresses} configured with {@code eui-64}. */
   public @Nonnull SortedSet<ConcreteInterfaceAddress6> getIpv6Eui64Addresses() {
     return _ipv6Eui64Addresses;
+  }
+
+  /** The name of the IPv6 access list that {@code ipv6 traffic-filter} applies inbound. */
+  public @Nullable String getIpv6IncomingFilter() {
+    return _ipv6IncomingFilter;
+  }
+
+  public void setIpv6IncomingFilter(@Nullable String ipv6IncomingFilter) {
+    _ipv6IncomingFilter = ipv6IncomingFilter;
+  }
+
+  /** The name of the IPv6 access list that {@code ipv6 traffic-filter} applies outbound. */
+  public @Nullable String getIpv6OutgoingFilter() {
+    return _ipv6OutgoingFilter;
+  }
+
+  public void setIpv6OutgoingFilter(@Nullable String ipv6OutgoingFilter) {
+    _ipv6OutgoingFilter = ipv6OutgoingFilter;
   }
 
   /** The configured link-local address, which replaces the automatically generated one. */
