@@ -1,0 +1,115 @@
+config {
+  devices {
+    localhost.localdomain {
+      deviceconfig {
+        system {
+          hostname rulebase-uuid;
+        }
+      }
+      network {
+        interface {
+          ethernet {
+            ethernet1/1 {
+              layer3 {
+                ip {
+                  192.0.2.1/24;
+                }
+              }
+            }
+            ethernet1/2 {
+              layer3 {
+                ip {
+                  198.51.100.1/24;
+                }
+              }
+            }
+          }
+        }
+        virtual-router {
+          default {
+            interface [ ethernet1/1 ethernet1/2];
+          }
+        }
+      }
+      vsys {
+        vsys1 {
+          address {
+            00000000-0000-4000-8000-0000000000aa {
+              ip-netmask 192.0.2.0/24;
+            }
+          }
+          rulebase {
+            security {
+              rules {
+                ALLOW-OUT 00000000-0000-4000-8000-000000000001 {
+                  to OUTSIDE;
+                  from INSIDE;
+                  source [ 192.0.2.10 192.0.2.11];
+                  destination any;
+                  application any;
+                  service any;
+                  action allow;
+                  description 00000000-0000-4000-8000-0000000000ff;
+                }
+                "ALLOW WEB IN" 00000000-0000-4000-8000-000000000002 {
+                  to INSIDE;
+                  from OUTSIDE;
+                  source any;
+                  destination 192.0.2.10;
+                  application any;
+                  service any;
+                  action allow;
+                }
+                00000000-0000-4000-8000-0000000000bb 00000000-0000-4000-8000-000000000004 {
+                  to INSIDE;
+                  from OUTSIDE;
+                  source any;
+                  destination 192.0.2.20;
+                  application any;
+                  service any;
+                  action allow;
+                }
+                DENY-ALL {
+                  to any;
+                  from any;
+                  source any;
+                  destination any;
+                  application any;
+                  service any;
+                  action deny;
+                }
+              }
+            }
+            nat {
+              rules {
+                SNAT-OUT 00000000-0000-4000-8000-000000000003 {
+                  source-translation {
+                    dynamic-ip-and-port {
+                      translated-address 198.51.100.99;
+                    }
+                  }
+                  to OUTSIDE;
+                  from INSIDE;
+                  source any;
+                  destination any;
+                }
+              }
+            }
+          }
+          zone {
+            INSIDE {
+              network {
+                layer3 [ ethernet1/1];
+              }
+            }
+            OUTSIDE {
+              network {
+                layer3 [ ethernet1/2];
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

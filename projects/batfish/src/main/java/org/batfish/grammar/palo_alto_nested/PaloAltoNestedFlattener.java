@@ -5,7 +5,9 @@ import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.batfish.common.util.CommonUtil;
 import org.batfish.grammar.flattener.Flattener;
@@ -18,6 +20,10 @@ import org.batfish.grammar.palo_alto_nested.PaloAltoNestedParser.WordContext;
 
 public class PaloAltoNestedFlattener extends PaloAltoNestedParserBaseListener implements Flattener {
 
+  private static final Pattern UUID_PATTERN =
+      Pattern.compile(
+          "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
   /** An ordered list of all produced set statements, including those not to be retained */
   private List<String> _allSetStatements;
 
@@ -26,6 +32,10 @@ public class PaloAltoNestedFlattener extends PaloAltoNestedParserBaseListener im
   private SetStatementTree _currentTree;
   private String _flattenedConfigurationText;
   private final String _header;
+
+  /** UUID word of the current statement, to be left out of the flattened set lines. */
+  private @Nullable WordContext _ignoredUuid;
+
   private boolean _inBrackets;
   private FlattenerLineMap _lineMap;
 
@@ -94,10 +104,32 @@ public class PaloAltoNestedFlattener extends PaloAltoNestedParserBaseListener im
     _currentTree = _root;
   }
 
+  /**
+   * Returns the uuid word of {@code ctx}, if it has one.
+   *
+   * <p>In nested format PAN-OS prints the uuid of a list entry, such as a security or NAT rule,
+   * between the entry's name and its opening brace: {@code RULE1
+   * 00000000-0000-4000-8000-000000000001}. Set format never shows the uuid and it cannot be set.
+   * Kept as a word, it would land in every set line of the entry right after the name, where no
+   * rule grammar expects it, so the flattener drops it. Only a uuid right before an opening brace
+   * is dropped: one that ends a statement is a value, such as an unquoted description.
+   */
+  private static @Nullable WordContext getUuid(StatementContext ctx) {
+    if (ctx.braced_clause() == null || ctx.words.size() < 2) {
+      return null;
+    }
+    WordContext last = ctx.words.get(ctx.words.size() - 1);
+    return UUID_PATTERN.matcher(last.getText()).matches() ? last : null;
+  }
+
   @Override
   public void enterStatement(StatementContext ctx) {
+    _ignoredUuid = getUuid(ctx);
     String statementTextAtCurrentDepth =
-        ctx.words.stream().map(ParserRuleContext::getText).collect(Collectors.joining(" "));
+        ctx.words.stream()
+            .filter(w -> w != _ignoredUuid)
+            .map(ParserRuleContext::getText)
+            .collect(Collectors.joining(" "));
     // Grab or add child at the current tree node for the node key for this statement
     _currentTree = _currentTree.getOrAddSubtree(statementTextAtCurrentDepth);
     _currentStatement = new LinkedList<>();
@@ -127,6 +159,7 @@ public class PaloAltoNestedFlattener extends PaloAltoNestedParserBaseListener im
 
   @Override
   public void exitStatement(StatementContext ctx) {
+    _ignoredUuid = null;
     _stack.removeLast();
     // Finished recording set lines for this node key, so pop up
     _currentTree = _currentTree.getParent();
@@ -179,6 +212,9 @@ public class PaloAltoNestedFlattener extends PaloAltoNestedParserBaseListener im
 
   @Override
   public void exitWord(WordContext ctx) {
+    if (ctx == _ignoredUuid) {
+      return;
+    }
     if (_inBrackets) {
       _currentBracketedWords.add(ctx);
     } else {
