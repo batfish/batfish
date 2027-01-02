@@ -1,0 +1,8 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_route_map_set_ipv6_unrecognized
+!
+route-map RM permit 10
+   set ipv6 next-hop unchanged
+   set ipv6 next-hop peer-address
+!

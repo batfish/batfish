@@ -785,6 +785,8 @@ import org.batfish.vendor.arista.grammar.AristaParser.Rmsapmar_noneContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmsc_communitiesContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmsc_community_listContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmsc_noneContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Rmsip6nh_addressContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Rmsip6nh_peer_addressContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmslc_communitiesContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Rmslc_noneContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ro6_distribute_listContext;
@@ -986,6 +988,8 @@ import org.batfish.vendor.arista.representation.RouteMapSetCommunityListDelete;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityNone;
 import org.batfish.vendor.arista.representation.RouteMapSetDistanceLine;
 import org.batfish.vendor.arista.representation.RouteMapSetExtcommunityLine;
+import org.batfish.vendor.arista.representation.RouteMapSetIpv6NextHopLine;
+import org.batfish.vendor.arista.representation.RouteMapSetIpv6NextHopPeerAddress;
 import org.batfish.vendor.arista.representation.RouteMapSetLargeCommunityLine;
 import org.batfish.vendor.arista.representation.RouteMapSetLine;
 import org.batfish.vendor.arista.representation.RouteMapSetLocalPreferenceLine;
@@ -6282,7 +6286,8 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
       maxLen = toInteger(ctx.eqpl);
     }
     SubRange lengthRange = new SubRange(minLen, maxLen);
-    Prefix6ListLine line = new Prefix6ListLine(action, prefix6, lengthRange);
+    long seq = ctx.seqnum != null ? toLong(ctx.seqnum) : _currentPrefix6List.getNextSeq();
+    Prefix6ListLine line = new Prefix6ListLine(seq, action, prefix6, lengthRange);
     _currentPrefix6List.addLine(line);
   }
 
@@ -7684,6 +7689,16 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   @Override
   public void exitSet_metric_type_rm_stanza(Set_metric_type_rm_stanzaContext ctx) {
     todo(ctx);
+  }
+
+  @Override
+  public void exitRmsip6nh_address(Rmsip6nh_addressContext ctx) {
+    _currentRouteMapClause.addSetLine(new RouteMapSetIpv6NextHopLine(toIp6(ctx.nexthop)));
+  }
+
+  @Override
+  public void exitRmsip6nh_peer_address(Rmsip6nh_peer_addressContext ctx) {
+    _currentRouteMapClause.addSetLine(new RouteMapSetIpv6NextHopPeerAddress());
   }
 
   @Override
