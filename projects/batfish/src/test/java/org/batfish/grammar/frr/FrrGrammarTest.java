@@ -102,6 +102,7 @@ import org.batfish.datamodel.EvpnType3Route;
 import org.batfish.datamodel.GeneratedRoute;
 import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.KernelRoute;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.OriginMechanism;
@@ -2028,15 +2029,116 @@ class FrrGrammarTest {
   }
 
   @Test
+  void testFrrRouteMapMatchIpv6PrefixList() {
+    parseLines(
+        "route-map ROUTE_MAP1 permit 10",
+        "match ipv6 address prefix-list PREFIX_LIST1",
+        "route-map ROUTE_MAP1 permit 20",
+        "match ipv6 address prefix-list PREFIX_LIST1",
+        "match ipv6 address prefix-list PREFIX_LIST2");
+
+    Map<Integer, RouteMapEntry> entries = _frr.getRouteMaps().get("ROUTE_MAP1").getEntries();
+    assertThat(entries.get(10).getMatchIpv6AddressPrefixList(), equalTo("PREFIX_LIST1"));
+    assertThat(entries.get(10).getMatchIpAddressPrefixList(), nullValue());
+    // A later line replaces the earlier one.
+    assertThat(entries.get(20).getMatchIpv6AddressPrefixList(), equalTo("PREFIX_LIST2"));
+    assertThat(
+        getStructureReferences(
+            FrrStructureType.IPV6_PREFIX_LIST,
+            "PREFIX_LIST2",
+            FrrStructureUsage.ROUTE_MAP_MATCH_IPV6_ADDRESS_PREFIX_LIST),
+        equalTo(ImmutableSet.of(5)));
+    assertThat(_warnings.getParseWarnings(), empty());
+  }
+
+  @Test
+  void testFrrRouteMapMatchIpv6AddressPrefixLen() {
+    parseLines(
+        "route-map ROUTE_MAP1 permit 10",
+        "match ipv6 address prefix-len 0",
+        "route-map ROUTE_MAP1 permit 20",
+        "match ipv6 address prefix-len 128");
+
+    Map<Integer, RouteMapEntry> entries = _frr.getRouteMaps().get("ROUTE_MAP1").getEntries();
+    assertThat(entries.get(10).getMatchIpv6AddressPrefixLen(), equalTo(0));
+    assertThat(entries.get(20).getMatchIpv6AddressPrefixLen(), equalTo(128));
+    assertThat(entries.get(20).getMatchIpAddressPrefixLen(), nullValue());
+    assertThat(_warnings.getParseWarnings(), empty());
+  }
+
+  @Test
+  void testFrrRouteMapMatchIpv6AddressPrefixLenOutOfRange() {
+    parseLines("route-map ROUTE_MAP1 permit 10", "match ipv6 address prefix-len 129");
+
+    RouteMapEntry entry = _frr.getRouteMaps().get("ROUTE_MAP1").getEntries().get(10);
+    assertThat(entry.getMatchIpv6AddressPrefixLen(), nullValue());
+    assertThat(
+        _warnings.getParseWarnings(), contains(hasComment(containsString("ipv6 prefix length"))));
+  }
+
+  @Test
+  void testFrrRouteMapSetIpv6NextHop() {
+    parseLines(
+        "route-map ROUTE_MAP1 permit 10",
+        "set ipv6 next-hop global 2001:db8::1",
+        "set ipv6 next-hop local fe80::1",
+        "set ipv6 next-hop peer-address",
+        "set ipv6 next-hop prefer-global",
+        "route-map ROUTE_MAP1 permit 20");
+
+    Map<Integer, RouteMapEntry> entries = _frr.getRouteMaps().get("ROUTE_MAP1").getEntries();
+    RouteMapEntry entry = entries.get(10);
+    assertThat(entry.getSetIpv6NextHopGlobal(), equalTo(Ip6.parse("2001:db8::1")));
+    assertThat(entry.getSetIpv6NextHopLocal(), equalTo(Ip6.parse("fe80::1")));
+    assertTrue(entry.getSetIpv6NextHopPeerAddress());
+    assertTrue(entry.getSetIpv6NextHopPreferGlobal());
+    assertThat(entry.getSetIpNextHop(), nullValue());
+    assertThat(entries.get(20).getSetIpv6NextHopGlobal(), nullValue());
+    assertThat(entries.get(20).getSetIpv6NextHopLocal(), nullValue());
+    assertFalse(entries.get(20).getSetIpv6NextHopPeerAddress());
+    assertFalse(entries.get(20).getSetIpv6NextHopPreferGlobal());
+    assertThat(_warnings.getParseWarnings(), empty());
+  }
+
+  @Test
+  void testFrrRouteMapSetIpv6NextHopReplaced() {
+    parseLines(
+        "route-map ROUTE_MAP1 permit 10",
+        "set ipv6 next-hop global 2001:db8::1",
+        "set ipv6 next-hop global 2001:db8::2",
+        "set ipv6 next-hop local fe80::1",
+        "set ipv6 next-hop local fe80::2");
+
+    RouteMapEntry entry = _frr.getRouteMaps().get("ROUTE_MAP1").getEntries().get(10);
+    assertThat(entry.getSetIpv6NextHopGlobal(), equalTo(Ip6.parse("2001:db8::2")));
+    assertThat(entry.getSetIpv6NextHopLocal(), equalTo(Ip6.parse("fe80::2")));
+    assertThat(
+        _warnings.getParseWarnings(),
+        contains(
+            hasComment(containsString("already exists")),
+            hasComment(containsString("already exists"))));
+  }
+
+  @Test
   void testFrrVrfRouteMapMatchSourceProtocol() {
     String name = "ROUTE-MAP-NAME";
     StringBuilder sb = new StringBuilder();
     List<String> protocols =
-        ImmutableList.of("bgp", "connected", "eigrp", "isis", "kernel", "ospf", "rip", "static");
+        ImmutableList.of(
+            "bgp",
+            "connected",
+            "eigrp",
+            "isis",
+            "kernel",
+            "ospf",
+            "rip",
+            "static",
+            "ospf6",
+            "ripng");
     for (int i = 0; i < protocols.size(); ++i) {
       int seq = 10 * (i + 1);
       sb.append("route-map ").append(name).append(" permit ").append(seq).append('\n');
-      sb.append(" match source-protocol").append(protocols.get(i)).append('\n');
+      sb.append(" match source-protocol ").append(protocols.get(i)).append('\n');
     }
     parse(sb.toString());
 
@@ -2050,6 +2152,9 @@ class FrrGrammarTest {
     assertThat(entries.get(60).getMatchSourceProtocol().getProtocol(), equalTo(Protocol.OSPF));
     assertThat(entries.get(70).getMatchSourceProtocol().getProtocol(), equalTo(Protocol.RIP));
     assertThat(entries.get(80).getMatchSourceProtocol().getProtocol(), equalTo(Protocol.STATIC));
+    assertThat(entries.get(90).getMatchSourceProtocol().getProtocol(), equalTo(Protocol.OSPF6));
+    assertThat(entries.get(100).getMatchSourceProtocol().getProtocol(), equalTo(Protocol.RIPNG));
+    assertThat(_warnings.getParseWarnings(), empty());
   }
 
   @Test

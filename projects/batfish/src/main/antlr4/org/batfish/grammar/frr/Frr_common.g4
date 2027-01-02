@@ -50,6 +50,12 @@ ipv6_address
   IPV6_ADDRESS
 ;
 
+ipv6_prefix_length
+:
+// 0-128
+  UINT8
+;
+
 access_list_action
 :
    PERMIT

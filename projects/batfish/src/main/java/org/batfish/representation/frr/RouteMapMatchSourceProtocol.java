@@ -5,6 +5,7 @@ import org.batfish.common.Warnings;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.routing_policy.expr.BooleanExpr;
+import org.batfish.datamodel.routing_policy.expr.BooleanExprs;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 
 /** A {@link RouteMapMatch} that implements {@code route-map match source-protocol}. */
@@ -17,7 +18,9 @@ public final class RouteMapMatchSourceProtocol implements RouteMapMatch {
     ISIS,
     KERNEL,
     OSPF,
+    OSPF6,
     RIP,
+    RIPNG,
     STATIC,
   }
 
@@ -54,6 +57,8 @@ public final class RouteMapMatchSourceProtocol implements RouteMapMatch {
               RoutingProtocol.OSPF_IA);
       case RIP -> new MatchProtocol(RoutingProtocol.RIP);
       case STATIC -> new MatchProtocol(RoutingProtocol.STATIC);
+      // IPv6 protocols are not converted: the condition excludes nothing.
+      case OSPF6, RIPNG -> BooleanExprs.TRUE;
     };
   }
 

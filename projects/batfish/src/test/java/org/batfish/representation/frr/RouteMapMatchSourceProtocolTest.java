@@ -99,5 +99,8 @@ class RouteMapMatchSourceProtocolTest {
     assertPermitted(Protocol.RIP, rip);
     assertDenied(Protocol.STATIC, connected);
     assertPermitted(Protocol.STATIC, sr);
+    // IPv6 protocols are not converted: the condition excludes nothing.
+    assertPermitted(Protocol.OSPF6, sr);
+    assertPermitted(Protocol.RIPNG, sr);
   }
 }

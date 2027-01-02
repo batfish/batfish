@@ -6,6 +6,7 @@ import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.LineAction;
 
 /** Entry in a route-map supplying match conditions and transformations for a route */
@@ -20,6 +21,8 @@ public final class RouteMapEntry implements Serializable {
   private @Nullable RouteMapMatchInterface _matchInterface;
   private @Nullable RouteMapMatchIpAddressPrefixLen _matchIpAddressPrefixLen;
   private @Nullable RouteMapMatchIpAddressPrefixList _matchIpAddressPrefixList;
+  private @Nullable Integer _matchIpv6AddressPrefixLen;
+  private @Nullable String _matchIpv6AddressPrefixList;
   private @Nullable RouteMapMatchSourceProtocol _matchSourceProtocol;
   private @Nullable RouteMapMatchTag _matchTag;
   private final int _number;
@@ -30,6 +33,10 @@ public final class RouteMapEntry implements Serializable {
   private @Nullable RouteMapSetMetric _setMetric;
   private @Nullable RouteMapSetMetricType _setMetricType;
   private @Nullable RouteMapSetIpNextHopLiteral _setIpNextHop;
+  private @Nullable Ip6 _setIpv6NextHopGlobal;
+  private @Nullable Ip6 _setIpv6NextHopLocal;
+  private boolean _setIpv6NextHopPeerAddress;
+  private boolean _setIpv6NextHopPreferGlobal;
   private @Nullable RouteMapSetCommListDelete _setCommListDelete;
   private @Nullable RouteMapSetCommunity _setCommunity;
   private @Nullable RouteMapSetExtcommunityRt _setExtcommunityRt;
@@ -93,6 +100,24 @@ public final class RouteMapEntry implements Serializable {
     return _matchIpAddressPrefixList;
   }
 
+  /** The prefix length of {@code match ipv6 address prefix-len}. Not converted. */
+  public @Nullable Integer getMatchIpv6AddressPrefixLen() {
+    return _matchIpv6AddressPrefixLen;
+  }
+
+  public void setMatchIpv6AddressPrefixLen(@Nullable Integer matchIpv6AddressPrefixLen) {
+    _matchIpv6AddressPrefixLen = matchIpv6AddressPrefixLen;
+  }
+
+  /** The IPv6 prefix list of {@code match ipv6 address prefix-list}. Not converted. */
+  public @Nullable String getMatchIpv6AddressPrefixList() {
+    return _matchIpv6AddressPrefixList;
+  }
+
+  public void setMatchIpv6AddressPrefixList(@Nullable String matchIpv6AddressPrefixList) {
+    _matchIpv6AddressPrefixList = matchIpv6AddressPrefixList;
+  }
+
   public @Nullable RouteMapMatchSourceProtocol getMatchSourceProtocol() {
     return _matchSourceProtocol;
   }
@@ -153,6 +178,42 @@ public final class RouteMapEntry implements Serializable {
 
   public @Nullable RouteMapSetIpNextHopLiteral getSetIpNextHop() {
     return _setIpNextHop;
+  }
+
+  /** The address of {@code set ipv6 next-hop global}. Not converted. */
+  public @Nullable Ip6 getSetIpv6NextHopGlobal() {
+    return _setIpv6NextHopGlobal;
+  }
+
+  public void setSetIpv6NextHopGlobal(@Nullable Ip6 setIpv6NextHopGlobal) {
+    _setIpv6NextHopGlobal = setIpv6NextHopGlobal;
+  }
+
+  /** The address of {@code set ipv6 next-hop local}. Not converted. */
+  public @Nullable Ip6 getSetIpv6NextHopLocal() {
+    return _setIpv6NextHopLocal;
+  }
+
+  public void setSetIpv6NextHopLocal(@Nullable Ip6 setIpv6NextHopLocal) {
+    _setIpv6NextHopLocal = setIpv6NextHopLocal;
+  }
+
+  /** Whether {@code set ipv6 next-hop peer-address} is configured. Not converted. */
+  public boolean getSetIpv6NextHopPeerAddress() {
+    return _setIpv6NextHopPeerAddress;
+  }
+
+  public void setSetIpv6NextHopPeerAddress(boolean setIpv6NextHopPeerAddress) {
+    _setIpv6NextHopPeerAddress = setIpv6NextHopPeerAddress;
+  }
+
+  /** Whether {@code set ipv6 next-hop prefer-global} is configured. Not converted. */
+  public boolean getSetIpv6NextHopPreferGlobal() {
+    return _setIpv6NextHopPreferGlobal;
+  }
+
+  public void setSetIpv6NextHopPreferGlobal(boolean setIpv6NextHopPreferGlobal) {
+    _setIpv6NextHopPreferGlobal = setIpv6NextHopPreferGlobal;
   }
 
   public @Nullable RouteMapSetCommListDelete getSetCommListDelete() {

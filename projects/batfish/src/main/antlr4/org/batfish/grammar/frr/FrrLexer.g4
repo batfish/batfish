@@ -379,6 +379,8 @@ ON_STARTUP: 'on-startup';
 
 OSPF: 'ospf';
 
+OSPF6: 'ospf6';
+
 OUT: 'out';
 
 PASSIVE_INTERFACE
@@ -439,6 +441,8 @@ REPLACE_AS
 ;
 
 RIP: 'rip';
+
+RIPNG: 'ripng';
 
 ROUTE_MAP
 :
