@@ -95,6 +95,8 @@ import static org.batfish.vendor.arista.representation.AristaStructureUsage.INTE
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.INTERFACE_IGMP_ACCESS_GROUP_ACL;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.INTERFACE_IGMP_HOST_PROXY_ACCESS_LIST;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.INTERFACE_IGMP_STATIC_GROUP_ACL;
+import static org.batfish.vendor.arista.representation.AristaStructureUsage.INTERFACE_IPV6_ACCESS_GROUP_IN;
+import static org.batfish.vendor.arista.representation.AristaStructureUsage.INTERFACE_IPV6_ACCESS_GROUP_OUT;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.INTERFACE_IPV6_TRAFFIC_FILTER_IN;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.INTERFACE_IPV6_TRAFFIC_FILTER_OUT;
 import static org.batfish.vendor.arista.representation.AristaStructureUsage.INTERFACE_IP_ACCESS_GROUP_IN;
@@ -622,6 +624,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.If_ip_helper_addressContex
 import org.batfish.vendor.arista.grammar.AristaParser.If_ip_inband_access_groupContext;
 import org.batfish.vendor.arista.grammar.AristaParser.If_ip_local_proxy_arp_eosContext;
 import org.batfish.vendor.arista.grammar.AristaParser.If_ip_virtual_routerContext;
+import org.batfish.vendor.arista.grammar.AristaParser.If_ipv6_access_groupContext;
 import org.batfish.vendor.arista.grammar.AristaParser.If_ipv6_address_addressContext;
 import org.batfish.vendor.arista.grammar.AristaParser.If_ipv6_address_virtualContext;
 import org.batfish.vendor.arista.grammar.AristaParser.If_ipv6_enableContext;
@@ -5588,6 +5591,21 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
       warn(messageCtx, String.format("Invalid IPv6 interface address: %s", ctx.getText()));
     }
     return address;
+  }
+
+  @Override
+  public void exitIf_ipv6_access_group(If_ipv6_access_groupContext ctx) {
+    String name = ctx.name.getText();
+    AristaStructureUsage usage;
+    if (ctx.IN() != null) {
+      usage = INTERFACE_IPV6_ACCESS_GROUP_IN;
+      _currentInterfaces.forEach(i -> i.setIpv6IncomingFilter(name));
+    } else {
+      assert ctx.OUT() != null;
+      usage = INTERFACE_IPV6_ACCESS_GROUP_OUT;
+      _currentInterfaces.forEach(i -> i.setIpv6OutgoingFilter(name));
+    }
+    _configuration.referenceStructure(IPV6_ACCESS_LIST, name, usage, ctx.name.getStart().getLine());
   }
 
   @Override

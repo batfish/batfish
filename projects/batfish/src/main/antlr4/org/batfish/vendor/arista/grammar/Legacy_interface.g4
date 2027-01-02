@@ -655,13 +655,19 @@ if_ipv6
 :
    IPV6
    (
-     if_ipv6_address
+     if_ipv6_access_group
+     | if_ipv6_address
      | if_ipv6_attached_routes_null
      | if_ipv6_enable
      | if_ipv6_nd_null
      | if_ipv6_ospf_null
      | if_ipv6_traffic_filter
    )
+;
+
+if_ipv6_access_group
+:
+   ACCESS_GROUP name = variable (IN | OUT) NEWLINE
 ;
 
 if_ipv6_enable

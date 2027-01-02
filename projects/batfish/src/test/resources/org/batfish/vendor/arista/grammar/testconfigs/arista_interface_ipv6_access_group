@@ -1,0 +1,32 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname arista_interface_ipv6_access_group
+!
+ip access-list v4acl
+   10 permit ip any any
+!
+ipv6 access-list acl_in
+   10 permit ipv6 any any
+!
+ipv6 access-list acl_out
+   10 permit ipv6 any any
+!
+ipv6 access-list acl_unused
+   10 permit ipv6 any any
+!
+interface Ethernet1
+   no switchport
+   ip access-group v4acl in
+   ipv6 access-group acl_in in
+   ipv6 access-group acl_out out
+!
+interface Port-Channel1
+   no switchport
+   ipv6 access-group acl_in in
+!
+interface Vlan10
+   ipv6 access-group acl_undefined out
+!
+interface Tunnel1
+   ipv6 access-group acl_out out
+!

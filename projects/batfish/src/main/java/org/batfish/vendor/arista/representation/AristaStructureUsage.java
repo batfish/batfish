@@ -60,6 +60,8 @@ public enum AristaStructureUsage implements StructureUsage {
   INTERFACE_MAC_ACCESS_GROUP_IN("interface mac access-group in"),
   INTERFACE_MAC_ACCESS_GROUP_OUT("interface mac access-group out"),
   INTERFACE_IP_MULTICAST_BOUNDARY("interface ip multicast boundary"),
+  INTERFACE_IPV6_ACCESS_GROUP_IN("interface ipv6 access-group in"),
+  INTERFACE_IPV6_ACCESS_GROUP_OUT("interface ipv6 access-group out"),
   INTERFACE_IPV6_TRAFFIC_FILTER_IN("interface ipv6 traffic-filter in"),
   INTERFACE_IPV6_TRAFFIC_FILTER_OUT("interface ipv6 traffic-filter out"),
   INTERFACE_MEMBER_INTERFACE("interface member-interface"),
