@@ -319,6 +319,7 @@ import org.batfish.datamodel.BgpSessionProperties.SessionType;
 import org.batfish.datamodel.BgpVrfLeakConfig;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.ConnectedRoute;
@@ -344,6 +345,7 @@ import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpSpace;
@@ -2359,6 +2361,56 @@ final class CiscoGrammarTest {
       assertThat(i.getHsrpVersion(), equalTo(HsrpVersion.VERSION_2));
       assertThat(i.getHsrpGroups(), anEmptyMap());
     }
+  }
+
+  @Test
+  void testIosInterfaceIpv6Address() {
+    String hostname = "ios-interface-ipv6-address";
+    CiscoConfiguration c = parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS);
+    Map<String, org.batfish.representation.cisco.Interface> ifaces = c.getInterfaces();
+
+    org.batfish.representation.cisco.Interface i0 = ifaces.get("GigabitEthernet0/0");
+    assertThat(
+        i0.getIpv6Addresses(),
+        contains(
+            ConcreteInterfaceAddress6.parse("2001:db8:1::1/64"),
+            ConcreteInterfaceAddress6.parse("2001:db8:2::1/127"),
+            ConcreteInterfaceAddress6.parse("2001:db8:3::/64")));
+    assertThat(
+        i0.getIpv6Eui64Addresses(), contains(ConcreteInterfaceAddress6.parse("2001:db8:3::/64")));
+    assertThat(i0.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("fe80::1")));
+    assertTrue(i0.getIpv6Enable());
+    assertFalse(i0.getIpv6AddressAutoconfig());
+
+    org.batfish.representation.cisco.Interface i1 = ifaces.get("GigabitEthernet0/1");
+    assertThat(i1.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("fe80::2")));
+    assertThat(i1.getIpv6Addresses(), empty());
+    assertFalse(i1.getIpv6Enable());
+
+    assertTrue(ifaces.get("GigabitEthernet0/2").getIpv6AddressAutoconfig());
+    assertTrue(ifaces.get("GigabitEthernet0/3").getIpv6AddressAutoconfig());
+    assertTrue(ifaces.get("GigabitEthernet0/4").getIpv6Enable());
+
+    org.batfish.representation.cisco.Interface i5 = ifaces.get("GigabitEthernet0/5");
+    assertThat(i5.getIpv6Addresses(), empty());
+    assertThat(i5.getIpv6Eui64Addresses(), empty());
+    assertThat(i5.getIpv6LinkLocalAddress(), nullValue());
+    assertFalse(i5.getIpv6Enable());
+    assertFalse(i5.getIpv6AddressAutoconfig());
+
+    org.batfish.representation.cisco.Interface i6 = ifaces.get("GigabitEthernet0/6");
+    assertThat(i6.getIpv6Addresses(), empty());
+    assertThat(i6.getAddress(), equalTo(ConcreteInterfaceAddress.parse("192.0.2.1/24")));
+  }
+
+  @Test
+  void testIosInterfaceIpv6AddressWarnings() throws IOException {
+    String hostname = "ios-interface-ipv6-address";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+
+    assertThat(pvcae.getWarnings(), anEmptyMap());
   }
 
   @Test
