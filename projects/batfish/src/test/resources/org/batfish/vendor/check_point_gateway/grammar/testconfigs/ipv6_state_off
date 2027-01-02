@@ -1,0 +1,6 @@
+#
+# Configuration of ipv6_state_off
+# Language version: 13.4v1
+#
+set hostname ipv6_state_off
+set ipv6-state off

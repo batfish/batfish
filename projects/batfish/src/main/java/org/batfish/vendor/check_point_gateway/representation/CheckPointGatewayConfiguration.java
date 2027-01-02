@@ -196,6 +196,18 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
     return _interfaces;
   }
 
+  /**
+   * Boolean representation of {@code ipv6-state}, where {@code true} corresponds to {@code on}, or
+   * {@code null} if not configured.
+   */
+  public @Nullable Boolean getIpv6State() {
+    return _ipv6State;
+  }
+
+  public void setIpv6State(boolean ipv6State) {
+    _ipv6State = ipv6State;
+  }
+
   public Map<Prefix, StaticRoute> getStaticRoutes() {
     return _staticRoutes;
   }
@@ -1032,6 +1044,7 @@ public class CheckPointGatewayConfiguration extends VendorConfiguration {
   private @Nonnull Map<String, Routemap> _routemaps;
 
   private Map<String, Interface> _interfaces;
+  private @Nullable Boolean _ipv6State;
 
   /** destination prefix -> static route definition */
   private Map<Prefix, StaticRoute> _staticRoutes;

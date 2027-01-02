@@ -1,0 +1,23 @@
+#
+# Configuration of ipv6_interface
+# Language version: 13.4v1
+#
+set hostname ipv6_interface
+#
+set ipv6-state on
+#
+set interface eth0 ipv4-address 192.168.1.1 mask-length 24
+set interface eth0 ipv6-address 2001:db8:0:1::1 mask-length 64
+#
+set interface eth1 ipv6-address 2001:DB8:0:2:0:0:0:1 mask-length 128
+#
+set interface eth2 state on
+add interface eth2 vlan 10
+set interface eth2.10 ipv6-address 2001:db8:0:3::1 mask-length 1
+#
+add bonding group 1
+set interface bond1 ipv6-address 2001:db8:0:4::1 mask-length 64
+#
+set interface lo ipv6-address 2001:db8::ffff mask-length 128
+#
+set interface eth3 state on

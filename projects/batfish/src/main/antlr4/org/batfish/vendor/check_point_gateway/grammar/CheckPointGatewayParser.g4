@@ -35,6 +35,7 @@ set_line_tail
    | s_bonding_group
    | s_hostname
    | s_interface
+   | s_ipv6_state
    | s_ospf
    | s_routemap
    | s_router_id
@@ -42,3 +43,5 @@ set_line_tail
 ;
 
 s_hostname: HOSTNAME hostname;
+
+s_ipv6_state: IPV6_STATE on_or_off;
