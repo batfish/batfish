@@ -1,0 +1,39 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname ipv6_acl_icmpv6
+!
+ipv6 access-list PROTOCOL
+   10 permit ipv6 any any
+   20 permit icmpv6 any any
+!
+ipv6 access-list NAMES
+   10 permit icmpv6 any any echo-request
+   20 permit icmpv6 any any echo
+   30 permit icmpv6 any any echo-reply
+   40 permit icmpv6 any any destination-unreachable
+   50 permit icmpv6 any any unreachable
+   60 permit icmpv6 any any administratively-prohibited
+   70 permit icmpv6 any any beyond-scope
+   80 permit icmpv6 any any port-unreachable
+   90 permit icmpv6 any any packet-too-big
+   100 permit icmpv6 any any time-exceeded
+   110 permit icmpv6 any any ttl-exceeded
+   120 permit icmpv6 any any parameter-problem
+   130 permit icmpv6 any any router-solicitation
+   140 permit icmpv6 any any router-advertisement
+   150 permit icmpv6 any any nd-ns
+   160 permit icmpv6 any any nd-na
+   170 permit icmpv6 any any redirect
+   180 permit icmpv6 any any mld-query
+!
+ipv6 access-list NUMBERS
+   10 permit icmpv6 any any 135
+   20 permit icmpv6 any any 1 4
+!
+ipv6 access-list UNHANDLED
+   10 permit icmpv6 any any source-quench
+   20 permit udp any any echo-request
+   30 permit tcp any any fragments
+   40 permit tcp any any log
+   50 permit ipv6 any any nexthop1 ipv6 2001:db8::1
+!

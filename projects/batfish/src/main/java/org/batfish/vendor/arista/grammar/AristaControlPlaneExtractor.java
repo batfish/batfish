@@ -5105,6 +5105,54 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
     }
   }
 
+  /** An ICMPv6 message type and, if the match is limited to one, code. */
+  private record Icmpv6Match(int type, @Nullable Integer code) {}
+
+  /** Returns the ICMPv6 messages that the clause matches, or empty if the clause is not one. */
+  private @Nonnull Optional<Icmpv6Match> toIcmpv6Match(
+      Extended_access_list_additional_featureContext ctx) {
+    if (ctx.icmp_message_type != null) {
+      Integer code = ctx.icmp_message_code != null ? toInteger(ctx.icmp_message_code) : null;
+      return Optional.of(new Icmpv6Match(toInteger(ctx.icmp_message_type), code));
+    }
+    // Types and codes are those of RFC 4443 (ICMPv6), RFC 4861 (ND), and RFC 2710 (MLD).
+    Icmpv6Match match = null;
+    if (ctx.DESTINATION_UNREACHABLE() != null || ctx.UNREACHABLE() != null) {
+      match = new Icmpv6Match(1, null);
+    } else if (ctx.ADMINISTRATIVELY_PROHIBITED() != null) {
+      match = new Icmpv6Match(1, 1);
+    } else if (ctx.BEYOND_SCOPE() != null) {
+      match = new Icmpv6Match(1, 2);
+    } else if (ctx.PORT_UNREACHABLE() != null) {
+      match = new Icmpv6Match(1, 4);
+    } else if (ctx.PACKET_TOO_BIG() != null) {
+      match = new Icmpv6Match(2, 0);
+    } else if (ctx.TIME_EXCEEDED() != null) {
+      match = new Icmpv6Match(3, null);
+    } else if (ctx.TTL_EXCEEDED() != null) {
+      match = new Icmpv6Match(3, 0);
+    } else if (ctx.PARAMETER_PROBLEM() != null) {
+      match = new Icmpv6Match(4, null);
+    } else if (ctx.ECHO_REQUEST() != null || ctx.ECHO() != null) {
+      match = new Icmpv6Match(128, 0);
+    } else if (ctx.ECHO_REPLY() != null) {
+      match = new Icmpv6Match(129, 0);
+    } else if (ctx.MLD_QUERY() != null) {
+      match = new Icmpv6Match(130, 0);
+    } else if (ctx.ROUTER_SOLICITATION() != null) {
+      match = new Icmpv6Match(133, 0);
+    } else if (ctx.ROUTER_ADVERTISEMENT() != null) {
+      match = new Icmpv6Match(134, 0);
+    } else if (ctx.ND_NS() != null) {
+      match = new Icmpv6Match(135, 0);
+    } else if (ctx.ND_NA() != null) {
+      match = new Icmpv6Match(136, 0);
+    } else if (ctx.REDIRECT() != null) {
+      match = new Icmpv6Match(137, 0);
+    }
+    return Optional.ofNullable(match);
+  }
+
   @Override
   public void exitExtended_ipv6_access_list_stanza(Extended_ipv6_access_list_stanzaContext ctx) {
     _currentExtendedIpv6Acl = null;
@@ -5113,7 +5161,8 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
   @Override
   public void exitExtended_ipv6_access_list_tail(Extended_ipv6_access_list_tailContext ctx) {
     LineAction action = toLineAction(ctx.ala);
-    IpProtocol protocol = toIpProtocol(ctx.prot);
+    // `ipv6` matches every IPv6 packet, as `ip` does every IPv4 packet; it is not protocol 41.
+    IpProtocol protocol = ctx.prot.IPV6() != null ? null : toIpProtocol(ctx.prot);
     Ip6Wildcard srcIps = getIpWildcard(ctx.srcipr);
     Ip6Wildcard dstIps = getIpWildcard(ctx.dstipr);
     List<SubRange> srcPortRanges =
@@ -5141,12 +5190,6 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
                 .setTcpFlags(TcpFlags.builder().setEce(true).build())
                 .setUseEce(true)
                 .build());
-      } else if (feature.ECHO_REPLY() != null) {
-        icmpType = IcmpCode.ECHO_REPLY.getType();
-        icmpCode = IcmpCode.ECHO_REPLY.getCode();
-      } else if (feature.ECHO() != null) {
-        icmpType = IcmpCode.ECHO_REQUEST.getType();
-        icmpCode = IcmpCode.ECHO_REQUEST.getCode();
       } else if (feature.ECN() != null) {
         int ecn = toInteger(feature.ecn);
         ecns.add(ecn);
@@ -5168,56 +5211,26 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
                 .setTcpFlags(TcpFlags.builder().setFin(true).build())
                 .setUseFin(true)
                 .build());
-      } else if (feature.HOST_UNKNOWN() != null) {
-        icmpType = IcmpCode.DESTINATION_HOST_UNKNOWN.getType();
-        icmpCode = IcmpCode.DESTINATION_HOST_UNKNOWN.getCode();
-      } else if (feature.HOST_UNREACHABLE() != null) {
-        icmpType = IcmpCode.HOST_UNREACHABLE.getType();
-        icmpCode = IcmpCode.HOST_UNREACHABLE.getCode();
-      } else if (feature.LOG() != null) {
+      } else if (feature.LOG() != null || feature.LOG_INPUT() != null || feature.COUNT() != null) {
         // Do nothing.
-      } else if (feature.NETWORK_UNKNOWN() != null) {
-        icmpType = IcmpCode.DESTINATION_NETWORK_UNKNOWN.getType();
-        icmpCode = IcmpCode.DESTINATION_NETWORK_UNKNOWN.getCode();
-      } else if (feature.NET_UNREACHABLE() != null) {
-        icmpType = IcmpCode.NETWORK_UNREACHABLE.getType();
-        icmpCode = IcmpCode.NETWORK_UNREACHABLE.getCode();
-      } else if (feature.PARAMETER_PROBLEM() != null) {
-        icmpType = IcmpType.PARAMETER_PROBLEM;
-      } else if (feature.PORT_UNREACHABLE() != null) {
-        icmpType = IcmpCode.PORT_UNREACHABLE.getType();
-        icmpCode = IcmpCode.PORT_UNREACHABLE.getCode();
       } else if (feature.PSH() != null) {
         tcpFlags.add(
             TcpFlagsMatchConditions.builder()
                 .setTcpFlags(TcpFlags.builder().setPsh(true).build())
                 .setUsePsh(true)
                 .build());
-      } else if (feature.REDIRECT() != null) {
-        icmpType = IcmpType.REDIRECT_MESSAGE;
       } else if (feature.RST() != null) {
         tcpFlags.add(
             TcpFlagsMatchConditions.builder()
                 .setTcpFlags(TcpFlags.builder().setRst(true).build())
                 .setUseRst(true)
                 .build());
-      } else if (feature.SOURCE_QUENCH() != null) {
-        icmpType = IcmpCode.SOURCE_QUENCH.getType();
-        icmpCode = IcmpCode.SOURCE_QUENCH.getCode();
       } else if (feature.SYN() != null) {
         tcpFlags.add(
             TcpFlagsMatchConditions.builder()
                 .setTcpFlags(TcpFlags.builder().setSyn(true).build())
                 .setUseSyn(true)
                 .build());
-      } else if (feature.TIME_EXCEEDED() != null) {
-        icmpType = IcmpType.TIME_EXCEEDED;
-      } else if (feature.TTL_EXCEEDED() != null) {
-        icmpType = IcmpType.TIME_EXCEEDED;
-      } else if (feature.TRACEROUTE() != null) {
-        icmpType = IcmpType.TRACEROUTE;
-      } else if (feature.UNREACHABLE() != null) {
-        icmpType = IcmpType.DESTINATION_UNREACHABLE;
       } else if (feature.URG() != null) {
         tcpFlags.add(
             TcpFlagsMatchConditions.builder()
@@ -5225,8 +5238,18 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
                 .setUseUrg(true)
                 .build());
       } else {
-        // warn(ctx, "Unsupported clause in IPv6 extended access list: " + getFullText(feature));
+        Optional<Icmpv6Match> icmp =
+            IpProtocol.IPV6_ICMP.equals(protocol) ? toIcmpv6Match(feature) : Optional.empty();
+        if (icmp.isPresent()) {
+          icmpType = icmp.get().type();
+          icmpCode = icmp.get().code();
+        } else {
+          warn(ctx, "Unsupported clause in IPv6 extended access list: " + getFullText(feature));
+        }
       }
+    }
+    if (ctx.nexthop1 != null) {
+      warn(ctx, "Unsupported clause in IPv6 extended access list: nexthop");
     }
     String name = getFullText(ctx).trim();
     ExtendedIpv6AccessListLine line =
