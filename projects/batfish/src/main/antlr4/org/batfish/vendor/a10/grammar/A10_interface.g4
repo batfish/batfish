@@ -26,6 +26,7 @@ sid
    | sid_enable
    | sid_ip
    | sid_ipg_bit_time
+   | sid_ipv6
    | sid_lacp
    | sid_lldp
    | sid_load_interval
@@ -51,6 +52,12 @@ sid_load_interval: LOAD_INTERVAL null_rest_of_line;
 sid_ip: IP sidi_address;
 
 sidi_address: ADDRESS ip_prefix NEWLINE;
+
+sid_ipv6: IPV6 (sidi6_address | sidi6_enable);
+
+sidi6_address: ADDRESS address = ipv6_prefix LINK_LOCAL? ANYCAST? NEWLINE;
+
+sidi6_enable: ENABLE NEWLINE;
 
 sid_mtu: MTU interface_mtu NEWLINE;
 

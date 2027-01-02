@@ -1,0 +1,10 @@
+!BATFISH_FORMAT: a10_acos
+hostname interface_ipv6_warn
+!
+interface ethernet 1
+  trunk-group 1
+  ipv6 address 2001:db8::1/64
+!
+interface ethernet 2
+  ipv6 address 2001:db8::2/0
+!
