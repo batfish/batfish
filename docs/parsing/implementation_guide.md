@@ -48,6 +48,12 @@ s_log_null
 
 The command is recognized by the parser and does affect network behavior, but it's not yet implemented. Use `todo()` or `warn()` in the extraction phase to indicate this.
 
+IPv6 is an exception, as Batfish's support for it is already
+[known to be very limited](../active_development/README.md#known-limitations).
+Do not add a `todo()` or not-implemented `warn()` for an IPv6 statement that is
+extracted but not yet modeled. These warnings will be added in a later audit,
+once IPv6 implementation starts.
+
 **Example:** A command that affects routing behavior but hasn't been fully implemented yet.
 
 ```java
