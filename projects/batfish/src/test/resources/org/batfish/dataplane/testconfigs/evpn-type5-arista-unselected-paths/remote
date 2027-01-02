@@ -1,0 +1,37 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname remote
+!
+vrf instance vrf1
+!
+interface Ethernet1
+   no switchport
+   ip address 10.0.1.0/31
+!
+interface Loopback1
+   ip address 10.10.10.3/32
+!
+interface Vxlan1
+   vxlan source-interface Loopback1
+   vxlan udp-port 4789
+   vxlan vrf vrf1 vni 15001
+!
+ip routing
+ip routing vrf vrf1
+!
+ip route vrf vrf1 10.50.1.0/24 Null0
+!
+router bgp 65001
+   router-id 10.10.10.3
+   neighbor 10.0.1.1 remote-as 65002
+   neighbor 10.0.1.1 send-community
+   !
+   address-family evpn
+      neighbor 10.0.1.1 activate
+   !
+   vrf vrf1
+      rd 192.168.255.3:1
+      route-target export evpn 1:1
+      network 10.50.1.0/24
+!
+end

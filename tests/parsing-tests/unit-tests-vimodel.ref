@@ -123451,6 +123451,7 @@
                     "2:1:1"
                   ],
                   "importFromVrf" : "test_vrf",
+                  "leakAllPaths" : false,
                   "srcVrfRouteDistinguisher" : "1:1"
                 }
               ],

@@ -12,10 +12,12 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
@@ -161,5 +163,45 @@ class EvpnType5AristaTest {
         equalTo(
             CommunitySet.of(
                 ExtendedCommunity.target(15004, 15004), ExtendedCommunity.target(20, 20))));
+  }
+
+  @Test
+  void testType5RoutesForUnselectedPaths() throws IOException {
+    /*
+    Setup: vrf1 on leaf has three paths for 10.50.1.0/24. From best to worst: one from remote over
+    EVPN, leaf's own, and one from peer over iBGP. leaf should originate both paths that are not from
+    EVPN and advertise the better one to remote, as cEOS 4.37.1F does.
+     */
+    String prefix = TESTCONFIGS_PATH + "evpn-type5-arista-unselected-paths/";
+    Batfish batfish =
+        BatfishTestUtils.getBatfishForTextConfigs(
+            _folder, prefix + "leaf", prefix + "peer", prefix + "remote");
+    batfish.computeDataPlane(batfish.getSnapshot());
+    IncrementalDataPlane dp = (IncrementalDataPlane) batfish.loadDataPlane(batfish.getSnapshot());
+    Community own = StandardCommunity.of(65002, 2);
+    Community fromPeer = StandardCommunity.of(65002, 3);
+    RouteDistinguisher rd = RouteDistinguisher.parse("192.168.255.1:1");
+
+    assertThat(
+        Iterables.getOnlyElement(dp.getBgpRoutes().get("leaf", "vrf1")).getLocalPreference(),
+        equalTo(300L));
+
+    assertThat(
+        communitiesByRd(dp.getEvpnRoutes().get("leaf", DEFAULT_VRF_NAME), rd),
+        contains(CommunitySet.of(own, ExtendedCommunity.target(1, 1))));
+    assertThat(
+        communitiesByRd(dp.getEvpnBackupRoutes().get("leaf", DEFAULT_VRF_NAME), rd),
+        contains(CommunitySet.of(fromPeer, ExtendedCommunity.target(1, 1))));
+    assertThat(
+        communitiesByRd(dp.getEvpnRoutes().get("remote", DEFAULT_VRF_NAME), rd),
+        contains(CommunitySet.of(own, ExtendedCommunity.target(1, 1))));
+  }
+
+  private static List<CommunitySet> communitiesByRd(
+      Set<EvpnRoute<?, ?>> routes, RouteDistinguisher rd) {
+    return routes.stream()
+        .filter(r -> r.getRouteDistinguisher().equals(rd))
+        .map(EvpnRoute::getCommunities)
+        .collect(ImmutableList.toImmutableList());
   }
 }

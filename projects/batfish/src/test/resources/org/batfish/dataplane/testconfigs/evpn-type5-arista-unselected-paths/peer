@@ -1,0 +1,22 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname peer
+!
+interface Ethernet1
+   no switchport
+   ip address 10.0.2.1/31
+!
+ip routing
+!
+ip route 10.50.1.0/24 Null0
+!
+route-map RM-STATIC permit 10
+   set community 65002:3
+!
+router bgp 65002
+   router-id 10.10.10.2
+   neighbor 10.0.2.0 remote-as 65002
+   neighbor 10.0.2.0 send-community
+   network 10.50.1.0/24 route-map RM-STATIC
+!
+end

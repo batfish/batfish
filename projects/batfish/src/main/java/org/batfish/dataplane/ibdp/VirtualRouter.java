@@ -1869,7 +1869,13 @@ public final class VirtualRouter {
         if (exportingVrfL3Vnis.size() == 1) {
           int vni = exportingVrfL3Vnis.iterator().next().getVni();
           _bgpRoutingProcess.importCrossVrfV4RoutesToEvpn(
-              exportingBgpProc.get().getRoutesToLeak(), leakConfig, vni, nc, allNodes);
+              leakConfig.getLeakAllPaths()
+                  ? exportingBgpProc.get().getAllPathsToLeak()
+                  : exportingBgpProc.get().getRoutesToLeak(),
+              leakConfig,
+              vni,
+              nc,
+              allNodes);
         } else {
           LOGGER.error(
               "Exporting BGP routes to EVPN from VRF {} to VRF {} on node {} failed. Exporting VRF"

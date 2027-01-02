@@ -1094,6 +1094,7 @@ public final class AristaConfiguration extends VendorConfiguration {
       // This VRF exports BGPv4 into default VRF's EVPN. Create VRF leak config for default VRF.
       // All export route targets are attached to the exported EVPN routes, before the export route
       // map runs. An undefined route map permits every route.
+      // EOS originates a route even if the VRF prefers another path, e.g. one imported from EVPN.
       RouteMap exportRouteMap =
           Optional.ofNullable(bgpVrf.getExportRouteMap()).map(_routeMaps::get).orElse(null);
       Bgpv4ToEvpnVrfLeakConfig leakConfig =
@@ -1103,6 +1104,7 @@ public final class AristaConfiguration extends VendorConfiguration {
               .setAttachRouteTargets(bgpVrf.getExportRouteTargets())
               .setExportPolicy(
                   exportRouteMap == null ? null : toEvpnExportRoutingPolicy(c, exportRouteMap))
+              .setLeakAllPaths(true)
               .build();
       org.batfish.datamodel.Vrf defaultVrf = c.getVrfs().get(DEFAULT_VRF_NAME);
       getOrInitVrfLeakConfig(defaultVrf).addBgpv4ToEvpnVrfLeakConfig(leakConfig);

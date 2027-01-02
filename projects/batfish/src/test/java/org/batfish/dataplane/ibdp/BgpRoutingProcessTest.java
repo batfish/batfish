@@ -1,5 +1,6 @@
 package org.batfish.dataplane.ibdp;
 
+import static com.google.common.collect.MoreCollectors.onlyElement;
 import static org.batfish.datamodel.BgpRoute.DEFAULT_LOCAL_PREFERENCE;
 import static org.batfish.datamodel.BumTransportMethod.UNICAST_FLOOD_GROUP;
 import static org.batfish.datamodel.Configuration.DEFAULT_VRF_NAME;
@@ -64,10 +65,12 @@ import org.batfish.datamodel.BgpRoute;
 import org.batfish.datamodel.BgpSessionProperties;
 import org.batfish.datamodel.BgpVrfLeakConfig;
 import org.batfish.datamodel.Bgpv4Route;
+import org.batfish.datamodel.Bgpv4ToEvpnVrfLeakConfig;
 import org.batfish.datamodel.BumTransportMethod;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.ConnectedRoute;
+import org.batfish.datamodel.EvpnToBgpv4VrfLeakConfig;
 import org.batfish.datamodel.EvpnType3Route;
 import org.batfish.datamodel.EvpnType5Route;
 import org.batfish.datamodel.GeneratedRoute;
@@ -1289,6 +1292,118 @@ class BgpRoutingProcessTest {
     _routingProcess.importCrossVrfV4Routes(Stream.of(RouteAdvertisement.withdrawing(route)), leak);
 
     assertThat(_routingProcess.getRoutesToLeak().collect(Collectors.toList()), empty());
+  }
+
+  @Test
+  void testAllPathsToLeakIncludeUnselectedPaths() {
+    // The VRF has its own path for a prefix and imports a better one from EVPN. Its own path is
+    // offered to EVPN until it goes away, whichever of the two is selected.
+    _vrf2.setVrfLeakConfig(
+        VrfLeakConfig.builder(true)
+            .addBgpv4ToEvpnVrfLeakConfig(
+                Bgpv4ToEvpnVrfLeakConfig.builder()
+                    .setImportFromVrf(DEFAULT_VRF_NAME)
+                    .setSrcVrfRouteDistinguisher(RouteDistinguisher.from(Ip.ZERO, 1))
+                    .setLeakAllPaths(true)
+                    .build())
+            .build());
+    _c.setExportBgpFromBgpRib(true);
+    _bgpProcess.setRedistributionPolicy(leakPolicy("accept", true).getName());
+    _routingProcess = newRoutingProcess();
+    Prefix prefix = Prefix.parse("1.1.1.0/24");
+    AnnotatedRoute<AbstractRoute> own =
+        new AnnotatedRoute<>(StaticRoute.testBuilder().setNetwork(prefix).build(), _vrf.getName());
+    EvpnType5Route imported =
+        EvpnType5Route.builder()
+            .setNetwork(prefix)
+            .setRouteDistinguisher(RouteDistinguisher.from(Ip.ZERO, 2))
+            .setVni(1)
+            .setLocalPreference(500)
+            .setOriginMechanism(OriginMechanism.LEARNED)
+            .setOriginType(OriginType.IGP)
+            .setOriginatorIp(Ip.ZERO)
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("10.0.0.1")))
+            .setProtocol(RoutingProtocol.BGP)
+            .setNextHop(NextHopDiscard.instance())
+            .build();
+    EvpnToBgpv4VrfLeakConfig fromEvpn =
+        EvpnToBgpv4VrfLeakConfig.builder().setImportFromVrf("otherVrf").build();
+
+    _routingProcess.importCrossVrfEvpnRoutesToV4(
+        Stream.of(RouteAdvertisement.adding(imported)), fromEvpn, null);
+    _routingProcess.endOfInnerRound();
+    assertThat(_routingProcess.getAllPathsToLeak().collect(Collectors.toList()), empty());
+
+    // Only a path that is not selected changes, which must still cause another round.
+    _routingProcess.endOfInnerRound();
+    assertFalse(_routingProcess.isDirty());
+    _routingProcess.redistribute(RibDelta.adding(own));
+    _routingProcess.endOfInnerRound();
+    assertThat(_routingProcess.getRoutesToLeak().collect(Collectors.toList()), empty());
+    RouteAdvertisement<Bgpv4Route> added =
+        _routingProcess.getAllPathsToLeak().collect(onlyElement());
+    assertThat(added.getReason(), equalTo(Reason.ADD));
+    assertThat(added.getRoute().getSrcProtocol(), equalTo(RoutingProtocol.STATIC));
+    assertTrue(_routingProcess.isDirty());
+
+    // The VRF selects its own path, which EVPN already has.
+    _routingProcess.importCrossVrfEvpnRoutesToV4(
+        Stream.of(RouteAdvertisement.withdrawing(imported)), fromEvpn, null);
+    _routingProcess.endOfInnerRound();
+    assertThat(_routingProcess.getV4Routes(), contains(added.getRoute()));
+    assertThat(
+        _routingProcess
+            .getAllPathsToLeak()
+            .map(RouteAdvertisement::getRoute)
+            .collect(Collectors.toList()),
+        not(hasItem(added.getRoute())));
+
+    _routingProcess.importCrossVrfEvpnRoutesToV4(
+        Stream.of(RouteAdvertisement.adding(imported)), fromEvpn, null);
+    _routingProcess.endOfInnerRound();
+    _routingProcess.redistribute(RibDelta.of(RouteAdvertisement.withdrawing(own)));
+    _routingProcess.endOfInnerRound();
+    assertThat(
+        _routingProcess.getAllPathsToLeak().collect(Collectors.toList()),
+        contains(RouteAdvertisement.withdrawing(added.getRoute())));
+  }
+
+  @Test
+  void testImportToEvpnKeepsPathsOfOneNeighborApart() {
+    // Two paths from one neighbor that sends additional paths.
+    Bgpv4Route.Builder rb =
+        Bgpv4Route.testBuilder()
+            .setNetwork(Prefix.parse("1.1.1.0/24"))
+            .setReceivedFrom(ReceivedFromIp.of(Ip.parse("10.0.0.1")));
+    Bgpv4Route better = rb.setPathId(1).setLocalPreference(200).build();
+    Bgpv4Route worse = rb.setPathId(2).setLocalPreference(100).build();
+    Bgpv4ToEvpnVrfLeakConfig leak =
+        Bgpv4ToEvpnVrfLeakConfig.builder()
+            .setImportFromVrf("otherVrf")
+            .setSrcVrfRouteDistinguisher(RouteDistinguisher.from(Ip.ZERO, 1))
+            .setLeakAllPaths(true)
+            .build();
+    NetworkConfigurations nc = NetworkConfigurations.of(ImmutableMap.of());
+
+    _routingProcess.importCrossVrfV4RoutesToEvpn(
+        Stream.of(RouteAdvertisement.adding(better), RouteAdvertisement.adding(worse)),
+        leak,
+        1,
+        nc,
+        ImmutableMap.of());
+    assertThat(
+        Iterables.getOnlyElement(_routingProcess.getEvpnRoutes()).getLocalPreference(),
+        equalTo(200L));
+
+    _routingProcess.importCrossVrfV4RoutesToEvpn(
+        Stream.of(RouteAdvertisement.withdrawing(better)), leak, 1, nc, ImmutableMap.of());
+    assertThat(
+        Iterables.getOnlyElement(_routingProcess.getEvpnRoutes()).getLocalPreference(),
+        equalTo(100L));
+
+    _routingProcess.importCrossVrfV4RoutesToEvpn(
+        Stream.of(RouteAdvertisement.withdrawing(worse)), leak, 1, nc, ImmutableMap.of());
+    assertThat(_routingProcess.getEvpnRoutes(), empty());
   }
 
   private static void applyTo(Set<BgpRoute<?, ?>> rib, RibDelta<BgpRoute<?, ?>> delta) {

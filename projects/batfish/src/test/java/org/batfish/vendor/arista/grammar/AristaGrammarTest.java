@@ -3274,6 +3274,7 @@ class AristaGrammarTest {
           multiExportLeaks.get(0).getAttachRouteTargets(),
           containsInAnyOrder(
               ExtendedCommunity.target(65000L, 300L), ExtendedCommunity.target(65000L, 400L)));
+      assertTrue(multiExportLeaks.get(0).getLeakAllPaths());
       assertThat(multi.getVrfLeakConfig().getEvpnToBgpv4VrfLeakConfigs(), hasSize(1));
       RoutingPolicy importPolicy =
           c.getRoutingPolicies().get(generatedEvpnToBgpv4VrfLeakPolicyName("MULTI"));
