@@ -189,6 +189,7 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.antlr.v4.runtime.ParserRuleContext;
@@ -4835,6 +4836,98 @@ final class XrGrammarTest {
                 allOf(
                     hasText(containsString("no 10.0.2.0/24 GigabitEthernet0/0/0/1 10.0.2.131")),
                     hasComment("No static routes matched this line, so none will be removed")))));
+  }
+
+  @Test
+  void testStaticRouteIpv6Extraction() {
+    CiscoXrConfiguration vc = parseVendorConfig("xr-static-route-ipv6");
+    Ip6 nhip = Ip6.parse("2001:db8:1::2");
+    Ip6 linkLocal = Ip6.parse("fe80::2");
+    String iface = "GigabitEthernet0/0/0/0";
+
+    Map<Prefix6, org.batfish.representation.cisco_xr.StaticRouteV6> routes =
+        vc.getDefaultVrf().getStaticRoutesV6().stream()
+            .collect(
+                ImmutableMap.toImmutableMap(
+                    org.batfish.representation.cisco_xr.StaticRouteV6::getPrefix,
+                    Function.identity()));
+    assertThat(
+        routes.keySet(),
+        containsInAnyOrder(
+            Prefix6.parse("::/0"),
+            Prefix6.parse("2001:db8:100::/48"),
+            Prefix6.parse("2001:db8:200::/48"),
+            Prefix6.parse("2001:db8:300::/64"),
+            Prefix6.parse("2001:db8:400::/48"),
+            Prefix6.parse("2001:db8:500::/48"),
+            Prefix6.parse("2001:db8:700::/48"),
+            Prefix6.parse("2001:db8:800::/48")));
+
+    org.batfish.representation.cisco_xr.StaticRouteV6 defaultRoute =
+        routes.get(Prefix6.parse("::/0"));
+    assertThat(defaultRoute.getNextHopIp(), equalTo(nhip));
+    assertNull(defaultRoute.getNextHopInterface());
+    assertThat(defaultRoute.getDistance(), equalTo(DEFAULT_STATIC_ROUTE_DISTANCE));
+    assertNull(defaultRoute.getTag());
+    assertFalse(defaultRoute.getPermanent());
+
+    org.batfish.representation.cisco_xr.StaticRouteV6 viaInterface =
+        routes.get(Prefix6.parse("2001:db8:100::/48"));
+    assertNull(viaInterface.getNextHopIp());
+    assertThat(viaInterface.getNextHopInterface(), equalTo(iface));
+
+    org.batfish.representation.cisco_xr.StaticRouteV6 viaBoth =
+        routes.get(Prefix6.parse("2001:db8:200::/48"));
+    assertThat(viaBoth.getNextHopIp(), equalTo(linkLocal));
+    assertThat(viaBoth.getNextHopInterface(), equalTo(iface));
+
+    org.batfish.representation.cisco_xr.StaticRouteV6 withProperties =
+        routes.get(Prefix6.parse("2001:db8:300::/64"));
+    assertThat(withProperties.getDistance(), equalTo(200));
+    assertThat(withProperties.getTag(), equalTo(100L));
+    assertTrue(withProperties.getPermanent());
+
+    assertThat(routes.get(Prefix6.parse("2001:db8:400::/48")).getDistance(), equalTo(5));
+    // The later line replaces the earlier one
+    assertThat(routes.get(Prefix6.parse("2001:db8:500::/48")).getDistance(), equalTo(20));
+    // `no` with a next hop removes only the route with that next hop
+    assertThat(routes.get(Prefix6.parse("2001:db8:700::/48")).getNextHopIp(), equalTo(nhip));
+    assertThat(routes.get(Prefix6.parse("2001:db8:800::/48")).getNextHopIp(), equalTo(linkLocal));
+
+    org.batfish.representation.cisco_xr.StaticRouteV6 inVrf =
+        getOnlyElement(vc.getVrfs().get("RED").getStaticRoutesV6());
+    assertThat(inVrf.getPrefix(), equalTo(Prefix6.parse("2001:db8:b00::/48")));
+    assertThat(inVrf.getNextHopIp(), equalTo(Ip6.parse("2001:db8:2::2")));
+    assertThat(inVrf.getNextHopInterface(), equalTo("GigabitEthernet0/0/0/1"));
+    assertThat(inVrf.getTag(), equalTo(7L));
+
+    // IPv6 routes are not stored as IPv4 routes
+    assertThat(vc.getDefaultVrf().getStaticRoutes(), empty());
+  }
+
+  @Test
+  void testStaticRouteIpv6WarningsAndReferences() {
+    String hostname = "xr-static-route-ipv6";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+
+    assertThat(
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .values()
+            .stream()
+            .flatMap(w -> w.getParseWarnings().stream())
+            .collect(Collectors.toList()),
+        empty());
+
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+    assertThat(
+        ccae, hasNumReferrers(filename, INTERFACE, "GigabitEthernet0/0/0/0", /* self */ 1 + 5));
+    assertThat(
+        ccae,
+        hasUndefinedReference(filename, INTERFACE, "GigabitEthernet0/0/0/1", ROUTER_STATIC_ROUTE));
   }
 
   @Test
