@@ -7,7 +7,9 @@ import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 
 /**
  * Represents the settings of an ACL_RULE:
@@ -33,6 +35,23 @@ public class AclRule implements Serializable {
     return Optional.ofNullable(_srcIp);
   }
 
+  public @Nonnull Optional<Prefix6> getDstIpv6() {
+    return Optional.ofNullable(_dstIpv6);
+  }
+
+  public @Nonnull Optional<Prefix6> getSrcIpv6() {
+    return Optional.ofNullable(_srcIpv6);
+  }
+
+  public @Nonnull Optional<Integer> getNextHeader() {
+    return Optional.ofNullable(_nextHeader);
+  }
+
+  /** Whether the rule matches on a field of the IPv6 header. */
+  public boolean hasIpv6Match() {
+    return _srcIpv6 != null || _dstIpv6 != null || _nextHeader != null;
+  }
+
   public @Nonnull Optional<Integer> getL4DstPort() {
     return Optional.ofNullable(_l4DstPort);
   }
@@ -56,6 +75,9 @@ public class AclRule implements Serializable {
   private static final String PROP_IP_PROTOCOL = "IP_PROTOCOL";
   private static final String PROP_DST_IP = "DST_IP";
   private static final String PROP_SRC_IP = "SRC_IP";
+  private static final String PROP_DST_IPV6 = "DST_IPV6";
+  private static final String PROP_SRC_IPV6 = "SRC_IPV6";
+  private static final String PROP_NEXT_HEADER = "NEXT_HEADER";
   private static final String PROP_L4_DST_PORT = "L4_DST_PORT";
   private static final String PROP_L4_SRC_PORT = "L4_SRC_PORT";
   private static final String PROP_PACKET_ACTION = "PACKET_ACTION";
@@ -65,6 +87,9 @@ public class AclRule implements Serializable {
   private final @Nullable Integer _ipProtocol;
   private final @Nullable Prefix _dstIp;
   private final @Nullable Prefix _srcIp;
+  private final @Nullable Prefix6 _dstIpv6;
+  private final @Nullable Prefix6 _srcIpv6;
+  private final @Nullable Integer _nextHeader;
   private final @Nullable Integer _l4DstPort;
   private final @Nullable Integer _l4SrcPort;
   private final @Nullable Integer _priority;
@@ -77,6 +102,9 @@ public class AclRule implements Serializable {
       @JsonProperty(PROP_IP_PROTOCOL) @Nullable Integer ipProtocol,
       @JsonProperty(PROP_DST_IP) @Nullable Prefix dstIp,
       @JsonProperty(PROP_SRC_IP) @Nullable Prefix srcIp,
+      @JsonProperty(PROP_DST_IPV6) @Nullable String dstIpv6,
+      @JsonProperty(PROP_SRC_IPV6) @Nullable String srcIpv6,
+      @JsonProperty(PROP_NEXT_HEADER) @Nullable Integer nextHeader,
       @JsonProperty(PROP_L4_DST_PORT) @Nullable Integer l4DstPort,
       @JsonProperty(PROP_L4_SRC_PORT) @Nullable Integer l4SrcPort,
       @JsonProperty(PROP_PRIORITY) @Nullable Integer priority,
@@ -86,6 +114,9 @@ public class AclRule implements Serializable {
         .setIpProtocol(ipProtocol)
         .setDstIp(dstIp)
         .setSrcIp(srcIp)
+        .setDstIpv6(dstIpv6 == null ? null : parseIpv6Match(dstIpv6))
+        .setSrcIpv6(srcIpv6 == null ? null : parseIpv6Match(srcIpv6))
+        .setNextHeader(nextHeader)
         .setL4DstPort(l4DstPort)
         .setL4SrcPort(l4SrcPort)
         .setPriority(priority)
@@ -94,10 +125,18 @@ public class AclRule implements Serializable {
         .build();
   }
 
+  /** Parses an IPv6 prefix, or an address, which matches only itself. */
+  private static @Nonnull Prefix6 parseIpv6Match(String text) {
+    return text.contains("/") ? Prefix6.parse(text) : Prefix6.create(Ip6.parse(text), 128);
+  }
+
   private AclRule(
       @Nullable Integer ipProtocol,
       @Nullable Prefix dstIp,
       @Nullable Prefix srcIp,
+      @Nullable Prefix6 dstIpv6,
+      @Nullable Prefix6 srcIpv6,
+      @Nullable Integer nextHeader,
       @Nullable Integer l4DstPort,
       @Nullable Integer l4SrcPort,
       @Nullable Integer priority,
@@ -106,6 +145,9 @@ public class AclRule implements Serializable {
     _ipProtocol = ipProtocol;
     _dstIp = dstIp;
     _srcIp = srcIp;
+    _dstIpv6 = dstIpv6;
+    _srcIpv6 = srcIpv6;
+    _nextHeader = nextHeader;
     _l4DstPort = l4DstPort;
     _l4SrcPort = l4SrcPort;
     _priority = priority;
@@ -124,6 +166,9 @@ public class AclRule implements Serializable {
     return Objects.equals(_ipProtocol, aclRule._ipProtocol)
         && Objects.equals(_dstIp, aclRule._dstIp)
         && Objects.equals(_srcIp, aclRule._srcIp)
+        && Objects.equals(_dstIpv6, aclRule._dstIpv6)
+        && Objects.equals(_srcIpv6, aclRule._srcIpv6)
+        && Objects.equals(_nextHeader, aclRule._nextHeader)
         && Objects.equals(_l4DstPort, aclRule._l4DstPort)
         && Objects.equals(_l4SrcPort, aclRule._l4SrcPort)
         && Objects.equals(_priority, aclRule._priority)
@@ -137,6 +182,9 @@ public class AclRule implements Serializable {
         _ipProtocol,
         _dstIp,
         _srcIp,
+        _dstIpv6,
+        _srcIpv6,
+        _nextHeader,
         _l4DstPort,
         _l4SrcPort,
         _priority,
@@ -152,6 +200,9 @@ public class AclRule implements Serializable {
     private Integer _ipProtocol;
     private Prefix _dstIp;
     private Prefix _srcIp;
+    private Prefix6 _dstIpv6;
+    private Prefix6 _srcIpv6;
+    private Integer _nextHeader;
     private Integer _l4DstPort;
     private Integer _l4SrcPort;
     private Integer _priority;
@@ -170,6 +221,21 @@ public class AclRule implements Serializable {
 
     public @Nonnull Builder setSrcIp(@Nullable Prefix srcIp) {
       this._srcIp = srcIp;
+      return this;
+    }
+
+    public @Nonnull Builder setDstIpv6(@Nullable Prefix6 dstIpv6) {
+      this._dstIpv6 = dstIpv6;
+      return this;
+    }
+
+    public @Nonnull Builder setSrcIpv6(@Nullable Prefix6 srcIpv6) {
+      this._srcIpv6 = srcIpv6;
+      return this;
+    }
+
+    public @Nonnull Builder setNextHeader(@Nullable Integer nextHeader) {
+      this._nextHeader = nextHeader;
       return this;
     }
 
@@ -203,6 +269,9 @@ public class AclRule implements Serializable {
           _ipProtocol,
           _dstIp,
           _srcIp,
+          _dstIpv6,
+          _srcIpv6,
+          _nextHeader,
           _l4DstPort,
           _l4SrcPort,
           _priority,

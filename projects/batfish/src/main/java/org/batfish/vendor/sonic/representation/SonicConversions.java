@@ -319,7 +319,8 @@ public class SonicConversions {
    * The rules for a table are sorted based on priority (descending), and ties are broken based on
    * rule name.
    *
-   * <p>The method filters out bad rules and non-IP rules, and it adds warnings for them.
+   * <p>The method filters out bad rules and non-IP rules, and it adds warnings for them. It also
+   * leaves out, without warnings, IPv6 rules: those with an IPv6 match and those of L3V6 tables.
    */
   static Map<String, SortedSet<AclRuleWithName>> getAclRulesByTableName(
       Map<String, AclTable> aclTables, Map<String, AclRule> aclRules, Warnings w) {
@@ -343,7 +344,8 @@ public class SonicConversions {
         return;
       }
       Integer etherType = value.getEtherType();
-      if (etherType != null && etherType != 0x800) {
+      // IPv6 rules are removed below, after their keys and references have been checked.
+      if (etherType != null && etherType != 0x800 && !value.hasIpv6Match()) {
         rulesWithNonIpv4EtherType.add(key);
         return;
       }
@@ -360,6 +362,12 @@ public class SonicConversions {
         aclNameToRules,
         aclTables.keySet(),
         w);
+
+    aclNameToRules.values().forEach(rules -> rules.removeIf(r -> r._rule.hasIpv6Match()));
+    aclNameToRules
+        .keySet()
+        .removeIf(name -> aclTables.containsKey(name) && isIpv6Table(aclTables.get(name)));
+    aclNameToRules.values().removeIf(Set::isEmpty);
 
     return aclNameToRules;
   }
@@ -400,6 +408,9 @@ public class SonicConversions {
       Map<String, SortedSet<AclRuleWithName>> aclNameToRules,
       Warnings w) {
     for (String aclName : aclTables.keySet()) {
+      if (isIpv6Table(aclTables.get(aclName))) {
+        continue;
+      }
       IpAccessList ipAccessList =
           convertAcl(
               c,
@@ -409,6 +420,10 @@ public class SonicConversions {
       AclTable aclTable = aclTables.get(aclName);
       attachAcl(c, ipAccessList, aclTable, w);
     }
+  }
+
+  private static boolean isIpv6Table(AclTable aclTable) {
+    return aclTable.getType().orElse(null) == Type.L3V6;
   }
 
   /**

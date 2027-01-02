@@ -47,6 +47,7 @@ import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.datamodel.SnmpCommunity;
 import org.batfish.datamodel.SwitchportMode;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
@@ -346,6 +347,41 @@ class SonicGrammarTest {
                         matchIpProtocol(17),
                         matchDstPort(161),
                         matchSrc(Prefix.parse("10.1.4.0/22")))))));
+  }
+
+  /** IPv6 tables and rules are stored, and only the IPv4 ones are converted. */
+  @Test
+  void testAclIpv6() throws IOException {
+    String snapshotName = "acl_ipv6";
+    Batfish batfish = getBatfish(snapshotName, "device/frr.conf", "device/config_db.json");
+
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+    SonicConfiguration vc =
+        (SonicConfiguration) batfish.loadVendorConfigurations(snapshot).get("acl_ipv6");
+    vc.setWarnings(new Warnings());
+    assertThat(
+        vc.getConfigDb().getAclTables().get("v6-acl"),
+        equalTo(
+            AclTable.builder()
+                .setPorts(ImmutableList.of("Ethernet0"))
+                .setStage(Stage.INGRESS)
+                .setType(Type.L3V6)
+                .build()));
+    assertThat(
+        vc.getConfigDb().getAclRules().get("v6-acl|RULE_1"),
+        equalTo(
+            AclRule.builder()
+                .setSrcIpv6(Prefix6.parse("2001:db8:1::/48"))
+                .setDstIpv6(Prefix6.parse("2001:db8:2::/48"))
+                .setNextHeader(17)
+                .setPacketAction(PacketAction.ACCEPT)
+                .setPriority(20)
+                .build()));
+
+    Configuration c = getOnlyElement(vc.toVendorIndependentConfigurations());
+    assertThat(c.getIpAccessLists().keySet(), contains("v4-acl"));
+    assertThat(
+        c.getAllInterfaces().get("Ethernet0").getIncomingFilter().getName(), equalTo("v4-acl"));
   }
 
   @Test

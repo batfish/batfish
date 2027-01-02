@@ -19,6 +19,7 @@ import org.batfish.common.Warnings;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.vendor.sonic.representation.AclRule.PacketAction;
 import org.batfish.vendor.sonic.representation.AclTable.Stage;
 import org.batfish.vendor.sonic.representation.AclTable.Type;
@@ -337,6 +338,53 @@ class ConfigDbTest {
             ImmutableMap.of(
                 "Vlan2|Ethernet2",
                 VlanMember.builder().setTaggingMode(TaggingMode.TAGGED).build())));
+  }
+
+  /** IPv6 tables and rules are stored, and the IPv4 ones in the same objects are kept. */
+  @Test
+  void testDeserializationAclIpv6() throws JsonProcessingException {
+    String input =
+        "{\"ACL_TABLE\": {"
+            + "  \"V4\": {\"type\": \"L3\", \"stage\": \"ingress\", \"ports\": [\"Ethernet0\"]},"
+            + "  \"V6\": {\"type\": \"L3V6\", \"stage\": \"egress\", \"ports\": [\"Ethernet4\"]}},"
+            + " \"ACL_RULE\": {"
+            + "  \"V4|RULE_1\": {\"PRIORITY\": \"2\", \"SRC_IP\": \"10.0.0.0/8\"},"
+            + "  \"V6|RULE_1\": {\"PRIORITY\": \"1\", \"SRC_IPV6\": \"2001:db8:1::/48\","
+            + "    \"DST_IPV6\": \"2001:db8:2::/48\", \"NEXT_HEADER\": \"17\"}}}";
+    Warnings warnings = new Warnings(true, true, true);
+    ConfigDb configDb = deserialize(input, warnings);
+
+    assertThat(
+        configDb.getAclTables(),
+        equalTo(
+            ImmutableMap.of(
+                "V4",
+                AclTable.builder()
+                    .setType(Type.L3)
+                    .setStage(Stage.INGRESS)
+                    .setPorts(ImmutableList.of("Ethernet0"))
+                    .build(),
+                "V6",
+                AclTable.builder()
+                    .setType(Type.L3V6)
+                    .setStage(Stage.EGRESS)
+                    .setPorts(ImmutableList.of("Ethernet4"))
+                    .build())));
+    assertThat(
+        configDb.getAclRules(),
+        equalTo(
+            ImmutableMap.of(
+                "V4|RULE_1",
+                AclRule.builder().setPriority(2).setSrcIp(Prefix.parse("10.0.0.0/8")).build(),
+                "V6|RULE_1",
+                AclRule.builder()
+                    .setPriority(1)
+                    .setSrcIpv6(Prefix6.parse("2001:db8:1::/48"))
+                    .setDstIpv6(Prefix6.parse("2001:db8:2::/48"))
+                    .setNextHeader(17)
+                    .build())));
+    assertThat(warnings.getRedFlagWarnings(), empty());
+    assertThat(warnings.getUnimplementedWarnings(), empty());
   }
 
   /** The IPv6 address keys and ipv6_use_link_local_only of each interface table. */
