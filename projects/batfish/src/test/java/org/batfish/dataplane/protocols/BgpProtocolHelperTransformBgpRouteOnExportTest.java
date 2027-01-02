@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
 import java.util.Objects;
+import javax.annotation.Nullable;
 import org.batfish.datamodel.AbstractRoute;
 import org.batfish.datamodel.AsPath;
 import org.batfish.datamodel.AsSet;
@@ -31,6 +32,7 @@ import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Bgpv4Route.Builder;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
+import org.batfish.datamodel.EvpnType3Route;
 import org.batfish.datamodel.EvpnType5Route;
 import org.batfish.datamodel.GeneratedRoute;
 import org.batfish.datamodel.Ip;
@@ -667,6 +669,44 @@ final class BgpProtocolHelperTransformBgpRouteOnExportTest {
         false);
     assertThat(
         "Protocol overriden to BGP", routeBuilder.getProtocol(), equalTo(RoutingProtocol.BGP));
+  }
+
+  /**
+   * Test that the next hop of an originated EVPN type 3 route is the VTEP address, and that a
+   * learned one is treated like any other BGP route.
+   */
+  @Test
+  void testEvpnType3NextHopPostExport() {
+    Ip localIp = Ip.parse("1.1.1.1");
+    Ip vtepIp = Ip.parse("10.10.10.10");
+    Ip learnedNhip = Ip.parse("5.5.5.5");
+
+    // Originated
+    assertThat(evpnType3NextHopPostExport(true, localIp, vtepIp, null), equalTo(vtepIp));
+    assertThat(evpnType3NextHopPostExport(false, localIp, vtepIp, null), equalTo(vtepIp));
+
+    // Learned
+    assertThat(evpnType3NextHopPostExport(true, localIp, vtepIp, learnedNhip), equalTo(localIp));
+    assertThat(
+        evpnType3NextHopPostExport(false, localIp, vtepIp, learnedNhip), equalTo(learnedNhip));
+  }
+
+  private static Ip evpnType3NextHopPostExport(
+      boolean isEbgp, Ip localIp, Ip vtepIp, @Nullable Ip originalRouteNhip) {
+    EvpnType3Route.Builder routeBuilder = EvpnType3Route.builder().setVniIp(vtepIp);
+    transformBgpRoutePostExport(
+        routeBuilder,
+        isEbgp,
+        false,
+        false,
+        false,
+        ConfedSessionType.NO_CONFED,
+        1,
+        localIp,
+        originalRouteNhip,
+        null,
+        false);
+    return routeBuilder.getNextHopIp();
   }
 
   @Test
