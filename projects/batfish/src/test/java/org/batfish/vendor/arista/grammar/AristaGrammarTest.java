@@ -192,6 +192,7 @@ import org.batfish.datamodel.Interface.Dependency;
 import org.batfish.datamodel.Interface.DependencyType;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.LineAction;
@@ -260,6 +261,7 @@ import org.batfish.vendor.arista.representation.AristaStaticSourceNat;
 import org.batfish.vendor.arista.representation.AristaStructureType;
 import org.batfish.vendor.arista.representation.ExpandedCommunityList;
 import org.batfish.vendor.arista.representation.ExpandedCommunityListLine;
+import org.batfish.vendor.arista.representation.ExtendedIpv6AccessListLine;
 import org.batfish.vendor.arista.representation.IpAsPathAccessList;
 import org.batfish.vendor.arista.representation.IpAsPathAccessListLine;
 import org.batfish.vendor.arista.representation.MlagConfiguration;
@@ -5280,6 +5282,39 @@ class AristaGrammarTest {
   void testIpv6AccessListParsing() {
     // Don't crash or warn
     parseConfig("ipv6_acl");
+  }
+
+  @Test
+  void testIpv6AccessListProtocolAndIcmpv6Extraction() {
+    AristaConfiguration c = parseVendorConfig("ipv6_acl_icmpv6");
+
+    List<ExtendedIpv6AccessListLine> protocol = c.getExtendedIpv6Acls().get("PROTOCOL").getLines();
+    assertThat(
+        protocol.stream().map(ExtendedIpv6AccessListLine::getProtocol).toList(),
+        contains(Optional.empty(), Optional.of(IpProtocol.IPV6_ICMP)));
+
+    assertThat(
+        icmpTypesAndCodes(c, "NAMES"),
+        contains(
+            "128/0", "128/0", "129/0", "1/null", "1/null", "1/1", "1/2", "1/4", "2/0", "3/null",
+            "3/0", "4/null", "133/0", "134/0", "135/0", "136/0", "137/0", "130/0"));
+    assertThat(icmpTypesAndCodes(c, "NUMBERS"), contains("135/null", "1/4"));
+    assertThat(
+        icmpTypesAndCodes(c, "UNHANDLED"),
+        contains("null/null", "null/null", "null/null", "null/null", "null/null"));
+    assertThat(
+        c.getWarnings().getParseWarnings(),
+        contains(
+            hasComment("Unsupported clause in IPv6 extended access list: source-quench"),
+            hasComment("Unsupported clause in IPv6 extended access list: echo-request"),
+            hasComment("Unsupported clause in IPv6 extended access list: fragments"),
+            hasComment("Unsupported clause in IPv6 extended access list: nexthop")));
+  }
+
+  private static List<String> icmpTypesAndCodes(AristaConfiguration c, String acl) {
+    return c.getExtendedIpv6Acls().get(acl).getLines().stream()
+        .map(line -> line.getIcmpType() + "/" + line.getIcmpCode())
+        .toList();
   }
 
   @Test
