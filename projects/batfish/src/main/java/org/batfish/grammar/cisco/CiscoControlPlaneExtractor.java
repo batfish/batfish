@@ -938,6 +938,8 @@ import org.batfish.grammar.cisco.CiscoParser.Remove_private_as_bgp_tailContext;
 import org.batfish.grammar.cisco.CiscoParser.Ren_address_familyContext;
 import org.batfish.grammar.cisco.CiscoParser.Ren_metric_weightsContext;
 import org.batfish.grammar.cisco.CiscoParser.Reno_shutdownContext;
+import org.batfish.grammar.cisco.CiscoParser.Rmsi6nh_addressesContext;
+import org.batfish.grammar.cisco.CiscoParser.Rmsi6nh_peer_addressContext;
 import org.batfish.grammar.cisco.CiscoParser.Ro6_distribute_listContext;
 import org.batfish.grammar.cisco.CiscoParser.Ro_areaContext;
 import org.batfish.grammar.cisco.CiscoParser.Ro_auto_costContext;
@@ -1270,6 +1272,8 @@ import org.batfish.representation.cisco.RouteMapSetCommunityNoneLine;
 import org.batfish.representation.cisco.RouteMapSetDeleteCommunityLine;
 import org.batfish.representation.cisco.RouteMapSetExtcommunityRtAdditiveLine;
 import org.batfish.representation.cisco.RouteMapSetExtcommunityRtLine;
+import org.batfish.representation.cisco.RouteMapSetIpv6NextHopLine;
+import org.batfish.representation.cisco.RouteMapSetIpv6NextHopPeerAddress;
 import org.batfish.representation.cisco.RouteMapSetLine;
 import org.batfish.representation.cisco.RouteMapSetLocalPreferenceLine;
 import org.batfish.representation.cisco.RouteMapSetMetricEigrpLine;
@@ -9881,6 +9885,20 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
 
   private long toUint32(Uint32Context ctx) {
     return Long.parseLong(ctx.getText());
+  }
+
+  @Override
+  public void exitRmsi6nh_peer_address(Rmsi6nh_peer_addressContext ctx) {
+    _currentRouteMapClause.addSetLine(new RouteMapSetIpv6NextHopPeerAddress());
+  }
+
+  @Override
+  public void exitRmsi6nh_addresses(Rmsi6nh_addressesContext ctx) {
+    List<Ip6> nextHops =
+        ctx.nexthops.stream()
+            .map(CiscoControlPlaneExtractor::toIp6)
+            .collect(ImmutableList.toImmutableList());
+    _currentRouteMapClause.addSetLine(new RouteMapSetIpv6NextHopLine(nextHops));
   }
 
   @Override

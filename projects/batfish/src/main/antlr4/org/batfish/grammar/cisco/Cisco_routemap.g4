@@ -342,11 +342,6 @@ set_ip_precedence_stanza
    ) NEWLINE
 ;
 
-set_ipv6_rm_stanza
-:
-   SET IPV6 null_rest_of_line
-;
-
 set_local_preference_rm_stanza
 :
    SET LOCAL_PREFERENCE pref = int_expr NEWLINE
@@ -414,6 +409,70 @@ set_weight_rm_stanza
    SET WEIGHT weight = dec NEWLINE
 ;
 
+rm_set
+:
+   SET rms_ipv6
+;
+
+rms_ipv6
+:
+   IPV6
+   (
+      rmsi6_default_null
+      | rmsi6_next_hop
+      | rmsi6_precedence_null
+   )
+;
+
+rmsi6_default_null
+:
+   DEFAULT null_rest_of_line
+;
+
+rmsi6_next_hop
+:
+   NEXT_HOP
+   (
+      rmsi6nh_addresses
+      | rmsi6nh_encapsulate_null
+      | rmsi6nh_peer_address
+      | rmsi6nh_recursive_null
+      | rmsi6nh_verify_availability_null
+   )
+;
+
+rmsi6_precedence_null
+:
+   PRECEDENCE null_rest_of_line
+;
+
+rmsi6nh_addresses
+:
+   (
+      nexthops += IPV6_ADDRESS
+   )+ NEWLINE
+;
+
+rmsi6nh_encapsulate_null
+:
+   ENCAPSULATE null_rest_of_line
+;
+
+rmsi6nh_peer_address
+:
+   PEER_ADDRESS NEWLINE
+;
+
+rmsi6nh_recursive_null
+:
+   RECURSIVE null_rest_of_line
+;
+
+rmsi6nh_verify_availability_null
+:
+   VERIFY_AVAILABILITY null_rest_of_line
+;
+
 set_rm_stanza
 :
    set_as_path_prepend_rm_stanza
@@ -429,7 +488,7 @@ set_rm_stanza
    | set_ip_default_nexthop_stanza
    | set_ip_df_rm_stanza
    | set_ip_precedence_stanza
-   | set_ipv6_rm_stanza
+   | rm_set
    | set_local_preference_rm_stanza
    | set_metric_eigrp_rm_stanza
    | set_metric_rm_stanza

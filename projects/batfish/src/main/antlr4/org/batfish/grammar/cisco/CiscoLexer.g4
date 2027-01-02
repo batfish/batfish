@@ -1747,6 +1747,8 @@ ENABLE_WELCOME_PAGE: 'enable-welcome-page';
 
 ENABLED: 'enabled';
 
+ENCAPSULATE: 'encapsulate';
+
 ENCAPSULATION: 'encapsulation';
 
 ENCODING_WEIGHTED: 'encoding-weighted';
@@ -6226,6 +6228,8 @@ VDC: 'vdc';
 VER: 'ver';
 
 VERIFY: 'verify';
+
+VERIFY_AVAILABILITY: 'verify-availability';
 
 VERIFY_DATA: 'verify-data';
 
