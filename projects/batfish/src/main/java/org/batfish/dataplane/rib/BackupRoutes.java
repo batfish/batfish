@@ -1,13 +1,13 @@
 package org.batfish.dataplane.rib;
 
+import com.carrotsearch.hppc.ObjectObjectHashMap;
+import com.carrotsearch.hppc.cursors.ObjectCursor;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -30,7 +30,20 @@ import org.batfish.datamodel.Prefix;
 @ParametersAreNonnullByDefault
 final class BackupRoutes<R extends AbstractRouteDecorator> {
 
-  private final Map<Prefix, Object> _byPrefix = new HashMap<>();
+  // Open addressing rather than a java.util.HashMap, which spends a node on every entry.
+  private final ObjectObjectHashMap<Prefix, Object> _byPrefix = new RepeatableOrderMap();
+
+  /**
+   * Iterates in an order that depends only on what was put in the map and when, as a {@link
+   * java.util.HashMap} does. hppc otherwise starts each iteration at a different slot, and {@link
+   * #values()} would return a RIB's backup routes in a different order on every run.
+   */
+  private static final class RepeatableOrderMap extends ObjectObjectHashMap<Prefix, Object> {
+    @Override
+    protected int nextIterationSeed() {
+      return 0;
+    }
+  }
 
   /** Adds {@code route} under {@code prefix}, if not already present. */
   @SuppressWarnings("unchecked")
@@ -127,7 +140,8 @@ final class BackupRoutes<R extends AbstractRouteDecorator> {
   @Nonnull
   Collection<R> values() {
     List<R> out = new ArrayList<>(_byPrefix.size());
-    for (Object value : _byPrefix.values()) {
+    for (ObjectCursor<Object> cursor : _byPrefix.values()) {
+      Object value = cursor.value;
       if (value instanceof List) {
         out.addAll((List<R>) value);
       } else {
