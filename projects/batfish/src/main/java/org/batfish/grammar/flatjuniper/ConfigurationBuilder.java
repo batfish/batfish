@@ -9451,7 +9451,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
     String name = toString(ctx.name);
     _configuration.referenceStructure(
         POLICY_STATEMENT, name, ROUTING_INSTANCE_VRF_IMPORT, getLine(ctx.name.getStart()));
-    _currentRoutingInstance.setVrfImportPolicy(name);
+    _currentRoutingInstance.getVrfImportPolicies().add(name);
   }
 
   @Override

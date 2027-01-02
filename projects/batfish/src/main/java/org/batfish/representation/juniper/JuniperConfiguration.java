@@ -4727,7 +4727,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
       String importPolicyName = null;
       // Resolve export, import policies or communities
 
-      String vrfImport = ri.getVrfImportPolicy();
+      String vrfImport = buildEvpnIprVrfImportPolicy(riName, ri);
       String iprImport = ipr.getImportPolicy();
       ExtendedCommunity importRt =
           Optional.ofNullable(ri.getVrfTargetImport()).orElse(ri.getVrfTargetCommunity());
@@ -4740,7 +4740,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
                   .setName(importPolicyName)
                   .addStatement(
                       new If(
-                          toPolicyCall(vrfImport),
+                          new CallExpr(vrfImport),
                           ImmutableList.of(),
                           ImmutableList.of(Statements.ReturnFalse.toStaticStatement())))
                   .addStatement(
@@ -4805,8 +4805,19 @@ public final class JuniperConfiguration extends VendorConfiguration {
    * defined.
    */
   private @Nullable String buildEvpnIprVrfExportPolicy(String riName, RoutingInstance ri) {
+    return buildEvpnIprVrfPolicy(
+        generatedEvpnIprVrfExportPolicyName(riName), ri.getVrfExportPolicies());
+  }
+
+  /** Like {@link #buildEvpnIprVrfExportPolicy}, for the {@code vrf-import} chain. */
+  private @Nullable String buildEvpnIprVrfImportPolicy(String riName, RoutingInstance ri) {
+    return buildEvpnIprVrfPolicy(
+        generatedEvpnIprVrfImportPolicyName(riName), ri.getVrfImportPolicies());
+  }
+
+  private @Nullable String buildEvpnIprVrfPolicy(String name, List<String> policies) {
     List<BooleanExpr> policyCalls =
-        ri.getVrfExportPolicies().stream()
+        policies.stream()
             .filter(_masterLogicalSystem.getPolicyStatements()::containsKey)
             .map(this::toPolicyCall)
             .collect(ImmutableList.toImmutableList());
@@ -4814,7 +4825,6 @@ public final class JuniperConfiguration extends VendorConfiguration {
       return null;
     }
     initDefaultRejectPolicy();
-    String name = generatedEvpnIprVrfExportPolicyName(riName);
     RoutingPolicy.builder()
         .setOwner(_c)
         .setName(name)
@@ -4848,6 +4858,10 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
   private static String generatedEvpnIprVrfExportPolicyName(String vrfName) {
     return "~EVPN_IPR_VRF_EXPORT_POLICY:" + vrfName + "~";
+  }
+
+  private static String generatedEvpnIprVrfImportPolicyName(String vrfName) {
+    return "~EVPN_IPR_VRF_IMPORT_POLICY:" + vrfName + "~";
   }
 
   private static String generatedEvpnIprBgpExportPolicyName(String vrfName) {

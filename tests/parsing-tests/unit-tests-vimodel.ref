@@ -123269,6 +123269,30 @@
               }
             ]
           },
+          "~DEFAULT_REJECT_POLICY~" : {
+            "name" : "~DEFAULT_REJECT_POLICY~",
+            "statements" : [
+              {
+                "class" : "org.batfish.datamodel.routing_policy.statement.If",
+                "falseStatements" : [
+                  {
+                    "class" : "org.batfish.datamodel.routing_policy.statement.Statements$StaticStatement",
+                    "type" : "ExitReject"
+                  }
+                ],
+                "guard" : {
+                  "class" : "org.batfish.datamodel.routing_policy.expr.BooleanExprs$StaticBooleanExpr",
+                  "type" : "CallExprContext"
+                },
+                "trueStatements" : [
+                  {
+                    "class" : "org.batfish.datamodel.routing_policy.statement.Statements$StaticStatement",
+                    "type" : "ReturnFalse"
+                  }
+                ]
+              }
+            ]
+          },
           "~EVPN_IPR_REDIST_POLICY:test_vrf~" : {
             "name" : "~EVPN_IPR_REDIST_POLICY:test_vrf~",
             "statements" : [
@@ -123313,6 +123337,39 @@
               }
             ]
           },
+          "~EVPN_IPR_VRF_IMPORT_POLICY:test_vrf~" : {
+            "name" : "~EVPN_IPR_VRF_IMPORT_POLICY:test_vrf~",
+            "statements" : [
+              {
+                "class" : "org.batfish.datamodel.routing_policy.statement.SetDefaultPolicy",
+                "defaultPolicy" : "~DEFAULT_REJECT_POLICY~"
+              },
+              {
+                "class" : "org.batfish.datamodel.routing_policy.statement.If",
+                "falseStatements" : [
+                  {
+                    "class" : "org.batfish.datamodel.routing_policy.statement.Statements$StaticStatement",
+                    "type" : "ReturnFalse"
+                  }
+                ],
+                "guard" : {
+                  "class" : "org.batfish.datamodel.routing_policy.expr.FirstMatchChain",
+                  "subroutines" : [
+                    {
+                      "class" : "org.batfish.datamodel.routing_policy.expr.CallExpr",
+                      "calledPolicyName" : "policy1"
+                    }
+                  ]
+                },
+                "trueStatements" : [
+                  {
+                    "class" : "org.batfish.datamodel.routing_policy.statement.Statements$StaticStatement",
+                    "type" : "ReturnTrue"
+                  }
+                ]
+              }
+            ]
+          },
           "~EVPN_TO_BGPV4_VRF_LEAK_POLICY:test_vrf~" : {
             "name" : "~EVPN_TO_BGPV4_VRF_LEAK_POLICY:test_vrf~",
             "statements" : [
@@ -123326,7 +123383,7 @@
                 ],
                 "guard" : {
                   "class" : "org.batfish.datamodel.routing_policy.expr.CallExpr",
-                  "calledPolicyName" : "policy1"
+                  "calledPolicyName" : "~EVPN_IPR_VRF_IMPORT_POLICY:test_vrf~"
                 }
               },
               {

@@ -1189,7 +1189,11 @@ class JuniperConfigurationTest {
     tenantRi.setRouteDistinguisher(RouteDistinguisher.from(1L, 1L));
     tenantRi.setVrfTargetExport(ExtendedCommunity.target(1, 1));
 
-    tenantRi.setVrfImportPolicy("vrf-import-policy");
+    tenantRi.getVrfImportPolicies().add("vrf-import-policy");
+    config
+        .getMasterLogicalSystem()
+        .getPolicyStatements()
+        .put("vrf-import-policy", new PolicyStatement("vrf-import-policy"));
     tenantRi.getOrCreateEvpnIpPrefixRoutes().setImportPolicy("ipr-import-policy");
 
     config
@@ -1221,7 +1225,7 @@ class JuniperConfigurationTest {
     assertThat(
         ((org.batfish.datamodel.routing_policy.expr.CallExpr) firstIf.getGuard())
             .getCalledPolicyName(),
-        equalTo("vrf-import-policy"));
+        equalTo("~EVPN_IPR_VRF_IMPORT_POLICY:tenant~"));
 
     assertThat(
         secondIf.getGuard(), instanceOf(org.batfish.datamodel.routing_policy.expr.CallExpr.class));
@@ -1253,7 +1257,11 @@ class JuniperConfigurationTest {
     tenantRi.setRouteDistinguisher(RouteDistinguisher.from(1L, 1L));
     tenantRi.setVrfTargetExport(ExtendedCommunity.target(1, 1));
 
-    tenantRi.setVrfImportPolicy("vrf-import-policy");
+    tenantRi.getVrfImportPolicies().add("vrf-import-policy");
+    config
+        .getMasterLogicalSystem()
+        .getPolicyStatements()
+        .put("vrf-import-policy", new PolicyStatement("vrf-import-policy"));
 
     config
         .getMasterLogicalSystem()
@@ -1268,7 +1276,7 @@ class JuniperConfigurationTest {
     assertNotNull(tenantVrf.getVrfLeakConfig());
     String importPolicyName =
         tenantVrf.getVrfLeakConfig().getEvpnToBgpv4VrfLeakConfigs().get(0).getImportPolicy();
-    assertThat(importPolicyName, equalTo("vrf-import-policy"));
+    assertThat(importPolicyName, equalTo("~EVPN_IPR_VRF_IMPORT_POLICY:tenant~"));
   }
 
   @Test
@@ -1412,12 +1420,11 @@ class JuniperConfigurationTest {
     omissions.put(
         ri -> {
           ri.setVrfTargetExport(null);
-          ri.setVrfImportPolicy("import-policy");
+          ri.getVrfImportPolicies().add("import-policy");
         },
         "IP-VRF missing vrf-target or vrf-target export in routing-instance " + riName);
     omissions.put(
         ri -> {
-          ri.setVrfImportPolicy(null);
           ri.setVrfTargetExport(ExtendedCommunity.target(1, 1));
         },
         "IP-VRF missing import policy or vrf-target in routing-instance " + riName);
@@ -1433,6 +1440,10 @@ class JuniperConfigurationTest {
           .put(Configuration.DEFAULT_VRF_NAME, defaultRi);
       config.getMasterLogicalSystem().setDefaultRoutingInstance(defaultRi);
       config.setWarnings(new Warnings(true, true, true));
+      config
+          .getMasterLogicalSystem()
+          .getPolicyStatements()
+          .put("import-policy", new PolicyStatement("import-policy"));
 
       RoutingInstance ri = new RoutingInstance(riName);
       ri.getOrCreateEvpnIpPrefixRoutes().setVni(100);
