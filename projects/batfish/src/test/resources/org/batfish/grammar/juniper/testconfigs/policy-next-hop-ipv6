@@ -1,0 +1,9 @@
+#
+set system host-name policy-next-hop-ipv6
+#
+set policy-options policy-statement PS term V6 then next-hop 2001:db8::1
+set policy-options policy-statement PS term V4_THEN_V6 then next-hop 192.0.2.1
+set policy-options policy-statement PS term V4_THEN_V6 then next-hop 2001:db8::2
+set policy-options policy-statement PS term V6_THEN_V4 then next-hop 2001:db8::3
+set policy-options policy-statement PS term V6_THEN_V4 then next-hop 192.0.2.3
+set policy-options policy-statement PS then next-hop 2001:db8::4
