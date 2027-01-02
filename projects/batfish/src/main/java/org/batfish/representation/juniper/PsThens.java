@@ -155,6 +155,7 @@ public final class PsThens implements Serializable {
     } else if (then instanceof PsThenTag) {
       return "tag";
     } else if (then instanceof PsThenNextHopIp
+        || then instanceof PsThenNextHopIp6
         || then instanceof PsThenNextHopSelf
         || then instanceof PsThenNextHopPeerAddress
         || then instanceof PsThenNextHopDiscard

@@ -1644,6 +1644,7 @@ import org.batfish.representation.juniper.PsThenMetric2;
 import org.batfish.representation.juniper.PsThenMetricExpression;
 import org.batfish.representation.juniper.PsThenNextHopDiscard;
 import org.batfish.representation.juniper.PsThenNextHopIp;
+import org.batfish.representation.juniper.PsThenNextHopIp6;
 import org.batfish.representation.juniper.PsThenNextHopPeerAddress;
 import org.batfish.representation.juniper.PsThenNextHopReject;
 import org.batfish.representation.juniper.PsThenNextHopSelf;
@@ -8623,7 +8624,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitPoplt_network6(Poplt_network6Context ctx) {
-    _currentPrefixList.setHasIpv6(true);
+    _currentPrefixList.getPrefixes6().add(toPrefix6(ctx.network));
   }
 
   @Override
@@ -9380,6 +9381,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitPopstnh_ipv6(Popstnh_ipv6Context ctx) {
     todo(ctx);
+    addPsThen(new PsThenNextHopIp6(toIp6(ctx.ipv6_address())), ctx);
   }
 
   @Override

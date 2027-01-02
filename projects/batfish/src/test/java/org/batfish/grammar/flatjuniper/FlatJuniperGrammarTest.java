@@ -549,6 +549,7 @@ import org.batfish.representation.juniper.PsThenLocalPreference.Operator;
 import org.batfish.representation.juniper.PsThenMetric;
 import org.batfish.representation.juniper.PsThenMetric2;
 import org.batfish.representation.juniper.PsThenNextHopIp;
+import org.batfish.representation.juniper.PsThenNextHopIp6;
 import org.batfish.representation.juniper.PsThenOrigin;
 import org.batfish.representation.juniper.PsThenPreference;
 import org.batfish.representation.juniper.PsThenSourceClass;
@@ -8434,6 +8435,59 @@ final class FlatJuniperGrammarTest {
     assertThat(filterPrefixList, rejects(flowDenied, null, c));
     assertThat(filterPrefixList, accepts(flowAccepted1, null, c));
     assertThat(filterPrefixList, accepts(flowAccepted2, null, c));
+  }
+
+  @Test
+  void testPrefixListIpv6Extraction() {
+    JuniperConfiguration vc = parseJuniperConfig("prefix-list-ipv6");
+    Map<String, org.batfish.representation.juniper.PrefixList> prefixLists =
+        vc.getMasterLogicalSystem().getPrefixLists();
+
+    assertThat(prefixLists.get("PL6").getPrefixes(), empty());
+    assertThat(
+        prefixLists.get("PL6").getPrefixes6(),
+        contains(Prefix6.parse("2001:db8::5/128"), Prefix6.parse("2001:db8:1::/48")));
+    assertThat(prefixLists.get("MIXED").getPrefixes(), contains(Prefix.parse("192.0.2.0/24")));
+    assertThat(prefixLists.get("MIXED").getPrefixes6(), contains(Prefix6.parse("2001:db8:1::/48")));
+    assertThat(prefixLists.get("APPLY6").getPrefixes(), empty());
+    assertThat(
+        prefixLists.get("APPLY6").getPrefixes6(),
+        contains(Prefix6.parse("2001:db8::1/128"), Prefix6.parse("2001:db8:2::/64")));
+    assertThat(vc.getWarnings().getParseWarnings(), empty());
+  }
+
+  @Test
+  void testPolicyStatementThenNextHopIpv6Extraction() {
+    JuniperConfiguration vc = parseJuniperConfig("policy-next-hop-ipv6");
+    PolicyStatement ps = vc.getMasterLogicalSystem().getPolicyStatements().get("PS");
+
+    assertThat(
+        ps.getTerms().get("V6").getThens().getAllThens(),
+        contains(new PsThenNextHopIp6(Ip6.parse("2001:db8::1"))));
+    // next-hop holds one value, whatever its family
+    assertThat(
+        ps.getTerms().get("V4_THEN_V6").getThens().getAllThens(),
+        contains(new PsThenNextHopIp6(Ip6.parse("2001:db8::2"))));
+    assertThat(
+        ps.getTerms().get("V6_THEN_V4").getThens().getAllThens(),
+        contains(new PsThenNextHopIp(Ip.parse("192.0.2.3"))));
+    assertThat(
+        ps.getDefaultTerm().getThens().getAllThens(),
+        contains(new PsThenNextHopIp6(Ip6.parse("2001:db8::4"))));
+
+    // The warnings for an IPv6 next-hop predate its extraction
+    assertThat(
+        vc.getWarnings().getParseWarnings(),
+        hasItems(
+            isTodo("2001:db8::1"),
+            isTodo("2001:db8::2"),
+            isTodo("2001:db8::3"),
+            isTodo("2001:db8::4")));
+    assertThat(
+        vc.getWarnings().getRiskyParseWarnings(),
+        contains(
+            hasComment("RISK: Overwriting existing then next-hop"),
+            hasComment("RISK: Overwriting existing then next-hop")));
   }
 
   @Test

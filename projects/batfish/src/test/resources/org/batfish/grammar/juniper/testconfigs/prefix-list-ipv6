@@ -1,0 +1,15 @@
+#
+set system host-name prefix-list-ipv6
+#
+set interfaces lo0 unit 0 family inet address 192.0.2.1/32
+set interfaces lo0 unit 0 family inet6 address 2001:db8::1/128
+set interfaces ge-0/0/0 unit 0 family inet6 address 2001:db8:2::1/64
+#
+set policy-options prefix-list PL6 2001:db8:1::/48
+set policy-options prefix-list PL6 2001:db8::5
+set policy-options prefix-list MIXED 192.0.2.0/24
+set policy-options prefix-list MIXED 2001:db8:1::/48
+set policy-options prefix-list APPLY6 apply-path "interfaces <*> unit <*> family inet6 address <*>"
+#
+set policy-options policy-statement PS term T1 from prefix-list PL6
+set policy-options policy-statement PS term T1 then accept
