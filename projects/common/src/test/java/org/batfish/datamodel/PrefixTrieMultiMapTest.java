@@ -734,9 +734,18 @@ class PrefixTrieMultiMapTest {
 
   @Test
   void testRandomizedAgainstModel() {
+    testRandomizedAgainstModel(true);
+  }
+
+  @Test
+  void testRandomizedAgainstModelWithoutKeys() {
+    testRandomizedAgainstModel(false);
+  }
+
+  private static void testRandomizedAgainstModel(boolean keepKeys) {
     Random rng = new Random(20260901);
     for (int trial = 0; trial < 20; ++trial) {
-      PrefixTrieMultiMap<Integer> trie = new PrefixTrieMultiMap<>();
+      PrefixTrieMultiMap<Integer> trie = new PrefixTrieMultiMap<>(keepKeys);
       Model model = new Model();
       List<Prefix> used = new ArrayList<>();
       int ops = 50 + rng.nextInt(400);
@@ -769,7 +778,8 @@ class PrefixTrieMultiMapTest {
       }
       assertMatchesModel(trie, model, rng);
 
-      // Equality and hashing are over entries, whatever the insertion history.
+      // Equality and hashing are over entries, whatever the insertion history, and whether or
+      // not the keys are kept.
       PrefixTrieMultiMap<Integer> rebuilt = new PrefixTrieMultiMap<>();
       List<Prefix> keys = new ArrayList<>(model.keysInPostOrder());
       Collections.shuffle(keys, rng);
@@ -778,7 +788,9 @@ class PrefixTrieMultiMapTest {
       }
       assertThat(rebuilt, equalTo(trie));
       assertThat(rebuilt.hashCode(), equalTo(trie.hashCode()));
-      assertThat(SerializationUtils.clone(trie), equalTo(trie));
+      PrefixTrieMultiMap<Integer> cloned = SerializationUtils.clone(trie);
+      assertThat(cloned, equalTo(trie));
+      assertThat(keysInPostOrder(cloned), equalTo(model.keysInPostOrder()));
 
       // Adding one more element breaks equality.
       if (!keys.isEmpty()) {

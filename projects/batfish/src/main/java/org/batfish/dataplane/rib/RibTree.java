@@ -34,7 +34,8 @@ final class RibTree<R extends AbstractRouteDecorator> implements Serializable {
   private final @Nonnull AbstractRib<R> _owner;
 
   RibTree(AbstractRib<R> owner) {
-    _root = new PrefixTrieMultiMap<>();
+    // Without keys: nothing here returns a prefix from the trie, and each route holds its own.
+    _root = new PrefixTrieMultiMap<>(false);
     _owner = owner;
   }
 
