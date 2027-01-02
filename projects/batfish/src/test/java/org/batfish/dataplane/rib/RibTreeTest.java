@@ -2,7 +2,11 @@ package org.batfish.dataplane.rib;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
 
+import com.google.common.collect.ImmutableList;
+import java.util.ArrayList;
+import java.util.List;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.StaticRoute;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
@@ -45,5 +49,27 @@ final class RibTreeTest {
                 .add(r3)
                 .build()));
     assertThat(ribTree.getNumRoutes(), equalTo(1));
+  }
+
+  @Test
+  void testForEachRoute() {
+    StaticRoute.Builder srb =
+        StaticRoute.testBuilder().setNextHop(NextHopDiscard.instance()).setAdministrativeCost(1);
+    RibTree<StaticRoute> ribTree =
+        new RibTree<>(
+            new AbstractRib<StaticRoute>() {
+              @Override
+              public int comparePreference(StaticRoute lhs, StaticRoute rhs) {
+                return 0;
+              }
+            });
+    ribTree.mergeRoute(srb.setNetwork(Prefix.parse("1.0.0.0/8")).setTag(1L).build());
+    ribTree.mergeRoute(srb.setNetwork(Prefix.parse("1.0.0.0/8")).setTag(2L).build());
+    ribTree.mergeRoute(srb.setNetwork(Prefix.parse("2.0.0.0/8")).setTag(3L).build());
+
+    List<StaticRoute> visited = new ArrayList<>();
+    ribTree.forEachRoute(visited::add);
+    assertThat(visited, hasSize(3));
+    assertThat(visited, equalTo(ImmutableList.copyOf(ribTree.getRoutes())));
   }
 }

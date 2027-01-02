@@ -8,6 +8,7 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -112,6 +113,11 @@ final class RibTree<R extends AbstractRouteDecorator> implements Serializable {
   /** Equivalent to {@link #getRoutes()}.{@link Set#size}. */
   public int getNumRoutes() {
     return _root.getNumElements();
+  }
+
+  /** Visits every route, in the order of {@link #getRoutes()}. */
+  void forEachRoute(Consumer<R> consumer) {
+    _root.forEachElement(consumer);
   }
 
   /**

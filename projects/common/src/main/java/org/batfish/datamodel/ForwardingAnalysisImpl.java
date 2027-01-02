@@ -413,12 +413,15 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
     Set<Ip> arpIps =
         fibs.values().parallelStream()
             .flatMap(fibsByVrf -> fibsByVrf.values().stream())
-            .flatMap(fib -> fib.allEntries().stream())
-            .map(FibEntry::getAction)
-            .filter(FibForward.class::isInstance)
-            .map(fibAction -> ((FibForward) fibAction).getArpIp())
-            .filter(Optional::isPresent)
-            .map(Optional::get)
+            .flatMap(fib -> {
+              Set<Ip> fibArpIps = new HashSet<>();
+              fib.forEachEntry(entry -> {
+                if (entry.getAction() instanceof FibForward forward) {
+                  forward.getArpIp().ifPresent(fibArpIps::add);
+                }
+              });
+              return fibArpIps.stream();
+            })
             .collect(Collectors.toSet());
     ImmutableSet.Builder<Ip> unownedArpIps = ImmutableSet.builder();
     for (Ip arpIp : arpIps) {
@@ -682,19 +685,19 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
   static Map<String, IpSpace> computeIpsRoutedOutInterfaces(Fib fib) {
     // interface -> the distinct networks of routes forwarding out it, in FIB entry order
     Map<String, Set<Prefix>> networksByInterface = new LinkedHashMap<>();
-    for (FibEntry entry : fib.allEntries()) {
+    fib.forEachEntry(entry -> {
       if (!(entry.getAction() instanceof FibForward fibForward)) {
-        continue;
+        return;
       }
       String iface = fibForward.getInterfaceName();
       // Cannot determine IPs for null interface here because it is not tied to a single VRF.
       if (iface.equals(Interface.NULL_INTERFACE_NAME)) {
-        continue;
+        return;
       }
       networksByInterface
           .computeIfAbsent(iface, i -> new LinkedHashSet<>())
           .add(entry.getTopLevelRoute().getNetwork());
-    }
+    });
     return toImmutableMap(
         networksByInterface,
         Entry::getKey,
@@ -714,50 +717,58 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
 
   @VisibleForTesting
   static IpSpace computeNullRoutedIps(Fib fib) {
-    Set<AbstractRoute> nullRoutes =
-        fib.allEntries().stream()
-            .filter(fibEntry -> fibEntry.getAction() instanceof FibNullRoute)
-            .map(FibEntry::getTopLevelRoute)
-            .collect(ImmutableSet.toImmutableSet());
-    return computeRouteMatchConditions(nullRoutes, fib);
+    ImmutableSet.Builder<AbstractRoute> nullRoutes = ImmutableSet.builder();
+    fib.forEachEntry(fibEntry -> {
+      if (fibEntry.getAction() instanceof FibNullRoute) {
+        nullRoutes.add(fibEntry.getTopLevelRoute());
+      }
+    });
+    return computeRouteMatchConditions(nullRoutes.build(), fib);
   }
 
   @VisibleForTesting
   static Map<String, IpSpace> computeNextVrfIps(Fib fib) {
-    return fib.allEntries().stream()
-        .filter(fibEntry -> fibEntry.getAction() instanceof FibNextVrf)
-        .collect(
-            Collectors.groupingBy(
-                fibEntry -> ((FibNextVrf) fibEntry.getAction()).getNextVrf(),
-                Collectors.mapping(FibEntry::getTopLevelRoute, ImmutableSet.toImmutableSet())))
-        .entrySet()
-        .stream()
+    // A HashMap, as Collectors.groupingBy builds, so the result's order is what it was.
+    Map<String, ImmutableSet.Builder<AbstractRoute>> routesByNextVrf = new HashMap<>();
+    fib.forEachEntry(fibEntry -> {
+      if (fibEntry.getAction() instanceof FibNextVrf nextVrf) {
+        routesByNextVrf
+            .computeIfAbsent(nextVrf.getNextVrf(), vrf -> ImmutableSet.builder())
+            .add(fibEntry.getTopLevelRoute());
+      }
+    });
+    return routesByNextVrf.entrySet().stream()
         .collect(
             ImmutableMap.toImmutableMap(
                 Entry::getKey /* nextVrf */,
                 routesByNextVrfEntry ->
                     computeRouteMatchConditions(
-                        routesByNextVrfEntry.getValue() /* routes */, fib)));
+                        routesByNextVrfEntry.getValue().build() /* routes */, fib)));
   }
 
   @VisibleForTesting
   static IpSpace routableSpace(Fib fib) {
-    Set<FibEntry> entries = fib.allEntries();
-    if (entries.isEmpty()) {
+    int numEntries = fib.numEntries();
+    if (numEntries == 0) {
       return EmptyIpSpace.INSTANCE;
     }
 
     // A default route makes all IPs routable. Check for one before sorting, since most FIBs have
     // one. Each network is kept as (start IP << 6 | length), so sorting the keys orders networks
     // by start IP and then by length, as Prefix#compareTo does, without comparing objects.
-    long[] keys = new long[entries.size()];
-    int n = 0;
-    for (FibEntry entry : entries) {
+    long[] keys = new long[numEntries];
+    int[] n = new int[1];
+    boolean[] hasDefaultRoute = new boolean[1];
+    fib.forEachEntry(entry -> {
       Prefix network = entry.getTopLevelRoute().getNetwork();
       if (network.equals(Prefix.ZERO)) {
-        return UniverseIpSpace.INSTANCE;
+        hasDefaultRoute[0] = true;
+      } else if (!hasDefaultRoute[0]) {
+        keys[n[0]++] = (network.getStartIp().asLong() << 6) | network.getPrefixLength();
       }
-      keys[n++] = (network.getStartIp().asLong() << 6) | network.getPrefixLength();
+    });
+    if (hasDefaultRoute[0]) {
+      return UniverseIpSpace.INSTANCE;
     }
     Arrays.sort(keys);
 
@@ -863,9 +874,9 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
       Map<String, Map<Optional<Ip>, ImmutableSet.Builder<AbstractRoute>>> groups =
           new LinkedHashMap<>();
       Map<AbstractRoute, ImmutableSet.Builder<Ip>> arpIps = new HashMap<>();
-      for (FibEntry entry : fib.allEntries()) {
+      fib.forEachEntry(entry -> {
         if (!(entry.getAction() instanceof FibForward forward)) {
-          continue;
+          return;
         }
         AbstractRoute route = entry.getTopLevelRoute();
         groups
@@ -875,7 +886,7 @@ public final class ForwardingAnalysisImpl implements ForwardingAnalysis, Seriali
         if (forward.getArpIp().isPresent()) {
           arpIps.computeIfAbsent(route, r -> ImmutableSet.builder()).add(forward.getArpIp().get());
         }
-      }
+      });
       _routesByInterfaceAndArpIp =
           toImmutableMap(
               groups,

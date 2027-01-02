@@ -19,6 +19,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.annotation.Nonnull;
@@ -140,30 +141,37 @@ public final class FibImpl implements Fib {
      * network are collected first. If a network's routes are not consecutive, it is inserted more
      * than once, which is still correct.
      */
-    Prefix network = null;
-    Set<FibEntry> entries = null;
-    Builder<FibEntry> moreEntries = null;
-    for (R r : rib.getRoutes()) {
+    // Visited rather than read from rib.getRoutes(), which a RIB memoizes: the set would stay
+    // behind as a second copy of the RIB's routes.
+    PendingNetwork pending = new PendingNetwork();
+    rib.forEachRoute(r -> {
       AbstractRoute route = r.getAbstractRoute();
       if (route.getNonForwarding() || !fibExportFilter.test(route)) {
-        continue;
+        return;
       }
       Set<FibEntry> resolved = resolveRoute(rib, route, restriction, resolvedNextHops);
-      if (route.getNetwork().equals(network)) {
-        if (moreEntries == null) {
-          moreEntries = ImmutableSet.<FibEntry>builder().addAll(entries);
+      if (route.getNetwork().equals(pending._network)) {
+        if (pending._moreEntries == null) {
+          pending._moreEntries = ImmutableSet.<FibEntry>builder().addAll(pending._entries);
         }
-        moreEntries.addAll(resolved);
-        continue;
+        pending._moreEntries.addAll(resolved);
+        return;
       }
-      insertEntries(network, entries, moreEntries);
-      network = route.getNetwork();
-      entries = resolved;
-      moreEntries = null;
-    }
-    insertEntries(network, entries, moreEntries);
+      insertEntries(pending._network, pending._entries, pending._moreEntries);
+      pending._network = route.getNetwork();
+      pending._entries = resolved;
+      pending._moreEntries = null;
+    });
+    insertEntries(pending._network, pending._entries, pending._moreEntries);
     _root.trimToSize();
     initSuppliers();
+  }
+
+  /** The network whose entries the constructor is collecting, and those entries so far. */
+  private static final class PendingNetwork {
+    private @Nullable Prefix _network;
+    private @Nullable Set<FibEntry> _entries;
+    private @Nullable Builder<FibEntry> _moreEntries;
   }
 
   /**
@@ -263,6 +271,16 @@ public final class FibImpl implements Fib {
   @Override
   public @Nonnull Set<FibEntry> allEntries() {
     return _entries.get();
+  }
+
+  @Override
+  public void forEachEntry(Consumer<FibEntry> consumer) {
+    _root.forEachElement(consumer);
+  }
+
+  @Override
+  public int numEntries() {
+    return _root.getNumElements();
   }
 
   /**

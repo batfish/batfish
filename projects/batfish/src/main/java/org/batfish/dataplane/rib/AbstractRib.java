@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Sets;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -161,6 +162,15 @@ public abstract class AbstractRib<R extends AbstractRouteDecorator> implements G
   /** Number of routes in this RIB, without materializing {@link #getRoutes()}. */
   public final int getNumRoutes() {
     return _tree.getNumRoutes();
+  }
+
+  /**
+   * Passes every route in this RIB's tree to {@code consumer}, in the order of {@link #getRoutes()}
+   * where a RIB does not override {@link #computeRoutes()}, as the main RIB does not. Unlike {@link
+   * #getRoutes()} it leaves no copy of the routes behind.
+   */
+  public final void forEachTreeRoute(Consumer<R> consumer) {
+    _tree.forEachRoute(consumer);
   }
 
   /** {@link Set#hashCode()} of {@link #getRoutes()}, without materializing it. */
