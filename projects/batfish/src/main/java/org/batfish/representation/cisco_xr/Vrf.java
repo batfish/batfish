@@ -23,6 +23,7 @@ public final class Vrf implements Serializable {
   private @Nullable RouteDistinguisher _routeDistinguisher;
   private boolean _shutdown;
   private final @Nonnull Set<StaticRoute> _staticRoutes;
+  private final @Nonnull Set<StaticRouteV6> _staticRoutesV6;
   private @Nullable Integer _vni;
 
   public Vrf(@Nonnull String name) {
@@ -32,6 +33,7 @@ public final class Vrf implements Serializable {
     // Ensure that processes are in insertion order.
     _ospfProcesses = new LinkedHashMap<>(0);
     _staticRoutes = new HashSet<>();
+    _staticRoutesV6 = new HashSet<>();
   }
 
   public @Nullable BgpProcess getBgpProcess() {
@@ -83,6 +85,10 @@ public final class Vrf implements Serializable {
 
   public @Nonnull Set<StaticRoute> getStaticRoutes() {
     return _staticRoutes;
+  }
+
+  public @Nonnull Set<StaticRouteV6> getStaticRoutesV6() {
+    return _staticRoutesV6;
   }
 
   public void setBgpProcess(@Nullable BgpProcess bgpProcess) {

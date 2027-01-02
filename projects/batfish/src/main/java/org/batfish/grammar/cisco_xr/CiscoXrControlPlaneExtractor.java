@@ -816,6 +816,7 @@ import org.batfish.grammar.cisco_xr.CiscoXrParser.Rpimafi_neighbor_filterContext
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Rr_networkContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Rr_passive_interfaceContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Rr_passive_interface_defaultContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.Rs_address_familyContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Rs_no_routeContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Rs_routeContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.Rs_vrfContext;
@@ -1061,6 +1062,7 @@ import org.batfish.representation.cisco_xr.RoutePolicySetWeight;
 import org.batfish.representation.cisco_xr.RoutePolicyStatement;
 import org.batfish.representation.cisco_xr.SimpleExtendedAccessListServiceSpecifier;
 import org.batfish.representation.cisco_xr.StaticRoute;
+import org.batfish.representation.cisco_xr.StaticRouteV6;
 import org.batfish.representation.cisco_xr.StubSettings;
 import org.batfish.representation.cisco_xr.TagRewritePolicy;
 import org.batfish.representation.cisco_xr.TagRewritePop;
@@ -1162,7 +1164,6 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     if (ctx.prefix != null) {
       return Optional.of(Prefix.parse(ctx.prefix.getText()));
     }
-    // TODO handle ipv6
     return Optional.empty();
   }
 
@@ -1173,6 +1174,17 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
   private Optional<Ip> toNextHopIp(Route_nexthopContext ctx) {
     if (ctx.nhip != null) {
       return Optional.of(toIp(ctx.nhip));
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * Extract nextHop IPv6 address from {@link Route_nexthopContext}. Returns {@link
+   * Optional#empty()} if there is no nextHop IPv6 address.
+   */
+  private Optional<Ip6> toNextHopIp6(Route_nexthopContext ctx) {
+    if (ctx.nhip6 != null) {
+      return Optional.of(toIp6(ctx.nhip6));
     }
     return Optional.empty();
   }
@@ -6187,7 +6199,7 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
   public void exitRs_no_route(Rs_no_routeContext ctx) {
     Optional<Prefix> prefix = toPrefix(ctx.route_prefix());
     if (!prefix.isPresent()) {
-      // TODO handle ipv6
+      removeStaticRoutesV6(ctx);
       return;
     }
 
@@ -6247,8 +6259,61 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
               permanent);
       currentVrf().getStaticRoutes().add(route);
     } else {
-      // TODO: ipv6 static route
+      addStaticRouteV6(ctx);
     }
+  }
+
+  private void addStaticRouteV6(Rs_routeContext ctx) {
+    Route_nexthopContext nextHop = ctx.route_nexthop();
+    Route_propertiesContext props = ctx.route_properties();
+    Optional<Ip6> nextHopIp = toNextHopIp6(nextHop);
+    Optional<String> nextHopInterface = toNextHopInt(nextHop);
+    nextHopInterface.ifPresent(iface ->
+        _configuration.referenceStructure(
+            INTERFACE, iface, ROUTER_STATIC_ROUTE, nextHop.nhint.getStart().getLine()));
+    if (isMulticastStaticRoute(ctx) || (!nextHopIp.isPresent() && !nextHopInterface.isPresent())) {
+      return;
+    }
+    StaticRouteV6 route =
+        new StaticRouteV6(
+            toStaticRoutePrefix6(ctx.route_prefix()),
+            nextHopIp.orElse(null),
+            nextHopInterface.orElse(null),
+            props.distance != null ? toInteger(props.distance) : DEFAULT_STATIC_ROUTE_DISTANCE,
+            props.tag != null ? toLong(props.tag) : null,
+            !props.PERMANENT().isEmpty());
+    // A route that is configured again replaces the earlier one.
+    Set<StaticRouteV6> routes = currentVrf().getStaticRoutesV6();
+    routes.remove(route);
+    routes.add(route);
+  }
+
+  private void removeStaticRoutesV6(Rs_no_routeContext ctx) {
+    if (isMulticastStaticRoute(ctx)) {
+      return;
+    }
+    Prefix6 prefix = toStaticRoutePrefix6(ctx.route_prefix());
+    Set<StaticRouteV6> routes = currentVrf().getStaticRoutesV6();
+    Route_nexthopContext nextHop = ctx.route_nexthop();
+    if (nextHop == null) {
+      routes.removeIf(sr -> sr.getPrefix().equals(prefix));
+      return;
+    }
+    Ip6 nextHopIp = toNextHopIp6(nextHop).orElse(null);
+    String nextHopInterface = toNextHopInt(nextHop).orElse(null);
+    routes.removeIf(sr ->
+        sr.getPrefix().equals(prefix)
+            && Objects.equals(sr.getNextHopIp(), nextHopIp)
+            && Objects.equals(sr.getNextHopInterface(), nextHopInterface));
+  }
+
+  private static Prefix6 toStaticRoutePrefix6(Route_prefixContext ctx) {
+    return Prefix6.parse(ctx.prefix6.getText()).getNetworkPrefix();
+  }
+
+  /** Whether a static route line is in {@code address-family ipv4|ipv6 multicast}. */
+  private static boolean isMulticastStaticRoute(ParserRuleContext ctx) {
+    return ctx.getParent() instanceof Rs_address_familyContext af && af.MULTICAST() != null;
   }
 
   @Override
