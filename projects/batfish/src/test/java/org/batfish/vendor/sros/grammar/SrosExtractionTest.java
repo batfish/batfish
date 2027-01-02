@@ -31,6 +31,7 @@ import org.batfish.config.Settings;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
 import org.batfish.main.Batfish;
 import org.batfish.vendor.sros.representation.BgpGroup;
@@ -38,12 +39,14 @@ import org.batfish.vendor.sros.representation.BgpNeighbor;
 import org.batfish.vendor.sros.representation.BgpProcess;
 import org.batfish.vendor.sros.representation.Card;
 import org.batfish.vendor.sros.representation.Community;
+import org.batfish.vendor.sros.representation.FromProtocol;
 import org.batfish.vendor.sros.representation.PeerType;
 import org.batfish.vendor.sros.representation.PolicyAction;
 import org.batfish.vendor.sros.representation.PolicyStatement;
 import org.batfish.vendor.sros.representation.PolicyStatementEntry;
 import org.batfish.vendor.sros.representation.PrefixList;
 import org.batfish.vendor.sros.representation.PrefixListEntry;
+import org.batfish.vendor.sros.representation.PrefixListIpv6Entry;
 import org.batfish.vendor.sros.representation.Router;
 import org.batfish.vendor.sros.representation.RouterInterface;
 import org.batfish.vendor.sros.representation.RouterInterfaceIpv6Address;
@@ -658,6 +661,102 @@ final class SrosExtractionTest {
     assertIpv6Address(toR2, "2001:db8:1::1", 64, false);
     assertThat(
         toR2.getIpv6Addresses().get(Ip6.parse("2001:db8:2::1")).getPrefixLength(), nullValue());
+  }
+
+  @Test
+  void testPrefixListIpv6() {
+    SrosConfiguration vc = parseVendorConfig("prefix_list_ipv6.txt");
+    assertThat(vc.getWarnings().getParseWarnings(), empty());
+    assertThat(vc.getWarnings().getRedFlagWarnings(), empty());
+
+    PrefixList mixed = vc.getPrefixLists().get("mixed");
+    assertThat(
+        mixed.getEntries(),
+        contains(new PrefixListEntry(Prefix.parse("10.0.0.0/8"), PrefixListEntry.Type.EXACT)));
+
+    PrefixListIpv6Entry through = ipv6Entry("2001:db8:3::/48", PrefixListEntry.Type.THROUGH);
+    through.setThroughLength(128);
+    PrefixListIpv6Entry range = ipv6Entry("2001:db8:4::/48", PrefixListEntry.Type.RANGE);
+    range.setStartLength(64);
+    range.setEndLength(128);
+    PrefixListIpv6Entry to = ipv6Entry("2001:db8:5::/48", PrefixListEntry.Type.TO);
+    to.getToPrefixes().add(Prefix6.parse("2001:db8:5:1::/64"));
+    to.getToPrefixes().add(Prefix6.parse("2001:db8:5:2::1/128"));
+    PrefixListIpv6Entry mask = ipv6Entry("2001:db8:6::/48", PrefixListEntry.Type.ADDRESS_MASK);
+    mask.getMaskPatterns().add(Ip6.parse("ffff:ffff:ffff::"));
+    mask.getMaskPatterns().add(Ip6.parse("ffff:ffff::"));
+    assertThat(
+        mixed.getIpv6Entries(),
+        contains(
+            ipv6Entry("2001:db8:1::/48", PrefixListEntry.Type.EXACT),
+            ipv6Entry("2001:db8:2::/48", PrefixListEntry.Type.LONGER),
+            through,
+            range,
+            to,
+            mask,
+            ipv6Entry("::/0", PrefixListEntry.Type.EXACT),
+            ipv6Entry("2001:db8:7::/48", PrefixListEntry.Type.EXACT),
+            ipv6Entry("2001:db8:7::/48", PrefixListEntry.Type.LONGER)));
+
+    PrefixListIpv6Entry flatThrough = ipv6Entry("2001:db8:13::/48", PrefixListEntry.Type.THROUGH);
+    flatThrough.setThroughLength(64);
+    PrefixListIpv6Entry flatRange = ipv6Entry("2001:db8:14::/48", PrefixListEntry.Type.RANGE);
+    flatRange.setStartLength(56);
+    flatRange.setEndLength(64);
+    PrefixListIpv6Entry flatTo = ipv6Entry("2001:db8:15::/48", PrefixListEntry.Type.TO);
+    flatTo.getToPrefixes().add(Prefix6.parse("2001:db8:15:1::/64"));
+    PrefixListIpv6Entry flatMask = ipv6Entry("2001:db8:16::/48", PrefixListEntry.Type.ADDRESS_MASK);
+    flatMask.getMaskPatterns().add(Ip6.parse("ffff:ffff:ffff::"));
+    PrefixList flat = vc.getPrefixLists().get("flat");
+    assertThat(flat.getEntries(), empty());
+    assertThat(
+        flat.getIpv6Entries(),
+        contains(
+            ipv6Entry("2001:db8:11::/48", PrefixListEntry.Type.EXACT),
+            ipv6Entry("2001:db8:12::/48", PrefixListEntry.Type.LONGER),
+            flatThrough,
+            flatRange,
+            flatTo,
+            flatMask));
+
+    assertThat(
+        vc.getPolicyStatements().get("p").getEntries().get(10L).getFromProtocols(),
+        contains(FromProtocol.OSPF3));
+    assertThat(
+        vc.getPolicyStatements().get("q").getEntries().get(10L).getFromProtocols(),
+        contains(FromProtocol.OSPF3, FromProtocol.STATIC));
+  }
+
+  @Test
+  void testPrefixListIpv6Warnings() {
+    SrosConfiguration vc = parseVendorConfig("prefix_list_ipv6_warnings.txt");
+    assertThat(vc.getWarnings().getRedFlagWarnings(), empty());
+
+    assertThat(warningOnLine(vc, "expected an IPv6 prefix but got '2001:db8::/129'"), equalTo(5));
+    assertThat(
+        warningOnLine(vc, "Expected prefix-list through-length in range 0-128, but got '129'"),
+        equalTo(8));
+    assertThat(
+        warningOnLine(vc, "prefix-list 'through' entry is missing through-length"), equalTo(7));
+    assertThat(
+        warningOnLine(vc, "prefix-list range start-length 32 is shorter than the prefix length 48"),
+        equalTo(10));
+    assertThat(warningOnLine(vc, "expected an IPv6 prefix but got '10.0.0.0/8'"), equalTo(15));
+    assertThat(
+        warningOnLine(vc, "expected an IPv6 address prefix-list mask-pattern but got '255.0.0.0'"),
+        equalTo(18));
+    assertThat(warningOnLine(vc, "expected an IPv4 prefix but got '2001:db8::/64'"), equalTo(21));
+    assertThat(warningOnLine(vc, "unrecognized prefix-list match type 'bogus'"), equalTo(23));
+    assertThat(warningOnLine(vc, "expected an IPv6 prefix but got 'bogus::'"), equalTo(28));
+    assertThat(warningOnLine(vc, "expected an IPv4 prefix but got '10.0.0.999/32'"), equalTo(29));
+    assertThat(
+        warningOnLine(vc, "prefix-list range start-length 32 is greater than end-length 24"),
+        equalTo(30));
+    assertThat(vc.getWarnings().getParseWarnings(), hasSize(11));
+  }
+
+  private static PrefixListIpv6Entry ipv6Entry(String prefix, PrefixListEntry.Type type) {
+    return new PrefixListIpv6Entry(Prefix6.parse(prefix), type);
   }
 
   private static void assertIpv6Address(

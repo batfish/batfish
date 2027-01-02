@@ -21,6 +21,7 @@ import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.datamodel.SubRange;
 import org.batfish.vendor.StructureType;
 import org.batfish.vendor.StructureUsage;
@@ -47,6 +48,7 @@ import org.batfish.vendor.sros.representation.PolicyStatementEntry;
 import org.batfish.vendor.sros.representation.Port;
 import org.batfish.vendor.sros.representation.PrefixList;
 import org.batfish.vendor.sros.representation.PrefixListEntry;
+import org.batfish.vendor.sros.representation.PrefixListIpv6Entry;
 import org.batfish.vendor.sros.representation.Router;
 import org.batfish.vendor.sros.representation.RouterInterface;
 import org.batfish.vendor.sros.representation.RouterInterfaceIpv6Address;
@@ -90,6 +92,10 @@ public final class SrosFeatureExtractor {
   /** IPv6 prefix length: YANG {@code prefix-length} under a router interface is {@code 4..128}. */
   private static final IntegerSpace IPV6_PREFIX_LENGTH_SPACE =
       IntegerSpace.of(new SubRange(4, 128));
+
+  /** prefix-list length bounds of an IPv6 entry: YANG {@code uint32 range "0..128"}. */
+  private static final IntegerSpace IPV6_PREFIX_LIST_LENGTH_SPACE =
+      IntegerSpace.of(new SubRange(0, 128));
 
   /** Leaves of an interface's {@code ipv6 address} entry that are not stored. */
   private static final List<String> UNSUPPORTED_IPV6_ADDRESS_LEAVES =
@@ -153,6 +159,7 @@ public final class SrosFeatureExtractor {
           .put("direct", FromProtocol.DIRECT)
           .put("bgp", FromProtocol.BGP)
           .put("ospf", FromProtocol.OSPF)
+          .put("ospf3", FromProtocol.OSPF3)
           .put("isis", FromProtocol.ISIS)
           .build();
 
@@ -707,11 +714,17 @@ public final class SrosFeatureExtractor {
    * start-length > end-length}); or a bound shorter than the prefix's own length. The entry is
    * still kept (conversion over-approximates a missing bound), but the warning makes it visible.
    */
-  private void warnIllegalPrefixListBounds(PrefixListEntry ple, SrosStatementTree ctxNode) {
-    int len = ple.getPrefix().getPrefixLength();
-    switch (ple.getType()) {
+  private void warnIllegalPrefixListBounds(
+      SrosStatementTree typeNode,
+      PrefixListEntry.Type type,
+      int len,
+      @Nullable Integer through,
+      @Nullable Integer start,
+      @Nullable Integer end) {
+    // In a flat line that goes on to a bound, no statement ends at the type word itself.
+    SrosStatementTree ctxNode = withContext(typeNode);
+    switch (type) {
       case THROUGH -> {
-        Integer through = ple.getThroughLength();
         if (through == null) {
           warn(ctxNode, "prefix-list 'through' entry is missing through-length");
         } else if (through < len) {
@@ -723,8 +736,6 @@ public final class SrosFeatureExtractor {
         }
       }
       case RANGE -> {
-        Integer start = ple.getStartLength();
-        Integer end = ple.getEndLength();
         if (start == null || end == null) {
           warn(ctxNode, "prefix-list 'range' entry is missing start-length or end-length");
         } else if (start > end) {
@@ -1064,7 +1075,11 @@ public final class SrosFeatureExtractor {
         SrosStatementTree prefixNode = plNode.getChild("prefix");
         if (prefixNode != null) {
           for (Map.Entry<String, SrosStatementTree> pe : prefixNode.getChildren().entrySet()) {
-            Prefix prefix = toPrefix(pe.getKey(), pe.getValue());
+            if (pe.getKey().contains(":")) {
+              extractPrefixListIpv6Entries(pl, pe.getKey(), pe.getValue());
+              continue;
+            }
+            Prefix prefix = toPrefix(pe.getKey(), withContext(pe.getValue()));
             if (prefix == null) {
               continue;
             }
@@ -1103,7 +1118,7 @@ public final class SrosFeatureExtractor {
               if (toPrefixes != null) {
                 for (Map.Entry<String, SrosStatementTree> tpe :
                     toPrefixes.getChildren().entrySet()) {
-                  Prefix tp = toPrefix(tpe.getKey(), tpe.getValue());
+                  Prefix tp = toPrefix(tpe.getKey(), withContext(tpe.getValue()));
                   if (tp != null) {
                     ple.getToPrefixes().add(tp);
                   }
@@ -1122,7 +1137,13 @@ public final class SrosFeatureExtractor {
             }
             // Warn against the type value node (e.g. the `through`/`range` word), which carries a
             // source context even when the entry's bound block is empty.
-            warnIllegalPrefixListBounds(ple, typeBody != null ? typeBody : entryNode);
+            warnIllegalPrefixListBounds(
+                typeBody != null ? typeBody : entryNode,
+                type,
+                prefix.getPrefixLength(),
+                ple.getThroughLength(),
+                ple.getStartLength(),
+                ple.getEndLength());
             pl.getEntries().add(ple);
           }
         }
@@ -1194,6 +1215,73 @@ public final class SrosFeatureExtractor {
                 navigate(psNode, "default-action", "action-type"), POLICY_ACTION, "action-type"));
         _c.getPolicyStatements().put(name, ps);
       }
+    }
+  }
+
+  /**
+   * Extract the entries of one IPv6 {@code prefix} of a prefix-list, one per match type configured
+   * for it.
+   */
+  private void extractPrefixListIpv6Entries(
+      PrefixList pl, String prefixText, SrosStatementTree prefixNode) {
+    Prefix6 prefix = toPrefix6(prefixText, withContext(prefixNode));
+    SrosStatementTree types = prefixNode.getChild("type");
+    if (prefix == null || types == null) {
+      return;
+    }
+    for (Map.Entry<String, SrosStatementTree> e : types.getChildren().entrySet()) {
+      SrosStatementTree typeBody = e.getValue();
+      PrefixListEntry.Type type = PREFIX_LIST_TYPE.get(e.getKey());
+      if (type == null) {
+        warnf(withContext(typeBody), "unrecognized prefix-list match type '%s'", e.getKey());
+        continue;
+      }
+      PrefixListIpv6Entry ple = new PrefixListIpv6Entry(prefix, type);
+      toIntegerInSpace(
+              singleValue(typeBody, "through-length"),
+              singleValueNode(typeBody, "through-length"),
+              IPV6_PREFIX_LIST_LENGTH_SPACE,
+              "prefix-list through-length")
+          .ifPresent(ple::setThroughLength);
+      toIntegerInSpace(
+              singleValue(typeBody, "start-length"),
+              singleValueNode(typeBody, "start-length"),
+              IPV6_PREFIX_LIST_LENGTH_SPACE,
+              "prefix-list start-length")
+          .ifPresent(ple::setStartLength);
+      toIntegerInSpace(
+              singleValue(typeBody, "end-length"),
+              singleValueNode(typeBody, "end-length"),
+              IPV6_PREFIX_LIST_LENGTH_SPACE,
+              "prefix-list end-length")
+          .ifPresent(ple::setEndLength);
+      SrosStatementTree toPrefixes = typeBody.getChild("to-prefix");
+      if (toPrefixes != null) {
+        for (Map.Entry<String, SrosStatementTree> tpe : toPrefixes.getChildren().entrySet()) {
+          Prefix6 tp = toPrefix6(tpe.getKey(), withContext(tpe.getValue()));
+          if (tp != null) {
+            ple.getToPrefixes().add(tp);
+          }
+        }
+      }
+      SrosStatementTree maskPatterns = typeBody.getChild("mask-pattern");
+      if (maskPatterns != null) {
+        for (Map.Entry<String, SrosStatementTree> mpe : maskPatterns.getChildren().entrySet()) {
+          Ip6 mask =
+              toIp6(unquote(mpe.getKey()), withContext(mpe.getValue()), "prefix-list mask-pattern");
+          if (mask != null) {
+            ple.getMaskPatterns().add(mask);
+          }
+        }
+      }
+      warnIllegalPrefixListBounds(
+          typeBody,
+          type,
+          prefix.getPrefixLength(),
+          ple.getThroughLength(),
+          ple.getStartLength(),
+          ple.getEndLength());
+      pl.getIpv6Entries().add(ple);
     }
   }
 
@@ -1408,6 +1496,14 @@ public final class SrosFeatureExtractor {
       warnf(requireNonNull(ctxNode), "expected an IPv6 address %s but got '%s'", what, text);
     }
     return ip.orElse(null);
+  }
+
+  private @Nullable Prefix6 toPrefix6(String text, SrosStatementTree ctxNode) {
+    Optional<Prefix6> prefix = Prefix6.tryParse(text);
+    if (prefix.isEmpty()) {
+      warnf(ctxNode, "expected an IPv6 prefix but got '%s'", text);
+    }
+    return prefix.orElse(null);
   }
 
   private @Nullable Prefix toPrefix(String text, SrosStatementTree ctxNode) {

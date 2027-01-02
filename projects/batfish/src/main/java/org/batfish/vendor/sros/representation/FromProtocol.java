@@ -10,5 +10,6 @@ public enum FromProtocol {
   DIRECT,
   BGP,
   OSPF,
+  OSPF3,
   ISIS;
 }

@@ -19,6 +19,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
@@ -46,8 +47,11 @@ import org.batfish.datamodel.InactiveReason;
 import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.RouteFilterLine;
 import org.batfish.datamodel.RouteFilterList;
+import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.answers.ConvertConfigurationAnswerElement;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopIp;
@@ -115,6 +119,25 @@ final class SrosConversionTest {
     // exact type: matches 1.1.1.1/32 exactly, not a more-specific (no more-specific exists at /32).
     assertThat(rfl, permits(Prefix.parse("1.1.1.1/32")));
     assertThat(rfl, rejects(Prefix.parse("2.2.2.2/32")));
+  }
+
+  /** IPv6 prefix-list entries and {@code from protocol name [ospf3]} are not converted. */
+  @Test
+  void testPrefixListIpv6NotConverted() throws IOException {
+    Configuration c = parseConfig("prefix_list_ipv6.txt");
+    assertThat(
+        c.getRouteFilterLists().get("mixed").getLines(),
+        contains(
+            new RouteFilterLine(
+                LineAction.PERMIT, Prefix.parse("10.0.0.0/8"), SubRange.singleton(8))));
+    assertThat(c.getRouteFilterLists().get("flat").getLines(), empty());
+    // from protocol name [ospf3 static] matches on static only.
+    assertTrue(staticRouteAccepted(c.getRoutingPolicies().get("q"), Prefix.parse("192.0.2.0/24")));
+    assertFalse(
+        connectedRouteAccepted(
+            c.getRoutingPolicies().get("q"),
+            Prefix.parse("192.0.2.0/24"),
+            Environment.Direction.OUT));
   }
 
   /**
