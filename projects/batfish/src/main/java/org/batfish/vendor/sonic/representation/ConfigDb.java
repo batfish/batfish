@@ -25,7 +25,7 @@ import javax.annotation.Nullable;
 import org.batfish.common.Warnings;
 import org.batfish.common.util.BatfishObjectMapper;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
-import org.batfish.datamodel.Prefix6;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 
 /**
  * Represents ConfigDb for a one Sonic node.
@@ -238,11 +238,15 @@ public class ConfigDb implements Serializable {
           }
           continue;
         }
-        // it is not v4 prefix; try to parse as prefix6 and warn if it isn't that either
-        Optional<Prefix6> prefix6 = Prefix6.tryParse(parts[1]);
-        if (!prefix6.isPresent()) {
-          warnings.redFlagf("Could not parse interface key '%s", key);
+        Optional<ConcreteInterfaceAddress6> v6Address =
+            ConcreteInterfaceAddress6.tryParse(parts[1]);
+        if (v6Address.isPresent()) {
+          l3Interface.addAddress6(v6Address.get(), interfaceKeyMap.get(key));
+          continue;
         }
+        warnings.redFlagf("Could not parse interface key '%s", key);
+      } else {
+        l3Interface.setIpv6UseLinkLocalOnly(interfaceKeyMap.get(key).getIpv6UseLinkLocalOnly());
       }
     }
     return ImmutableMap.copyOf(interfaces);

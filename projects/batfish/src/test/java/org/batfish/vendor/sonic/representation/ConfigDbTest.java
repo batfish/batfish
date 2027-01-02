@@ -4,8 +4,11 @@ import static org.batfish.common.matchers.WarningMatchers.hasText;
 import static org.batfish.vendor.sonic.representation.ConfigDb.createInterfaces;
 import static org.batfish.vendor.sonic.representation.ConfigDb.deserialize;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.nullValue;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.google.common.collect.ImmutableList;
@@ -14,6 +17,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Prefix;
 import org.batfish.vendor.sonic.representation.AclRule.PacketAction;
 import org.batfish.vendor.sonic.representation.AclTable.Stage;
@@ -102,19 +106,21 @@ class ConfigDbTest {
             + "\"Ethernet136|172.19.94.0/31\": {\"secondary\": \"true\"},"
             + "\"Ethernet137\": {}"
             + "}}";
+    L3Interface ethernet136 =
+        new L3Interface(
+            ImmutableMap.of(
+                ConcreteInterfaceAddress.parse("172.19.93.0/31"),
+                InterfaceKeyProperties.builder().build(),
+                ConcreteInterfaceAddress.parse("172.19.94.0/31"),
+                InterfaceKeyProperties.builder().setSecondary(true).build()));
+    ethernet136.addAddress6(
+        ConcreteInterfaceAddress6.parse("::ffff:ac13:5d00/127"),
+        InterfaceKeyProperties.builder().build());
     assertThat(
         deserialize(input, new Warnings()).getInterfaces(),
         equalTo(
             ImmutableMap.of(
-                "Ethernet136",
-                new L3Interface(
-                    ImmutableMap.of(
-                        ConcreteInterfaceAddress.parse("172.19.93.0/31"),
-                        InterfaceKeyProperties.builder().build(),
-                        ConcreteInterfaceAddress.parse("172.19.94.0/31"),
-                        InterfaceKeyProperties.builder().setSecondary(true).build())),
-                "Ethernet137",
-                new L3Interface(ImmutableMap.of()))));
+                "Ethernet136", ethernet136, "Ethernet137", new L3Interface(ImmutableMap.of()))));
   }
 
   @Test
@@ -142,15 +148,15 @@ class ConfigDbTest {
         "{ \"INTERFACE\": {"
             + "\"Ethernet0\": {\"ipv6_use_link_local_only\": \"enable\"},"
             + "\"Ethernet0|10.1.12.2/30\": {}}}";
+    L3Interface ethernet0 =
+        new L3Interface(
+            ImmutableMap.of(
+                ConcreteInterfaceAddress.parse("10.1.12.2/30"),
+                InterfaceKeyProperties.builder().build()));
+    ethernet0.setIpv6UseLinkLocalOnly(true);
     assertThat(
         deserialize(input, new Warnings()).getInterfaces(),
-        equalTo(
-            ImmutableMap.of(
-                "Ethernet0",
-                new L3Interface(
-                    ImmutableMap.of(
-                        ConcreteInterfaceAddress.parse("10.1.12.2/30"),
-                        InterfaceKeyProperties.builder().build())))));
+        equalTo(ImmutableMap.of("Ethernet0", ethernet0)));
   }
 
   @Test
@@ -333,9 +339,93 @@ class ConfigDbTest {
                 VlanMember.builder().setTaggingMode(TaggingMode.TAGGED).build())));
   }
 
+  /** The IPv6 address keys and ipv6_use_link_local_only of each interface table. */
+  @Test
+  void testDeserializationInterfaceIpv6() throws JsonProcessingException {
+    String input =
+        "{\"INTERFACE\": {"
+            + "  \"Ethernet0\": {\"ipv6_use_link_local_only\": \"enable\"},"
+            + "  \"Ethernet0|2001:db8::1/64\": {\"secondary\": \"true\"}},"
+            + " \"LOOPBACK_INTERFACE\": {"
+            + "  \"Loopback0\": {\"ipv6_use_link_local_only\": \"disable\"},"
+            + "  \"Loopback0|FC00:1::32/128\": {}},"
+            + " \"VLAN_INTERFACE\": {"
+            + "  \"Vlan2\": {\"ipv6_use_link_local_only\": \"enable\"},"
+            + "  \"Vlan2|2001:db8:2::1/64\": {}},"
+            + " \"MGMT_INTERFACE\": {"
+            + "  \"eth0|FC00:2::32/64\": {\"gwaddr\": \"fc00:2::1\"}}}";
+    Warnings warnings = new Warnings(true, true, true);
+    ConfigDb configDb = deserialize(input, warnings);
+
+    L3Interface ethernet0 = configDb.getInterfaces().get("Ethernet0");
+    assertThat(
+        ethernet0.getAddresses6(),
+        equalTo(
+            ImmutableMap.of(
+                ConcreteInterfaceAddress6.parse("2001:db8::1/64"),
+                InterfaceKeyProperties.builder().setSecondary(true).build())));
+    assertThat(ethernet0.getAddresses(), anEmptyMap());
+    assertThat(ethernet0.getIpv6UseLinkLocalOnly(), equalTo(true));
+
+    L3Interface loopback0 = configDb.getLoopbackInterfaces().get("Loopback0");
+    assertThat(
+        loopback0.getAddresses6(),
+        equalTo(
+            ImmutableMap.of(
+                ConcreteInterfaceAddress6.parse("fc00:1::32/128"),
+                InterfaceKeyProperties.builder().build())));
+    assertThat(loopback0.getIpv6UseLinkLocalOnly(), equalTo(false));
+
+    L3Interface vlan2 = configDb.getVlanInterfaces().get("Vlan2");
+    assertThat(
+        vlan2.getAddresses6(),
+        equalTo(
+            ImmutableMap.of(
+                ConcreteInterfaceAddress6.parse("2001:db8:2::1/64"),
+                InterfaceKeyProperties.builder().build())));
+    assertThat(vlan2.getIpv6UseLinkLocalOnly(), equalTo(true));
+
+    L3Interface eth0 = configDb.getMgmtInterfaces().get("eth0");
+    assertThat(
+        eth0.getAddresses6(),
+        equalTo(
+            ImmutableMap.of(
+                ConcreteInterfaceAddress6.parse("fc00:2::32/64"),
+                InterfaceKeyProperties.builder().setGwAddr("fc00:2::1").build())));
+    assertThat(eth0.getIpv6UseLinkLocalOnly(), nullValue());
+
+    assertThat(warnings.getRedFlagWarnings(), empty());
+    assertThat(warnings.getUnimplementedWarnings(), empty());
+  }
+
+  @Test
+  void testCreateInterfacesBadKey() {
+    Warnings warnings = new Warnings(true, true, true);
+    createInterfaces(
+        ImmutableMap.of("Ethernet0|2001:db8::1", InterfaceKeyProperties.builder().build()),
+        warnings);
+    assertThat(
+        warnings.getRedFlagWarnings(),
+        contains(hasText("Could not parse interface key 'Ethernet0|2001:db8::1")));
+  }
+
   @Test
   void testCreateInterfaces() {
     Warnings warnings = new Warnings(true, true, true);
+    L3Interface ethernet136 =
+        new L3Interface(
+            ImmutableMap.of(
+                ConcreteInterfaceAddress.parse("172.19.93.0/31"),
+                InterfaceKeyProperties.builder().build(),
+                ConcreteInterfaceAddress.parse("172.19.94.0/31"),
+                InterfaceKeyProperties.builder()
+                    .setGwAddr("1.1.1.1")
+                    .setForcedMgmtRoutes(ImmutableList.of("2.2.2.2"))
+                    .setSecondary(true)
+                    .build()));
+    ethernet136.addAddress6(
+        ConcreteInterfaceAddress6.parse("::ffff:ac13:5d00/127"),
+        InterfaceKeyProperties.builder().build());
     assertThat(
         createInterfaces(
             ImmutableMap.of(
@@ -356,19 +446,7 @@ class ConfigDbTest {
             warnings),
         equalTo(
             ImmutableMap.of(
-                "Ethernet136",
-                new L3Interface(
-                    ImmutableMap.of(
-                        ConcreteInterfaceAddress.parse("172.19.93.0/31"),
-                        InterfaceKeyProperties.builder().build(),
-                        ConcreteInterfaceAddress.parse("172.19.94.0/31"),
-                        InterfaceKeyProperties.builder()
-                            .setGwAddr("1.1.1.1")
-                            .setForcedMgmtRoutes(ImmutableList.of("2.2.2.2"))
-                            .setSecondary(true)
-                            .build())),
-                "Ethernet137",
-                new L3Interface(ImmutableMap.of()))));
+                "Ethernet136", ethernet136, "Ethernet137", new L3Interface(ImmutableMap.of()))));
 
     assertThat(
         warnings.getUnimplementedWarnings(),
