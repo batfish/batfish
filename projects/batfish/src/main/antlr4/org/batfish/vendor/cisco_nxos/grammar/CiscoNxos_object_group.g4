@@ -8,7 +8,11 @@ options {
 
 s_object_group
 :
-  OBJECT_GROUP og_ip
+  OBJECT_GROUP
+  (
+    og_ip
+    | og_ipv6
+  )
 ;
 
 og_ip
@@ -18,6 +22,11 @@ og_ip
     ogip_address
     | ogip_port
   )
+;
+
+og_ipv6
+:
+  IPV6 ogipv6_address
 ;
 
 ogip_address
@@ -38,6 +47,21 @@ ogipa_line
     address = ip_address wildcard = ip_address
     | prefix = ip_prefix
     | HOST address = ip_address
+  ) NEWLINE
+;
+
+ogipv6_address
+:
+  ADDRESS name = object_group_name NEWLINE ogipv6a_line*
+;
+
+ogipv6a_line
+:
+  seq = object_group_sequence?
+  (
+    address = ipv6_address wildcard = ipv6_address
+    | prefix = ipv6_prefix
+    | HOST address = ipv6_address
   ) NEWLINE
 ;
 

@@ -1,0 +1,29 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_object_group_ipv6_address
+!
+
+object-group ip address og_both
+  host 192.0.2.1
+object-group ipv6 address og_both
+  host 2001:db8::1
+
+object-group ipv6 address og_indices
+  ! index should start at 10 if no existing rules
+  host 2001:db8::10
+  15 host 2001:db8::15
+  ! index should be 25, i.e. 10 plus highest index when not specified
+  host 2001:db8::25
+  ! should occur between rules 10 and 15 in iteration order
+  13 host 2001:db8::13
+
+object-group ipv6 address og_syntax
+  host 2001:db8::1
+  2001:db8:1::/64
+  2001:db8:2::1 0:0:0:ffff::ff
+  40 host 2001:db8::4
+  50 2001:db8:5::/48
+  60 2001:db8:6:: ::ffff
+
+object-group ipv6 address og_indices
+  30 host 2001:db8::30
