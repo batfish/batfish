@@ -346,6 +346,7 @@ import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
+import org.batfish.datamodel.Ip6Wildcard;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpSpace;
@@ -465,6 +466,7 @@ import org.batfish.representation.cisco.EigrpProcess;
 import org.batfish.representation.cisco.EigrpRedistributionPolicy;
 import org.batfish.representation.cisco.ExpandedCommunityList;
 import org.batfish.representation.cisco.ExpandedCommunityListLine;
+import org.batfish.representation.cisco.ExtendedIpv6AccessListLine;
 import org.batfish.representation.cisco.HsrpDecrementPriority;
 import org.batfish.representation.cisco.HsrpGroup;
 import org.batfish.representation.cisco.HsrpShutdown;
@@ -490,6 +492,7 @@ import org.batfish.representation.cisco.RoutingProtocolInstance;
 import org.batfish.representation.cisco.StandardCommunityList;
 import org.batfish.representation.cisco.StandardCommunityListLine;
 import org.batfish.representation.cisco.StandardExtcommunityListLine;
+import org.batfish.representation.cisco.StandardIpv6AccessListLine;
 import org.batfish.representation.cisco.SyslogTransportProtocol;
 import org.batfish.representation.cisco.TacacsPlusServerGroup;
 import org.batfish.representation.cisco.TrackIpSla;
@@ -537,6 +540,73 @@ final class CiscoGrammarTest {
         (CiscoConfiguration) extractor.getVendorConfiguration();
     vendorConfiguration.setFilename(TESTCONFIGS_PREFIX + hostname);
     return SerializationUtils.clone(vendorConfiguration);
+  }
+
+  @Test
+  void testIosIpv6AclHost() {
+    CiscoConfiguration c =
+        parseCiscoConfig("ios-ipv6-acl-host-icmp", ConfigurationFormat.CISCO_IOS);
+
+    List<ExtendedIpv6AccessListLine> lines = c.getExtendedIpv6Acls().get("HOSTS").getLines();
+    assertThat(
+        lines.stream().map(ExtendedIpv6AccessListLine::getSourceIpWildcard).toList(),
+        contains(new Ip6Wildcard(Ip6.parse("2001:db8::1")), Ip6Wildcard.ANY));
+    assertThat(
+        lines.stream().map(ExtendedIpv6AccessListLine::getDestinationIpWildcard).toList(),
+        contains(
+            new Ip6Wildcard(Ip6.parse("2001:db8::2")), new Ip6Wildcard(Ip6.parse("2001:db8::2"))));
+
+    assertThat(
+        c.getStandardIpv6Acls().get("HOSTS_STANDARD").getLines().stream()
+            .map(StandardIpv6AccessListLine::getIpWildcard)
+            .toList(),
+        contains(new Ip6Wildcard(Ip6.parse("2001:db8::3"))));
+  }
+
+  @Test
+  void testIosIpv6AclIcmp() {
+    CiscoConfiguration c =
+        parseCiscoConfig("ios-ipv6-acl-host-icmp", ConfigurationFormat.CISCO_IOS);
+
+    List<ExtendedIpv6AccessListLine> names = c.getExtendedIpv6Acls().get("ICMP_NAMES").getLines();
+    assertThat(
+        names.stream().map(l -> l.getProtocol().get()).distinct().toList(),
+        contains(IpProtocol.IPV6_ICMP));
+    assertThat(
+        names.stream().map(l -> Arrays.asList(l.getIcmpType(), l.getIcmpCode())).toList(),
+        contains(
+            Arrays.asList(1, 2), // beyond-scope
+            Arrays.asList(1, 3), // destination-unreachable
+            Arrays.asList(129, 0), // echo-reply
+            Arrays.asList(128, 0), // echo-request
+            Arrays.asList(3, 0), // hop-limit
+            Arrays.asList(130, null), // mld-query
+            Arrays.asList(132, null), // mld-reduction
+            Arrays.asList(131, null), // mld-report
+            Arrays.asList(136, null), // nd-na
+            Arrays.asList(135, null), // nd-ns
+            Arrays.asList(2, null), // packet-too-big
+            Arrays.asList(4, null), // parameter-problem
+            Arrays.asList(1, 4), // port-unreachable
+            Arrays.asList(3, 1), // reassembly-timeout
+            Arrays.asList(137, null), // redirect
+            Arrays.asList(134, null), // router-advertisement
+            Arrays.asList(133, null), // router-solicitation
+            Arrays.asList(3, null), // time-exceeded
+            Arrays.asList(1, null))); // unreachable
+
+    List<ExtendedIpv6AccessListLine> numbers =
+        c.getExtendedIpv6Acls().get("ICMP_NUMBERS").getLines();
+    assertThat(
+        numbers.stream().map(l -> l.getProtocol().get()).distinct().toList(),
+        contains(IpProtocol.IPV6_ICMP));
+    assertThat(
+        numbers.stream().map(l -> Arrays.asList(l.getIcmpType(), l.getIcmpCode())).toList(),
+        contains(
+            Arrays.asList(null, null),
+            Arrays.asList(135, null),
+            Arrays.asList(1, 4),
+            Arrays.asList(136, null)));
   }
 
   @Test

@@ -1369,6 +1369,8 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   private static Ip6 getIp(Access_list_ip6_rangeContext ctx) {
     if (ctx.ip != null) {
       return toIp6(ctx.ip);
+    } else if (ctx.ipv6 != null) {
+      return toIp6(ctx.ipv6);
     } else if (ctx.ipv6_prefix != null) {
       return Prefix6.parse(ctx.ipv6_prefix.getText()).getAddress();
     } else {
@@ -5479,7 +5481,8 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
   @Override
   public void exitExtended_ipv6_access_list_tail(Extended_ipv6_access_list_tailContext ctx) {
     LineAction action = toLineAction(ctx.ala);
-    IpProtocol protocol = toIpProtocol(ctx.prot);
+    // "icmp" in an IPv6 access list is ICMPv6.
+    IpProtocol protocol = ctx.prot.ICMP() != null ? IpProtocol.IPV6_ICMP : toIpProtocol(ctx.prot);
     Ip6 srcIp = getIp(ctx.srcipr);
     Ip6 srcWildcard = getWildcard(ctx.srcipr);
     Ip6 dstIp = getIp(ctx.dstipr);
@@ -5511,12 +5514,6 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
                 .setTcpFlags(TcpFlags.builder().setEce(true).build())
                 .setUseEce(true)
                 .build());
-      } else if (feature.ECHO_REPLY() != null) {
-        icmpType = IcmpCode.ECHO_REPLY.getType();
-        icmpCode = IcmpCode.ECHO_REPLY.getCode();
-      } else if (feature.ECHO() != null) {
-        icmpType = IcmpCode.ECHO_REQUEST.getType();
-        icmpCode = IcmpCode.ECHO_REQUEST.getCode();
       } else if (feature.ECN() != null) {
         int ecn = toInteger(feature.ecn);
         ecns.add(ecn);
@@ -5538,62 +5535,82 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
                 .setTcpFlags(TcpFlags.builder().setFin(true).build())
                 .setUseFin(true)
                 .build());
-      } else if (feature.HOST_UNKNOWN() != null) {
-        icmpType = IcmpCode.DESTINATION_HOST_UNKNOWN.getType();
-        icmpCode = IcmpCode.DESTINATION_HOST_UNKNOWN.getCode();
-      } else if (feature.HOST_UNREACHABLE() != null) {
-        icmpType = IcmpCode.HOST_UNREACHABLE.getType();
-        icmpCode = IcmpCode.HOST_UNREACHABLE.getCode();
       } else if (feature.LOG() != null) {
         // Do nothing.
-      } else if (feature.NETWORK_UNKNOWN() != null) {
-        icmpType = IcmpCode.DESTINATION_NETWORK_UNKNOWN.getType();
-        icmpCode = IcmpCode.DESTINATION_NETWORK_UNKNOWN.getCode();
-      } else if (feature.NET_UNREACHABLE() != null) {
-        icmpType = IcmpCode.NETWORK_UNREACHABLE.getType();
-        icmpCode = IcmpCode.NETWORK_UNREACHABLE.getCode();
-      } else if (feature.PARAMETER_PROBLEM() != null) {
-        icmpType = IcmpType.PARAMETER_PROBLEM;
-      } else if (feature.PORT_UNREACHABLE() != null) {
-        icmpType = IcmpCode.PORT_UNREACHABLE.getType();
-        icmpCode = IcmpCode.PORT_UNREACHABLE.getCode();
       } else if (feature.PSH() != null) {
         tcpFlags.add(
             TcpFlagsMatchConditions.builder()
                 .setTcpFlags(TcpFlags.builder().setPsh(true).build())
                 .setUsePsh(true)
                 .build());
-      } else if (feature.REDIRECT() != null) {
-        icmpType = IcmpType.REDIRECT_MESSAGE;
       } else if (feature.RST() != null) {
         tcpFlags.add(
             TcpFlagsMatchConditions.builder()
                 .setTcpFlags(TcpFlags.builder().setRst(true).build())
                 .setUseRst(true)
                 .build());
-      } else if (feature.SOURCE_QUENCH() != null) {
-        icmpType = IcmpCode.SOURCE_QUENCH.getType();
-        icmpCode = IcmpCode.SOURCE_QUENCH.getCode();
       } else if (feature.SYN() != null) {
         tcpFlags.add(
             TcpFlagsMatchConditions.builder()
                 .setTcpFlags(TcpFlags.builder().setSyn(true).build())
                 .setUseSyn(true)
                 .build());
-      } else if (feature.TIME_EXCEEDED() != null) {
-        icmpType = IcmpType.TIME_EXCEEDED;
-      } else if (feature.TTL_EXCEEDED() != null) {
-        icmpType = IcmpType.TIME_EXCEEDED;
-      } else if (feature.TRACEROUTE() != null) {
-        icmpType = IcmpType.TRACEROUTE;
-      } else if (feature.UNREACHABLE() != null) {
-        icmpType = IcmpType.DESTINATION_UNREACHABLE;
       } else if (feature.URG() != null) {
         tcpFlags.add(
             TcpFlagsMatchConditions.builder()
                 .setTcpFlags(TcpFlags.builder().setUrg(true).build())
                 .setUseUrg(true)
                 .build());
+      } else if (feature.BEYOND_SCOPE() != null) {
+        icmpType = 1;
+        icmpCode = 2;
+      } else if (feature.DESTINATION_UNREACHABLE() != null) {
+        icmpType = 1;
+        icmpCode = 3;
+      } else if (feature.ECHO_REPLY() != null) {
+        icmpType = 129;
+        icmpCode = 0;
+      } else if (feature.ECHO_REQUEST() != null) {
+        icmpType = 128;
+        icmpCode = 0;
+      } else if (feature.HOP_LIMIT() != null) {
+        icmpType = 3;
+        icmpCode = 0;
+      } else if (feature.MLD_QUERY() != null) {
+        icmpType = 130;
+      } else if (feature.MLD_REDUCTION() != null) {
+        icmpType = 132;
+      } else if (feature.MLD_REPORT() != null) {
+        icmpType = 131;
+      } else if (feature.ND_NA() != null) {
+        icmpType = 136;
+      } else if (feature.ND_NS() != null) {
+        icmpType = 135;
+      } else if (feature.PACKET_TOO_BIG() != null) {
+        icmpType = 2;
+      } else if (feature.PARAMETER_PROBLEM() != null) {
+        icmpType = 4;
+      } else if (feature.PORT_UNREACHABLE() != null) {
+        icmpType = 1;
+        icmpCode = 4;
+      } else if (feature.REASSEMBLY_TIMEOUT() != null) {
+        icmpType = 3;
+        icmpCode = 1;
+      } else if (feature.REDIRECT() != null) {
+        icmpType = 137;
+      } else if (feature.ROUTER_ADVERTISEMENT() != null) {
+        icmpType = 134;
+      } else if (feature.ROUTER_SOLICITATION() != null) {
+        icmpType = 133;
+      } else if (feature.TIME_EXCEEDED() != null) {
+        icmpType = 3;
+      } else if (feature.UNREACHABLE() != null) {
+        icmpType = 1;
+      } else if (feature.icmp_message_type != null) {
+        icmpType = toInteger(feature.icmp_message_type);
+        if (feature.icmp_message_code != null) {
+          icmpCode = toInteger(feature.icmp_message_code);
+        }
       } else {
         // warn(ctx, "Unsupported clause in IPv6 extended access list: " + getFullText(feature));
       }
@@ -10428,13 +10445,11 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
       return toIp6(ctx.wildcard);
     } else if (ctx.ANY() != null || ctx.ANY6() != null || ctx.address_group != null) {
       return Ip6.MAX;
-    } else if (ctx.HOST() != null) {
+    } else if (ctx.ipv6 != null) {
+      // a single address, with or without "host"
       return Ip6.ZERO;
     } else if (ctx.ipv6_prefix != null) {
       return Prefix6.parse(ctx.ipv6_prefix.getText()).getPrefixWildcard();
-    } else if (ctx.ip != null) {
-      // basically same as host
-      return Ip6.ZERO;
     } else {
       throw convError(Ip.class, ctx);
     }
