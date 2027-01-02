@@ -93,6 +93,7 @@ import org.batfish.datamodel.BgpSessionProperties;
 import org.batfish.datamodel.BgpSessionProperties.SessionType;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRouteMetadata;
 import org.batfish.datamodel.DataPlane;
@@ -2987,6 +2988,44 @@ class FrrGrammarTest {
   void testInterface_IPv6() {
     parseLines("interface swp1", "ipv6 nd ra-interval 10", "ipv6 address 172:65:1::3/128");
     assertTrue(_warnings.getParseWarnings().isEmpty());
+  }
+
+  @Test
+  void testInterface_ipv6Address() {
+    parseLines(
+        "interface swp1",
+        " ip address 10.0.0.1/24",
+        " ipv6 address 2001:db8::1/64",
+        " ipv6 address 2001:DB8:1::/127",
+        " ipv6 address fe80::1/64",
+        " ipv6 address 2001:db8::2/128",
+        "interface lo",
+        " ipv6 address ::1/128");
+    assertThat(_warnings.getParseWarnings(), empty());
+    assertThat(
+        _frr.getInterfaces().get("swp1").getIpv6Addresses(),
+        contains(
+            ConcreteInterfaceAddress6.parse("2001:db8::1/64"),
+            ConcreteInterfaceAddress6.parse("2001:db8:1::/127"),
+            ConcreteInterfaceAddress6.parse("fe80::1/64"),
+            ConcreteInterfaceAddress6.parse("2001:db8::2/128")));
+    assertThat(
+        _frr.getInterfaces().get("swp1").getIpAddresses(),
+        contains(ConcreteInterfaceAddress.parse("10.0.0.1/24")));
+    assertThat(
+        _frr.getInterfaces().get("lo").getIpv6Addresses(),
+        contains(ConcreteInterfaceAddress6.parse("::1/128")));
+  }
+
+  @Test
+  void testInterface_ipv6AddressZeroLength() {
+    parseLines("interface swp1", " ipv6 address 2001:db8::1/0", " ipv6 address 2001:db8::2/64");
+    assertThat(
+        _warnings.getParseWarnings(),
+        contains(hasComment("Invalid IPv6 interface address: 2001:db8::1/0")));
+    assertThat(
+        _frr.getInterfaces().get("swp1").getIpv6Addresses(),
+        contains(ConcreteInterfaceAddress6.parse("2001:db8::2/64")));
   }
 
   @Test
