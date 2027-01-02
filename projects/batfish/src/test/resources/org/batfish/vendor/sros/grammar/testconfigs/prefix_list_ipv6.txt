@@ -1,0 +1,59 @@
+# Configuration format version 26.3 revision 0
+configure {
+    system {
+        name "prefix-list-ipv6"
+    }
+    policy-options {
+        prefix-list "mixed" {
+            prefix 10.0.0.0/8 type exact {
+            }
+            prefix 2001:db8:1::/48 type exact {
+            }
+            prefix 2001:db8:2::/48 type longer {
+            }
+            prefix 2001:db8:3::/48 type through {
+                through-length 128
+            }
+            prefix 2001:db8:4::/48 type range {
+                start-length 64
+                end-length 128
+            }
+            prefix 2001:db8:5::/48 type to {
+                to-prefix 2001:db8:5:1::/64 { }
+                to-prefix 2001:db8:5:2::1/128 { }
+            }
+            prefix 2001:db8:6::/48 type address-mask {
+                mask-pattern ffff:ffff:ffff:: { }
+                mask-pattern ffff:ffff:: { }
+            }
+            prefix ::/0 type exact {
+            }
+            prefix 2001:db8:7::/48 type exact {
+            }
+            prefix 2001:db8:7::/48 type longer {
+            }
+        }
+        policy-statement "p" {
+            entry 10 {
+                from {
+                    prefix-list ["mixed"]
+                    protocol {
+                        name [ospf3]
+                    }
+                }
+                action {
+                    action-type accept
+                }
+            }
+        }
+    }
+}
+/configure policy-options prefix-list "flat" prefix 2001:db8:11::/48 type exact
+/configure policy-options prefix-list "flat" prefix 2001:db8:12::/48 type longer
+/configure policy-options prefix-list "flat" prefix 2001:db8:13::/48 type through through-length 64
+/configure policy-options prefix-list "flat" prefix 2001:db8:14::/48 type range start-length 56
+/configure policy-options prefix-list "flat" prefix 2001:db8:14::/48 type range end-length 64
+/configure policy-options prefix-list "flat" prefix 2001:db8:15::/48 type to to-prefix 2001:db8:15:1::/64
+/configure policy-options prefix-list "flat" prefix 2001:db8:16::/48 type address-mask mask-pattern ffff:ffff:ffff::
+/configure policy-options policy-statement "q" entry 10 from protocol name [ospf3 static]
+/configure policy-options policy-statement "q" entry 10 action action-type accept

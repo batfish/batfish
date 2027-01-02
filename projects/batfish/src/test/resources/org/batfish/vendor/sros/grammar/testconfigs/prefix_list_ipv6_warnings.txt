@@ -1,0 +1,31 @@
+# Configuration format version 26.3 revision 0
+configure {
+    policy-options {
+        prefix-list "bad" {
+            prefix 2001:db8::/129 type exact {
+            }
+            prefix 2001:db8:1::/48 type through {
+                through-length 129
+            }
+            prefix 2001:db8:2::/48 type range {
+                start-length 32
+                end-length 64
+            }
+            prefix 2001:db8:3::/48 type to {
+                to-prefix 10.0.0.0/8 { }
+            }
+            prefix 2001:db8:4::/48 type address-mask {
+                mask-pattern 255.0.0.0 { }
+            }
+            prefix 10.0.0.0/8 type to {
+                to-prefix 2001:db8::/64 { }
+            }
+            prefix 2001:db8:5::/48 type bogus {
+            }
+        }
+    }
+}
+/configure policy-options prefix-list "bad" prefix bogus:: type exact
+/configure policy-options prefix-list "bad" prefix 10.0.0.999/32 type exact
+/configure policy-options prefix-list "bad" prefix 10.1.0.0/16 type range start-length 32
+/configure policy-options prefix-list "bad" prefix 10.1.0.0/16 type range end-length 24

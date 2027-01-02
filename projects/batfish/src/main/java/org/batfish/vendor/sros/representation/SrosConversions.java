@@ -399,6 +399,8 @@ public final class SrosConversions {
               RoutingProtocol.OSPF_IA,
               RoutingProtocol.OSPF_E1,
               RoutingProtocol.OSPF_E2);
+      // OSPFv3 routes are not modeled.
+      case OSPF3 -> ImmutableList.of();
       case ISIS -> ImmutableList.of(RoutingProtocol.ISIS_L1, RoutingProtocol.ISIS_L2);
     };
   }
