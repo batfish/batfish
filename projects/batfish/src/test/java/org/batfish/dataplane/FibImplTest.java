@@ -772,4 +772,26 @@ final class FibImplTest {
         equalTo(ImmutableSet.of("Eth1", "Eth3", "Eth4")));
     assertThat(fib.get(Ip.parse("10.0.1.1")), hasSize(1));
   }
+
+  @Test
+  void testForEachEntryAndNumEntries() {
+    Rib rib = new Rib();
+    StaticRoute.Builder srb = StaticRoute.testBuilder().setAdministrativeCost(1);
+    rib.mergeRoute(
+        annotateRoute(
+            srb.setNetwork(Prefix.parse("1.0.0.0/8")).setNextHopInterface("Eth1").build()));
+    rib.mergeRoute(
+        annotateRoute(
+            srb.setNetwork(Prefix.parse("1.0.0.0/8")).setNextHopInterface("Eth2").build()));
+    rib.mergeRoute(
+        annotateRoute(
+            srb.setNetwork(Prefix.parse("2.0.0.0/8")).setNextHopInterface("Eth1").build()));
+    Fib fib = new FibImpl(rib, alwaysTrue());
+
+    List<FibEntry> visited = new ArrayList<>();
+    fib.forEachEntry(visited::add);
+    assertThat(visited, hasSize(3));
+    assertThat(visited, equalTo(ImmutableList.copyOf(fib.allEntries())));
+    assertThat(fib.numEntries(), equalTo(3));
+  }
 }

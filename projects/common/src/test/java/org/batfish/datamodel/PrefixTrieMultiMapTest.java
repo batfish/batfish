@@ -302,6 +302,23 @@ class PrefixTrieMultiMapTest {
   }
 
   @Test
+  void testForEachElement() {
+    PrefixTrieMultiMap<Integer> map = new PrefixTrieMultiMap<>();
+    List<Integer> visited = new ArrayList<>();
+    map.forEachElement(visited::add);
+    assertThat(visited, empty());
+
+    map.put(Prefix.ZERO, 0);
+    map.put(Prefix.parse("10.0.0.0/8"), 1);
+    map.put(Prefix.parse("10.0.0.0/8"), 2);
+    map.put(Prefix.parse("10.1.0.0/16"), 3);
+    map.put(Prefix.parse("20.0.0.0/8"), 4);
+    map.forEachElement(visited::add);
+    assertThat(visited, hasSize(5));
+    assertThat(visited, equalTo(ImmutableList.copyOf(map.getAllElements())));
+  }
+
+  @Test
   void testTraverseEntriesFiltered() {
     PrefixTrieMultiMap<Integer> map = new PrefixTrieMultiMap<>();
     Prefix l = Prefix.parse("0.0.0.0/8");

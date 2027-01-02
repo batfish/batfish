@@ -589,4 +589,13 @@ class AbstractRibTest {
             RouteAdvertisement.adding(backup1),
             RouteAdvertisement.adding(backup2)));
   }
+
+  @Test
+  void testForEachTreeRoute() {
+    setupOverlappingRoutes();
+    List<StaticRoute> visited = new ArrayList<>();
+    _rib.forEachTreeRoute(visited::add);
+    assertThat(visited, hasSize(4));
+    assertThat(visited, equalTo(ImmutableList.copyOf(_rib.getRoutes())));
+  }
 }

@@ -1,6 +1,7 @@
 package org.batfish.datamodel;
 
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 
 public interface GenericRibReadOnly<R extends AbstractRouteDecorator> {
@@ -16,6 +17,14 @@ public interface GenericRibReadOnly<R extends AbstractRouteDecorator> {
 
   /** Return set of {@link R typed routes} this RIB contains. */
   Set<R> getRoutes();
+
+  /**
+   * Passes every route of {@link #getRoutes()} to {@code consumer}, in that set's order. A RIB that
+   * can do so without building the set overrides this.
+   */
+  default void forEachRoute(Consumer<R> consumer) {
+    getRoutes().forEach(consumer);
+  }
 
   /** Return set of backup {@link R typed routes} this RIB contains. */
   Set<R> getBackupRoutes();

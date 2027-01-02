@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -923,6 +924,30 @@ public final class PrefixTrieMultiMap<T> implements Serializable {
         builder.addAll((ImmutableSet<T>) v);
       } else {
         builder.add((T) v);
+      }
+    }
+  }
+
+  /** Passes every element to {@code consumer}, in the order of {@link #getAllElements()}. */
+  public void forEachElement(Consumer<T> consumer) {
+    forEachElement(_root, consumer);
+  }
+
+  @SuppressWarnings("unchecked")
+  private void forEachElement(int node, Consumer<T> consumer) {
+    if (node == NONE) {
+      return;
+    }
+    int a = _nodes[node + 1];
+    int b = _nodes[node + 2];
+    forEachElement(leftOf(a), consumer);
+    forEachElement(rightOf(b), consumer);
+    if (valued(b)) {
+      Object v = _values[_nodes[node + 3]];
+      if (multi(b)) {
+        ((ImmutableSet<T>) v).forEach(consumer);
+      } else {
+        consumer.accept((T) v);
       }
     }
   }

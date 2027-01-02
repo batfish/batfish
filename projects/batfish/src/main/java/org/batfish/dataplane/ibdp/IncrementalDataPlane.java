@@ -10,6 +10,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableTable;
 import com.google.common.collect.Table;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -44,10 +45,12 @@ public final class IncrementalDataPlane implements Serializable, DataPlane {
             ImmutableTable.toImmutableTable(
                 vr -> vr.getConfiguration().getHostname(),
                 VirtualRouter::getName,
-                vr ->
-                    FinalMainRib.of(
-                        vr.getMainRib().getRoutes().stream()
-                            .map(AnnotatedRoute::getAbstractRoute))));
+                vr -> {
+                  // Without getRoutes(), which would leave a second copy of the main RIB in it.
+                  List<AbstractRoute> routes = new ArrayList<>(vr.getMainRib().getNumRoutes());
+                  vr.getMainRib().forEachTreeRoute(r -> routes.add(r.getAbstractRoute()));
+                  return FinalMainRib.of(routes.stream());
+                }));
   }
 
   @Override

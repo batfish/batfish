@@ -7,9 +7,12 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.lessThan;
 
 import com.google.common.collect.ImmutableList;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import org.batfish.datamodel.AbstractRoute;
 import org.batfish.datamodel.AnnotatedRoute;
@@ -752,5 +755,22 @@ class RibTest {
         containsInAnyOrder(
             RouteAdvertisement.withdrawing(nonrecursiveRoute),
             RouteAdvertisement.withdrawing(recursiveRoute)));
+  }
+
+  @Test
+  void testForEachRoute() {
+    Rib rib = new Rib();
+    StaticRoute.Builder srb = StaticRoute.testBuilder().setAdministrativeCost(1);
+    rib.mergeRoute(
+        annotateRoute(srb.setNetwork(Prefix.parse("1.0.0.0/8")).setNextHopInterface("a").build()));
+    rib.mergeRoute(
+        annotateRoute(srb.setNetwork(Prefix.parse("1.0.0.0/8")).setNextHopInterface("b").build()));
+    rib.mergeRoute(
+        annotateRoute(srb.setNetwork(Prefix.parse("2.0.0.0/8")).setNextHopInterface("a").build()));
+
+    List<AnnotatedRoute<AbstractRoute>> visited = new ArrayList<>();
+    rib.forEachRoute(visited::add);
+    assertThat(visited, hasSize(3));
+    assertThat(visited, equalTo(ImmutableList.copyOf(rib.getRoutes())));
   }
 }

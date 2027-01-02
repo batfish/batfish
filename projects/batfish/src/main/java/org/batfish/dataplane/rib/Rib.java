@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -32,6 +33,12 @@ import org.jgrapht.graph.DirectedAcyclicGraph;
  */
 @ParametersAreNonnullByDefault
 public class Rib extends AnnotatedRib<AbstractRoute> implements Serializable {
+
+  @Override
+  public void forEachRoute(Consumer<AnnotatedRoute<AbstractRoute>> consumer) {
+    // This RIB's getRoutes() is its tree's routes, in the tree's order.
+    forEachTreeRoute(consumer);
+  }
 
   /** Encapsulates optional main RIB behavior of enforcing resolvability for active routes. */
   private final class ResolvabilityEnforcer {

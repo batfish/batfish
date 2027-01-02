@@ -1933,11 +1933,13 @@ public final class VirtualRouter {
       return;
     }
     SetMultimap<Integer, Ip> vtepsByVni = Multimaps.newSetMultimap(new HashMap<>(), HashSet::new);
-    _mainRib.getRoutes().stream()
-        .map(r -> r.getAbstractRoute().getNextHop())
-        .filter(NextHopVtep.class::isInstance)
-        .map(NextHopVtep.class::cast)
-        .forEach(nextHopVtep -> vtepsByVni.put(nextHopVtep.getVni(), nextHopVtep.getVtepIp()));
+    // Without getRoutes(): the set it would memoize is a copy of the main RIB that would then sit
+    // beside the FIBs and forwarding analysis computed next, where memory is at its peak.
+    _mainRib.forEachTreeRoute(r -> {
+      if (r.getAbstractRoute().getNextHop() instanceof NextHopVtep nextHopVtep) {
+        vtepsByVni.put(nextHopVtep.getVni(), nextHopVtep.getVtepIp());
+      }
+    });
     Map<Integer, Layer3Vni> newLayer3Vnis = new HashMap<>(_layer3Vnis);
     vtepsByVni
         .asMap()
