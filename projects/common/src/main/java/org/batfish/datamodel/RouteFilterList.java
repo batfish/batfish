@@ -108,18 +108,29 @@ public class RouteFilterList implements Serializable {
     return _vendorStructureId;
   }
 
-  private boolean evaluatePrefix(Prefix prefix) {
-    boolean accept = false;
+  /**
+   * A list with fewer lines than this is scanned on every call. A longer one remembers its answer
+   * for each prefix it is asked about. That costs a map entry per list and prefix that is never
+   * released, and where every device tests its routes against a few short lists it is an entry per
+   * device, list, and route.
+   */
+  private static final int MIN_LINES_TO_CACHE = 9;
+
+  private boolean scanLines(Prefix prefix) {
     for (RouteFilterLine line : _lines) {
       if (line.getIpWildcard().containsIp(prefix.getStartIp())) {
         int prefixLength = prefix.getPrefixLength();
         SubRange range = line.getLengthRange();
         if (prefixLength >= range.getStart() && prefixLength <= range.getEnd()) {
-          accept = line.getAction() == LineAction.PERMIT;
-          break;
+          return line.getAction() == LineAction.PERMIT;
         }
       }
     }
+    return false;
+  }
+
+  private boolean evaluatePrefix(Prefix prefix) {
+    boolean accept = scanLines(prefix);
     if (accept) {
       _permittedCache.get().add(prefix);
     } else {
@@ -130,6 +141,9 @@ public class RouteFilterList implements Serializable {
 
   /** Check if a given prefix is permitted by this filter list. */
   public boolean permits(Prefix prefix) {
+    if (_lines.size() < MIN_LINES_TO_CACHE) {
+      return scanLines(prefix);
+    }
     if (_deniedCache.get().contains(prefix)) {
       return false;
     } else if (_permittedCache.get().contains(prefix)) {
