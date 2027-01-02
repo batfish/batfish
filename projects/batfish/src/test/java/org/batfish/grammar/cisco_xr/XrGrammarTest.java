@@ -185,6 +185,8 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import javax.annotation.Nonnull;
@@ -220,6 +222,7 @@ import org.batfish.datamodel.HeaderSpace;
 import org.batfish.datamodel.Interface;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
+import org.batfish.datamodel.Ip6Wildcard;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.LineAction;
@@ -649,10 +652,9 @@ final class XrGrammarTest {
     assertThat(c.getIpv6Acls(), hasKeys("aclv6"));
     Ipv6AccessList aclv6 = c.getIpv6Acls().get("aclv6");
     // TODO: get the remark line in there too.
-    assertThat(aclv6.getLines(), hasSize(5));
-    // TODO: add support to assign next sequence number and extract sequence number from aclv6 lines
+    assertThat(aclv6.getLines(), aMapWithSize(5));
     assertThat(
-        aclv6.getLines().get(4).getName(),
+        aclv6.getLines().get(60L).getName(),
         equalTo("permit tcp any 1111:1111:1111:1111::/64 eq 8080"));
   }
 
@@ -2668,6 +2670,118 @@ final class XrGrammarTest {
   }
 
   @Test
+  void testIpv6AccessListHostExtraction() {
+    CiscoXrConfiguration vc = parseVendorConfig("xr-ipv6-access-list-lines");
+    SortedMap<Long, Ipv6AccessListLine> lines = vc.getIpv6Acls().get("host").getLines();
+
+    assertThat(
+        lines.get(10L).getSourceIpWildcard(),
+        equalTo(new Ip6Wildcard(Ip6.parse("2001:db8::1"), Ip6.ZERO)));
+    assertThat(
+        lines.get(10L).getDestinationIpWildcard(),
+        equalTo(new Ip6Wildcard(Ip6.parse("2001:db8::2"), Ip6.ZERO)));
+    assertThat(
+        lines.get(20L).getSourceIpWildcard(),
+        equalTo(new Ip6Wildcard(Ip6.parse("2001:db8::3"), Ip6.ZERO)));
+  }
+
+  @Test
+  void testIpv6AccessListSequenceNumberExtraction() {
+    CiscoXrConfiguration vc = parseVendorConfig("xr-ipv6-access-list-lines");
+    SortedMap<Long, Ipv6AccessListLine> lines = vc.getIpv6Acls().get("sequence").getLines();
+
+    assertThat(lines.keySet(), contains(10L, 20L, 30L, 40L));
+    // A line without a sequence number follows the last one by 10
+    assertThat(lines.get(40L).getName(), equalTo("permit ipv6 any host 2001:db8::40"));
+    // A line with the sequence number of an earlier line replaces it
+    assertThat(lines.get(20L).getName(), equalTo("20 deny ipv6 any host 2001:db8::21"));
+    // A sequence number out of range is ignored
+    assertThat(vc.getIpv6Acls().get("bad-sequence").getLines().keySet(), contains(10L, 20L));
+  }
+
+  @Test
+  void testIpv6AccessListFragmentsExtraction() {
+    CiscoXrConfiguration vc = parseVendorConfig("xr-ipv6-access-list-lines");
+    SortedMap<Long, Ipv6AccessListLine> lines = vc.getIpv6Acls().get("fragments").getLines();
+
+    assertTrue(lines.get(10L).getFragments());
+    assertFalse(lines.get(20L).getFragments());
+  }
+
+  @Test
+  void testIpv6AccessListIcmpExtraction() {
+    CiscoXrConfiguration vc = parseVendorConfig("xr-ipv6-access-list-lines");
+    Map<Long, String> names = new TreeMap<>();
+    vc.getIpv6Acls()
+        .get("icmp-names")
+        .getLines()
+        .forEach((seq, l) -> names.put(seq, l.getIcmpType() + "/" + l.getIcmpCode()));
+
+    assertThat(
+        names.values(),
+        contains(
+            "1/null",
+            "1/null",
+            "1/1",
+            "1/2",
+            "1/3",
+            "1/4",
+            "2/null",
+            "3/null",
+            "3/0",
+            "3/1",
+            "4/null",
+            "128/null",
+            "129/null",
+            "133/null",
+            "134/null",
+            "135/null",
+            "136/null",
+            "137/null"));
+
+    SortedMap<Long, Ipv6AccessListLine> numbers = vc.getIpv6Acls().get("icmp-numbers").getLines();
+    assertThat(numbers.get(10L).getIcmpType(), equalTo(128));
+    assertThat(numbers.get(10L).getIcmpCode(), nullValue());
+    assertThat(numbers.get(20L).getIcmpType(), equalTo(1));
+    assertThat(numbers.get(20L).getIcmpCode(), equalTo(4));
+    assertThat(numbers.get(30L).getIcmpType(), equalTo(255));
+    assertThat(numbers.get(30L).getIcmpCode(), equalTo(255));
+  }
+
+  @Test
+  void testIpv6AccessListUnimplementedExtraction() {
+    String hostname = "xr-ipv6-access-list-lines";
+    CiscoXrConfiguration vc = parseVendorConfig(hostname);
+    SortedMap<Long, Ipv6AccessListLine> lines = vc.getIpv6Acls().get("unimplemented").getLines();
+
+    assertTrue(lines.get(10L).getUnimplemented());
+    assertTrue(lines.get(20L).getUnimplemented());
+    assertThat(lines.get(20L).getIcmpType(), nullValue());
+    assertFalse(lines.get(30L).getUnimplemented());
+    assertTrue(lines.get(40L).getUnimplemented());
+  }
+
+  @Test
+  void testIpv6AccessListWarnings() {
+    Batfish batfish = getBatfishForConfigurationNames("xr-ipv6-access-list-lines");
+
+    Warnings warnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    assertThat(
+        warnings,
+        hasParseWarnings(
+            containsInAnyOrder(
+                hasComment("Expected sequence number in range 1-2147483646, but got '2147483647'"),
+                hasComment("Batfish does not model packet TTLs"),
+                hasComment("Unsupported clause in IPv6 extended access list: source-quench"),
+                hasComment("Unsupported clause in IPv6 extended access list: udf foo 0x1 0x1"))));
+  }
+
+  @Test
   void testInterfaceAddressExtraction() {
     String hostname = "xr-interface-address";
     CiscoXrConfiguration vc = parseVendorConfig(hostname);
@@ -4425,9 +4539,9 @@ final class XrGrammarTest {
     // Ipv6
     {
       Ipv6AccessList acl = vc.getIpv6Acls().get("aclv6");
-      assertThat(acl.getLines(), iterableWithSize(2));
-      Ipv6AccessListLine nhIpLine = acl.getLines().get(0);
-      Ipv6AccessListLine nhVrfLine = acl.getLines().get(1);
+      assertThat(acl.getLines(), aMapWithSize(2));
+      Ipv6AccessListLine nhIpLine = acl.getLines().get(30L);
+      Ipv6AccessListLine nhVrfLine = acl.getLines().get(40L);
 
       assertThat(nhIpLine.getNexthop1().getIp(), equalTo(Ip6.parse("3001::")));
       assertNull(nhIpLine.getNexthop1().getVrf());
