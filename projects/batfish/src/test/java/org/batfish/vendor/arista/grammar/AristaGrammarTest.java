@@ -194,6 +194,7 @@ import org.batfish.datamodel.Interface.Dependency;
 import org.batfish.datamodel.Interface.DependencyType;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpSpaceReference;
 import org.batfish.datamodel.IpWildcard;
@@ -214,6 +215,7 @@ import org.batfish.datamodel.ReceivedFromSelf;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.SnmpCommunity;
 import org.batfish.datamodel.SnmpServer;
+import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.SwitchportEncapsulationType;
 import org.batfish.datamodel.SwitchportMode;
 import org.batfish.datamodel.UnnumberedAddress;
@@ -271,6 +273,7 @@ import org.batfish.vendor.arista.representation.MlagConfiguration;
 import org.batfish.vendor.arista.representation.NatProtocol;
 import org.batfish.vendor.arista.representation.OspfNetwork;
 import org.batfish.vendor.arista.representation.OspfProcess;
+import org.batfish.vendor.arista.representation.Prefix6ListLine;
 import org.batfish.vendor.arista.representation.PrefixList;
 import org.batfish.vendor.arista.representation.PrefixListLine;
 import org.batfish.vendor.arista.representation.RouteMap;
@@ -282,6 +285,10 @@ import org.batfish.vendor.arista.representation.RouteMapSetCommunityDelete;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityList;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityListDelete;
 import org.batfish.vendor.arista.representation.RouteMapSetCommunityNone;
+import org.batfish.vendor.arista.representation.RouteMapSetIpv6NextHopLine;
+import org.batfish.vendor.arista.representation.RouteMapSetIpv6NextHopPeerAddress;
+import org.batfish.vendor.arista.representation.RouteMapSetLine;
+import org.batfish.vendor.arista.representation.RouteMapSetNextHopLine;
 import org.batfish.vendor.arista.representation.StandardAccessList;
 import org.batfish.vendor.arista.representation.StandardAccessListActionLine;
 import org.batfish.vendor.arista.representation.StandardAccessListRemarkLine;
@@ -755,6 +762,59 @@ class AristaGrammarTest {
             IPV6_ACCESS_LIST,
             "acl_undefined",
             AristaStructureUsage.INTERFACE_IPV6_ACCESS_GROUP_OUT));
+  }
+
+  @Test
+  void testIpv6PrefixListSequenceNumberExtraction() {
+    AristaConfiguration config = parseVendorConfig("arista_ipv6_prefix_list_seq");
+    assertThat(config.getWarnings().getParseWarnings(), empty());
+
+    Map<Long, Prefix6ListLine> lines = config.getPrefix6Lists().get("PL").getLines();
+    // The unnumbered line follows the highest number so far, and the second 20 replaces the first.
+    assertThat(lines.keySet(), contains(10L, 20L, 30L, 40L));
+    assertThat(lines.get(10L).getSeq(), equalTo(10L));
+    assertThat(lines.get(10L).getAction(), equalTo(LineAction.DENY));
+    assertThat(lines.get(10L).getPrefix(), equalTo(Prefix6.parse("2001:db8:1::/64")));
+    assertThat(lines.get(10L).getLengthRange(), equalTo(new SubRange(64, 64)));
+    assertThat(lines.get(20L).getAction(), equalTo(LineAction.DENY));
+    assertThat(lines.get(20L).getPrefix(), equalTo(Prefix6.parse("2001:db8:5::/48")));
+    assertThat(lines.get(20L).getLengthRange(), equalTo(new SubRange(48, 64)));
+    assertThat(lines.get(30L).getPrefix(), equalTo(Prefix6.parse("2001:db8:3::/48")));
+    assertThat(lines.get(40L).getPrefix(), equalTo(Prefix6.parse("2001:db8:4::/64")));
+
+    assertThat(config.getPrefix6Lists().get("UNNUMBERED").getLines().keySet(), contains(10L, 20L));
+
+    Map<Long, Prefix6ListLine> oneLine = config.getPrefix6Lists().get("ONELINE").getLines();
+    assertThat(oneLine.keySet(), contains(10L, 20L));
+    assertThat(oneLine.get(10L).getPrefix(), equalTo(Prefix6.parse("2001:db8:1::/64")));
+  }
+
+  @Test
+  void testRouteMapSetIpv6NextHopExtraction() {
+    AristaConfiguration config = parseVendorConfig("arista_route_map_set_ipv6_next_hop");
+    assertThat(config.getWarnings().getParseWarnings(), empty());
+
+    List<RouteMapSetLine> address =
+        config.getRouteMaps().get("ADDRESS").getClauses().get(10).getSetList();
+    assertThat(address, contains(isA(RouteMapSetIpv6NextHopLine.class)));
+    assertThat(
+        ((RouteMapSetIpv6NextHopLine) address.get(0)).getNextHop(),
+        equalTo(Ip6.parse("2001:db8::1")));
+
+    assertThat(
+        config.getRouteMaps().get("PEER").getClauses().get(10).getSetList(),
+        contains(isA(RouteMapSetIpv6NextHopPeerAddress.class)));
+
+    List<RouteMapSetLine> both =
+        config.getRouteMaps().get("BOTH").getClauses().get(10).getSetList();
+    assertThat(
+        both, contains(isA(RouteMapSetNextHopLine.class), isA(RouteMapSetIpv6NextHopLine.class)));
+    assertThat(
+        ((RouteMapSetNextHopLine) both.get(0)).getNextHops(), contains(Ip.parse("192.0.2.1")));
+    assertThat(
+        ((RouteMapSetIpv6NextHopLine) both.get(1)).getNextHop(), equalTo(Ip6.parse("2001:db8::2")));
+
+    assertThat(config.getRouteMaps().get("NOT_STORED").getClauses().get(10).getSetList(), empty());
   }
 
   @Test

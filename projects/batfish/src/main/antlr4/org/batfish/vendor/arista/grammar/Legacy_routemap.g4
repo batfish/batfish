@@ -256,11 +256,6 @@ set_ip_precedence_stanza
    ) NEWLINE
 ;
 
-set_ipv6_rm_stanza
-:
-   IPV6 null_rest_of_line
-;
-
 set_local_preference_rm_stanza
 :
    LOCAL_PREFERENCE pref = int_expr NEWLINE
@@ -331,6 +326,7 @@ rm_set
     rms_as_path
     | rms_community
     | rms_distance
+    | rms_ipv6
     | rms_large_community
     // Legacy below
     | set_extcommunity_rm_stanza
@@ -338,7 +334,6 @@ rm_set
     | set_ip_default_nexthop_stanza
     | set_ip_df_rm_stanza
     | set_ip_precedence_stanza
-    | set_ipv6_rm_stanza
     | set_local_preference_rm_stanza
     | set_metric_rm_stanza
     | set_metric_type_rm_stanza
@@ -425,6 +420,41 @@ rms_distance
 // 1-255
   DISTANCE distance = dec NEWLINE
 ;
+
+rms_ipv6
+:
+  IPV6
+  (
+    rmsip6_next_hop
+    | rmsip6_null
+  )
+;
+
+rmsip6_next_hop
+:
+  NEXT_HOP
+  (
+    rmsip6nh_address
+    | rmsip6nh_null
+    | rmsip6nh_peer_address
+  )
+;
+
+// A list of addresses is skipped, not stored.
+rmsip6nh_address
+:
+  nexthop = IPV6_ADDRESS
+  (
+    NEWLINE
+    | IPV6_ADDRESS null_rest_of_line
+  )
+;
+
+rmsip6nh_null: ~(IPV6_ADDRESS | NEWLINE | PEER_ADDRESS) null_rest_of_line;
+
+rmsip6nh_peer_address: PEER_ADDRESS NEWLINE;
+
+rmsip6_null: ~(NEWLINE | NEXT_HOP) null_rest_of_line;
 
 rms_large_community
 :
