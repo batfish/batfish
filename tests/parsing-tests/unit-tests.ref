@@ -72303,16 +72303,6 @@
             }
           ]
         },
-        "configs/juniper_rib_groups" : {
-          "Parse warnings" : [
-            {
-              "Comment" : "This feature is not currently supported",
-              "Line" : 4,
-              "Parser_Context" : "[roi_rib_group ro_interface_routes s_routing_options s_common statement set_line_tail set_line flat_juniper_configuration]",
-              "Text" : "rib-group inet6 interface-routes-rib"
-            }
-          ]
-        },
         "configs/juniper_tacplus" : {
           "Red flags" : [
             {

@@ -1990,7 +1990,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
     return newRoute.build();
   }
 
-  private @Nullable String computeGenerationPolicy(AbstractAggregateRoute route) {
+  private @Nullable String computeGenerationPolicy(AbstractAggregateRoute<Prefix> route) {
     // passive means it is installed whether or not there is a more specific route; active means the
     // more specific route must be present, and policy should also be checked if present.
     // https://www.juniper.net/documentation/en_US/junos/topics/reference/configuration-statement/active-edit-routing-options.html
@@ -2054,7 +2054,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
     return String.format("~CONTRIBUTOR_TO_%s~", prefix);
   }
 
-  private static String computeRouteGenerationPolicyName(AbstractAggregateRoute route) {
+  private static String computeRouteGenerationPolicyName(AbstractAggregateRoute<Prefix> route) {
     Prefix prefix = route.getPrefix();
     return route instanceof AggregateRoute
         ? computeAggregatedRouteGenerationPolicyName(prefix)

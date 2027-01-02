@@ -980,6 +980,7 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Rog_policyContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Rog_routeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Rog_tagContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Roi_rib_groupContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Roif_inet6Context;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Roifie_lanContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Roifie_point_to_pointContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ror_export_ribContext;
@@ -1383,6 +1384,7 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Vni_rangeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Vrf_target_communityContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.ZoneContext;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
+import org.batfish.representation.juniper.AbstractAggregateRoute;
 import org.batfish.representation.juniper.Accounting;
 import org.batfish.representation.juniper.AddressAddressBookEntry;
 import org.batfish.representation.juniper.AddressBook;
@@ -1393,6 +1395,7 @@ import org.batfish.representation.juniper.AddressSetAddressBookEntry;
 import org.batfish.representation.juniper.AddressSetEntry;
 import org.batfish.representation.juniper.AdminGroup;
 import org.batfish.representation.juniper.AggregateRoute;
+import org.batfish.representation.juniper.AggregateRouteV6;
 import org.batfish.representation.juniper.AllVlans;
 import org.batfish.representation.juniper.ApplicationOrApplicationSetReference;
 import org.batfish.representation.juniper.ApplicationSet;
@@ -1490,6 +1493,7 @@ import org.batfish.representation.juniper.FwThenNop;
 import org.batfish.representation.juniper.FwThenPolicer;
 import org.batfish.representation.juniper.FwThenRoutingInstance;
 import org.batfish.representation.juniper.GeneratedRoute;
+import org.batfish.representation.juniper.GeneratedRouteV6;
 import org.batfish.representation.juniper.HostProtocol;
 import org.batfish.representation.juniper.HostSystemService;
 import org.batfish.representation.juniper.IcmpLarge;
@@ -1767,8 +1771,6 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   private static final boolean DEFAULT_VRRP_PREEMPT = true;
 
   private static final int DEFAULT_VRRP_PRIORITY = 100;
-
-  private static final AggregateRoute DUMMY_AGGREGATE_ROUTE = new AggregateRoute(Prefix.ZERO);
 
   private static final BgpGroup DUMMY_BGP_GROUP = new BgpGroup();
 
@@ -3164,7 +3166,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   private AddressSetAddressBookEntry _currentAddressSetAddressBookEntry;
 
-  private AggregateRoute _currentAggregateRoute;
+  private AbstractAggregateRoute<?> _currentAggregateRoute;
 
   private BaseApplication _currentApplication;
 
@@ -3214,7 +3216,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   private PkiCaProfile _currentPkiCaProfile;
 
-  private GeneratedRoute _currentGeneratedRoute;
+  private AbstractAggregateRoute<?> _currentGeneratedRoute;
 
   private Screen _currentScreen;
 
@@ -4634,9 +4636,20 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
         _parser);
   }
 
+  /**
+   * Whether an {@code aggregate} or {@code generate} statement, given its {@code defaults} or
+   * {@code route} child, is under {@code rib <name>.inet6.<n>}.
+   */
+  private static boolean isInInet6Rib(ParserRuleContext ctx) {
+    return ctx.getParent().getParent() instanceof Ror_inet6Context;
+  }
+
   @Override
   public void enterRoa_defaults(Roa_defaultsContext ctx) {
-    _currentAggregateRoute = _currentRoutingInstance.getAggregateRouteDefaults();
+    _currentAggregateRoute =
+        isInInet6Rib(ctx)
+            ? _currentRib.getAggregateRouteDefaultsV6()
+            : _currentRoutingInstance.getAggregateRouteDefaults();
   }
 
   @Override
@@ -4657,8 +4670,15 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
       _currentAggregateRoute = aggregateRoutes.computeIfAbsent(prefix, AggregateRoute::new);
     } else {
       assert ctx.prefix6 != null;
-      toNormalizedPrefix6(ctx.prefix6, "Aggregate route");
-      _currentAggregateRoute = DUMMY_AGGREGATE_ROUTE;
+      Prefix6 prefix = toNormalizedPrefix6(ctx.prefix6, "Aggregate route");
+      if (isInInet6Rib(ctx)) {
+        _currentAggregateRoute =
+            _currentRib.getAggregateRoutesV6().computeIfAbsent(prefix, AggregateRouteV6::new);
+      } else {
+        warn(ctx, "IPv6 aggregate routes are only supported in an inet6 routing table");
+        // Not added to the configuration.
+        _currentAggregateRoute = new AggregateRouteV6(prefix);
+      }
     }
   }
 
@@ -4669,7 +4689,10 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void enterRog_defaults(Rog_defaultsContext ctx) {
-    _currentGeneratedRoute = _currentRoutingInstance.getGeneratedRouteDefaults();
+    _currentGeneratedRoute =
+        isInInet6Rib(ctx)
+            ? _currentRib.getGeneratedRouteDefaultsV6()
+            : _currentRoutingInstance.getGeneratedRouteDefaults();
   }
 
   @Override
@@ -4693,11 +4716,17 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
       Prefix prefix = toNormalizedPrefix(ctx.prefix, "Generated route");
       Map<Prefix, GeneratedRoute> generatedRoutes = _currentRib.getGeneratedRoutes();
       _currentGeneratedRoute = generatedRoutes.computeIfAbsent(prefix, GeneratedRoute::new);
-    } else if (ctx.prefix6 != null) {
-      toNormalizedPrefix6(ctx.prefix6, "Generated route");
-      // dummy generated route not added to configuration
-      _currentGeneratedRoute = new GeneratedRoute(null);
-      todo(ctx);
+    } else {
+      assert ctx.prefix6 != null;
+      Prefix6 prefix = toNormalizedPrefix6(ctx.prefix6, "Generated route");
+      if (isInInet6Rib(ctx)) {
+        _currentGeneratedRoute =
+            _currentRib.getGeneratedRoutesV6().computeIfAbsent(prefix, GeneratedRouteV6::new);
+      } else {
+        warn(ctx, "IPv6 generated routes are only supported in an inet6 routing table");
+        // Not added to the configuration.
+        _currentGeneratedRoute = new GeneratedRouteV6(prefix);
+      }
     }
   }
 
@@ -10092,11 +10121,9 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitRog_policy(Rog_policyContext ctx) {
-    if (_currentGeneratedRoute != null) { // not ipv6
-      _currentGeneratedRoute
-          .getPolicies()
-          .add(toComplexPolicyStatement(ctx.expr, GENERATED_ROUTE_POLICY));
-    }
+    _currentGeneratedRoute
+        .getPolicies()
+        .add(toComplexPolicyStatement(ctx.expr, GENERATED_ROUTE_POLICY));
   }
 
   @Override
@@ -10104,14 +10131,34 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
     _currentGeneratedRoute.setTag(toLong(ctx.tag));
   }
 
+  /** Whether a {@code lan} or {@code point-to-point} export is under {@code family inet6}. */
+  private static boolean isInet6InterfaceRoutesExport(ParserRuleContext ctx) {
+    return ctx.getParent().getParent() instanceof Roif_inet6Context;
+  }
+
+  @Override
+  public void exitRoif_inet6(Roif_inet6Context ctx) {
+    if (ctx.roifi_export() == null) {
+      warn(ctx, "Only export is supported for interface-routes family inet6");
+    }
+  }
+
   @Override
   public void enterRoifie_lan(Roifie_lanContext ctx) {
-    _currentRoutingInstance.setExportLocalRoutesLan(true);
+    if (isInet6InterfaceRoutesExport(ctx)) {
+      _currentRoutingInstance.setExportLocalRoutesLan6(true);
+    } else {
+      _currentRoutingInstance.setExportLocalRoutesLan(true);
+    }
   }
 
   @Override
   public void exitRoifie_point_to_point(Roifie_point_to_pointContext ctx) {
-    _currentRoutingInstance.setExportLocalRoutesPointToPoint(true);
+    if (isInet6InterfaceRoutesExport(ctx)) {
+      _currentRoutingInstance.setExportLocalRoutesPointToPoint6(true);
+    } else {
+      _currentRoutingInstance.setExportLocalRoutesPointToPoint(true);
+    }
   }
 
   @Override
@@ -10124,7 +10171,8 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
       _currentRoutingInstance.applyRibGroup(RoutingProtocol.LOCAL, groupName);
     }
     if (ctx.INET6() != null) {
-      todo(ctx);
+      _currentRoutingInstance.applyRibGroup6(RoutingProtocol.CONNECTED, groupName);
+      _currentRoutingInstance.applyRibGroup6(RoutingProtocol.LOCAL, groupName);
     }
   }
 

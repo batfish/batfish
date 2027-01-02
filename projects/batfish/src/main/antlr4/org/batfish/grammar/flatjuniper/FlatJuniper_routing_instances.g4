@@ -1084,7 +1084,7 @@ roi_family
    FAMILY
    (
       roif_inet
-      | roif_null
+      | roif_inet6
    )
 ;
 
@@ -1101,9 +1101,13 @@ roif_inet
    )
 ;
 
-roif_null
+roif_inet6
 :
-   INET6 null_filler
+   INET6
+   (
+      roifi_export
+      | null_filler
+   )
 ;
 
 roifi_export
