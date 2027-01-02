@@ -177,6 +177,7 @@ import org.batfish.datamodel.Bgpv4Route.Builder;
 import org.batfish.datamodel.Bgpv4ToEvpnVrfLeakConfig;
 import org.batfish.datamodel.BumTransportMethod;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.ConnectedRouteMetadata;
@@ -662,6 +663,48 @@ class AristaGrammarTest {
                 hasComment(
                     "Invalid wildcard mask (expecting the inverse of a subnet mask): 0.0.1.0"),
                 hasText("network 10.0.0.0 0.0.1.0 area 0.0.0.123"))));
+  }
+
+  @Test
+  void testInterfaceIpv6AddressExtraction() {
+    AristaConfiguration config = parseVendorConfig("arista_interface_ipv6_address");
+    assertThat(
+        config.getWarnings().getParseWarnings(),
+        contains(
+            allOf(
+                hasComment("Invalid IPv6 interface address: 2001:db8:3::1/0"),
+                hasText("2001:db8:3::1/0"))));
+    assertThat(config.getInterfaces().get("Ethernet3").getIpv6Addresses(), empty());
+
+    org.batfish.vendor.arista.representation.Interface ethernet1 =
+        config.getInterfaces().get("Ethernet1");
+    assertTrue(ethernet1.getIpv6Enable());
+    assertThat(
+        ethernet1.getIpv6Addresses(),
+        contains(
+            ConcreteInterfaceAddress6.parse("2001:db8:1::1/64"),
+            ConcreteInterfaceAddress6.parse("2001:db8:2::1/127")));
+    assertThat(
+        ethernet1.getIpv6LinkLocalAddress(),
+        equalTo(ConcreteInterfaceAddress6.parse("fe80::1/64")));
+    assertThat(ethernet1.getIpv6VirtualAddresses(), empty());
+    assertNull(ethernet1.getAddress());
+
+    org.batfish.vendor.arista.representation.Interface ethernet2 =
+        config.getInterfaces().get("Ethernet2");
+    assertFalse(ethernet2.getIpv6Enable());
+    assertThat(ethernet2.getIpv6Addresses(), empty());
+    assertNull(ethernet2.getIpv6LinkLocalAddress());
+
+    org.batfish.vendor.arista.representation.Interface vlan10 =
+        config.getInterfaces().get("Vlan10");
+    assertThat(
+        vlan10.getIpv6VirtualAddresses(),
+        contains(
+            ConcreteInterfaceAddress6.parse("2001:db8:10::1/64"),
+            ConcreteInterfaceAddress6.parse("2001:db8:11::1/64")));
+    assertThat(vlan10.getIpv6Addresses(), empty());
+    assertNull(vlan10.getIpv6LinkLocalAddress());
   }
 
   @Test
