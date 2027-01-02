@@ -1,10 +1,13 @@
 package org.batfish.vendor.sros.representation;
 
 import java.io.Serializable;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 
 /**
  * An SR-OS router interface (e.g. {@code router "Base" interface "system"}), keyed by its
@@ -130,6 +133,29 @@ public final class RouterInterface implements Serializable {
     return ConcreteInterfaceAddress.create(_primaryAddress, _primaryPrefixLength);
   }
 
+  /** Whether the interface has an {@code ipv6} context, with or without addresses. */
+  public boolean getIpv6Enabled() {
+    return _ipv6Enabled;
+  }
+
+  public void setIpv6Enabled(boolean ipv6Enabled) {
+    _ipv6Enabled = ipv6Enabled;
+  }
+
+  /** The {@code ipv6 address} entries, keyed by address, in configuration order. */
+  public @Nonnull Map<Ip6, RouterInterfaceIpv6Address> getIpv6Addresses() {
+    return _ipv6Addresses;
+  }
+
+  /** The {@code ipv6 link-local-address address}, or {@code null} if unset. */
+  public @Nullable Ip6 getIpv6LinkLocalAddress() {
+    return _ipv6LinkLocalAddress;
+  }
+
+  public void setIpv6LinkLocalAddress(@Nullable Ip6 ipv6LinkLocalAddress) {
+    _ipv6LinkLocalAddress = ipv6LinkLocalAddress;
+  }
+
   private final @Nonnull String _name;
   private @Nullable String _port;
   private @Nullable Integer _encapsulationVlan;
@@ -140,4 +166,8 @@ public final class RouterInterface implements Serializable {
   private boolean _serviceAdminStateEnable = true;
   private @Nullable Ip _primaryAddress;
   private @Nullable Integer _primaryPrefixLength;
+  private boolean _ipv6Enabled;
+  private final @Nonnull Map<Ip6, RouterInterfaceIpv6Address> _ipv6Addresses =
+      new LinkedHashMap<>();
+  private @Nullable Ip6 _ipv6LinkLocalAddress;
 }

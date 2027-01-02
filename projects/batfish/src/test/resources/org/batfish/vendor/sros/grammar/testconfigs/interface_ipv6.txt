@@ -1,0 +1,75 @@
+# TiMOS-B-26.3.R1 both/x86_64 Nokia 7750 SR-1
+# Configuration format version 26.3 revision 0
+configure {
+    router "Base" {
+        interface "multiple" {
+            port 1/1/c1/1
+            ipv6 {
+                link-local-address {
+                    address fe80::1
+                }
+                address 2001:db8:1::1 {
+                    prefix-length 64
+                }
+                address 2001:db8:2:: {
+                    prefix-length 64
+                    eui-64 true
+                }
+                address 2001:db8:3::1 {
+                    prefix-length 127
+                    eui-64 false
+                }
+            }
+        }
+        interface "enabled" {
+            port 1/1/c2/1
+            ipv6 { }
+        }
+        interface "ipv4-only" {
+            port 1/1/c3/1
+            ipv4 {
+                primary {
+                    address 10.0.0.0
+                    prefix-length 31
+                }
+            }
+        }
+    }
+    service {
+        vprn "RED" {
+            interface "vprn-if" {
+                sap 1/1/c4/1 {
+                }
+                ipv6 {
+                    link-local-address {
+                        address fe80::2
+                    }
+                    address 2001:db8:4::1 {
+                        prefix-length 64
+                    }
+                }
+            }
+        }
+        ies "ies" {
+            interface "ies-if" {
+                loopback
+                ipv6 {
+                    link-local-address {
+                        address fe80::3
+                    }
+                    address 2001:db8:5::1 {
+                        prefix-length 128
+                    }
+                }
+            }
+        }
+    }
+}
+/configure router "Base" interface "flat" port 1/1/c5/1
+/configure router "Base" interface "flat" ipv6 address 2001:db8:6::1 prefix-length 64
+/configure router "Base" interface "flat" ipv6 address 2001:db8:7:: prefix-length 64
+/configure router "Base" interface "flat" ipv6 address 2001:db8:7:: eui-64 true
+/configure router "Base" interface "flat" ipv6 link-local-address address fe80::4
+/configure router "Base" interface "flat-enabled" ipv6
+/configure router "Base" interface "flat" ipv6 address 2001:db8:8:: prefix-length 64
+/configure router "Base" interface "flat" ipv6 address 2001:db8:8:: eui-64

@@ -4,6 +4,7 @@ import static com.google.common.base.MoreObjects.firstNonNull;
 import static com.google.common.base.Preconditions.checkState;
 import static java.util.Objects.requireNonNull;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Range;
 import com.google.errorprone.annotations.FormatMethod;
@@ -17,6 +18,7 @@ import org.antlr.v4.runtime.ParserRuleContext;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.Prefix;
 import org.batfish.datamodel.SubRange;
@@ -47,6 +49,7 @@ import org.batfish.vendor.sros.representation.PrefixList;
 import org.batfish.vendor.sros.representation.PrefixListEntry;
 import org.batfish.vendor.sros.representation.Router;
 import org.batfish.vendor.sros.representation.RouterInterface;
+import org.batfish.vendor.sros.representation.RouterInterfaceIpv6Address;
 import org.batfish.vendor.sros.representation.SrosConfiguration;
 import org.batfish.vendor.sros.representation.SrosStructureType;
 import org.batfish.vendor.sros.representation.SrosStructureUsage;
@@ -83,6 +86,14 @@ public final class SrosFeatureExtractor {
   private static final IntegerSpace DOT1Q_TAG_SPACE = IntegerSpace.of(new SubRange(1, 4094));
 
   private static final IntegerSpace IPV4_PREFIX_LENGTH_SPACE = IntegerSpace.of(new SubRange(0, 32));
+
+  /** IPv6 prefix length: YANG {@code prefix-length} under a router interface is {@code 4..128}. */
+  private static final IntegerSpace IPV6_PREFIX_LENGTH_SPACE =
+      IntegerSpace.of(new SubRange(4, 128));
+
+  /** Leaves of an interface's {@code ipv6 address} entry that are not stored. */
+  private static final List<String> UNSUPPORTED_IPV6_ADDRESS_LEAVES =
+      ImmutableList.of("duplicate-address-detection", "primary-preference", "track-srrp", "tag");
 
   /** Line-card and MDA slot numbers (YANG {@code uint32}; constrained to a sane positive range). */
   private static final IntegerSpace SLOT_SPACE = IntegerSpace.of(new SubRange(1, 255));
@@ -467,7 +478,8 @@ public final class SrosFeatureExtractor {
 
   /**
    * Build a {@link RouterInterface} with its {@code admin-state} (enabled unless explicitly {@code
-   * disable}), {@code loopback}, and {@code ipv4 primary} address, but no binding.
+   * disable}), {@code loopback}, {@code ipv4 primary} address, and {@code ipv6} addresses, but no
+   * binding.
    */
   private @Nonnull RouterInterface toRouterInterface(String name, SrosStatementTree ifaceNode) {
     RouterInterface iface = new RouterInterface(name);
@@ -487,7 +499,63 @@ public final class SrosFeatureExtractor {
               "prefix-length")
           .ifPresent(iface::setPrimaryPrefixLength);
     }
+    extractInterfaceIpv6(iface, ifaceNode.getChild("ipv6"));
     return iface;
+  }
+
+  private void extractInterfaceIpv6(RouterInterface iface, @Nullable SrosStatementTree ipv6) {
+    if (ipv6 == null) {
+      return;
+    }
+    // `ipv6` is a presence container: it enables IPv6 even with no address.
+    iface.setIpv6Enabled(true);
+    SrosStatementTree linkLocal = ipv6.getChild("link-local-address");
+    if (linkLocal != null) {
+      iface.setIpv6LinkLocalAddress(
+          toIp6(
+              singleValue(linkLocal, "address"),
+              singleValueNode(linkLocal, "address"),
+              "link-local-address"));
+      warnUnsupportedIpv6AddressLeaves(linkLocal);
+    }
+    SrosStatementTree addressList = ipv6.getChild("address");
+    if (addressList == null) {
+      return;
+    }
+    for (Map.Entry<String, SrosStatementTree> e : addressList.getChildren().entrySet()) {
+      SrosStatementTree addressNode = e.getValue();
+      Ip6 ip = toIp6(e.getKey(), withContext(addressNode), "interface");
+      if (ip == null) {
+        continue;
+      }
+      RouterInterfaceIpv6Address address =
+          iface.getIpv6Addresses().computeIfAbsent(ip, RouterInterfaceIpv6Address::new);
+      toIntegerInSpace(
+              singleValue(addressNode, "prefix-length"),
+              singleValueNode(addressNode, "prefix-length"),
+              IPV6_PREFIX_LENGTH_SPACE,
+              "prefix-length")
+          .ifPresent(address::setPrefixLength);
+      SrosStatementTree eui64Node = addressNode.getChild("eui-64");
+      // `eui-64` alone and `eui-64 true` are the same.
+      Boolean eui64 =
+          eui64Node != null && !eui64Node.hasChildren()
+              ? Boolean.TRUE
+              : toBoolean(eui64Node, "eui-64");
+      if (eui64 != null) {
+        address.setEui64(eui64);
+      }
+      warnUnsupportedIpv6AddressLeaves(addressNode);
+    }
+  }
+
+  private void warnUnsupportedIpv6AddressLeaves(SrosStatementTree addressNode) {
+    for (String leaf : UNSUPPORTED_IPV6_ADDRESS_LEAVES) {
+      SrosStatementTree leafNode = addressNode.getChild(leaf);
+      if (leafNode != null) {
+        warnf(withContext(leafNode), "%s of an IPv6 address is not supported", leaf);
+      }
+    }
   }
 
   /**
@@ -1314,6 +1382,30 @@ public final class SrosFeatureExtractor {
     Optional<Ip> ip = Ip.tryParse(text);
     if (ip.isEmpty()) {
       warnf(requireNonNull(ctxNode), "expected an IPv4 address %s but got '%s'", what, text);
+    }
+    return ip.orElse(null);
+  }
+
+  /**
+   * {@code node}, or if no statement ends at it, its first descendant at which one does. A list key
+   * or leaf name in the middle of a flat {@code /configure} line has no source context of its own.
+   */
+  private static @Nonnull SrosStatementTree withContext(SrosStatementTree node) {
+    SrosStatementTree current = node;
+    while (current.firstDefContext() == null) {
+      current = current.getChildren().values().iterator().next();
+    }
+    return current;
+  }
+
+  private @Nullable Ip6 toIp6(
+      @Nullable String text, @Nullable SrosStatementTree ctxNode, String what) {
+    if (text == null) {
+      return null;
+    }
+    Optional<Ip6> ip = Ip6.tryParse(text);
+    if (ip.isEmpty()) {
+      warnf(requireNonNull(ctxNode), "expected an IPv6 address %s but got '%s'", what, text);
     }
     return ip.orElse(null);
   }
