@@ -223,6 +223,7 @@ import org.batfish.common.util.CommonUtil;
 import org.batfish.datamodel.AaaAuthenticationLoginList;
 import org.batfish.datamodel.AuthenticationMethod;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.DiffieHellmanGroup;
 import org.batfish.datamodel.DscpType;
@@ -621,6 +622,9 @@ import org.batfish.vendor.arista.grammar.AristaParser.If_ip_helper_addressContex
 import org.batfish.vendor.arista.grammar.AristaParser.If_ip_inband_access_groupContext;
 import org.batfish.vendor.arista.grammar.AristaParser.If_ip_local_proxy_arp_eosContext;
 import org.batfish.vendor.arista.grammar.AristaParser.If_ip_virtual_routerContext;
+import org.batfish.vendor.arista.grammar.AristaParser.If_ipv6_address_addressContext;
+import org.batfish.vendor.arista.grammar.AristaParser.If_ipv6_address_virtualContext;
+import org.batfish.vendor.arista.grammar.AristaParser.If_ipv6_enableContext;
 import org.batfish.vendor.arista.grammar.AristaParser.If_ipv6_traffic_filterContext;
 import org.batfish.vendor.arista.grammar.AristaParser.If_isis_enableContext;
 import org.batfish.vendor.arista.grammar.AristaParser.If_isis_metricContext;
@@ -714,6 +718,7 @@ import org.batfish.vendor.arista.grammar.AristaParser.Ipsec_authenticationContex
 import org.batfish.vendor.arista.grammar.AristaParser.Ipsec_encryptionContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ipsec_encryption_arubaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ipv6_address_virtual_source_natContext;
+import org.batfish.vendor.arista.grammar.AristaParser.Ipv6_prefixContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ipv6_prefix_list_stanzaContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Ipv6_prefix_list_tailContext;
 import org.batfish.vendor.arista.grammar.AristaParser.Is_type_is_stanzaContext;
@@ -5531,6 +5536,40 @@ public class AristaControlPlaneExtractor extends AristaParserBaseListener
       }
       iface.getStaticSourceNats().add(nat);
     }
+  }
+
+  @Override
+  public void exitIf_ipv6_address_address(If_ipv6_address_addressContext ctx) {
+    toInterfaceAddress6(ctx, ctx.addr)
+        .ifPresent(addr ->
+            _currentInterfaces.forEach(i -> {
+              if (ctx.LINK_LOCAL() != null) {
+                i.setIpv6LinkLocalAddress(addr);
+              } else {
+                i.getIpv6Addresses().add(addr);
+              }
+            }));
+  }
+
+  @Override
+  public void exitIf_ipv6_address_virtual(If_ipv6_address_virtualContext ctx) {
+    toInterfaceAddress6(ctx, ctx.addr)
+        .ifPresent(addr -> _currentInterfaces.forEach(i -> i.getIpv6VirtualAddresses().add(addr)));
+  }
+
+  private @Nonnull Optional<ConcreteInterfaceAddress6> toInterfaceAddress6(
+      ParserRuleContext messageCtx, Ipv6_prefixContext ctx) {
+    Optional<ConcreteInterfaceAddress6> address =
+        ConcreteInterfaceAddress6.tryParse(ctx.prefix.getText());
+    if (!address.isPresent()) {
+      warn(messageCtx, String.format("Invalid IPv6 interface address: %s", ctx.getText()));
+    }
+    return address;
+  }
+
+  @Override
+  public void exitIf_ipv6_enable(If_ipv6_enableContext ctx) {
+    _currentInterfaces.forEach(i -> i.setIpv6Enable(true));
   }
 
   @Override

@@ -16,6 +16,7 @@ import java.util.TreeSet;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.SubRange;
@@ -142,6 +143,11 @@ public class Interface implements Serializable {
   private ConcreteInterfaceAddress _address;
   private boolean _addressVirtual;
 
+  private final @Nonnull Set<ConcreteInterfaceAddress6> _ipv6Addresses;
+  private boolean _ipv6Enable;
+  private @Nullable ConcreteInterfaceAddress6 _ipv6LinkLocalAddress;
+  private final @Nonnull Set<ConcreteInterfaceAddress6> _ipv6VirtualAddresses;
+
   private @Nullable String _unnumberedSourceInterface;
 
   private boolean _proxyArp;
@@ -187,6 +193,8 @@ public class Interface implements Serializable {
     _declaredNames = ImmutableSortedSet.of();
     _destinationStaticNats = ImmutableList.of();
     _dhcpRelayAddresses = new TreeSet<>();
+    _ipv6Addresses = new LinkedHashSet<>();
+    _ipv6VirtualAddresses = new LinkedHashSet<>();
     _isisInterfaceMode = IsisInterfaceMode.UNSET;
     _memberInterfaces = new HashSet<>();
     _name = name;
@@ -298,6 +306,34 @@ public class Interface implements Serializable {
 
   public String getIncomingFilter() {
     return _incomingFilter;
+  }
+
+  /** Addresses of {@code ipv6 address}, excluding the link-local one. */
+  public @Nonnull Set<ConcreteInterfaceAddress6> getIpv6Addresses() {
+    return _ipv6Addresses;
+  }
+
+  /** Whether {@code ipv6 enable} is configured. */
+  public boolean getIpv6Enable() {
+    return _ipv6Enable;
+  }
+
+  public void setIpv6Enable(boolean ipv6Enable) {
+    _ipv6Enable = ipv6Enable;
+  }
+
+  /** Address of {@code ipv6 address ... link-local}. */
+  public @Nullable ConcreteInterfaceAddress6 getIpv6LinkLocalAddress() {
+    return _ipv6LinkLocalAddress;
+  }
+
+  public void setIpv6LinkLocalAddress(@Nullable ConcreteInterfaceAddress6 ipv6LinkLocalAddress) {
+    _ipv6LinkLocalAddress = ipv6LinkLocalAddress;
+  }
+
+  /** Addresses of {@code ipv6 address virtual}. */
+  public @Nonnull Set<ConcreteInterfaceAddress6> getIpv6VirtualAddresses() {
+    return _ipv6VirtualAddresses;
   }
 
   public Long getIsisCost() {

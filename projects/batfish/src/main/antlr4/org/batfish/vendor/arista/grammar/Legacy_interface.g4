@@ -675,8 +675,8 @@ if_ipv6_address
    (
       if_ipv6_address_auto_config_null
       | if_ipv6_address_dhcp_null
-      | if_ipv6_address_prefix_null
-      | if_ipv6_address_virtual_null
+      | if_ipv6_address_address
+      | if_ipv6_address_virtual
    )
 ;
 
@@ -690,14 +690,14 @@ if_ipv6_address_dhcp_null
    DHCP NEWLINE
 ;
 
-if_ipv6_address_prefix_null
+if_ipv6_address_address
 :
-   IPV6_PREFIX LINK_LOCAL? NEWLINE
+   addr = ipv6_prefix LINK_LOCAL? NEWLINE
 ;
 
-if_ipv6_address_virtual_null
+if_ipv6_address_virtual
 :
-   VIRTUAL IPV6_PREFIX NEWLINE
+   VIRTUAL addr = ipv6_prefix NEWLINE
 ;
 
 if_ipv6_attached_routes_null
