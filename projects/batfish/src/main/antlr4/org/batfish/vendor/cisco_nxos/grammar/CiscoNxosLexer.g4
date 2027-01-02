@@ -278,6 +278,8 @@ BESTPATH: 'bestpath';
 
 BESTPATH_LIMIT: 'bestpath-limit';
 
+BEYOND_SCOPE: 'beyond-scope';
+
 BFD: 'bfd';
 
 BFD_INSTANCE: 'bfd-instance';
@@ -540,6 +542,8 @@ DESCRIPTION
   'description' -> pushMode ( M_Remark )
 ;
 
+DESTINATION_UNREACHABLE: 'destination-unreachable';
+
 DEST_IP: 'dest-ip';
 
 DEST_MISS: 'dest-miss';
@@ -656,6 +660,8 @@ EBGP_MULTIHOP: 'ebgp-multihop';
 ECHO: 'echo';
 
 ECHO_REPLY: 'echo-reply';
+
+ECHO_REQUEST: 'echo-request';
 
 EDGE: 'edge';
 
@@ -819,6 +825,8 @@ FLOW: 'flow';
 
 FLOWCONTROL: 'flowcontrol';
 
+FLOW_LABEL: 'flow-label';
+
 FORCE: 'force';
 
 FORCE_ORDER: 'force-order';
@@ -895,6 +903,8 @@ HARDWARE: 'hardware';
 
 HEAD: 'head';
 
+HEADER: 'header';
+
 HELLO_AUTHENTICATION: 'hello-authentication';
 
 HELLO_INTERVAL: 'hello-interval';
@@ -913,6 +923,8 @@ HEX_UINT32
 HMM: 'hmm';
 
 HOLD_TIME: 'hold-time';
+
+HOP_LIMIT: 'hop-limit';
 
 HOST
 :
@@ -1466,6 +1478,12 @@ MIXED: 'mixed';
 
 MLD: 'mld';
 
+MLD_QUERY: 'mld-query';
+
+MLD_REDUCTION: 'mld-reduction';
+
+MLD_REPORT: 'mld-report';
+
 MOBILE_IP: 'mobile-ip';
 
 MOBILE_REDIRECT: 'mobile-redirect';
@@ -1586,6 +1604,8 @@ NEWROOT: 'newroot';
 
 NEWS: 'news';
 
+NEXT_HEADER: 'next-header';
+
 NEXT_HOP: 'next-hop';
 
 NEXT_HOP_SELF: 'next-hop-self';
@@ -1598,6 +1618,8 @@ NNTP: 'nntp';
 
 NO: 'no';
 
+NO_ADMIN: 'no-admin';
+
 NO_ADVERTISE: 'no-advertise';
 
 NO_EXPORT: 'no-export';
@@ -1607,6 +1629,8 @@ NO_PREPEND: 'no-prepend';
 NO_REDISTRIBUTION: 'no-redistribution';
 
 NO_ROOM_FOR_OPTION: 'no-room-for-option';
+
+NO_ROUTE: 'no-route';
 
 NO_SUMMARY: 'no-summary';
 
@@ -1728,6 +1752,8 @@ PACKET_TOO_BIG: 'packet-too-big';
 PACKETS: 'packets';
 
 PARAM: 'param';
+
+PARAMETER_OPTION: 'parameter-option';
 
 PARAMETER_PROBLEM: 'parameter-problem';
 
@@ -1995,6 +2021,12 @@ REMOVE: 'remove';
 
 REMOVE_PRIVATE_AS: 'remove-private-as';
 
+RENUM_COMMAND: 'renum-command';
+
+RENUM_RESULT: 'renum-result';
+
+RENUM_SEQ_NUMBER: 'renum-seq-number';
+
 REPLACE_AS: 'replace-as';
 
 REPORT_FLOOD: 'report-flood';
@@ -2054,6 +2086,8 @@ ROUTABLE: 'routable';
 
 ROUTE: 'route';
 
+ROUTER_RENUMBERING: 'router-renumbering';
+
 ROUTE_FILTER: 'route-filter';
 
 ROUTE_MAP
@@ -2112,6 +2146,8 @@ SCHEDULE
 SCHEDULER: 'scheduler';
 
 SCP_SERVER: 'scp-server';
+
+SCTP: 'sctp';
 
 SECONDARY: 'secondary';
 

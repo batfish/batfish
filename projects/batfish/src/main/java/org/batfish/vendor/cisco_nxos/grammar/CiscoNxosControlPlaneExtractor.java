@@ -129,6 +129,10 @@ import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsa
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_SERVICE_POLICY_QUEUING;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_VLAN;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_VRF_MEMBER;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ACCESS_LIST_DESTINATION_ADDRGROUP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ACCESS_LIST_DESTINATION_PORTGROUP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ACCESS_LIST_SOURCE_ADDRGROUP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ACCESS_LIST_SOURCE_PORTGROUP;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ROUTE_NEXT_HOP_INTERFACE;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ROUTE_NEXT_HOP_VRF;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IP_ACCESS_LIST_DESTINATION_ADDRGROUP;
@@ -268,6 +272,20 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Aaagr_source_interf
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Aaagr_use_vrfContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Aaagt_source_interfaceContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Aaagt_use_vrfContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6_address_specContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6_fragmentsContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6_icmp_messageContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6_lineContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6_optionContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6_sctp_portContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6_sctp_port_specContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6_tcp_optionContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6l_actionContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6la_icmpContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6la_l3Context;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6la_sctpContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6la_tcpContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl6la_udpContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl_fragmentsContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl_l3_protocolContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Acl_lineContext;
@@ -809,7 +827,9 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Vrf_nameContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Vrf_non_default_nameContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Vv_vn_segmentContext;
 import org.batfish.vendor.cisco_nxos.representation.ActionIpAccessListLine;
+import org.batfish.vendor.cisco_nxos.representation.ActionIpv6AccessListLine;
 import org.batfish.vendor.cisco_nxos.representation.AddrGroupIpAddressSpec;
+import org.batfish.vendor.cisco_nxos.representation.AddrGroupIpv6AddressSpec;
 import org.batfish.vendor.cisco_nxos.representation.AddressFamily;
 import org.batfish.vendor.cisco_nxos.representation.BgpVrfAddressFamilyAggregateNetworkConfiguration;
 import org.batfish.vendor.cisco_nxos.representation.BgpVrfAddressFamilyConfiguration;
@@ -860,12 +880,15 @@ import org.batfish.vendor.cisco_nxos.representation.IpCommunityListStandardLine;
 import org.batfish.vendor.cisco_nxos.representation.IpPrefixList;
 import org.batfish.vendor.cisco_nxos.representation.IpPrefixListLine;
 import org.batfish.vendor.cisco_nxos.representation.Ipv6AccessList;
+import org.batfish.vendor.cisco_nxos.representation.Ipv6AccessListLine;
+import org.batfish.vendor.cisco_nxos.representation.Ipv6AddressSpec;
 import org.batfish.vendor.cisco_nxos.representation.Ipv6PrefixList;
 import org.batfish.vendor.cisco_nxos.representation.Ipv6PrefixListLine;
 import org.batfish.vendor.cisco_nxos.representation.IsisProcess;
 import org.batfish.vendor.cisco_nxos.representation.IsisVrfConfiguration;
 import org.batfish.vendor.cisco_nxos.representation.Layer3Options;
 import org.batfish.vendor.cisco_nxos.representation.LiteralIpAddressSpec;
+import org.batfish.vendor.cisco_nxos.representation.LiteralIpv6AddressSpec;
 import org.batfish.vendor.cisco_nxos.representation.LiteralPortSpec;
 import org.batfish.vendor.cisco_nxos.representation.LoggingLogfile;
 import org.batfish.vendor.cisco_nxos.representation.LoggingServer;
@@ -898,6 +921,7 @@ import org.batfish.vendor.cisco_nxos.representation.OspfVrf;
 import org.batfish.vendor.cisco_nxos.representation.PortGroupPortSpec;
 import org.batfish.vendor.cisco_nxos.representation.PortSpec;
 import org.batfish.vendor.cisco_nxos.representation.RemarkIpAccessListLine;
+import org.batfish.vendor.cisco_nxos.representation.RemarkIpv6AccessListLine;
 import org.batfish.vendor.cisco_nxos.representation.RouteDistinguisherOrAuto;
 import org.batfish.vendor.cisco_nxos.representation.RouteMap;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapEntry;
@@ -931,6 +955,7 @@ import org.batfish.vendor.cisco_nxos.representation.RouteMapSetOrigin;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetTag;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetWeight;
 import org.batfish.vendor.cisco_nxos.representation.RoutingProtocolInstance;
+import org.batfish.vendor.cisco_nxos.representation.SctpOptions;
 import org.batfish.vendor.cisco_nxos.representation.SnmpCommunity;
 import org.batfish.vendor.cisco_nxos.representation.SnmpServer;
 import org.batfish.vendor.cisco_nxos.representation.SpanningTreePortType;
@@ -1053,6 +1078,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
       IntegerSpace.of(Range.closed(1, 32));
   private static final IntegerSpace IPV6_PREFIX_LIST_PREFIX_LENGTH_RANGE =
       IntegerSpace.of(Range.closed(1, 128));
+  private static final LongSpace IPV6_FLOW_LABEL_RANGE = LongSpace.of(Range.closed(0L, 1048575L));
   private static final IntegerSpace ISIS_PROCESS_TAG_LENGTH_RANGE =
       IntegerSpace.of(Range.closed(1, 20));
   private static final IntegerSpace LACP_MIN_LINKS_RANGE = IntegerSpace.of(Range.closed(1, 32));
@@ -1128,6 +1154,8 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   private static final IntegerSpace ROUTE_MAP_NAME_LENGTH_RANGE =
       IntegerSpace.of(Range.closed(1, 63));
   private static final IntegerSpace TCP_FLAGS_MASK_RANGE = IntegerSpace.of(Range.closed(0, 63));
+
+  private static final IntegerSpace SCTP_PORT_RANGE = IntegerSpace.of(Range.closed(0, 65535));
 
   @VisibleForTesting
   public static final IntegerSpace TCP_PORT_RANGE = IntegerSpace.of(Range.closed(0, 65535));
@@ -1429,10 +1457,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   private IsisVrfConfiguration _currentIsisVrf;
   private Optional<Long> _currentIpAccessListLineNum;
   private IpPrefixList _currentIpPrefixList;
-
-  @SuppressWarnings("unused")
   private Ipv6AccessList _currentIpv6AccessList;
-
   private Ipv6PrefixList _currentIpv6PrefixList;
   private Layer3Options.Builder _currentLayer3OptionsBuilder;
 
@@ -2765,6 +2790,334 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
     _currentIpv6AccessList =
         _c.getIpv6AccessLists().computeIfAbsent(name.get(), Ipv6AccessList::new);
     _c.defineStructure(IPV6_ACCESS_LIST, name.get(), ctx);
+  }
+
+  @Override
+  public void exitAcl6_fragments(Acl6_fragmentsContext ctx) {
+    _currentIpv6AccessList.setFragmentsBehavior(
+        ctx.deny != null ? FragmentsBehavior.DENY_ALL : FragmentsBehavior.PERMIT_ALL);
+  }
+
+  @Override
+  public void exitAcl6_line(Acl6_lineContext ctx) {
+    SortedMap<Long, Ipv6AccessListLine> lines = _currentIpv6AccessList.getLines();
+    long num;
+    if (ctx.num != null) {
+      Optional<Long> explicit = toLong(ctx, ctx.num);
+      if (!explicit.isPresent()) {
+        return;
+      }
+      num = explicit.get();
+    } else {
+      num = lines.isEmpty() ? 10L : lines.lastKey() + 10L;
+    }
+    if (ctx.acl6l_remark() != null) {
+      lines.put(num, new RemarkIpv6AccessListLine(num, ctx.acl6l_remark().text.getText()));
+      return;
+    }
+    Optional<Ipv6AccessListLine> line =
+        ctx.acl6l_action() != null
+            ? toIpv6AccessListLine(num, getFullText(ctx), ctx.acl6l_action())
+            : Optional.empty();
+    // An unsupported line is kept as a remark, as for an IPv4 access list.
+    lines.put(num, line.orElseGet(() -> new RemarkIpv6AccessListLine(num, getFullText(ctx))));
+  }
+
+  /** Returns the line, or empty if a value in it is invalid. */
+  private @Nonnull Optional<Ipv6AccessListLine> toIpv6AccessListLine(
+      long num, String text, Acl6l_actionContext ctx) {
+    ActionIpv6AccessListLine.Builder line =
+        ActionIpv6AccessListLine.builder(num, text).setAction(toLineAction(ctx.action));
+    if (ctx.acl6la_icmp() != null) {
+      Acl6la_icmpContext icmp = ctx.acl6la_icmp();
+      line.setProtocol(IpProtocol.IPV6_ICMP);
+      setAddresses(line, icmp.src, icmp.dst);
+      if (icmp.acl6_icmp_message() != null) {
+        line.setL4Options(toIcmpv6Options(icmp.acl6_icmp_message()));
+      }
+      return setOptions(line, icmp.acl6_option());
+    } else if (ctx.acl6la_l3() != null) {
+      Acl6la_l3Context l3 = ctx.acl6la_l3();
+      if (l3.prot.num != null) {
+        line.setProtocol(IpProtocol.fromNumber(toInteger(l3.prot.num)));
+      } else if (l3.prot.EIGRP() != null) {
+        line.setProtocol(IpProtocol.EIGRP);
+      } else if (l3.prot.PIM() != null) {
+        line.setProtocol(IpProtocol.PIM);
+      } else {
+        assert l3.prot.IPV6() != null; // matches every protocol
+      }
+      setAddresses(line, l3.src, l3.dst);
+      return setOptions(line, l3.acl6_option());
+    } else if (ctx.acl6la_sctp() != null) {
+      Acl6la_sctpContext sctp = ctx.acl6la_sctp();
+      line.setProtocol(IpProtocol.SCTP);
+      setAddresses(line, sctp.src, sctp.dst);
+      PortSpec src = null;
+      PortSpec dst = null;
+      if (sctp.src_port != null) {
+        Optional<PortSpec> spec = toPortSpec(sctp, sctp.src_port);
+        if (!spec.isPresent()) {
+          return Optional.empty();
+        }
+        src = spec.get();
+        referencePortGroup(src, IPV6_ACCESS_LIST_SOURCE_PORTGROUP, sctp);
+      }
+      if (sctp.dst_port != null) {
+        Optional<PortSpec> spec = toPortSpec(sctp, sctp.dst_port);
+        if (!spec.isPresent()) {
+          return Optional.empty();
+        }
+        dst = spec.get();
+        referencePortGroup(dst, IPV6_ACCESS_LIST_DESTINATION_PORTGROUP, sctp);
+      }
+      if (src != null || dst != null) {
+        line.setL4Options(new SctpOptions(src, dst));
+      }
+      return setOptions(line, sctp.acl6_option());
+    } else if (ctx.acl6la_tcp() != null) {
+      Acl6la_tcpContext tcp = ctx.acl6la_tcp();
+      line.setProtocol(IpProtocol.TCP);
+      setAddresses(line, tcp.src, tcp.dst);
+      TcpOptions.Builder options = TcpOptions.builder();
+      if (tcp.src_port != null) {
+        Optional<PortSpec> spec = toPortSpec(tcp, tcp.src_port);
+        if (!spec.isPresent()) {
+          return Optional.empty();
+        }
+        options.setSrcPortSpec(spec.get());
+        referencePortGroup(spec.get(), IPV6_ACCESS_LIST_SOURCE_PORTGROUP, tcp);
+      }
+      if (tcp.dst_port != null) {
+        Optional<PortSpec> spec = toPortSpec(tcp, tcp.dst_port);
+        if (!spec.isPresent()) {
+          return Optional.empty();
+        }
+        options.setDstPortSpec(spec.get());
+        referencePortGroup(spec.get(), IPV6_ACCESS_LIST_DESTINATION_PORTGROUP, tcp);
+      }
+      setTcpOptions(options, tcp.acl6_tcp_option());
+      if (tcp.src_port != null || tcp.dst_port != null || !tcp.acl6_tcp_option().isEmpty()) {
+        line.setL4Options(options.build());
+      }
+      return setOptions(line, tcp.acl6_option());
+    } else {
+      Acl6la_udpContext udp = ctx.acl6la_udp();
+      assert udp != null;
+      line.setProtocol(IpProtocol.UDP);
+      setAddresses(line, udp.src, udp.dst);
+      UdpOptions.Builder options = UdpOptions.builder();
+      if (udp.src_port != null) {
+        Optional<PortSpec> spec = toPortSpec(udp, udp.src_port);
+        if (!spec.isPresent()) {
+          return Optional.empty();
+        }
+        options.setSrcPortSpec(spec.get());
+        referencePortGroup(spec.get(), IPV6_ACCESS_LIST_SOURCE_PORTGROUP, udp);
+      }
+      if (udp.dst_port != null) {
+        Optional<PortSpec> spec = toPortSpec(udp, udp.dst_port);
+        if (!spec.isPresent()) {
+          return Optional.empty();
+        }
+        options.setDstPortSpec(spec.get());
+        referencePortGroup(spec.get(), IPV6_ACCESS_LIST_DESTINATION_PORTGROUP, udp);
+      }
+      if (udp.src_port != null || udp.dst_port != null) {
+        line.setL4Options(options.build());
+      }
+      return setOptions(line, udp.acl6_option());
+    }
+  }
+
+  private void setAddresses(
+      ActionIpv6AccessListLine.Builder line,
+      Acl6_address_specContext src,
+      Acl6_address_specContext dst) {
+    line.setSrcAddressSpec(toAddressSpec(src)).setDstAddressSpec(toAddressSpec(dst));
+    if (src.group != null) {
+      _c.referenceStructure(
+          OBJECT_GROUP_IPV6_ADDRESS,
+          src.group.getText(),
+          IPV6_ACCESS_LIST_SOURCE_ADDRGROUP,
+          src.getStart().getLine());
+    }
+    if (dst.group != null) {
+      _c.referenceStructure(
+          OBJECT_GROUP_IPV6_ADDRESS,
+          dst.group.getText(),
+          IPV6_ACCESS_LIST_DESTINATION_ADDRGROUP,
+          dst.getStart().getLine());
+    }
+  }
+
+  private static @Nonnull Ipv6AddressSpec toAddressSpec(Acl6_address_specContext ctx) {
+    if (ctx.address != null) {
+      return new LiteralIpv6AddressSpec(new Ip6Wildcard(toIp6(ctx.address), toIp6(ctx.wildcard)));
+    } else if (ctx.prefix != null) {
+      return new LiteralIpv6AddressSpec(new Ip6Wildcard(toPrefix6(ctx.prefix)));
+    } else if (ctx.group != null) {
+      return new AddrGroupIpv6AddressSpec(ctx.group.getText());
+    } else if (ctx.host != null) {
+      return new LiteralIpv6AddressSpec(new Ip6Wildcard(toIp6(ctx.host)));
+    } else {
+      assert ctx.ANY() != null;
+      return new LiteralIpv6AddressSpec(Ip6Wildcard.ANY);
+    }
+  }
+
+  private void referencePortGroup(
+      PortSpec spec, CiscoNxosStructureUsage usage, ParserRuleContext ctx) {
+    if (spec instanceof PortGroupPortSpec portGroup) {
+      _c.referenceStructure(
+          OBJECT_GROUP_IP_PORT, portGroup.getName(), usage, ctx.getStart().getLine());
+    }
+  }
+
+  /** Returns the completed line, or empty if an option has an invalid value. */
+  private @Nonnull Optional<Ipv6AccessListLine> setOptions(
+      ActionIpv6AccessListLine.Builder line, List<Acl6_optionContext> options) {
+    for (Acl6_optionContext option : options) {
+      if (option.dscp != null) {
+        Optional<Integer> dscp = toInteger(option, option.dscp);
+        if (!dscp.isPresent()) {
+          return Optional.empty();
+        }
+        line.setDscp(dscp.get());
+      } else if (option.flow_label != null) {
+        Optional<Long> flowLabel =
+            toLongInSpace(option, option.flow_label, IPV6_FLOW_LABEL_RANGE, "flow-label");
+        if (!flowLabel.isPresent()) {
+          return Optional.empty();
+        }
+        line.setFlowLabel(flowLabel.get().intValue());
+      } else if (option.FRAGMENTS() != null) {
+        line.setFragments(true);
+      } else {
+        assert option.LOG() != null;
+        line.setLog(true);
+      }
+    }
+    return Optional.of(line.build());
+  }
+
+  private static void setTcpOptions(TcpOptions.Builder options, List<Acl6_tcp_optionContext> ctxs) {
+    TcpFlags.Builder flags = TcpFlags.builder();
+    boolean hasFlags = false;
+    for (Acl6_tcp_optionContext ctx : ctxs) {
+      if (ctx.ESTABLISHED() != null) {
+        options.setEstablished(true);
+        continue;
+      }
+      hasFlags = true;
+      if (ctx.ACK() != null) {
+        flags.setAck(true);
+      } else if (ctx.FIN() != null) {
+        flags.setFin(true);
+      } else if (ctx.PSH() != null) {
+        flags.setPsh(true);
+      } else if (ctx.RST() != null) {
+        flags.setRst(true);
+      } else if (ctx.SYN() != null) {
+        flags.setSyn(true);
+      } else {
+        assert ctx.URG() != null;
+        flags.setUrg(true);
+      }
+    }
+    if (hasFlags) {
+      options.setTcpFlags(flags.build());
+    }
+  }
+
+  private @Nonnull Optional<PortSpec> toPortSpec(
+      ParserRuleContext messageCtx, Acl6_sctp_port_specContext ctx) {
+    if (ctx.group != null) {
+      return Optional.of(new PortGroupPortSpec(ctx.group.getText()));
+    }
+    boolean range = ctx.literal.range != null;
+    return toInteger(ctx.literal.arg1)
+        .flatMap(arg1 ->
+            toIntegerSpace(
+                messageCtx,
+                arg1,
+                range ? toInteger(ctx.literal.arg2) : Optional.empty(),
+                ctx.literal.eq != null,
+                ctx.literal.lt != null,
+                ctx.literal.gt != null,
+                ctx.literal.neq != null,
+                range,
+                SCTP_PORT_RANGE))
+        .map(LiteralPortSpec::new);
+  }
+
+  private @Nonnull Optional<Integer> toInteger(Acl6_sctp_portContext ctx) {
+    return ctx.tcp != null ? toInteger(ctx.tcp) : toInteger(ctx.udp);
+  }
+
+  /** Types and codes are those of RFC 4443 (ICMPv6), RFC 4861 (ND), and RFC 2710 (MLD). */
+  private static @Nonnull IcmpOptions toIcmpv6Options(Acl6_icmp_messageContext ctx) {
+    if (ctx.type != null) {
+      return new IcmpOptions(toInteger(ctx.type), null);
+    } else if (ctx.BEYOND_SCOPE() != null) {
+      return new IcmpOptions(1, 2);
+    } else if (ctx.DESTINATION_UNREACHABLE() != null) {
+      // address unreachable; "unreachable" matches every code of the type
+      return new IcmpOptions(1, 3);
+    } else if (ctx.ECHO_REPLY() != null) {
+      return new IcmpOptions(129, null);
+    } else if (ctx.ECHO_REQUEST() != null) {
+      return new IcmpOptions(128, null);
+    } else if (ctx.HEADER() != null) {
+      return new IcmpOptions(4, 0);
+    } else if (ctx.HOP_LIMIT() != null) {
+      return new IcmpOptions(3, 0);
+    } else if (ctx.MLD_QUERY() != null) {
+      return new IcmpOptions(130, null);
+    } else if (ctx.MLD_REDUCTION() != null) {
+      return new IcmpOptions(132, null);
+    } else if (ctx.MLD_REPORT() != null) {
+      return new IcmpOptions(131, null);
+    } else if (ctx.ND_NA() != null) {
+      return new IcmpOptions(136, null);
+    } else if (ctx.ND_NS() != null) {
+      return new IcmpOptions(135, null);
+    } else if (ctx.NEXT_HEADER() != null) {
+      return new IcmpOptions(4, 1);
+    } else if (ctx.NO_ADMIN() != null) {
+      return new IcmpOptions(1, 1);
+    } else if (ctx.NO_ROUTE() != null) {
+      return new IcmpOptions(1, 0);
+    } else if (ctx.PACKET_TOO_BIG() != null) {
+      return new IcmpOptions(2, null);
+    } else if (ctx.PARAMETER_OPTION() != null) {
+      return new IcmpOptions(4, 2);
+    } else if (ctx.PARAMETER_PROBLEM() != null) {
+      return new IcmpOptions(4, null);
+    } else if (ctx.PORT_UNREACHABLE() != null) {
+      return new IcmpOptions(1, 4);
+    } else if (ctx.REASSEMBLY_TIMEOUT() != null) {
+      return new IcmpOptions(3, 1);
+    } else if (ctx.REDIRECT() != null) {
+      return new IcmpOptions(137, null);
+    } else if (ctx.RENUM_COMMAND() != null) {
+      return new IcmpOptions(138, 0);
+    } else if (ctx.RENUM_RESULT() != null) {
+      return new IcmpOptions(138, 1);
+    } else if (ctx.RENUM_SEQ_NUMBER() != null) {
+      return new IcmpOptions(138, 255);
+    } else if (ctx.ROUTER_ADVERTISEMENT() != null) {
+      return new IcmpOptions(134, null);
+    } else if (ctx.ROUTER_RENUMBERING() != null) {
+      return new IcmpOptions(138, null);
+    } else if (ctx.ROUTER_SOLICITATION() != null) {
+      return new IcmpOptions(133, null);
+    } else if (ctx.TIME_EXCEEDED() != null) {
+      return new IcmpOptions(3, null);
+    } else {
+      assert ctx.UNREACHABLE() != null;
+      return new IcmpOptions(1, null);
+    }
   }
 
   @Override

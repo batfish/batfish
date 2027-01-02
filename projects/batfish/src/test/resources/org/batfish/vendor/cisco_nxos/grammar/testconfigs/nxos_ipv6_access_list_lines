@@ -1,0 +1,92 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_ipv6_access_list_lines
+!
+object-group ipv6 address OG6
+  10 2001:db8:1::/64
+object-group ip port PG
+  10 eq 80
+!
+ipv6 access-list fragments_deny
+  fragments deny-all
+ipv6 access-list fragments_permit
+  fragments permit-all
+!
+ipv6 access-list addresses
+  statistics per-entry
+  5 remark some remark text
+  permit ipv6 any any
+  deny ipv6 host 2001:db8::1 2001:db8:2::/48
+  30 permit ipv6 2001:db8:3::1 ::ffff 2001:db8:4::1 ::ff
+  40 permit ipv6 addrgroup OG6 any
+  50 permit ipv6 any addrgroup OG6
+  60 permit ipv6 addrgroup UNDEF6_SRC addrgroup UNDEF6_DST
+!
+ipv6 access-list protocols
+  10 permit 89 any any
+  20 permit eigrp any any
+  30 permit pim any ff02::d/128
+  40 deny sctp any any
+  50 deny tcp any any
+  60 deny udp any any
+  70 deny icmp any any
+!
+ipv6 access-list ports
+  10 permit tcp any eq bgp any gt 1024
+  20 permit tcp any lt 10 any neq 80
+  30 permit tcp any range ftp-data ftp any portgroup PG
+  40 permit tcp any portgroup UNDEF_PG_SRC any
+  50 permit udp any eq 546 any neq 547
+  60 permit udp any portgroup PG any portgroup UNDEF_PG_DST
+  70 permit sctp any eq 2905 any range 3000 3001
+  80 permit sctp any portgroup PG any portgroup PG
+!
+ipv6 access-list flags
+  10 permit tcp any any established
+  20 permit tcp any any ack fin psh rst syn urg
+!
+ipv6 access-list options
+  10 permit ipv6 any any dscp af11 flow-label 1048575 log
+  20 permit ipv6 any any fragments
+  30 permit tcp any any log dscp 63 established
+  40 permit udp any any flow-label 0 fragments
+!
+ipv6 access-list icmpv6
+  10 permit icmp any any 143
+  20 permit icmp any any beyond-scope
+  30 permit icmp any any destination-unreachable
+  40 permit icmp any any echo-reply
+  50 permit icmp any any echo-request
+  60 permit icmp any any header
+  70 permit icmp any any hop-limit
+  80 permit icmp any any mld-query
+  90 permit icmp any any mld-reduction
+  100 permit icmp any any mld-report
+  110 permit icmp any any nd-na
+  120 permit icmp any any nd-ns
+  130 permit icmp any any next-header
+  140 permit icmp any any no-admin
+  150 permit icmp any any no-route
+  160 permit icmp any any packet-too-big
+  170 permit icmp any any parameter-option
+  180 permit icmp any any parameter-problem
+  190 permit icmp any any port-unreachable
+  200 permit icmp any any reassembly-timeout
+  210 permit icmp any any redirect
+  220 permit icmp any any renum-command
+  230 permit icmp any any renum-result
+  240 permit icmp any any renum-seq-number
+  250 permit icmp any any router-advertisement
+  260 permit icmp any any router-renumbering
+  270 permit icmp any any router-solicitation
+  280 permit icmp any any time-exceeded
+  290 permit icmp any any unreachable
+  300 permit icmp any any echo-request dscp cs6 log
+!
+ipv6 access-list unsupported
+  10 permit ipv6 any any packet-length eq 100
+  permit ipv6 any any
+!
+ipv6 access-list invalid
+  10 permit ipv6 any any flow-label 4294967295
+!

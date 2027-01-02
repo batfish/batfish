@@ -4,7 +4,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.TcpFlags;
 
-/** TCP options for an {@link ActionIpAccessListLine}. */
+/** TCP options for an {@link ActionIpAccessListLine} or {@link ActionIpv6AccessListLine}. */
 public final class TcpOptions implements Layer4Options {
 
   public static final class Builder {

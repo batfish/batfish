@@ -3,7 +3,7 @@ package org.batfish.vendor.cisco_nxos.representation;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/** UDP options for an {@link ActionIpAccessListLine}. */
+/** UDP options for an {@link ActionIpAccessListLine} or {@link ActionIpv6AccessListLine}. */
 public final class UdpOptions implements Layer4Options {
 
   public static final class Builder {

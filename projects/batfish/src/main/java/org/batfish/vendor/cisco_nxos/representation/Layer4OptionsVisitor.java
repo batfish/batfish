@@ -7,6 +7,8 @@ public interface Layer4OptionsVisitor<T> {
 
   T visitIgmpOptions(IgmpOptions igmpOptions);
 
+  T visitSctpOptions(SctpOptions sctpOptions);
+
   T visitTcpOptions(TcpOptions tcpOptions);
 
   T visitUdpOptions(UdpOptions udpOptions);
