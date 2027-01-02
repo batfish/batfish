@@ -106,6 +106,8 @@ import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsa
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.FLOW_MONITOR_EXPORTER;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.FLOW_MONITOR_RECORD;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_CHANNEL_GROUP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_IPV6_TRAFFIC_FILTER_IN;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_IPV6_TRAFFIC_FILTER_OUT;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_IP_ACCESS_GROUP_IN;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_IP_ACCESS_GROUP_OUT;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_IP_EIGRP;
@@ -424,6 +426,7 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ihg_timersContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ihg_trackContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ihgam_key_chainContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6_link_localContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6_traffic_filterContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6r_isisContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6r_ospfv3Context;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip_port_access_groupContext;
@@ -2247,6 +2250,24 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
       assert ctx.OUT() != null;
       _c.referenceStructure(IP_ACCESS_LIST, name, INTERFACE_IP_ACCESS_GROUP_OUT, line);
       _currentInterfaces.forEach(iface -> iface.setIpAccessGroupOut(name));
+    }
+  }
+
+  @Override
+  public void exitIip6_traffic_filter(Iip6_traffic_filterContext ctx) {
+    Optional<String> nameOrErr = toString(ctx, ctx.name);
+    if (!nameOrErr.isPresent()) {
+      return;
+    }
+    String name = nameOrErr.get();
+    int line = ctx.getStart().getLine();
+    if (ctx.IN() != null) {
+      _c.referenceStructure(IPV6_ACCESS_LIST, name, INTERFACE_IPV6_TRAFFIC_FILTER_IN, line);
+      _currentInterfaces.forEach(iface -> iface.setIpv6TrafficFilterIn(name));
+    } else {
+      assert ctx.OUT() != null;
+      _c.referenceStructure(IPV6_ACCESS_LIST, name, INTERFACE_IPV6_TRAFFIC_FILTER_OUT, line);
+      _currentInterfaces.forEach(iface -> iface.setIpv6TrafficFilterOut(name));
     }
   }
 
