@@ -100,6 +100,7 @@ import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.SECURI
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.STATIC_ROUTE_INTERFACE;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.STATIC_ROUTE_NEXTHOP_IP;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.TEMPLATE_STACK_TEMPLATES;
+import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.TUNNEL_INTERFACE_IPV6_ADDRESS;
 import static org.batfish.representation.palo_alto.PaloAltoStructureUsage.VIRTUAL_ROUTER_INTERFACE;
 import static org.batfish.representation.palo_alto.PaloAltoTraceElementCreators.emptyZoneRejectTraceElement;
 import static org.batfish.representation.palo_alto.PaloAltoTraceElementCreators.ifaceOutgoingTraceElement;
@@ -195,6 +196,7 @@ import org.batfish.datamodel.BgpProcess;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Bgpv4Route.Builder;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.ConnectedRoute;
@@ -219,6 +221,7 @@ import org.batfish.datamodel.Interface.Dependency;
 import org.batfish.datamodel.Interface.DependencyType;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpRange;
@@ -290,6 +293,7 @@ import org.batfish.representation.palo_alto.IbgpPeerGroupType;
 import org.batfish.representation.palo_alto.IkeGateway;
 import org.batfish.representation.palo_alto.Interface;
 import org.batfish.representation.palo_alto.InterfaceAddress;
+import org.batfish.representation.palo_alto.InterfaceIpv6Address;
 import org.batfish.representation.palo_alto.IpsecTunnel;
 import org.batfish.representation.palo_alto.NatRule;
 import org.batfish.representation.palo_alto.OspfArea;
@@ -2232,6 +2236,111 @@ final class PaloAltoGrammarTest {
             .map(Warning::getText)
             .collect(Collectors.toSet()),
         contains("Loopback ip address must be /32 or without mask, not 10.10.10.10/24"));
+  }
+
+  @Test
+  void testInterfaceIpv6Extraction() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("interface-ipv6");
+    assertThat(c.getWarnings().getParseWarnings(), empty());
+
+    Interface e1 = c.getInterfaces().get("ethernet1/1");
+    assertThat(e1.getIpv6Enabled(), equalTo(true));
+    assertThat(e1.getIpv6InterfaceId(), equalTo(Ip6.parse("::26:8ff:fede:4e29")));
+    assertThat(
+        e1.getIpv6Addresses().keySet(),
+        contains("2001:db8:1::1/64", "2001:db8:2::/64", "2001:db8:3::1/128", "ADDR6"));
+
+    InterfaceIpv6Address enabled = e1.getIpv6Addresses().get("2001:db8:1::1/64");
+    assertThat(enabled.getAddress(), equalTo(ConcreteInterfaceAddress6.parse("2001:db8:1::1/64")));
+    assertThat(enabled.getAddressObject(), nullValue());
+    assertThat(enabled.getEnableOnInterface(), equalTo(true));
+    assertThat(enabled.getPrefix(), equalTo(false));
+    assertThat(enabled.getAnycast(), equalTo(false));
+
+    InterfaceIpv6Address prefix = e1.getIpv6Addresses().get("2001:db8:2::/64");
+    assertThat(prefix.getPrefix(), equalTo(true));
+    assertThat(prefix.getEnableOnInterface(), equalTo(false));
+
+    InterfaceIpv6Address anycast = e1.getIpv6Addresses().get("2001:db8:3::1/128");
+    assertThat(anycast.getAnycast(), equalTo(true));
+    assertThat(anycast.getEnableOnInterface(), nullValue());
+
+    InterfaceIpv6Address reference = e1.getIpv6Addresses().get("ADDR6");
+    assertThat(reference.getAddress(), nullValue());
+    assertThat(reference.getAddressObject(), equalTo("ADDR6"));
+
+    // IPv6 addresses are stored apart from IPv4 ones
+    assertThat(e1.getAllAddresses(), empty());
+
+    Interface ae1 = c.getInterfaces().get("ae1");
+    Interface loopback = c.getInterfaces().get("loopback");
+    Interface vlan = c.getInterfaces().get("vlan");
+    Map<Integer, Interface> others =
+        ImmutableMap.of(
+            4, e1.getUnits().get("ethernet1/1.1"),
+            5, ae1,
+            6, ae1.getUnits().get("ae1.1"),
+            7, loopback,
+            8, loopback.getUnits().get("loopback.1"),
+            9, c.getInterfaces().get("tunnel").getUnits().get("tunnel.1"),
+            10, vlan,
+            11, vlan.getUnits().get("vlan.1"));
+    others.forEach((n, iface) -> {
+      String literal = String.format("2001:db8:%d::1/64", n);
+      assertThat(iface.getIpv6Enabled(), equalTo(true));
+      assertThat(iface.getIpv6InterfaceId(), nullValue());
+      assertThat(iface.getIpv6Addresses().keySet(), contains(literal, "ADDR6"));
+      assertThat(
+          iface.getIpv6Addresses().get(literal).getAddress(),
+          equalTo(ConcreteInterfaceAddress6.parse(literal)));
+      assertThat(iface.getIpv6Addresses().get(literal).getEnableOnInterface(), equalTo(true));
+    });
+  }
+
+  @Test
+  void testInterfaceIpv6Warnings() {
+    PaloAltoConfiguration c = parsePaloAltoConfig("interface-ipv6-warnings");
+
+    assertThat(
+        c.getWarnings().getParseWarnings(),
+        contains(
+            hasComment("Batfish does not model router advertisement of IPv6 addresses"),
+            hasComment("Batfish does not model router advertisement of IPv6 addresses"),
+            hasComment("Expected an IPv6 address with a prefix length"),
+            hasComment("Expected an IPv6 address with a prefix length"),
+            hasComment("Expected EUI-64 or a 64-bit interface ID")));
+
+    Interface e1 = c.getInterfaces().get("ethernet1/1");
+    assertThat(e1.getIpv6Addresses().keySet(), contains("2001:db8:1::1/64"));
+    assertThat(c.getInterfaces().get("loopback").getIpv6Addresses(), anEmptyMap());
+    assertThat(c.getInterfaces().get("loopback").getIpv6InterfaceId(), nullValue());
+  }
+
+  @Test
+  void testInterfaceIpv6References() throws IOException {
+    String hostname = "interface-ipv6";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(
+        ccae,
+        hasNumReferrers(
+            filename, ADDRESS_OBJECT, computeObjectName(DEFAULT_VSYS_NAME, "ADDR6"), 9));
+  }
+
+  @Test
+  void testInterfaceIpv6UndefinedReference() throws IOException {
+    String hostname = "interface-ipv6-warnings";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(
+        ccae,
+        hasUndefinedReference(
+            "configs/" + hostname, ADDRESS_OBJECT, "UNDEFINED6", TUNNEL_INTERFACE_IPV6_ADDRESS));
   }
 
   @Test

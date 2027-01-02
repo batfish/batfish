@@ -1,0 +1,8 @@
+set deviceconfig system hostname interface-ipv6-warnings
+set network interface ethernet ethernet1/1 layer3 ipv6 address 2001:db8:1::1/64 advertise enable yes
+set network interface vlan units vlan.1 ipv6 address 2001:db8:2::1/64 advertise auto-config-flag yes
+set network interface loopback ipv6 address 2001:db8:3::1
+set network interface loopback ipv6 address 2001:db8:3::1/200
+set network interface loopback ipv6 interface-id 0026
+set network interface ethernet ethernet1/1 layer3 ipv6 neighbor-discovery router-advertisement enable no
+set network interface tunnel units tunnel.1 ipv6 address UNDEFINED6

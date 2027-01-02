@@ -29,6 +29,61 @@ if_comment
     COMMENT text = variable
 ;
 
+/* The modeled IPv6 settings of a layer3, loopback, tunnel, or VLAN interface. */
+if_ipv6
+:
+    IPV6
+    (
+        if6_address
+        | if6_enabled
+        | if6_interface_id
+    )
+;
+
+if6_address
+:
+    ADDRESS
+    (
+        address = variable
+        (
+            if6a_advertise
+            | if6a_anycast
+            | if6a_enable_on_interface
+            | if6a_prefix
+        )?
+    )?
+;
+
+if6a_advertise
+:
+    ADVERTISE null_rest_of_line
+;
+
+if6a_anycast
+:
+    ANYCAST
+;
+
+if6a_enable_on_interface
+:
+    ENABLE_ON_INTERFACE yes_or_no
+;
+
+if6a_prefix
+:
+    PREFIX
+;
+
+if6_enabled
+:
+    ENABLED yes_or_no
+;
+
+if6_interface_id
+:
+    INTERFACE_ID id = variable
+;
+
 /* tag command can be run on almost any unit's l2 or l3 config. */
 if_tag
 :
@@ -78,6 +133,7 @@ sni_loopback
     LOOPBACK
     (
         if_common
+        | if_ipv6
         | snil_ip
         | snil_units
     )?
@@ -96,6 +152,7 @@ sni_vlan
     VLAN
     (
         if_common
+        | if_ipv6
         | sniv_units
     )?
 ;
@@ -184,7 +241,8 @@ sniel2_units
 sniel3_common
 :
     (
-        sniel3_adjust_tcp_mss_null
+        if_ipv6
+        | sniel3_adjust_tcp_mss_null
         | sniel3_ip
         | sniel3_ipv6_null
         | sniel3_lldp_null
@@ -226,7 +284,7 @@ sniel3_lldp_null
 ;
 sniel3_ipv6_null
 :
-   IPV6 null_rest_of_line
+   IPV6 (~(ADDRESS | ENABLED | INTERFACE_ID | NEWLINE) null_rest_of_line)?
 ;
 sniel3_ndp_proxy_null
 :
@@ -262,6 +320,7 @@ snil_unit
     name = variable
     (
         if_common
+        | if_ipv6
         | snil_ip
     )?
 ;
@@ -286,6 +345,7 @@ snit_unit
     name = variable
     (
         if_common
+        | if_ipv6
         | snit_ip
         | snit_mtu
     )?
@@ -311,6 +371,7 @@ sniv_unit
     name = variable
     (
         if_common
+        | if_ipv6
         | snivu_ip
         | snivu_mtu
     )?

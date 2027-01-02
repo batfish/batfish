@@ -3975,7 +3975,11 @@ public class PaloAltoConfiguration extends VendorConfiguration {
         PaloAltoStructureUsage.IKE_GATEWAY_LOCAL_ADDRESS_IP,
         PaloAltoStructureUsage.IKE_GATEWAY_PEER_ADDRESS,
         PaloAltoStructureUsage.LAYER3_INTERFACE_ADDRESS,
-        PaloAltoStructureUsage.LOOPBACK_INTERFACE_ADDRESS);
+        PaloAltoStructureUsage.LOOPBACK_INTERFACE_ADDRESS,
+        PaloAltoStructureUsage.LAYER3_INTERFACE_IPV6_ADDRESS,
+        PaloAltoStructureUsage.LOOPBACK_INTERFACE_IPV6_ADDRESS,
+        PaloAltoStructureUsage.TUNNEL_INTERFACE_IPV6_ADDRESS,
+        PaloAltoStructureUsage.VLAN_INTERFACE_IPV6_ADDRESS);
 
     // Applications or Application-Groups
     markAbstractStructureFromUnknownNamespace(
