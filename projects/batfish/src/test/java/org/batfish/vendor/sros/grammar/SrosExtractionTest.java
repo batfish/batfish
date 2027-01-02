@@ -5,6 +5,7 @@ import static org.batfish.common.util.Resources.readResource;
 import static org.batfish.main.BatfishTestUtils.DUMMY_SNAPSHOT_1;
 import static org.batfish.main.BatfishTestUtils.configureBatfishTestSettings;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
@@ -14,9 +15,12 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableSet;
 import java.util.List;
+import java.util.Map;
 import javax.annotation.Nonnull;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.apache.commons.lang3.SerializationUtils;
@@ -25,6 +29,7 @@ import org.batfish.common.Warnings;
 import org.batfish.common.Warnings.ParseWarning;
 import org.batfish.config.Settings;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.Prefix;
 import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
 import org.batfish.main.Batfish;
@@ -41,6 +46,7 @@ import org.batfish.vendor.sros.representation.PrefixList;
 import org.batfish.vendor.sros.representation.PrefixListEntry;
 import org.batfish.vendor.sros.representation.Router;
 import org.batfish.vendor.sros.representation.RouterInterface;
+import org.batfish.vendor.sros.representation.RouterInterfaceIpv6Address;
 import org.batfish.vendor.sros.representation.SrosConfiguration;
 import org.batfish.vendor.sros.representation.StaticRoute;
 import org.junit.jupiter.api.Test;
@@ -559,6 +565,107 @@ final class SrosExtractionTest {
     // The unrecognized values leave the corresponding fields unset.
     assertThat(vc.getPorts().get("1/1/c1/1").getAdminStateEnable(), nullValue());
     assertThat(vc.getPolicyStatements().get("p").getEntries().get(10L).getAction(), nullValue());
+  }
+
+  @Test
+  void testInterfaceIpv6() {
+    SrosConfiguration vc = parseVendorConfig("interface_ipv6.txt");
+    assertThat(vc.getWarnings().getParseWarnings(), empty());
+    assertThat(vc.getWarnings().getRedFlagWarnings(), empty());
+    Map<String, RouterInterface> base = vc.getRouters().get("Base").getInterfaces();
+
+    RouterInterface multiple = base.get("multiple");
+    assertTrue(multiple.getIpv6Enabled());
+    assertThat(multiple.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("fe80::1")));
+    assertThat(
+        multiple.getIpv6Addresses().keySet(),
+        contains(
+            Ip6.parse("2001:db8:1::1"), Ip6.parse("2001:db8:2::"), Ip6.parse("2001:db8:3::1")));
+    assertIpv6Address(multiple, "2001:db8:1::1", 64, false);
+    assertIpv6Address(multiple, "2001:db8:2::", 64, true);
+    assertIpv6Address(multiple, "2001:db8:3::1", 127, false);
+
+    RouterInterface enabled = base.get("enabled");
+    assertTrue(enabled.getIpv6Enabled());
+    assertThat(enabled.getIpv6Addresses(), anEmptyMap());
+    assertThat(enabled.getIpv6LinkLocalAddress(), nullValue());
+
+    RouterInterface ipv4Only = base.get("ipv4-only");
+    assertFalse(ipv4Only.getIpv6Enabled());
+    assertThat(ipv4Only.getIpv6Addresses(), anEmptyMap());
+
+    RouterInterface vprn = vc.getRouters().get("RED").getInterfaces().get("vprn-if");
+    assertTrue(vprn.getIpv6Enabled());
+    assertThat(vprn.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("fe80::2")));
+    assertIpv6Address(vprn, "2001:db8:4::1", 64, false);
+
+    RouterInterface ies = base.get("ies-if");
+    assertTrue(ies.getIpv6Enabled());
+    assertThat(ies.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("fe80::3")));
+    assertIpv6Address(ies, "2001:db8:5::1", 128, false);
+
+    RouterInterface flat = base.get("flat");
+    assertTrue(flat.getIpv6Enabled());
+    assertThat(flat.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("fe80::4")));
+    assertThat(
+        flat.getIpv6Addresses().keySet(),
+        contains(Ip6.parse("2001:db8:6::1"), Ip6.parse("2001:db8:7::"), Ip6.parse("2001:db8:8::")));
+    assertIpv6Address(flat, "2001:db8:6::1", 64, false);
+    assertIpv6Address(flat, "2001:db8:7::", 64, true);
+    assertIpv6Address(flat, "2001:db8:8::", 64, true);
+
+    assertTrue(base.get("flat-enabled").getIpv6Enabled());
+    assertThat(base.get("flat-enabled").getIpv6Addresses(), anEmptyMap());
+  }
+
+  @Test
+  void testInterfaceIpv6Warnings() {
+    SrosConfiguration vc = parseVendorConfig("interface_ipv6_warnings.txt");
+    assertThat(vc.getWarnings().getRedFlagWarnings(), empty());
+
+    assertThat(
+        warningOnLine(vc, "expected an IPv6 address link-local-address but got 'bogus-link-local'"),
+        equalTo(9));
+    assertThat(
+        vc.getWarnings().getParseWarnings().stream()
+            .filter(w ->
+                w.getComment()
+                    .equals("duplicate-address-detection of an IPv6 address is not supported"))
+            .map(ParseWarning::getLine)
+            .collect(java.util.stream.Collectors.toList()),
+        contains(10, 14, 31));
+    assertThat(
+        warningOnLine(vc, "primary-preference of an IPv6 address is not supported"), equalTo(15));
+    assertThat(warningOnLine(vc, "track-srrp of an IPv6 address is not supported"), equalTo(16));
+    assertThat(warningOnLine(vc, "tag of an IPv6 address is not supported"), equalTo(17));
+    assertThat(
+        warningOnLine(vc, "Expected prefix-length in range 4-128, but got '3'"), equalTo(20));
+    assertThat(
+        warningOnLine(vc, "expected eui-64 to be true or false but got 'maybe'"), equalTo(21));
+    assertThat(
+        warningOnLine(vc, "expected an IPv6 address interface but got 'bogus-address'"),
+        equalTo(23));
+    assertThat(
+        warningOnLine(vc, "expected an IPv6 address interface but got 'bogus-flat'"), equalTo(30));
+    assertThat(vc.getWarnings().getParseWarnings(), hasSize(11));
+
+    RouterInterface toR2 = vc.getRouters().get("Base").getInterfaces().get("to-r2");
+    assertThat(toR2.getIpv6LinkLocalAddress(), nullValue());
+    assertThat(
+        toR2.getIpv6Addresses().keySet(),
+        contains(
+            Ip6.parse("2001:db8:1::1"), Ip6.parse("2001:db8:2::1"), Ip6.parse("2001:db8:3::1")));
+    assertIpv6Address(toR2, "2001:db8:1::1", 64, false);
+    assertThat(
+        toR2.getIpv6Addresses().get(Ip6.parse("2001:db8:2::1")).getPrefixLength(), nullValue());
+  }
+
+  private static void assertIpv6Address(
+      RouterInterface iface, String address, int prefixLength, boolean eui64) {
+    RouterInterfaceIpv6Address ipv6 = iface.getIpv6Addresses().get(Ip6.parse(address));
+    assertThat(ipv6.getAddress(), equalTo(Ip6.parse(address)));
+    assertThat(ipv6.getPrefixLength(), equalTo(prefixLength));
+    assertThat(ipv6.getEui64(), equalTo(eui64));
   }
 
   /** Returns the source line of the single parse warning with the given comment. */

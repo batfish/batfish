@@ -1,0 +1,31 @@
+# TiMOS-B-26.3.R1 both/x86_64 Nokia 7750 SR-1
+# Configuration format version 26.3 revision 0
+configure {
+    router "Base" {
+        interface "to-r2" {
+            port 1/1/c1/1
+            ipv6 {
+                link-local-address {
+                    address bogus-link-local
+                    duplicate-address-detection false
+                }
+                address 2001:db8:1::1 {
+                    prefix-length 64
+                    duplicate-address-detection false
+                    primary-preference 1
+                    track-srrp 2
+                    tag 3
+                }
+                address 2001:db8:2::1 {
+                    prefix-length 3
+                    eui-64 maybe
+                }
+                address bogus-address {
+                    prefix-length 64
+                }
+            }
+        }
+    }
+}
+/configure router "Base" interface "to-r2" ipv6 address bogus-flat prefix-length 64
+/configure router "Base" interface "to-r2" ipv6 address 2001:db8:3::1 duplicate-address-detection
