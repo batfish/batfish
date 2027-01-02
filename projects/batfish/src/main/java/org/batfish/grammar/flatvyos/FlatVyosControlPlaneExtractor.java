@@ -1,5 +1,6 @@
 package org.batfish.grammar.flatvyos;
 
+import java.util.Optional;
 import javax.annotation.Nonnull;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
@@ -9,12 +10,14 @@ import org.batfish.common.NetworkSnapshot;
 import org.batfish.common.Warnings;
 import org.batfish.common.util.CommonUtil;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.DiffieHellmanGroup;
 import org.batfish.datamodel.EncryptionAlgorithm;
 import org.batfish.datamodel.IkeAuthenticationMethod;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.grammar.BatfishCombinedParser;
 import org.batfish.grammar.BatfishParseTreeWalker;
 import org.batfish.grammar.ControlPlaneExtractor;
@@ -41,6 +44,7 @@ import org.batfish.grammar.flatvyos.FlatVyosParser.Iket_proposalContext;
 import org.batfish.grammar.flatvyos.FlatVyosParser.Interface_typeContext;
 import org.batfish.grammar.flatvyos.FlatVyosParser.It_addressContext;
 import org.batfish.grammar.flatvyos.FlatVyosParser.It_descriptionContext;
+import org.batfish.grammar.flatvyos.FlatVyosParser.It_ipv6Context;
 import org.batfish.grammar.flatvyos.FlatVyosParser.Ivt_esp_groupContext;
 import org.batfish.grammar.flatvyos.FlatVyosParser.Ivt_ike_groupContext;
 import org.batfish.grammar.flatvyos.FlatVyosParser.Ivt_ipsec_interfacesContext;
@@ -69,6 +73,7 @@ import org.batfish.grammar.flatvyos.FlatVyosParser.S2st_local_addressContext;
 import org.batfish.grammar.flatvyos.FlatVyosParser.S2svt_bindContext;
 import org.batfish.grammar.flatvyos.FlatVyosParser.S2svt_esp_groupContext;
 import org.batfish.grammar.flatvyos.FlatVyosParser.S_interfacesContext;
+import org.batfish.grammar.flatvyos.FlatVyosParser.S_interfaces_tailContext;
 import org.batfish.grammar.flatvyos.FlatVyosParser.S_protocols_bgpContext;
 import org.batfish.grammar.flatvyos.FlatVyosParser.Srt_next_hopContext;
 import org.batfish.grammar.flatvyos.FlatVyosParser.St_host_nameContext;
@@ -299,11 +304,17 @@ public class FlatVyosControlPlaneExtractor extends FlatVyosParserBaseListener
     if (_currentInterface == null) {
       _currentInterface = new Interface(name);
       _configuration.getInterfaces().put(name, _currentInterface);
-      InterfaceType type = toInterfaceType(ctx.interface_type());
-      double bandwidth = Interface.getDefaultBandwidth(type);
-      _currentInterface.setBandwidth(bandwidth);
-      _currentInterface.setType(type);
+      _currentInterface.setType(toInterfaceType(ctx.interface_type()));
     }
+    if (!isIpv6(ctx.s_interfaces_tail()) && !_currentInterface.getHasNonIpv6Statement()) {
+      _currentInterface.setBandwidth(Interface.getDefaultBandwidth(_currentInterface.getType()));
+      _currentInterface.setHasNonIpv6Statement(true);
+    }
+  }
+
+  private static boolean isIpv6(S_interfaces_tailContext ctx) {
+    return ctx.it_ipv6() != null
+        || (ctx.it_address() != null && ctx.it_address().IPV6_PREFIX() != null);
   }
 
   @Override
@@ -493,6 +504,14 @@ public class FlatVyosControlPlaneExtractor extends FlatVyosParserBaseListener
         _currentInterface.setAddress(address);
       }
       _currentInterface.getAllAddresses().add(address);
+    } else {
+      String text = ctx.IPV6_PREFIX().getText();
+      Optional<ConcreteInterfaceAddress6> address = ConcreteInterfaceAddress6.tryParse(text);
+      if (!address.isPresent()) {
+        warn(ctx, "Invalid IPv6 interface address: " + text);
+        return;
+      }
+      _currentInterface.getIpv6Addresses().add(address.get());
     }
   }
 
@@ -500,6 +519,11 @@ public class FlatVyosControlPlaneExtractor extends FlatVyosParserBaseListener
   public void exitIt_description(It_descriptionContext ctx) {
     String description = ctx.description().DESCRIPTION_TEXT().getText();
     _currentInterface.setDescription(description);
+  }
+
+  @Override
+  public void exitIt_ipv6(It_ipv6Context ctx) {
+    _currentInterface.getIpv6Eui64Prefixes().add(Prefix6.parse(ctx.IPV6_PREFIX().getText()));
   }
 
   @Override

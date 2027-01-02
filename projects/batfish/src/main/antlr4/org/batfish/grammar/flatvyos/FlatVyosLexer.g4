@@ -393,6 +393,8 @@ ETHERNET_SWITCHING: 'ethernet-switching';
 
 ETHERNET_SWITCHING_OPTIONS: 'ethernet-switching-options';
 
+EUI64: 'eui64';
+
 EVENT_OPTIONS: 'event-options';
 
 EXACT: 'exact';

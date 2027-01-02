@@ -5,6 +5,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.batfish.common.BatfishException;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
+import org.batfish.datamodel.Prefix6;
 
 public class Interface implements Serializable {
 
@@ -35,12 +37,20 @@ public class Interface implements Serializable {
 
   private String _description;
 
+  private boolean _hasNonIpv6Statement;
+
+  private final Set<ConcreteInterfaceAddress6> _ipv6Addresses;
+
+  private final Set<Prefix6> _ipv6Eui64Prefixes;
+
   private final String _name;
 
   private InterfaceType _type;
 
   public Interface(String name) {
     _allAddresses = new TreeSet<>();
+    _ipv6Addresses = new TreeSet<>();
+    _ipv6Eui64Prefixes = new TreeSet<>();
     _name = name;
   }
 
@@ -58,6 +68,24 @@ public class Interface implements Serializable {
 
   public String getDescription() {
     return _description;
+  }
+
+  /**
+   * Whether a statement other than an IPv6 one declares this interface. Without one, the interface
+   * has no bandwidth and is not converted.
+   */
+  public boolean getHasNonIpv6Statement() {
+    return _hasNonIpv6Statement;
+  }
+
+  /** Global and link-local addresses of {@code address}. */
+  public Set<ConcreteInterfaceAddress6> getIpv6Addresses() {
+    return _ipv6Addresses;
+  }
+
+  /** Prefixes of {@code ipv6 address eui64}. */
+  public Set<Prefix6> getIpv6Eui64Prefixes() {
+    return _ipv6Eui64Prefixes;
   }
 
   public String getName() {
@@ -78,6 +106,10 @@ public class Interface implements Serializable {
 
   public void setAddress(ConcreteInterfaceAddress address) {
     _address = address;
+  }
+
+  public void setHasNonIpv6Statement(boolean hasNonIpv6Statement) {
+    _hasNonIpv6Statement = hasNonIpv6Statement;
   }
 
   public void setType(InterfaceType type) {
