@@ -18,10 +18,12 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -31,6 +33,8 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedSet;
+import com.google.common.collect.Iterables;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -1137,5 +1141,29 @@ class VirtualRouterTest {
 
     vr.reinitForNewIteration();
     assertThat(vr.getMainRib().getUnannotatedRoutes(), not(hasItem(connected)));
+  }
+
+  /** Two devices with an equal static route in VRFs of one name hold one object for it. */
+  @Test
+  void testEqualStaticRoutesAreShared() {
+    List<AnnotatedRoute<AbstractRoute>> inMainRib = new ArrayList<>();
+    for (String hostname : ImmutableList.of("r1", "r2")) {
+      VirtualRouter vr = makeIosVirtualRouter(hostname);
+      vr.getConfiguration()
+          .getVrfs()
+          .get(DEFAULT_VRF_NAME)
+          .setStaticRoutes(
+              ImmutableSortedSet.of(
+                  StaticRoute.testBuilder()
+                      .setNetwork(Prefix.parse("4.4.4.4/32"))
+                      .setNextHop(NextHopDiscard.instance())
+                      .setAdministrativeCost(1)
+                      .build()));
+      vr.initRibs();
+      vr.initForIgpComputation(TopologyContext.builder().build());
+      inMainRib.add(Iterables.getOnlyElement(vr.getMainRib().getRoutes()));
+    }
+    assertThat(inMainRib.get(0).getRoute(), instanceOf(StaticRoute.class));
+    assertThat(inMainRib.get(1), sameInstance(inMainRib.get(0)));
   }
 }
