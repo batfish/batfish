@@ -80,7 +80,10 @@ public class VyosConfiguration extends VendorConfiguration {
   private void convertInterfaces() {
     for (Entry<String, Interface> e : _interfaces.entrySet()) {
       Interface iface = e.getValue();
-      toInterface(iface);
+      // IPv6 is not converted, including the existence of interfaces that only it declares.
+      if (iface.getHasNonIpv6Statement()) {
+        toInterface(iface);
+      }
     }
   }
 

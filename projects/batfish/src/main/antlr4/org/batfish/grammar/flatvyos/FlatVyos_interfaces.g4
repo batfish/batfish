@@ -12,6 +12,7 @@ it_address
    (
       DHCP
       | IP_PREFIX
+      | IPV6_PREFIX
    )
 ;
 
@@ -28,6 +29,11 @@ it_hw_id_null
 :
    HW_ID null_filler
 ;
+it_ipv6
+:
+   IPV6 ADDRESS EUI64 IPV6_PREFIX
+;
+
 it_mtu_null
 :
    MTU null_filler
@@ -52,6 +58,7 @@ s_interfaces_tail
    | it_description
    | it_duplex_null
    | it_hw_id_null
+   | it_ipv6
    | it_mtu_null
    | it_smp_affinity_null
    | it_speed_null
