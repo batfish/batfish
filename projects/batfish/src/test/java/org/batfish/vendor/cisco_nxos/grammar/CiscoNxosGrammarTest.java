@@ -130,6 +130,7 @@ import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosConfiguratio
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosConfiguration.getAclLineName;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosConfiguration.toJavaRegex;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.BGP_NEIGHBOR;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.IPV6_ACCESS_LIST;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.IP_PREFIX_LIST;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IPV6_ADDRESS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IP_ADDRESS;
@@ -138,6 +139,7 @@ import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureTyp
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTE_MAP;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTE_MAP_ENTRY;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.BGP_NEXTHOP_ROUTE_MAP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_IPV6_TRAFFIC_FILTER_OUT;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ACCESS_LIST_DESTINATION_ADDRGROUP;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ACCESS_LIST_DESTINATION_PORTGROUP;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ACCESS_LIST_SOURCE_ADDRGROUP;
@@ -4086,6 +4088,46 @@ final class CiscoNxosGrammarTest {
     // TODO: convert and test delay
 
     assertThat(c, hasInterface("mgmt0", hasBandwidth(1e9)));
+  }
+
+  @Test
+  void testIpv6TrafficFilterExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_ipv6_traffic_filter");
+    {
+      Interface iface = vc.getInterfaces().get("Ethernet1/1");
+      assertThat(iface.getIpv6TrafficFilterIn(), equalTo("acl6_in"));
+      assertThat(iface.getIpv6TrafficFilterOut(), equalTo("acl6_out"));
+      assertThat(iface.getIpAccessGroupIn(), nullValue());
+      assertThat(iface.getIpAccessGroupOut(), nullValue());
+    }
+    for (String name : new String[] {"Ethernet1/2", "Ethernet1/3"}) {
+      Interface iface = vc.getInterfaces().get(name);
+      assertThat(iface.getIpv6TrafficFilterIn(), equalTo("acl6_in"));
+      assertThat(iface.getIpv6TrafficFilterOut(), nullValue());
+    }
+    {
+      Interface iface = vc.getInterfaces().get("mgmt0");
+      assertThat(iface.getIpv6TrafficFilterIn(), nullValue());
+      assertThat(iface.getIpv6TrafficFilterOut(), equalTo("acl6_undefined"));
+    }
+    assertThat(vc.getWarnings().getParseWarnings(), empty());
+  }
+
+  @Test
+  void testIpv6TrafficFilterReferences() throws IOException {
+    String hostname = "nxos_ipv6_traffic_filter";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ans =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ans, hasNumReferrers(filename, IPV6_ACCESS_LIST, "acl6_in", 2));
+    assertThat(ans, hasNumReferrers(filename, IPV6_ACCESS_LIST, "acl6_out", 1));
+    assertThat(ans, hasNumReferrers(filename, IPV6_ACCESS_LIST, "acl6_unused", 0));
+    assertThat(
+        ans,
+        hasUndefinedReference(
+            filename, IPV6_ACCESS_LIST, "acl6_undefined", INTERFACE_IPV6_TRAFFIC_FILTER_OUT));
   }
 
   @Test

@@ -1,0 +1,19 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_ipv6_traffic_filter
+!
+ipv6 access-list acl6_in
+ipv6 access-list acl6_out
+ipv6 access-list acl6_unused
+
+interface Ethernet1/1
+  no switchport
+  ipv6 traffic-filter acl6_in in
+  ipv6 traffic-filter acl6_out out
+
+interface Ethernet1/2-3
+  no switchport
+  ipv6 traffic-filter acl6_in in
+
+interface mgmt0
+  ipv6 traffic-filter acl6_undefined out

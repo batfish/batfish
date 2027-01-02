@@ -166,6 +166,8 @@ public final class Interface implements Serializable {
   private @Nullable Ip6 _ipv6LinkLocalAddress;
   private boolean _ipv6LinkLocalUseBia;
   private final @Nonnull Set<InterfaceIpv6AddressWithAttributes> _ipv6AddressSecondaries;
+  private @Nullable String _ipv6TrafficFilterIn;
+  private @Nullable String _ipv6TrafficFilterOut;
   private @Nullable Boolean _ipProxyArp;
   private @Nullable String _isisProcess;
   private @Nullable IsisLevel _isisInterfaceCircuitType;
@@ -310,6 +312,16 @@ public final class Interface implements Serializable {
 
   public @Nullable String getIpAccessGroupOut() {
     return _ipAccessGroupOut;
+  }
+
+  /** Name of the IPv6 access list of {@code ipv6 traffic-filter ... in}. */
+  public @Nullable String getIpv6TrafficFilterIn() {
+    return _ipv6TrafficFilterIn;
+  }
+
+  /** Name of the IPv6 access list of {@code ipv6 traffic-filter ... out}. */
+  public @Nullable String getIpv6TrafficFilterOut() {
+    return _ipv6TrafficFilterOut;
   }
 
   public boolean getIpAddressDhcp() {
@@ -584,6 +596,14 @@ public final class Interface implements Serializable {
 
   public void setIpAccessGroupOut(@Nullable String ipAcessGroupOut) {
     _ipAccessGroupOut = ipAcessGroupOut;
+  }
+
+  public void setIpv6TrafficFilterIn(@Nullable String ipv6TrafficFilterIn) {
+    _ipv6TrafficFilterIn = ipv6TrafficFilterIn;
+  }
+
+  public void setIpv6TrafficFilterOut(@Nullable String ipv6TrafficFilterOut) {
+    _ipv6TrafficFilterOut = ipv6TrafficFilterOut;
   }
 
   public void setIpAddressDhcp(boolean ipAddressDhcp) {
