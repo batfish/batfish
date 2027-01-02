@@ -1,0 +1,37 @@
+!
+hostname ios-ipv6-acl-host-icmp
+!
+ipv6 access-list HOSTS
+ permit ipv6 host 2001:db8::1 host 2001:db8::2
+ sequence 20 deny tcp any host 2001:db8::2 eq www
+!
+ipv6 access-list standard HOSTS_STANDARD
+ permit host 2001:db8::3
+!
+ipv6 access-list ICMP_NAMES
+ permit icmp any any beyond-scope
+ permit icmp any any destination-unreachable
+ permit icmp any any echo-reply
+ permit icmp any any echo-request
+ permit icmp any any hop-limit
+ permit icmp any any mld-query
+ permit icmp any any mld-reduction
+ permit icmp any any mld-report
+ permit icmp any any nd-na
+ permit icmp any any nd-ns
+ permit icmp any any packet-too-big
+ permit icmp any any parameter-problem
+ permit icmp any any port-unreachable
+ permit icmp any any reassembly-timeout
+ permit icmp any any redirect
+ permit icmp any any router-advertisement
+ permit icmp any any router-solicitation
+ permit icmp any any time-exceeded
+ permit icmp any any unreachable
+!
+ipv6 access-list ICMP_NUMBERS
+ permit icmp any any
+ deny icmp host 2001:db8::1 any 135
+ permit icmp any host 2001:db8::2 1 4 sequence 30
+ permit icmp any any nd-na log
+!
