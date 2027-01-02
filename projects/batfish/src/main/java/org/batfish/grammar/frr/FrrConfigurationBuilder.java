@@ -103,6 +103,7 @@ import org.batfish.grammar.frr.FrrParser.Ip_prefix_lengthContext;
 import org.batfish.grammar.frr.FrrParser.Ip_prefix_listContext;
 import org.batfish.grammar.frr.FrrParser.Ip_routeContext;
 import org.batfish.grammar.frr.FrrParser.Ipv6_addressContext;
+import org.batfish.grammar.frr.FrrParser.Ipv6_prefix_lengthContext;
 import org.batfish.grammar.frr.FrrParser.Ipv6_prefix_listContext;
 import org.batfish.grammar.frr.FrrParser.Line_actionContext;
 import org.batfish.grammar.frr.FrrParser.Literal_standard_communityContext;
@@ -177,6 +178,7 @@ import org.batfish.grammar.frr.FrrParser.Rmm_source_protocolContext;
 import org.batfish.grammar.frr.FrrParser.Rmm_tagContext;
 import org.batfish.grammar.frr.FrrParser.Rmmipa_prefix_lenContext;
 import org.batfish.grammar.frr.FrrParser.Rmmipa_prefix_listContext;
+import org.batfish.grammar.frr.FrrParser.Rmmipv6a_prefix_lenContext;
 import org.batfish.grammar.frr.FrrParser.Rmmipv6a_prefix_listContext;
 import org.batfish.grammar.frr.FrrParser.Rmom_gotoContext;
 import org.batfish.grammar.frr.FrrParser.Rmom_nextContext;
@@ -193,6 +195,10 @@ import org.batfish.grammar.frr.FrrParser.Rms_srcContext;
 import org.batfish.grammar.frr.FrrParser.Rms_tagContext;
 import org.batfish.grammar.frr.FrrParser.Rms_weightContext;
 import org.batfish.grammar.frr.FrrParser.Rmsipnh_literalContext;
+import org.batfish.grammar.frr.FrrParser.Rmsipv6nh_globalContext;
+import org.batfish.grammar.frr.FrrParser.Rmsipv6nh_localContext;
+import org.batfish.grammar.frr.FrrParser.Rmsipv6nh_peer_addressContext;
+import org.batfish.grammar.frr.FrrParser.Rmsipv6nh_prefer_globalContext;
 import org.batfish.grammar.frr.FrrParser.Ro_areaContext;
 import org.batfish.grammar.frr.FrrParser.Ro_max_metric_router_lsa_administrativeContext;
 import org.batfish.grammar.frr.FrrParser.Ro_networkContext;
@@ -303,6 +309,8 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
 
   private static final Pattern ROUTE_TARGET = Pattern.compile("[0-9.]+:[0-9]+");
 
+  private static final IntegerSpace IPV6_PREFIX_LENGTH_SPACE =
+      IntegerSpace.of(Range.closed(0, Prefix6.MAX_PREFIX_LENGTH));
   private static final IntegerSpace OSPF_AREA_RANGE_COST_SPACE =
       IntegerSpace.of(Range.closed(0, 16777215));
   private static final IntegerSpace OSPF_REDISTRIBUTE_METRIC_SPACE =
@@ -503,6 +511,10 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
 
   private Integer toInteger(Interface_ospf_costContext ctx) {
     return Integer.parseInt(ctx.getText());
+  }
+
+  private Optional<Integer> toInteger(ParserRuleContext ctx, Ipv6_prefix_lengthContext len) {
+    return toIntegerInSpace(ctx, len, IPV6_PREFIX_LENGTH_SPACE, "ipv6 prefix length");
   }
 
   private Optional<Integer> toInteger(ParserRuleContext ctx, Ip_prefix_lengthContext len) {
@@ -1744,8 +1756,14 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
   }
 
   @Override
+  public void exitRmmipv6a_prefix_len(Rmmipv6a_prefix_lenContext ctx) {
+    toInteger(ctx, ctx.len).ifPresent(_currentRouteMapEntry::setMatchIpv6AddressPrefixLen);
+  }
+
+  @Override
   public void exitRmmipv6a_prefix_list(Rmmipv6a_prefix_listContext ctx) {
     String name = ctx.name.getText();
+    _currentRouteMapEntry.setMatchIpv6AddressPrefixList(name);
     _vc.referenceStructure(
         IPV6_PREFIX_LIST,
         name,
@@ -1768,6 +1786,10 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
       p = new RouteMapMatchSourceProtocol(Protocol.KERNEL);
     } else if (ctx.OSPF() != null) {
       p = new RouteMapMatchSourceProtocol(Protocol.OSPF);
+    } else if (ctx.OSPF6() != null) {
+      p = new RouteMapMatchSourceProtocol(Protocol.OSPF6);
+    } else if (ctx.RIPNG() != null) {
+      p = new RouteMapMatchSourceProtocol(Protocol.RIPNG);
     } else if (ctx.RIP() != null) {
       p = new RouteMapMatchSourceProtocol(Protocol.RIP);
     } else if (ctx.STATIC() != null) {
@@ -1857,6 +1879,32 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
     }
 
     _currentRouteMapEntry.setSetIpNextHop(new RouteMapSetIpNextHopLiteral(ip));
+  }
+
+  @Override
+  public void exitRmsipv6nh_global(Rmsipv6nh_globalContext ctx) {
+    if (_currentRouteMapEntry.getSetIpv6NextHopGlobal() != null) {
+      warn(ctx, "next-hop already exists will be replaced by this one");
+    }
+    _currentRouteMapEntry.setSetIpv6NextHopGlobal(toIp6(ctx.next_hop));
+  }
+
+  @Override
+  public void exitRmsipv6nh_local(Rmsipv6nh_localContext ctx) {
+    if (_currentRouteMapEntry.getSetIpv6NextHopLocal() != null) {
+      warn(ctx, "next-hop already exists will be replaced by this one");
+    }
+    _currentRouteMapEntry.setSetIpv6NextHopLocal(toIp6(ctx.next_hop));
+  }
+
+  @Override
+  public void exitRmsipv6nh_peer_address(Rmsipv6nh_peer_addressContext ctx) {
+    _currentRouteMapEntry.setSetIpv6NextHopPeerAddress(true);
+  }
+
+  @Override
+  public void exitRmsipv6nh_prefer_global(Rmsipv6nh_prefer_globalContext ctx) {
+    _currentRouteMapEntry.setSetIpv6NextHopPreferGlobal(true);
   }
 
   @Override

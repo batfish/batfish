@@ -155,9 +155,9 @@ rmm_source_protocol
     | KERNEL
     // | NHRP
     | OSPF
-    // | OSPF6
+    | OSPF6
     | RIP
-    // | RIPNG
+    | RIPNG
     | STATIC
     // | SYSTEM
   ) NEWLINE
@@ -195,14 +195,14 @@ rmmipv6_address
 :
   ADDRESS
   (
-    rmmipv6a_prefix_len_null
+    rmmipv6a_prefix_len
     | rmmipv6a_prefix_list
   )
 ;
 
-rmmipv6a_prefix_len_null
+rmmipv6a_prefix_len
 :
-  PREFIX_LEN null_rest_of_line
+  PREFIX_LEN len = ipv6_prefix_length NEWLINE
 ;
 
 rmmipv6a_prefix_list
@@ -287,12 +287,31 @@ rmsipv6_next_hop
 :
   NEXT_HOP
   (
-    PEER_ADDRESS
-    | PREFER_GLOBAL
-    | GLOBAL IPV6_ADDRESS
-    | LOCAL IPV6_ADDRESS
+    rmsipv6nh_global
+    | rmsipv6nh_local
+    | rmsipv6nh_peer_address
+    | rmsipv6nh_prefer_global
   )
-  NEWLINE
+;
+
+rmsipv6nh_global
+:
+  GLOBAL next_hop = ipv6_address NEWLINE
+;
+
+rmsipv6nh_local
+:
+  LOCAL next_hop = ipv6_address NEWLINE
+;
+
+rmsipv6nh_peer_address
+:
+  PEER_ADDRESS NEWLINE
+;
+
+rmsipv6nh_prefer_global
+:
+  PREFER_GLOBAL NEWLINE
 ;
 
 rms_comm_list
