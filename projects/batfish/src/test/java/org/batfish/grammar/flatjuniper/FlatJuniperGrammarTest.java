@@ -5669,6 +5669,73 @@ final class FlatJuniperGrammarTest {
   }
 
   @Test
+  void testInterfaceInet6EnablingExtraction() {
+    JuniperConfiguration jc = parseJuniperConfig("interfaces-inet6-enabling");
+    Map<String, org.batfish.representation.juniper.Interface> interfaces =
+        jc.getMasterLogicalSystem().getInterfaces();
+    org.batfish.representation.juniper.Interface bare =
+        interfaces.get("ge-0/0/0").getUnits().get("ge-0/0/0.0");
+    org.batfish.representation.juniper.Interface mtu =
+        interfaces.get("ge-0/0/1").getUnits().get("ge-0/0/1.0");
+    org.batfish.representation.juniper.Interface inetOnly =
+        interfaces.get("ge-0/0/2").getUnits().get("ge-0/0/2.0");
+    org.batfish.representation.juniper.Interface eui64 =
+        interfaces.get("ge-0/0/3").getUnits().get("ge-0/0/3.0");
+    org.batfish.representation.juniper.Interface ndp =
+        interfaces.get("ge-0/0/4").getUnits().get("ge-0/0/4.0");
+    org.batfish.representation.juniper.Interface tunnel =
+        interfaces.get("gr-0/0/0").getUnits().get("gr-0/0/0.0");
+
+    assertTrue(bare.getFamilyInet6());
+    assertThat(bare.getAllAddresses6(), empty());
+    assertTrue(mtu.getFamilyInet6());
+    assertFalse(inetOnly.getFamilyInet6());
+    assertTrue(eui64.getFamilyInet6());
+    assertTrue(tunnel.getFamilyInet6());
+
+    assertThat(
+        eui64.getAllAddresses6(),
+        contains(
+            ConcreteInterfaceAddress6.parse("2001:db8:3::/64"),
+            ConcreteInterfaceAddress6.parse("2001:db8:4::1/64")));
+    assertThat(
+        eui64.getEui64Addresses6(), contains(ConcreteInterfaceAddress6.parse("2001:db8:3::/64")));
+    assertThat(
+        eui64.getPrimaryAddress6(), equalTo(ConcreteInterfaceAddress6.parse("2001:db8:3::/64")));
+
+    // Only published entries, as for IPv4 arp.
+    assertThat(
+        ndp.getAdditionalNdpIps(),
+        contains(Ip6.parse("2001:db8:5::2"), Ip6.parse("2001:db8:5::3")));
+
+    assertThat(tunnel.getTunnelSource6(), equalTo(Ip6.parse("2001:db8:6::1")));
+    assertThat(tunnel.getTunnelDestination6(), equalTo(Ip6.parse("2001:db8:6::2")));
+    assertThat(tunnel.getTunnelSource(), nullValue());
+    assertThat(tunnel.getTunnelDestination(), nullValue());
+  }
+
+  @Test
+  void testInterfaceInet6EnablingWarnings() throws IOException {
+    String hostname = "interfaces-inet6-enabling";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    List<String> warned =
+        JunosGrammarTestUtils.getParseWarnings(batfish, hostname).stream()
+            .map(Warnings.ParseWarning::getText)
+            .collect(ImmutableList.toImmutableList());
+
+    assertThat(
+        warned,
+        contains(
+            containsString("eui-64"),
+            containsString("ndp 2001:db8:5::2 mac"),
+            containsString("ndp 2001:db8:5::2 publish"),
+            containsString("ndp 2001:db8:5::3"),
+            containsString("ndp 2001:db8:5::4"),
+            containsString("source 2001:db8:6::1"),
+            containsString("destination 2001:db8:6::2")));
+  }
+
+  @Test
   void testInterfaceInet6Ndp() {
     // A static NDP entry under an inet6 address parses; the address still converts normally.
     JuniperConfiguration jc = parseJuniperConfig("interfaces-inet6-ndp");
