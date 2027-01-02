@@ -49,6 +49,15 @@ public final class Bgpv4ToEvpnVrfLeakConfig implements Serializable {
     return _importFromVrf;
   }
 
+  /**
+   * Whether to leak every path of the source VRF's BGP RIB that the VRF did not itself import,
+   * rather than only those it selects. The EVPN RIB then selects the best of them.
+   */
+  @JsonProperty(PROP_LEAK_ALL_PATHS)
+  public boolean getLeakAllPaths() {
+    return _leakAllPaths;
+  }
+
   /** Route distinguisher of the source VRF from which to copy routes. */
   @JsonProperty(PROP_SRC_VRF_ROUTE_DISTINGUISHER)
   public @Nonnull RouteDistinguisher getSrcVrfRouteDistinguisher() {
@@ -70,13 +79,18 @@ public final class Bgpv4ToEvpnVrfLeakConfig implements Serializable {
     return _attachRouteTargets.equals(that._attachRouteTargets)
         && Objects.equals(_exportPolicy, that._exportPolicy)
         && _importFromVrf.equals(that._importFromVrf)
+        && _leakAllPaths == that._leakAllPaths
         && _srcVrfRouteDistinguisher.equals(that._srcVrfRouteDistinguisher);
   }
 
   @Override
   public int hashCode() {
     return Objects.hash(
-        _attachRouteTargets, _exportPolicy, _importFromVrf, _srcVrfRouteDistinguisher);
+        _attachRouteTargets,
+        _exportPolicy,
+        _importFromVrf,
+        _leakAllPaths,
+        _srcVrfRouteDistinguisher);
   }
 
   @Override
@@ -87,6 +101,7 @@ public final class Bgpv4ToEvpnVrfLeakConfig implements Serializable {
         .add(PROP_SRC_VRF_ROUTE_DISTINGUISHER, _srcVrfRouteDistinguisher)
         .add(PROP_ATTACH_ROUTE_TARGETS, _attachRouteTargets)
         .add(PROP_EXPORT_POLICY, _exportPolicy)
+        .add(PROP_LEAK_ALL_PATHS, _leakAllPaths)
         .toString();
   }
 
@@ -94,10 +109,12 @@ public final class Bgpv4ToEvpnVrfLeakConfig implements Serializable {
       String importFromVrf,
       RouteDistinguisher srcVrfRouteDistinguisher,
       Set<ExtendedCommunity> attachRouteTargets,
-      @Nullable String exportPolicy) {
+      @Nullable String exportPolicy,
+      boolean leakAllPaths) {
     _attachRouteTargets = attachRouteTargets;
     _exportPolicy = exportPolicy;
     _importFromVrf = importFromVrf;
+    _leakAllPaths = leakAllPaths;
     _srcVrfRouteDistinguisher = srcVrfRouteDistinguisher;
   }
 
@@ -107,12 +124,14 @@ public final class Bgpv4ToEvpnVrfLeakConfig implements Serializable {
           Iterable<ExtendedCommunity> attachRouteTargets,
       @JsonProperty(PROP_EXPORT_POLICY) @Nullable String exportPolicy,
       @JsonProperty(PROP_IMPORT_FROM_VRF) @Nullable String importFromVrf,
+      @JsonProperty(PROP_LEAK_ALL_PATHS) boolean leakAllPaths,
       @JsonProperty(PROP_SRC_VRF_ROUTE_DISTINGUISHER) @Nullable
           RouteDistinguisher srcVrfRouteDistinguisher) {
     return builder()
         .setAttachRouteTargets(firstNonNull(attachRouteTargets, ImmutableSet.of()))
         .setExportPolicy(exportPolicy)
         .setImportFromVrf(importFromVrf)
+        .setLeakAllPaths(leakAllPaths)
         .setSrcVrfRouteDistinguisher(srcVrfRouteDistinguisher)
         .build();
   }
@@ -120,11 +139,13 @@ public final class Bgpv4ToEvpnVrfLeakConfig implements Serializable {
   private static final String PROP_ATTACH_ROUTE_TARGETS = "attachRouteTargets";
   private static final String PROP_EXPORT_POLICY = "exportPolicy";
   private static final String PROP_IMPORT_FROM_VRF = "importFromVrf";
+  private static final String PROP_LEAK_ALL_PATHS = "leakAllPaths";
   private static final String PROP_SRC_VRF_ROUTE_DISTINGUISHER = "srcVrfRouteDistinguisher";
 
   private final @Nonnull Set<ExtendedCommunity> _attachRouteTargets;
   private final @Nullable String _exportPolicy;
   private final @Nonnull String _importFromVrf;
+  private final boolean _leakAllPaths;
   private final @Nonnull RouteDistinguisher _srcVrfRouteDistinguisher;
 
   public static final class Builder {
@@ -133,7 +154,11 @@ public final class Bgpv4ToEvpnVrfLeakConfig implements Serializable {
       checkArgument(
           _srcVrfRouteDistinguisher != null, "Missing %s", PROP_SRC_VRF_ROUTE_DISTINGUISHER);
       return new Bgpv4ToEvpnVrfLeakConfig(
-          _importFromVrf, _srcVrfRouteDistinguisher, _attachRouteTargets, _exportPolicy);
+          _importFromVrf,
+          _srcVrfRouteDistinguisher,
+          _attachRouteTargets,
+          _exportPolicy,
+          _leakAllPaths);
     }
 
     public @Nonnull Builder setAttachRouteTargets(Iterable<ExtendedCommunity> attachRouteTargets) {
@@ -155,6 +180,11 @@ public final class Bgpv4ToEvpnVrfLeakConfig implements Serializable {
       return this;
     }
 
+    public @Nonnull Builder setLeakAllPaths(boolean leakAllPaths) {
+      _leakAllPaths = leakAllPaths;
+      return this;
+    }
+
     public @Nonnull Builder setSrcVrfRouteDistinguisher(@Nullable RouteDistinguisher rd) {
       _srcVrfRouteDistinguisher = rd;
       return this;
@@ -163,6 +193,7 @@ public final class Bgpv4ToEvpnVrfLeakConfig implements Serializable {
     private @Nonnull Set<ExtendedCommunity> _attachRouteTargets;
     private @Nullable String _exportPolicy;
     private @Nullable String _importFromVrf;
+    private boolean _leakAllPaths;
     private @Nullable RouteDistinguisher _srcVrfRouteDistinguisher;
 
     private Builder() {

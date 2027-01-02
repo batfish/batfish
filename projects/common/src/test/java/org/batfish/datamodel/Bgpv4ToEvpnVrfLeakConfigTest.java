@@ -30,6 +30,7 @@ class Bgpv4ToEvpnVrfLeakConfigTest {
             .setSrcVrfRouteDistinguisher(RouteDistinguisher.from(0, 1L))
             .setAttachRouteTargets(ExtendedCommunity.target(1, 2))
             .setExportPolicy("policy")
+            .setLeakAllPaths(true)
             .build();
     assertThat(BatfishObjectMapper.clone(val, Bgpv4ToEvpnVrfLeakConfig.class), equalTo(val));
   }
@@ -47,6 +48,7 @@ class Bgpv4ToEvpnVrfLeakConfigTest {
         .addEqualityGroup(b.setSrcVrfRouteDistinguisher(RouteDistinguisher.from(2, 3L)).build())
         .addEqualityGroup(b.setAttachRouteTargets(ExtendedCommunity.target(1, 2)).build())
         .addEqualityGroup(b.setExportPolicy("policy").build())
+        .addEqualityGroup(b.setLeakAllPaths(true).build())
         .testEquals();
   }
 }

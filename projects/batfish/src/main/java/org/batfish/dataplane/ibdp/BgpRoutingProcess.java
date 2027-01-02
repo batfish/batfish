@@ -292,6 +292,12 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
    */
   private @Nonnull List<RouteAdvertisement<Bgpv4Route>> _routesToLeakPrev = ImmutableList.of();
 
+  /**
+   * As {@link #_routesToLeakPrev}, but for every path of {@link #_bgpv4Rib}, selected or not. Empty
+   * unless a leak {@link Bgpv4ToEvpnVrfLeakConfig#getLeakAllPaths asks for them}.
+   */
+  private @Nonnull RibDelta<Bgpv4Route> _allPathsToLeakPrev = RibDelta.empty();
+
   /** Whether another VRF of this node leaks BGP routes from this one, as BGP or EVPN. */
   private final boolean _isBgpLeakSource;
 
@@ -331,6 +337,13 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
 
   /** iBGP RIB for EVPN type 5 routes */
   private @Nonnull EvpnMasterRib<EvpnType5Route> _ibgpType5EvpnRib;
+
+  /**
+   * Type 5 routes this device originates, from which the one to advertise is selected. Separate
+   * from {@link #_evpnType5Rib}, where routes received with the same route distinguisher compete
+   * too.
+   */
+  private final @Nonnull EvpnMasterRib<EvpnType5Route> _localType5EvpnRib;
 
   /** Combined RIB for EVPN type 5 routes */
   private @Nonnull EvpnMasterRib<EvpnType5Route> _evpnType5Rib;
@@ -522,6 +535,13 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
             _process.getNetworkNextHopIpTieBreaker(),
             _process.getRedistributeNextHopIpTieBreaker(),
             nextHopIpResolverRestriction);
+    if (configuration.getVrfs().values().stream()
+        .map(Vrf::getVrfLeakConfig)
+        .filter(Objects::nonNull)
+        .flatMap(leaks -> leaks.getBgpv4ToEvpnVrfLeakConfigs().stream())
+        .anyMatch(leak -> leak.getLeakAllPaths() && leak.getImportFromVrf().equals(vrfName))) {
+      _bgpv4Rib.trackAllPaths();
+    }
 
     _mainRibDelta = RibDelta.empty();
 
@@ -555,6 +575,13 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
             medComparisonScope,
             _process.getLocalOriginationTypeTieBreaker());
     _ibgpType5EvpnRib =
+        new EvpnMasterRib<>(
+            bestPathTieBreaker,
+            multiPathMatchMode,
+            clusterListAsIbgpCost,
+            medComparisonScope,
+            _process.getLocalOriginationTypeTieBreaker());
+    _localType5EvpnRib =
         new EvpnMasterRib<>(
             bestPathTieBreaker,
             multiPathMatchMode,
@@ -913,6 +940,7 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
     dump.accept("ebgpv4DeltaPrevBestPath", _ebgpv4DeltaPrevBestPath);
     dump.accept("bgpv4DeltaPrev", _bgpv4DeltaPrev);
     dump.accept("bgpv4DeltaPrevBestPath", _bgpv4DeltaPrevBestPath);
+    dump.accept("allPathsToLeakPrev", _allPathsToLeakPrev);
     dump.accept("evpnType3DeltaPrev", _evpnType3DeltaPrev);
     dump.accept("evpnType5DeltaPrev", _evpnType5DeltaPrev);
     dump.accept("mainRibDelta", _mainRibDelta);
@@ -943,6 +971,7 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
         || !_ebgpv4DeltaPrevBestPath.isEmpty()
         || !_bgpv4DeltaPrev.isEmpty()
         || !_bgpv4DeltaPrevBestPath.isEmpty()
+        || !_allPathsToLeakPrev.isEmpty()
         || !_evpnType3DeltaPrev.isEmpty()
         || !_evpnType5DeltaPrev.isEmpty()
         || !_mainRibDelta.isEmpty()
@@ -2593,7 +2622,8 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
                 _ebgpv4DeltaPrev,
                 _ebgpv4DeltaPrevBestPath,
                 _bgpv4DeltaPrev,
-                _bgpv4DeltaPrevBestPath),
+                _bgpv4DeltaPrevBestPath,
+                _allPathsToLeakPrev),
             // Message queues
             messageQueueStream(_evpnType3IncomingRoutes),
             messageQueueStream(_evpnType5IncomingRoutes))
@@ -2793,10 +2823,10 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
       }
     });
 
-    // Merge and advertise resulting EVPN routes. No point queueing them for main RIB because
-    // they're nonrouting.
+    // Merge resulting EVPN routes, and advertise the best one per prefix. No point queueing them
+    // for main RIB because they're nonrouting.
     _evpnType5DeltaBuilder.from(importRibDelta(_evpnType5Rib, type5Delta.build()));
-    sendOutEvpnType5Routes(type5Delta.build(), nc, allNodes);
+    sendOutEvpnType5Routes(importRibDelta(_localType5EvpnRib, type5Delta.build()), nc, allNodes);
   }
 
   /** Convert a BGP v4 route to a EVPN type 5 route. */
@@ -2814,6 +2844,7 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
         .setOriginatorIp(route.getOriginatorIp())
         .setOriginMechanism(route.getOriginMechanism())
         .setOriginType(route.getOriginType())
+        .setPathId(route.getPathId())
         .setProtocol(route.getProtocol())
         .setReceivedFrom(route.getReceivedFrom())
         .setReceivedFromRouteReflectorClient(route.getReceivedFromRouteReflectorClient())
@@ -3048,12 +3079,8 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
     _bgpv4DeltaPrev = _bgpv4DeltaBuilder.build();
     // And of what other VRFs leaking from this one read.
     if (_isBgpLeakSource) {
-      _routesToLeakPrev =
-          _bgpv4DeltaPrev.isEmpty()
-              ? ImmutableList.of()
-              : _bgpv4DeltaPrev.stream()
-                  .filter(r -> !_importedFromOtherVrfs.contains(r.getRoute()))
-                  .collect(ImmutableList.toImmutableList());
+      _routesToLeakPrev = withoutImported(_bgpv4DeltaPrev);
+      _allPathsToLeakPrev = RibDelta.of(withoutImported(_bgpv4Rib.takeAllPathsDelta()));
     }
     _ebgpv4DeltaPrev = _ebgpv4DeltaBuilder.build();
     _evpnType3DeltaPrev = _evpnType3DeltaBuilder.build();
@@ -3077,6 +3104,14 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
     _ebgpv4DeltaBestPathBuilder = RibDelta.builder();
     _evpnType3DeltaBuilder = RibDelta.builder();
     _evpnType5DeltaBuilder = RibDelta.builder();
+  }
+
+  /** The actions of {@code delta} on routes this VRF did not import from other VRFs. */
+  private @Nonnull List<RouteAdvertisement<Bgpv4Route>> withoutImported(
+      RibDelta<Bgpv4Route> delta) {
+    return delta.stream()
+        .filter(r -> !_importedFromOtherVrfs.contains(r.getRoute()))
+        .collect(ImmutableList.toImmutableList());
   }
 
   /**
@@ -3165,6 +3200,11 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
    */
   Stream<RouteAdvertisement<Bgpv4Route>> getRoutesToLeak() {
     return _routesToLeakPrev.stream();
+  }
+
+  /** As {@link #getRoutesToLeak}, but including paths this VRF does not select. */
+  Stream<RouteAdvertisement<Bgpv4Route>> getAllPathsToLeak() {
+    return _allPathsToLeakPrev.stream();
   }
 
   /** Return a stream of EVPN route advertisements to leak to other VRFs. */

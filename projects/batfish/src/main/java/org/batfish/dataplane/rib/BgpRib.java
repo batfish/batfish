@@ -103,6 +103,12 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
   /** For FRR, Cluster List Length is used as an IGP metric. */
   protected boolean _clusterListAsIgpCost;
 
+  /**
+   * Changes to the paths this RIB was offered, whether or not it selects them. {@code null} unless
+   * {@link #trackAllPaths tracked}.
+   */
+  private @Nullable RibDelta.Builder<R> _allPathsDelta;
+
   /** Which pairs of paths to compare the MEDs of. */
   private final @Nonnull MedComparisonScope _medComparisonScope;
 
@@ -268,6 +274,9 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
     RibDelta<R> evictionDelta =
         route.isTrackableLocalRoute() ? RibDelta.empty() : evictSamePrefixReceivedFromPathId(route);
 
+    if (_allPathsDelta != null && !getRoutesAndBackups(route.getNetwork()).contains(route)) {
+      _allPathsDelta.add(route);
+    }
     RibDelta<R> delta = actionRouteGetDelta(route, super::mergeRouteGetDelta);
     if (_tieBreaker == BgpTieBreaker.ARRIVAL_ORDER) {
       // One hash probe to look up and insert, like putIfAbsent.
@@ -398,6 +407,9 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
 
   @Override
   public @Nonnull RibDelta<R> removeRouteGetDelta(R route) {
+    if (_allPathsDelta != null && getRoutesAndBackups(route.getNetwork()).contains(route)) {
+      _allPathsDelta.remove(route, Reason.WITHDRAW);
+    }
     RibDelta<R> delta = actionRouteGetDelta(route, super::removeRouteGetDelta);
     if (_tieBreaker == BgpTieBreaker.ARRIVAL_ORDER) {
       _logicalArrivalTime.remove(route);
@@ -412,6 +424,24 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
         }
       }
     }
+    return delta;
+  }
+
+  /** Starts recording changes for {@link #takeAllPathsDelta}. Call before merging any route. */
+  public void trackAllPaths() {
+    _allPathsDelta = RibDelta.builder();
+  }
+
+  /**
+   * Returns the changes since the last call to the paths this RIB was offered, including those it
+   * does not select. Empty unless {@link #trackAllPaths tracked}.
+   */
+  public @Nonnull RibDelta<R> takeAllPathsDelta() {
+    if (_allPathsDelta == null) {
+      return RibDelta.empty();
+    }
+    RibDelta<R> delta = _allPathsDelta.build();
+    _allPathsDelta = RibDelta.builder();
     return delta;
   }
 

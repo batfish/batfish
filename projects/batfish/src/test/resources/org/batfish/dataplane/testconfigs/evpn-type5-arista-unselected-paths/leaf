@@ -1,0 +1,55 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname leaf
+!
+vrf instance vrf1
+!
+interface Ethernet1
+   no switchport
+   ip address 10.0.1.1/31
+!
+interface Ethernet2
+   no switchport
+   vrf vrf1
+   ip address 10.0.2.0/31
+!
+interface Loopback1
+   ip address 10.10.10.1/32
+!
+interface Vxlan1
+   vxlan source-interface Loopback1
+   vxlan udp-port 4789
+   vxlan vrf vrf1 vni 15001
+!
+ip routing
+ip routing vrf vrf1
+!
+ip route vrf vrf1 10.50.1.0/24 Null0
+!
+route-map RM-EVPN-IN permit 10
+   set local-preference 300
+!
+route-map RM-OWN permit 10
+   set community 65002:2
+!
+route-map RM-PEER-IN permit 10
+   set local-preference 50
+!
+router bgp 65002
+   router-id 10.10.10.1
+   neighbor 10.0.1.0 remote-as 65001
+   neighbor 10.0.1.0 send-community
+   neighbor 10.0.1.0 route-map RM-EVPN-IN in
+   !
+   address-family evpn
+      neighbor 10.0.1.0 activate
+   !
+   vrf vrf1
+      rd 192.168.255.1:1
+      route-target import evpn 1:1
+      route-target export evpn 1:1
+      neighbor 10.0.2.1 remote-as 65002
+      neighbor 10.0.2.1 route-map RM-PEER-IN in
+      network 10.50.1.0/24 route-map RM-OWN
+!
+end
