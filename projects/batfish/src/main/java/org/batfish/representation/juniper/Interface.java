@@ -198,6 +198,7 @@ public class Interface implements Serializable {
 
   private boolean _active;
   private Set<Ip> _additionalArpIps;
+  private final Set<Ip6> _additionalNdpIps;
   private final Set<ConcreteInterfaceAddress> _allAddresses;
   private final Set<ConcreteInterfaceAddress6> _allAddresses6;
   // Dumb name to appease checkstyle
@@ -214,6 +215,8 @@ public class Interface implements Serializable {
   private @Nullable Ip _destinationAddress;
   private @Nullable Ip6 _destinationAddress6;
   private @Nullable String _ethernetSegmentIdentifier;
+  private final Set<ConcreteInterfaceAddress6> _eui64Addresses6;
+  private boolean _familyInet6;
   private @Nullable EthernetSegmentRedundancyMode _ethernetSegmentRedundancyMode;
   private @Nullable EthernetSwitching _ethernetSwitching;
   private @Nullable String _incomingFilter;
@@ -262,17 +265,21 @@ public class Interface implements Serializable {
   private Integer _tcpMss;
   private boolean _tunnelTermination;
   private @Nullable Ip _tunnelDestination;
+  private @Nullable Ip6 _tunnelDestination6;
   private @Nullable String _tunnelDestinationRoutingInstance;
   private @Nullable Ip _tunnelSource;
+  private @Nullable Ip6 _tunnelSource6;
 
   public Interface(String name) {
     _active = true;
     _additionalArpIps = ImmutableSet.of();
+    _additionalNdpIps = new LinkedHashSet<>();
     _allAddresses = new LinkedHashSet<>();
     _allAddresses6 = new LinkedHashSet<>();
     _allAddressIps = new LinkedHashSet<>();
     _bandwidth = getDefaultBandwidthByName(name);
     _defined = false;
+    _eui64Addresses6 = new LinkedHashSet<>();
     _name = name;
     _allowedVlans = new LinkedList<>();
     _allowedVlanNames = new LinkedList<>();
@@ -302,12 +309,30 @@ public class Interface implements Serializable {
     return _additionalArpIps;
   }
 
+  /** The addresses of the published static NDP entries of this interface. */
+  public Set<Ip6> getAdditionalNdpIps() {
+    return _additionalNdpIps;
+  }
+
   public Set<ConcreteInterfaceAddress> getAllAddresses() {
     return _allAddresses;
   }
 
   public Set<ConcreteInterfaceAddress6> getAllAddresses6() {
     return _allAddresses6;
+  }
+
+  /**
+   * The members of {@link #getAllAddresses6} configured with {@code eui-64}: the device derives the
+   * interface identifier, so the host bits of these are not those of the device's address.
+   */
+  public Set<ConcreteInterfaceAddress6> getEui64Addresses6() {
+    return _eui64Addresses6;
+  }
+
+  /** Whether {@code family inet6} is configured, with or without an address. */
+  public boolean getFamilyInet6() {
+    return _familyInet6;
   }
 
   public Set<Ip> getAllAddressIps() {
@@ -727,6 +752,10 @@ public class Interface implements Serializable {
     _ethernetSegmentRedundancyMode = ethernetSegmentRedundancyMode;
   }
 
+  public void setFamilyInet6(boolean familyInet6) {
+    _familyInet6 = familyInet6;
+  }
+
   public void setIncomingFilter(@Nullable String accessListName) {
     _incomingFilter = accessListName;
     _incomingFilterList = null;
@@ -910,6 +939,22 @@ public class Interface implements Serializable {
 
   public void setTunnelSource(Ip tunnelSource) {
     _tunnelSource = tunnelSource;
+  }
+
+  public @Nullable Ip6 getTunnelDestination6() {
+    return _tunnelDestination6;
+  }
+
+  public void setTunnelDestination6(Ip6 tunnelDestination6) {
+    _tunnelDestination6 = tunnelDestination6;
+  }
+
+  public @Nullable Ip6 getTunnelSource6() {
+    return _tunnelSource6;
+  }
+
+  public void setTunnelSource6(Ip6 tunnelSource6) {
+    _tunnelSource6 = tunnelSource6;
   }
 
   public boolean getTunnelTermination() {

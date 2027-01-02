@@ -52704,7 +52704,7 @@
             "                (i_common*",
             "                  (i_family*",
             "                    FAMILY:'family'",
-            "                    (if_inet6*",
+            "                    (if_inet6",
             "                      INET6:'inet6'",
             "                      (ifi6_filter",
             "                        (filter*",
