@@ -263,6 +263,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.in;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.isA;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
@@ -488,6 +489,10 @@ import org.batfish.representation.cisco.RouteMap;
 import org.batfish.representation.cisco.RouteMapClause;
 import org.batfish.representation.cisco.RouteMapSetExtcommunityRtAdditiveLine;
 import org.batfish.representation.cisco.RouteMapSetExtcommunityRtLine;
+import org.batfish.representation.cisco.RouteMapSetIpv6NextHopLine;
+import org.batfish.representation.cisco.RouteMapSetIpv6NextHopPeerAddress;
+import org.batfish.representation.cisco.RouteMapSetLine;
+import org.batfish.representation.cisco.RouteMapSetNextHopLine;
 import org.batfish.representation.cisco.RoutingProtocolInstance;
 import org.batfish.representation.cisco.StandardCommunityList;
 import org.batfish.representation.cisco.StandardCommunityListLine;
@@ -2471,6 +2476,40 @@ final class CiscoGrammarTest {
     assertThat(ccae, hasNumReferrers(filename, IPV6_ACCESS_LIST_EXTENDED, "V6_OUT", 2));
     assertThat(ccae, hasNumReferrers(filename, IPV6_ACCESS_LIST_EXTENDED, "V6_UNUSED", 0));
     assertThat(ccae, hasUndefinedReference(filename, IPV6_ACCESS_LIST, "V6_UNDEFINED"));
+  }
+
+  @Test
+  void testIosRouteMapSetIpv6NextHop() throws IOException {
+    String hostname = "ios-route-map-set-ipv6-next-hop";
+    CiscoConfiguration c = parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS);
+
+    assertThat(
+        c.getRouteMaps().get("ONE").getClauses().get(10).getSetList(),
+        contains(isA(RouteMapSetIpv6NextHopLine.class)));
+    assertThat(
+        ((RouteMapSetIpv6NextHopLine)
+                c.getRouteMaps().get("ONE").getClauses().get(10).getSetList().get(0))
+            .getNextHops(),
+        contains(Ip6.parse("2001:db8::1")));
+    assertThat(
+        ((RouteMapSetIpv6NextHopLine)
+                c.getRouteMaps().get("MANY").getClauses().get(10).getSetList().get(0))
+            .getNextHops(),
+        contains(Ip6.parse("2001:db8::1"), Ip6.parse("2001:db8::2"), Ip6.parse("fe80::3")));
+    assertThat(
+        c.getRouteMaps().get("PEER").getClauses().get(10).getSetList(),
+        contains(isA(RouteMapSetIpv6NextHopPeerAddress.class)));
+
+    List<RouteMapSetLine> both = c.getRouteMaps().get("BOTH").getClauses().get(10).getSetList();
+    assertThat(
+        both, contains(isA(RouteMapSetNextHopLine.class), isA(RouteMapSetIpv6NextHopLine.class)));
+    assertThat(
+        ((RouteMapSetNextHopLine) both.get(0)).getNextHops(), contains(Ip.parse("192.0.2.1")));
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    assertThat(
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot()).getWarnings(),
+        anEmptyMap());
   }
 
   @Test

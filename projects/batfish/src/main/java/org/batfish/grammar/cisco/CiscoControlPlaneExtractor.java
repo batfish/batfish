@@ -1044,6 +1044,8 @@ import org.batfish.grammar.cisco.CiscoParser.Set_extcommunity_rm_stanza_costCont
 import org.batfish.grammar.cisco.CiscoParser.Set_extcommunity_rm_stanza_rtContext;
 import org.batfish.grammar.cisco.CiscoParser.Set_extcommunity_rm_stanza_sooContext;
 import org.batfish.grammar.cisco.CiscoParser.Set_extcommunity_rm_stanza_vpn_distinguisherContext;
+import org.batfish.grammar.cisco.CiscoParser.Set_ipv6_next_hop_peer_address_stanzaContext;
+import org.batfish.grammar.cisco.CiscoParser.Set_ipv6_next_hop_rm_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Set_local_preference_rm_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Set_metric_eigrp_rm_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Set_metric_rm_stanzaContext;
@@ -1270,6 +1272,8 @@ import org.batfish.representation.cisco.RouteMapSetCommunityNoneLine;
 import org.batfish.representation.cisco.RouteMapSetDeleteCommunityLine;
 import org.batfish.representation.cisco.RouteMapSetExtcommunityRtAdditiveLine;
 import org.batfish.representation.cisco.RouteMapSetExtcommunityRtLine;
+import org.batfish.representation.cisco.RouteMapSetIpv6NextHopLine;
+import org.batfish.representation.cisco.RouteMapSetIpv6NextHopPeerAddress;
 import org.batfish.representation.cisco.RouteMapSetLine;
 import org.batfish.representation.cisco.RouteMapSetLocalPreferenceLine;
 import org.batfish.representation.cisco.RouteMapSetMetricEigrpLine;
@@ -9881,6 +9885,21 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
 
   private long toUint32(Uint32Context ctx) {
     return Long.parseLong(ctx.getText());
+  }
+
+  @Override
+  public void exitSet_ipv6_next_hop_peer_address_stanza(
+      Set_ipv6_next_hop_peer_address_stanzaContext ctx) {
+    _currentRouteMapClause.addSetLine(new RouteMapSetIpv6NextHopPeerAddress());
+  }
+
+  @Override
+  public void exitSet_ipv6_next_hop_rm_stanza(Set_ipv6_next_hop_rm_stanzaContext ctx) {
+    List<Ip6> nextHops =
+        ctx.nexthop_list.stream()
+            .map(CiscoControlPlaneExtractor::toIp6)
+            .collect(ImmutableList.toImmutableList());
+    _currentRouteMapClause.addSetLine(new RouteMapSetIpv6NextHopLine(nextHops));
   }
 
   @Override
