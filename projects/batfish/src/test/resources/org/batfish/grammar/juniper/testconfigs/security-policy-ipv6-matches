@@ -1,0 +1,25 @@
+#
+set system host-name security-policy-ipv6-matches
+#
+set applications application INLINE protocol icmp6
+set applications application INLINE icmp6-type 1
+set applications application INLINE icmp6-code 4
+set applications application TERMS term REQUEST protocol 58
+set applications application TERMS term REQUEST icmp6-type 128
+set applications application TERMS term ZERO protocol icmp6 icmp6-type 3 icmp6-code 0
+set applications application-set SET application junos-icmp6-all
+set applications application-set SET application junos-icmp6-echo-request
+set applications application-set SET application junos-icmp6-echo-reply
+#
+set security policies from-zone A to-zone B policy ANY6 match source-address any-ipv6
+set security policies from-zone A to-zone B policy ANY6 match destination-address any-ipv6
+set security policies from-zone A to-zone B policy ANY6 match application any
+set security policies from-zone A to-zone B policy ANY6 then permit
+set security policies from-zone A to-zone B policy ALL match source-address any
+set security policies from-zone A to-zone B policy ALL match destination-address any
+set security policies from-zone A to-zone B policy ALL match application junos-icmp6-all
+set security policies from-zone A to-zone B policy ALL then permit
+set security policies from-zone A to-zone B policy PTB match source-address any
+set security policies from-zone A to-zone B policy PTB match destination-address any
+set security policies from-zone A to-zone B policy PTB match application junos-icmp6-packet-too-big
+set security policies from-zone A to-zone B policy PTB then permit

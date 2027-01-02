@@ -111,7 +111,7 @@ public final class FwTerm implements Serializable {
     return _froms;
   }
 
-  /** The IPv6-only matches of a term of a {@code family inet6} filter. */
+  /** The IPv6-only matches of the term. */
   public List<Fw6From> getFrom6s() {
     return _from6s;
   }

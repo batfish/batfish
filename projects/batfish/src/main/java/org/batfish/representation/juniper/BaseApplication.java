@@ -24,6 +24,10 @@ public final class BaseApplication implements Application, Serializable {
 
     private HeaderSpace _headerSpace;
 
+    private @Nullable Integer _icmp6Code;
+
+    private @Nullable Integer _icmp6Type;
+
     // _tracingName is null if and only if this term does not appear in the config (i.e., generated
     // by BF)
     private @Nullable String _tracingName;
@@ -49,6 +53,24 @@ public final class BaseApplication implements Application, Serializable {
           Iterables.concat(destinationHeaderSpace.getDstPorts(), _headerSpace.getDstPorts()));
       destinationHeaderSpace.setSrcPorts(
           Iterables.concat(destinationHeaderSpace.getSrcPorts(), _headerSpace.getSrcPorts()));
+    }
+
+    /** The {@code icmp6-code}, which is not converted. */
+    public @Nullable Integer getIcmp6Code() {
+      return _icmp6Code;
+    }
+
+    public void setIcmp6Code(@Nullable Integer icmp6Code) {
+      _icmp6Code = icmp6Code;
+    }
+
+    /** The {@code icmp6-type}, which is not converted. */
+    public @Nullable Integer getIcmp6Type() {
+      return _icmp6Type;
+    }
+
+    public void setIcmp6Type(@Nullable Integer icmp6Type) {
+      _icmp6Type = icmp6Type;
     }
 
     public HeaderSpace getHeaderSpace() {
