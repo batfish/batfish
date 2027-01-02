@@ -243,6 +243,7 @@ import org.batfish.datamodel.AaaAuthenticationLoginList;
 import org.batfish.datamodel.AuthenticationMethod;
 import org.batfish.datamodel.BgpTieBreaker;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.DiffieHellmanGroup;
@@ -552,6 +553,8 @@ import org.batfish.grammar.cisco_xr.CiscoXrParser.If_ip_verifyContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.If_ipv4_access_groupContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.If_ipv4_addressContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.If_ipv6_access_groupContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.If_ipv6_addressContext;
+import org.batfish.grammar.cisco_xr.CiscoXrParser.If_ipv6_enableContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.If_isis_metricContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.If_mtuContext;
 import org.batfish.grammar.cisco_xr.CiscoXrParser.If_rewrite_ingress_tagContext;
@@ -4180,6 +4183,35 @@ public class CiscoXrControlPlaneExtractor extends CiscoXrParserBaseListener
     if (ctx.tag != null) {
       warn(ctx, "Unsupported: tag declared in interface ipv4 address");
     }
+  }
+
+  @Override
+  public void exitIf_ipv6_address(If_ipv6_addressContext ctx) {
+    if (ctx.LINK_LOCAL() != null) {
+      _currentInterface.setIpv6LinkLocalAddress(toIp6(ctx.address));
+      return;
+    }
+    ConcreteInterfaceAddress6 address;
+    try {
+      address =
+          ctx.prefix != null
+              ? ConcreteInterfaceAddress6.parse(ctx.prefix.getText())
+              : ConcreteInterfaceAddress6.create(
+                  toIp6(ctx.address), Integer.parseInt(ctx.len.getText()));
+    } catch (IllegalArgumentException e) {
+      warn(ctx, "Invalid interface ipv6 address");
+      return;
+    }
+    if (ctx.EUI_64() != null) {
+      _currentInterface.getIpv6Eui64Prefixes().add(address.getPrefix());
+    } else {
+      _currentInterface.getIpv6Addresses().add(address);
+    }
+  }
+
+  @Override
+  public void exitIf_ipv6_enable(If_ipv6_enableContext ctx) {
+    _currentInterface.setIpv6Enabled(true);
   }
 
   @Override

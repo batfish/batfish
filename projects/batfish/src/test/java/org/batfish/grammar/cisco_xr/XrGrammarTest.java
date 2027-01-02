@@ -208,6 +208,7 @@ import org.batfish.datamodel.BgpRoute;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.Bgpv4Route.Builder;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.ConnectedRoute;
@@ -227,6 +228,7 @@ import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.OspfExternalRoute;
 import org.batfish.datamodel.OspfExternalType1Route;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.datamodel.ReceivedFromSelf;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.StaticRoute;
@@ -2672,7 +2674,11 @@ final class XrGrammarTest {
 
     String i1Name = "GigabitEthernet0/0/0/0";
 
-    assertThat(vc.getInterfaces(), hasKeys(i1Name));
+    String i2Name = "GigabitEthernet0/0/0/1";
+    String i3Name = "GigabitEthernet0/0/0/2";
+    String i4Name = "GigabitEthernet0/0/0/3";
+
+    assertThat(vc.getInterfaces(), hasKeys(i1Name, i2Name, i3Name, i4Name));
 
     {
       org.batfish.representation.cisco_xr.Interface iface = vc.getInterfaces().get(i1Name);
@@ -2683,7 +2689,53 @@ final class XrGrammarTest {
       assertThat(iface.getAllAddresses(), containsInAnyOrder(primary, secondary1, secondary2));
       assertThat(iface.getAddress(), equalTo(primary));
       assertThat(iface.getSecondaryAddresses(), containsInAnyOrder(secondary1, secondary2));
+
+      assertThat(
+          iface.getIpv6Addresses(),
+          contains(
+              ConcreteInterfaceAddress6.parse("dead:beef::1/126"),
+              ConcreteInterfaceAddress6.parse("deee:beef::1/127"),
+              ConcreteInterfaceAddress6.parse("beee:beef::1/64")));
+      assertThat(iface.getIpv6Eui64Prefixes(), empty());
+      assertThat(iface.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("2::3")));
+      assertFalse(iface.getIpv6Enabled());
     }
+    {
+      org.batfish.representation.cisco_xr.Interface iface = vc.getInterfaces().get(i2Name);
+      assertThat(iface.getIpv6Addresses(), empty());
+      assertThat(
+          iface.getIpv6Eui64Prefixes(),
+          contains(Prefix6.parse("2001:db8:0:1::/64"), Prefix6.parse("2001:db8:0:2::/64")));
+      assertThat(iface.getIpv6LinkLocalAddress(), equalTo(Ip6.parse("fe80::1")));
+      assertFalse(iface.getIpv6Enabled());
+    }
+    {
+      org.batfish.representation.cisco_xr.Interface iface = vc.getInterfaces().get(i3Name);
+      assertTrue(iface.getIpv6Enabled());
+      assertThat(iface.getIpv6Addresses(), empty());
+      assertThat(iface.getIpv6LinkLocalAddress(), nullValue());
+    }
+    // Invalid prefix lengths are not stored
+    assertThat(vc.getInterfaces().get(i4Name).getIpv6Addresses(), empty());
+  }
+
+  @Test
+  void testInterfaceAddressWarnings() {
+    String hostname = "xr-interface-address";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+
+    assertThat(
+        pvcae.getWarnings().get("configs/" + hostname).getParseWarnings().stream()
+            .map(w -> w.getText() + ": " + w.getComment())
+            .collect(ImmutableList.toImmutableList()),
+        contains(
+            // The IPv4 route-tag. The IPv6 route-tags are ignored silently.
+            "address 10.0.0.5 255.255.255.254 secondary route-tag 5: Unsupported: tag declared in"
+                + " interface ipv4 address",
+            "address 2001:db8::1/0: Invalid interface ipv6 address",
+            "address 2001:db8::1 200: Invalid interface ipv6 address"));
   }
 
   @Test
