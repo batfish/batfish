@@ -15,6 +15,7 @@ import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
+import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.TunnelEncapsulationAttribute;
 import org.batfish.datamodel.route.nh.NextHop;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
@@ -65,7 +66,12 @@ public final class Bgpv4Route extends BgpRoute<Bgpv4Route.Builder, Bgpv4Route> {
           getNetwork(),
           _nextHop,
           UncommonAttributes.create(
-              getPathId(), _tag2, _color, _color2, _tunnelEncapsulationAttribute),
+              getPathId(),
+              _tag2,
+              _color,
+              _color2,
+              _tunnelEncapsulationAttribute,
+              _sourceRouteDistinguisher),
           getAdmin(),
           getTag(),
           getNonForwarding(),
@@ -102,6 +108,8 @@ public final class Bgpv4Route extends BgpRoute<Bgpv4Route.Builder, Bgpv4Route> {
       @JsonProperty(PROP_PATH_ID) @Nullable Integer pathId,
       @JsonProperty(PROP_PROTOCOL) @Nullable RoutingProtocol protocol,
       @JsonProperty(PROP_RECEIVED_FROM) @Nullable ReceivedFrom receivedFrom,
+      @JsonProperty(PROP_SOURCE_ROUTE_DISTINGUISHER) @Nullable
+          RouteDistinguisher sourceRouteDistinguisher,
       @JsonProperty(PROP_SRC_PROTOCOL) @Nullable RoutingProtocol srcProtocol,
       @JsonProperty(PROP_TAG) long tag,
       @JsonProperty(PROP_TAG2) @Nullable Long tag2,
@@ -140,7 +148,8 @@ public final class Bgpv4Route extends BgpRoute<Bgpv4Route.Builder, Bgpv4Route> {
             tag2 == null ? 0L : tag2,
             color == null ? 0L : color,
             color2 == null ? 0L : color2,
-            tunnelEncapsulationAttribute),
+            tunnelEncapsulationAttribute,
+            sourceRouteDistinguisher),
         admin,
         tag,
         false,
@@ -208,6 +217,7 @@ public final class Bgpv4Route extends BgpRoute<Bgpv4Route.Builder, Bgpv4Route> {
         .setProtocol(_attributes.getProtocol())
         .setReceivedFrom(_receivedFrom)
         .setReceivedFromRouteReflectorClient(_attributes._receivedFromRouteReflectorClient)
+        .setSourceRouteDistinguisher(getSourceRouteDistinguisher())
         .setSrcProtocol(_attributes.getSrcProtocol())
         .setTag(getTag())
         .setTag2(getTag2())
@@ -277,6 +287,7 @@ public final class Bgpv4Route extends BgpRoute<Bgpv4Route.Builder, Bgpv4Route> {
         .add("_protocol", _attributes._protocol)
         .add("_receivedFrom", _receivedFrom)
         .add("_receivedFromRouteReflectorClient", _attributes._receivedFromRouteReflectorClient)
+        .add("_sourceRouteDistinguisher", getSourceRouteDistinguisher())
         .add("_srcProtocol", _attributes._srcProtocol)
         .add("_tunnelEncapsulationAttribute", getTunnelEncapsulationAttribute())
         .add("_weight", _attributes._weight)

@@ -68,6 +68,7 @@ import org.batfish.datamodel.BumTransportMethod;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConfigurationFormat;
 import org.batfish.datamodel.ConnectedRoute;
+import org.batfish.datamodel.EvpnToBgpv4VrfLeakConfig;
 import org.batfish.datamodel.EvpnType3Route;
 import org.batfish.datamodel.EvpnType5Route;
 import org.batfish.datamodel.GeneratedRoute;
@@ -101,6 +102,7 @@ import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
 import org.batfish.datamodel.route.nh.NextHopVrf;
+import org.batfish.datamodel.route.nh.NextHopVtep;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
 import org.batfish.datamodel.routing_policy.expr.BgpPeerAddressNextHop;
 import org.batfish.datamodel.routing_policy.expr.DestinationNetwork;
@@ -1079,6 +1081,78 @@ class BgpRoutingProcessTest {
 
     _routingProcess.importCrossVrfV4Routes(Stream.of(RouteAdvertisement.withdrawing(route)), leak);
     assertThat(_routingProcess._bgpv4Rib.getUnannotatedRoutes(), empty());
+  }
+
+  /** A type 5 route for 10.0.0.1/32 as one spine reflects it from the VTEP with {@code rd}. */
+  private static EvpnType5Route.Builder type5FromSpine(String rd) {
+    return EvpnType5Route.builder()
+        .setNetwork(Prefix.parse("10.0.0.1/32"))
+        .setRouteDistinguisher(RouteDistinguisher.parse(rd))
+        .setNextHop(NextHopVtep.of(50001, Ip.parse("10.255.1.1")))
+        .setOriginatorIp(Ip.parse("10.255.0.11"))
+        .setOriginMechanism(OriginMechanism.LEARNED)
+        .setOriginType(OriginType.IGP)
+        .setProtocol(RoutingProtocol.BGP)
+        .setReceivedFrom(ReceivedFromIp.of(Ip.parse("10.255.0.11")))
+        .setVni(50001);
+  }
+
+  @Test
+  void testEvpnImportKeepsOneRoutePerRouteDistinguisher() {
+    // One neighbor sends the prefix under two RDs: two paths, of which the better one wins
+    // whatever the order they arrive in. batfish/batfish#10903
+    EvpnToBgpv4VrfLeakConfig leak =
+        EvpnToBgpv4VrfLeakConfig.builder().setImportFromVrf("otherVrf").build();
+    EvpnType5Route igp = type5FromSpine("10.255.0.1:50001").build();
+    EvpnType5Route incomplete =
+        type5FromSpine("10.255.0.2:50001").setOriginType(OriginType.INCOMPLETE).build();
+    for (List<EvpnType5Route> order :
+        ImmutableList.of(ImmutableList.of(igp, incomplete), ImmutableList.of(incomplete, igp))) {
+      _routingProcess = newRoutingProcess();
+      _routingProcess.importCrossVrfEvpnRoutesToV4(
+          order.stream().map(RouteAdvertisement::adding), leak, null);
+      assertThat(
+          Iterables.getOnlyElement(_routingProcess.getV4Routes()).getOriginType(),
+          equalTo(OriginType.IGP));
+      // Backup routes include the best one
+      assertThat(_routingProcess.getV4BackupRoutes(), hasSize(2));
+    }
+
+    // A new version of a route replaces only the one with its RD
+    _routingProcess.importCrossVrfEvpnRoutesToV4(
+        Stream.of(
+            RouteAdvertisement.adding(
+                type5FromSpine("10.255.0.1:50001").setOriginType(OriginType.EGP).build())),
+        leak,
+        null);
+    assertThat(
+        Iterables.getOnlyElement(_routingProcess.getV4Routes()).getOriginType(),
+        equalTo(OriginType.EGP));
+    assertThat(_routingProcess.getV4BackupRoutes(), hasSize(2));
+  }
+
+  @Test
+  void testEvpnImportOfRoutesDifferingOnlyInRouteDistinguisher() {
+    // With multipath, routes that share a next hop need a strict order among them
+    _bgpProcess.setMultipathEbgp(true);
+    _bgpProcess.setMultipathIbgp(true);
+    _routingProcess = newRoutingProcess();
+    EvpnToBgpv4VrfLeakConfig leak =
+        EvpnToBgpv4VrfLeakConfig.builder().setImportFromVrf("otherVrf").build();
+    EvpnType5Route first = type5FromSpine("10.255.0.1:50001").build();
+    EvpnType5Route second = type5FromSpine("10.255.0.2:50001").build();
+
+    _routingProcess.importCrossVrfEvpnRoutesToV4(
+        Stream.of(RouteAdvertisement.adding(first), RouteAdvertisement.adding(second)), leak, null);
+    assertThat(_routingProcess.getV4Routes(), hasSize(1));
+
+    _routingProcess.importCrossVrfEvpnRoutesToV4(
+        Stream.of(RouteAdvertisement.withdrawing(first)), leak, null);
+    assertThat(_routingProcess.getV4Routes(), hasSize(1));
+
+    _routingProcess.importCrossVrfEvpnRoutesToV4(
+        Stream.of(RouteAdvertisement.withdrawing(second)), leak, null);
+    assertThat(_routingProcess.getV4Routes(), empty());
   }
 
   private RoutingPolicy leakPolicy(String name, boolean accept) {

@@ -14,6 +14,7 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Comparators;
 import com.google.common.collect.ImmutableSet;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,7 @@ import org.batfish.datamodel.ReceivedFromIp;
 import org.batfish.datamodel.RoutingProtocol;
 import org.batfish.datamodel.bgp.LocalOriginationTypeTieBreaker;
 import org.batfish.datamodel.bgp.MedComparisonScope;
+import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.route.nh.NextHop;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
 import org.batfish.datamodel.route.nh.NextHopInterface;
@@ -262,7 +264,7 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
 
   @Override
   public @Nonnull RibDelta<R> mergeRouteGetDelta(R route) {
-    // Evict older non-trackable-local routes for same prefix, receivedFrom, and path-id.
+    // Evict older non-trackable-local routes for same prefix, receivedFrom, path-id and source RD.
     // Note that trackable local routes are managed elsewhere,
     // e.g. in Bgpv4Rib.{add,remove}LocalRoute
     RibDelta<R> evictionDelta =
@@ -285,7 +287,8 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
 
   /**
    * Evict any distinct existing route with the same values as {@code route} for {@link
-   * BgpRoute#getNetwork()}, {@link BgpRoute#getReceivedFrom()}, and {@link BgpRoute#getPathId()}.
+   * BgpRoute#getNetwork()}, {@link BgpRoute#getReceivedFrom()}, {@link BgpRoute#getPathId()}, and
+   * {@link BgpRoute#getSourceRouteDistinguisher()}.
    */
   private @Nonnull RibDelta<R> evictSamePrefixReceivedFromPathId(R route) {
     Prefix prefix = route.getNetwork();
@@ -299,14 +302,17 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
 
   /**
    * Return a BGP route with the same values as {@code route} for {@link BgpRoute#getNetwork()},
-   * {@link BgpRoute#getReceivedFrom()}, and {@link BgpRoute#getPathId()} from {@code oldRoutes}.
+   * {@link BgpRoute#getReceivedFrom()}, {@link BgpRoute#getPathId()}, and {@link
+   * BgpRoute#getSourceRouteDistinguisher()} from {@code oldRoutes}.
    *
    * <p>If no such route is found in {@code oldRoutes}, return {@code null}.
    */
   protected final @Nullable R getRouteSamePrefixReceivedFromPathId(R route, Iterable<R> oldRoutes) {
     for (R oldRoute : oldRoutes) {
       if (route.getReceivedFrom().equals(oldRoute.getReceivedFrom())
-          && Objects.equals(route.getPathId(), oldRoute.getPathId())) {
+          && Objects.equals(route.getPathId(), oldRoute.getPathId())
+          && Objects.equals(
+              route.getSourceRouteDistinguisher(), oldRoute.getSourceRouteDistinguisher())) {
         return oldRoute;
       }
     }
@@ -597,6 +603,15 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
       return result;
     }
 
+    // Routes imported from one neighbor may differ only in the RD they came from. Prefer the lower
+    // RD, arbitrarily: routes that share a next hop need a strict order.
+    result =
+        SOURCE_RD_COMPARATOR.compare(
+            lhs.getSourceRouteDistinguisher(), rhs.getSourceRouteDistinguisher());
+    if (result != 0) {
+      return -result;
+    }
+
     // Prefer no path ID, then lower path ID (lower is better, null is lowest)
     Integer lhsPathId = lhs.getPathId();
     Integer rhsPathId = rhs.getPathId();
@@ -612,6 +627,9 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
     result = Integer.compare(lhsPathId, rhsPathId);
     return -result; // lower is better
   }
+
+  private static final Comparator<RouteDistinguisher> SOURCE_RD_COMPARATOR =
+      Comparator.nullsFirst(Comparator.naturalOrder());
 
   @VisibleForTesting
   static int compareReceivedFrom(ReceivedFrom lhs, ReceivedFrom rhs) {

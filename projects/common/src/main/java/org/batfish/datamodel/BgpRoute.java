@@ -23,6 +23,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.datamodel.BgpRoute.Builder;
+import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.TunnelEncapsulationAttribute;
 import org.batfish.datamodel.bgp.community.Community;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
@@ -229,7 +230,8 @@ public abstract class BgpRoute<B extends Builder<B, R>, R extends BgpRoute<B, R>
       TAG2,
       TUNNEL_ENCAPSULATION_ATTRIBUTE,
       COLOR,
-      COLOR2
+      COLOR2,
+      SOURCE_ROUTE_DISTINGUISHER
     }
 
     /** Returns the attributes with the given values, or {@code null} if none of them is set. */
@@ -239,6 +241,17 @@ public abstract class BgpRoute<B extends Builder<B, R>, R extends BgpRoute<B, R>
         long color,
         long color2,
         @Nullable TunnelEncapsulationAttribute tunnelEncapsulationAttribute) {
+      return create(pathId, tag2, color, color2, tunnelEncapsulationAttribute, null);
+    }
+
+    /** Returns the attributes with the given values, or {@code null} if none of them is set. */
+    public static @Nullable UncommonAttributes create(
+        @Nullable Integer pathId,
+        long tag2,
+        long color,
+        long color2,
+        @Nullable TunnelEncapsulationAttribute tunnelEncapsulationAttribute,
+        @Nullable RouteDistinguisher sourceRouteDistinguisher) {
       ImmutableMap.Builder<Key, Object> attributes = ImmutableMap.builder();
       // Path ID 0 means no path ID (path IDs start at 1).
       if (pathId != null && pathId != 0) {
@@ -255,6 +268,9 @@ public abstract class BgpRoute<B extends Builder<B, R>, R extends BgpRoute<B, R>
       }
       if (tunnelEncapsulationAttribute != null) {
         attributes.put(Key.TUNNEL_ENCAPSULATION_ATTRIBUTE, tunnelEncapsulationAttribute);
+      }
+      if (sourceRouteDistinguisher != null) {
+        attributes.put(Key.SOURCE_ROUTE_DISTINGUISHER, sourceRouteDistinguisher);
       }
       ImmutableMap<Key, Object> map = attributes.buildOrThrow();
       // Intern.
@@ -292,6 +308,10 @@ public abstract class BgpRoute<B extends Builder<B, R>, R extends BgpRoute<B, R>
 
     public @Nullable TunnelEncapsulationAttribute getTunnelEncapsulationAttribute() {
       return (TunnelEncapsulationAttribute) _attributes.get(Key.TUNNEL_ENCAPSULATION_ATTRIBUTE);
+    }
+
+    public @Nullable RouteDistinguisher getSourceRouteDistinguisher() {
+      return (RouteDistinguisher) _attributes.get(Key.SOURCE_ROUTE_DISTINGUISHER);
     }
 
     @Override
@@ -358,6 +378,7 @@ public abstract class BgpRoute<B extends Builder<B, R>, R extends BgpRoute<B, R>
     protected @Nullable ReceivedFrom _receivedFrom;
 
     protected boolean _receivedFromRouteReflectorClient;
+    protected @Nullable RouteDistinguisher _sourceRouteDistinguisher;
     protected @Nullable RoutingProtocol _srcProtocol;
     protected long _tag2;
     protected long _color;
@@ -570,6 +591,12 @@ public abstract class BgpRoute<B extends Builder<B, R>, R extends BgpRoute<B, R>
       return getThis();
     }
 
+    public @Nonnull B setSourceRouteDistinguisher(
+        @Nullable RouteDistinguisher sourceRouteDistinguisher) {
+      _sourceRouteDistinguisher = sourceRouteDistinguisher;
+      return getThis();
+    }
+
     public B setSrcProtocol(@Nullable RoutingProtocol srcProtocol) {
       _srcProtocol = srcProtocol;
       return getThis();
@@ -620,6 +647,7 @@ public abstract class BgpRoute<B extends Builder<B, R>, R extends BgpRoute<B, R>
   static final String PROP_RECEIVED_FROM = "receivedFrom";
   static final String PROP_RECEIVED_FROM_ROUTE_REFLECTOR_CLIENT =
       "receivedFromRouteReflectorClient";
+  static final String PROP_SOURCE_ROUTE_DISTINGUISHER = "sourceRouteDistinguisher";
   static final String PROP_SRC_PROTOCOL = "srcProtocol";
   static final String PROP_TAG2 = "tag2";
   static final String PROP_COLOR = "color";
@@ -738,6 +766,16 @@ public abstract class BgpRoute<B extends Builder<B, R>, R extends BgpRoute<B, R>
   @JsonProperty(PROP_RECEIVED_FROM_ROUTE_REFLECTOR_CLIENT)
   public boolean getReceivedFromRouteReflectorClient() {
     return _attributes._receivedFromRouteReflectorClient;
+  }
+
+  /**
+   * Route distinguisher of the VPN route this route was imported from, local to the device. Keeps
+   * apart the routes a VRF imports for one prefix from one neighbor. Null if not imported from a
+   * VPN route.
+   */
+  @JsonProperty(PROP_SOURCE_ROUTE_DISTINGUISHER)
+  public @Nullable RouteDistinguisher getSourceRouteDistinguisher() {
+    return _uncommonAttributes == null ? null : _uncommonAttributes.getSourceRouteDistinguisher();
   }
 
   @JsonProperty(PROP_SRC_PROTOCOL)

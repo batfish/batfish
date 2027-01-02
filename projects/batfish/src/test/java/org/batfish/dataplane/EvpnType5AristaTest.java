@@ -107,6 +107,7 @@ class EvpnType5AristaTest {
             .setNextHop(NextHopDiscard.instance())
             .setSrcProtocol(RoutingProtocol.CONNECTED)
             .setReceivedFrom(ReceivedFromSelf.instance())
+            .setSourceRouteDistinguisher(RouteDistinguisher.from(Ip.parse("192.168.255.1"), 15004))
             .setOriginatorIp(originatorIp)
             .setLocalPreference(BgpRoute.DEFAULT_LOCAL_PREFERENCE)
             .build();

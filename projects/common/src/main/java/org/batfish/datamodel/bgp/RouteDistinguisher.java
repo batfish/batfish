@@ -138,8 +138,8 @@ public final class RouteDistinguisher implements Serializable, Comparable<RouteD
 
   @Override
   public int compareTo(RouteDistinguisher o) {
-    // Only compare long values. Main use case: order determinism in JSON
-    return Long.compare(_value, o._value);
+    int result = Long.compare(_value, o._value);
+    return result != 0 ? result : _type.compareTo(o._type);
   }
 
   @Override

@@ -2912,6 +2912,7 @@ final class BgpRoutingProcess implements RoutingProcess<BgpTopology, BgpRoute<?,
         .setProtocol(route.getProtocol())
         .setReceivedFrom(route.getReceivedFrom())
         .setReceivedFromRouteReflectorClient(route.getReceivedFromRouteReflectorClient())
+        .setSourceRouteDistinguisher(route.getRouteDistinguisher())
         .setSrcProtocol(route.getSrcProtocol())
         .setTag(route.getTag())
         .setWeight(route.getWeight());

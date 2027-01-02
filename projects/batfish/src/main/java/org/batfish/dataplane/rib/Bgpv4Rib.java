@@ -172,7 +172,8 @@ public final class Bgpv4Rib extends BgpRib<Bgpv4Route> {
 
     /**
      * Evict any distinct existing route with the same values as {@code route} for {@link
-     * BgpRoute#getNetwork()}, {@link BgpRoute#getReceivedFrom()}, and {@link BgpRoute#getPathId()}.
+     * BgpRoute#getNetwork()}, {@link BgpRoute#getReceivedFrom()}, {@link BgpRoute#getPathId()}, and
+     * {@link BgpRoute#getSourceRouteDistinguisher()}.
      *
      * <p>See also the same-named function in {@link BgpRib}.
      */

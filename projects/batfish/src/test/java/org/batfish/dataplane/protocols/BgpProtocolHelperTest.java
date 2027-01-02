@@ -46,6 +46,7 @@ import org.batfish.datamodel.bgp.AllowRemoteAsOutMode;
 import org.batfish.datamodel.bgp.BgpAggregate;
 import org.batfish.datamodel.bgp.BgpTopologyUtils.ConfedSessionType;
 import org.batfish.datamodel.bgp.Ipv4UnicastAddressFamily;
+import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.bgp.community.StandardCommunity;
 import org.batfish.datamodel.route.nh.NextHopDiscard;
@@ -278,6 +279,25 @@ class BgpProtocolHelperTest {
         null,
         false);
     assertThat("Tag2 is cleared", builder.getTag2(), equalTo(0L));
+  }
+
+  @Test
+  void testTransformPostExportClearSourceRouteDistinguisher() {
+    Builder builder =
+        _baseBgpRouteBuilder.setSourceRouteDistinguisher(RouteDistinguisher.parse("1.1.1.1:1"));
+    transformBgpRoutePostExport(
+        builder,
+        false,
+        true,
+        false,
+        false,
+        ConfedSessionType.NO_CONFED,
+        1,
+        DEST_IP,
+        Ip.ZERO,
+        null,
+        false);
+    assertThat(builder.build().getSourceRouteDistinguisher(), nullValue());
   }
 
   @Test
