@@ -1,0 +1,25 @@
+!RANCID-CONTENT-TYPE: arista
+!
+hostname r1
+!
+interface Ethernet1
+   no switchport
+   ip address unnumbered Loopback0
+   ip ospf network point-to-point
+   ip ospf area 0.0.0.0
+!
+interface Loopback0
+   ip address 10.0.0.1/32
+   ip ospf area 0.0.0.0
+!
+ip routing
+!
+router bgp 65001
+   router-id 10.0.0.1
+   neighbor 10.0.0.3 remote-as 65003
+   neighbor 10.0.0.3 update-source Loopback0
+   neighbor 10.0.0.3 ebgp-multihop 3
+!
+router ospf 1
+   router-id 10.0.0.1
+!

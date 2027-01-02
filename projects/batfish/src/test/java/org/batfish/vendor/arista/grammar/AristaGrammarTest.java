@@ -3864,6 +3864,53 @@ class AristaGrammarTest {
     assertThat(ccae, hasNumReferrers(filename, INTERFACE, "Loopback0", 3));
   }
 
+  /**
+   * Test forwarding over unnumbered interfaces: r1 - r2 - r3, where all links borrow the IP of
+   * Loopback0 and r1 and r3 have a multihop EBGP session between their loopbacks.
+   */
+  @Test
+  void testInterfaceIpUnnumberedForwarding() throws IOException {
+    String snapshotName = "ospf-unnumbered";
+    Batfish batfish =
+        BatfishTestUtils.getBatfishFromTestrigText(
+            TestrigText.builder()
+                .setConfigurationFiles(
+                    SNAPSHOTS_PREFIX + snapshotName, ImmutableList.of("r1", "r2", "r3"))
+                .setLayer1TopologyPrefix(SNAPSHOTS_PREFIX + snapshotName)
+                .build(),
+            _folder);
+    NetworkSnapshot snapshot = batfish.getSnapshot();
+    batfish.computeDataPlane(snapshot);
+
+    // r2 is a neighbor of r1, r3 is behind r2
+    for (Ip dstIp : ImmutableList.of(Ip.parse("10.0.0.2"), Ip.parse("10.0.0.3"))) {
+      Flow forward =
+          Flow.builder()
+              .setIngressNode("r1")
+              .setIngressVrf(DEFAULT_VRF_NAME)
+              .setSrcIp(Ip.parse("10.0.0.1"))
+              .setDstIp(dstIp)
+              .build();
+      TraceAndReverseFlow tarf = getOnlyTrace(batfish, forward);
+      assertThat(tarf.getTrace().getDisposition(), equalTo(FlowDisposition.ACCEPTED));
+      assertThat(
+          getOnlyTrace(batfish, tarf.getReverseFlow()).getTrace().getDisposition(),
+          equalTo(FlowDisposition.ACCEPTED));
+    }
+
+    // One edge in each direction
+    assertThat(
+        batfish.getTopologyProvider().getBgpTopology(snapshot).getGraph().edges(), hasSize(2));
+  }
+
+  private static TraceAndReverseFlow getOnlyTrace(Batfish batfish, Flow flow) {
+    return getOnlyElement(
+        batfish
+            .getTracerouteEngine(batfish.getSnapshot())
+            .computeTracesAndReverseFlows(ImmutableSet.of(flow), false)
+            .get(flow));
+  }
+
   @Test
   void testMacAccessList() throws IOException {
     String hostname = "arista_mac_access_list";
