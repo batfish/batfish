@@ -5,6 +5,7 @@ import static org.batfish.datamodel.acl.AclLineMatchExprs.or;
 import com.google.common.base.Predicates;
 import com.google.common.collect.ImmutableList;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.List;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.ExprAclLine;
@@ -15,6 +16,8 @@ import org.batfish.datamodel.acl.AclLineMatchExpr;
 public class ApplicationSet implements ApplicationSetMember, Serializable {
 
   private final boolean _builtIn;
+
+  private final List<JunosApplication> _unconvertedMembers = new ArrayList<>();
   private List<ApplicationSetMemberReference> _members;
   private String _name;
 
@@ -39,6 +42,11 @@ public class ApplicationSet implements ApplicationSetMember, Serializable {
 
   public List<ApplicationSetMemberReference> getMembers() {
     return _members;
+  }
+
+  /** Predefined ICMPv6 applications in the set that are not converted. */
+  public List<JunosApplication> getUnconvertedMembers() {
+    return _unconvertedMembers;
   }
 
   @Override

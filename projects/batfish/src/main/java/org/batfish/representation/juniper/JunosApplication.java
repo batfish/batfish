@@ -259,6 +259,8 @@ public enum JunosApplication implements Application {
     Integer portRangeEnd = null;
     IpProtocol ipProtocol = null;
     Integer icmpType = null;
+    Integer icmp6Type = null;
+    Integer icmp6Code = null;
 
     switch (this) {
       case ANY:
@@ -528,6 +530,121 @@ public enum JunosApplication implements Application {
         {
           baseApplication.setIpv6(true);
           ipProtocol = IpProtocol.IPV6_ICMP;
+          break;
+        }
+
+      case JUNOS_ICMP6_DST_UNREACH_ADDR:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 1;
+          icmp6Code = 3;
+          break;
+        }
+
+      case JUNOS_ICMP6_DST_UNREACH_ADMIN:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 1;
+          icmp6Code = 1;
+          break;
+        }
+
+      case JUNOS_ICMP6_DST_UNREACH_BEYOND:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 1;
+          icmp6Code = 2;
+          break;
+        }
+
+      case JUNOS_ICMP6_DST_UNREACH_PORT:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 1;
+          icmp6Code = 4;
+          break;
+        }
+
+      case JUNOS_ICMP6_DST_UNREACH_ROUTE:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 1;
+          icmp6Code = 0;
+          break;
+        }
+
+      case JUNOS_ICMP6_ECHO_REPLY:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 129;
+          break;
+        }
+
+      case JUNOS_ICMP6_ECHO_REQUEST:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 128;
+          break;
+        }
+
+      case JUNOS_ICMP6_PACKET_TOO_BIG:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 2;
+          icmp6Code = 0;
+          break;
+        }
+
+      case JUNOS_ICMP6_PARAM_PROB_HEADER:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 4;
+          icmp6Code = 0;
+          break;
+        }
+
+      case JUNOS_ICMP6_PARAM_PROB_NEXTHDR:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 4;
+          icmp6Code = 1;
+          break;
+        }
+
+      case JUNOS_ICMP6_PARAM_PROB_OPTION:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 4;
+          icmp6Code = 2;
+          break;
+        }
+
+      case JUNOS_ICMP6_TIME_EXCEED_REASSEMBLY:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 3;
+          icmp6Code = 1;
+          break;
+        }
+
+      case JUNOS_ICMP6_TIME_EXCEED_TRANSIT:
+        {
+          baseApplication.setIpv6(true);
+          ipProtocol = IpProtocol.IPV6_ICMP;
+          icmp6Type = 3;
+          icmp6Code = 0;
           break;
         }
 
@@ -1145,6 +1262,8 @@ public enum JunosApplication implements Application {
       l1.setIcmpTypes(ImmutableSet.of(new SubRange(icmpType)));
     }
     t1.setHeaderSpace(l1.build());
+    t1.setIcmp6Type(icmp6Type);
+    t1.setIcmp6Code(icmp6Code);
     terms.put(t1Name, t1);
 
     return baseApplication;

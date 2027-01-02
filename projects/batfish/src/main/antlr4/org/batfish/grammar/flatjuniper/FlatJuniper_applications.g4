@@ -126,12 +126,12 @@ aat_icmp_type
 
 aat_icmp6_code
 :
-   ICMP6_CODE code = dec
+   ICMP6_CODE code = uint8
 ;
 
 aat_icmp6_type
 :
-   ICMP6_TYPE type = dec
+   ICMP6_TYPE type = uint8
 ;
 
 aat_inactivity_timeout

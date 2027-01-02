@@ -379,6 +379,8 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Aa_termContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Aas_applicationContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Aas_application_setContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Aat_destination_portContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Aat_icmp6_codeContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Aat_icmp6_typeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Aat_icmp_codeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Aat_icmp_typeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Aat_protocolContext;
@@ -1431,6 +1433,7 @@ import org.batfish.representation.juniper.Fw6FromAddress;
 import org.batfish.representation.juniper.Fw6FromDestinationAddress;
 import org.batfish.representation.juniper.Fw6FromIcmpCode;
 import org.batfish.representation.juniper.Fw6FromIcmpType;
+import org.batfish.representation.juniper.Fw6FromJunosApplication;
 import org.batfish.representation.juniper.Fw6FromNextHeader;
 import org.batfish.representation.juniper.Fw6FromPayloadProtocol;
 import org.batfish.representation.juniper.Fw6FromSourceAddress;
@@ -3457,6 +3460,12 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
       if (!application.hasDefinition()) {
         _w.redFlagf(
             "unimplemented pre-defined junos application: '%s'", ctx.junos_application().getText());
+        return;
+      }
+      if (application.getIpv6() && application != JunosApplication.JUNOS_ICMP6_ALL) {
+        _w.redFlagf(
+            "unimplemented pre-defined junos application: '%s'", ctx.junos_application().getText());
+        _currentApplicationSet.getUnconvertedMembers().add(application);
         return;
       }
       _currentApplicationSet.setMembers(
@@ -5970,6 +5979,16 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
                     .add(subrange)
                     .build())
             .build());
+  }
+
+  @Override
+  public void exitAat_icmp6_code(Aat_icmp6_codeContext ctx) {
+    _currentApplicationTerm.setIcmp6Code(toInteger(ctx.code));
+  }
+
+  @Override
+  public void exitAat_icmp6_type(Aat_icmp6_typeContext ctx) {
+    _currentApplicationTerm.setIcmp6Type(toInteger(ctx.type));
   }
 
   @Override
@@ -11730,7 +11749,14 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
         return;
       }
       if (application.getIpv6()) {
-        _currentFwTerm.setIpv6(true);
+        _currentFwTerm.getFrom6s().add(new Fw6FromJunosApplication(application));
+        if (application == JunosApplication.JUNOS_ICMP6_ALL) {
+          _currentFwTerm.setIpv6(true);
+        } else {
+          _w.redFlagf(
+              "unimplemented pre-defined junos application: '%s'",
+              ctx.junos_application().getText());
+        }
       } else {
         FwFromJunosApplication from = new FwFromJunosApplication(application);
         _currentFwTerm.getFromApplicationSetMembers().add(from);
@@ -11767,6 +11793,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
       FwFromDestinationAddress match = new FwFromDestinationAddress(IpWildcard.ANY, "any-ipv4");
       _currentFwTerm.getFroms().add(match);
     } else if (addressSpecifierContext.ANY_IPV6() != null) {
+      _currentFwTerm.getFrom6s().add(new Fw6FromDestinationAddress(Ip6Wildcard.ANY, false));
       _currentFwTerm.setIpv6(true);
     } else {
       assert addressSpecifierContext.name != null;
@@ -11794,6 +11821,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
       FwFromSourceAddress match = new FwFromSourceAddress(IpWildcard.ANY, "any-ipv4");
       _currentFwTerm.getFroms().add(match);
     } else if (ctx.address_specifier().ANY_IPV6() != null) {
+      _currentFwTerm.getFrom6s().add(new Fw6FromSourceAddress(Ip6Wildcard.ANY, false));
       _currentFwTerm.setIpv6(true);
     } else {
       assert ctx.address_specifier().name != null;
