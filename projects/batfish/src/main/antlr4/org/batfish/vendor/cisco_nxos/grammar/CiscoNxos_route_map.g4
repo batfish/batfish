@@ -267,7 +267,35 @@ rmsipnh_unchanged
 
 rms_ipv6
 :
-  IPV6 null_rest_of_line
+  IPV6
+  (
+    rmsip6_next_hop
+    // other "set ipv6" lines
+    | null_rest_of_line
+  )
+;
+
+rmsip6_next_hop
+:
+  NEXT_HOP
+  (
+    rmsip6nh_literal
+    | rmsip6nh_unchanged
+  )
+;
+
+rmsip6nh_literal
+:
+  next_hops += ipv6_address+
+  (
+    drop_on_fail = DROP_ON_FAIL
+    | load_share = LOAD_SHARE
+  )* NEWLINE
+;
+
+rmsip6nh_unchanged
+:
+  UNCHANGED NEWLINE
 ;
 
 rms_local_preference

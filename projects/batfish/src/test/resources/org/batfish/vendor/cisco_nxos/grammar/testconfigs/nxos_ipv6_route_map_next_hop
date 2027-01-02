@@ -1,0 +1,35 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_ipv6_route_map_next_hop
+!
+
+route-map literal permit 10
+  set ipv6 next-hop 2001:db8::1
+
+route-map literals permit 10
+  set ipv6 next-hop 2001:db8::1 2001:db8::2
+  set ipv6 next-hop 2001:db8::3
+
+route-map unchanged permit 10
+  set ipv6 next-hop unchanged
+
+route-map both_families permit 10
+  set ip next-hop 192.0.2.1
+  set ipv6 next-hop 2001:db8::1
+
+route-map load_share permit 10
+  set ipv6 next-hop 2001:db8::1 load-share
+
+route-map drop_on_fail permit 10
+  set ipv6 next-hop 2001:db8::1 drop-on-fail
+
+route-map literal_then_unchanged permit 10
+  set ipv6 next-hop 2001:db8::1
+  set ipv6 next-hop unchanged
+
+route-map unchanged_then_literal permit 10
+  set ipv6 next-hop unchanged
+  set ipv6 next-hop 2001:db8::1
+
+route-map peer_address permit 10
+  set ipv6 next-hop peer-address

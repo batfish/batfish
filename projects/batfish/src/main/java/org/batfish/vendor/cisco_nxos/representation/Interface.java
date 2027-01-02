@@ -179,6 +179,7 @@ public final class Interface implements Serializable {
   private @Nullable OspfInterface _ospf;
   private final @Nullable String _parentInterface;
   private @Nullable String _pbrPolicy;
+  private @Nullable String _ipv6PbrPolicy;
   private final @Nonnull Set<InterfaceAddressWithAttributes> _secondaryAddresses;
   private @Nullable Boolean _shutdown;
   private @Nullable SpanningTreePortType _spanningTreePortType;
@@ -438,6 +439,15 @@ public final class Interface implements Serializable {
 
   public void setPbrPolicy(@Nullable String pbrPolicy) {
     _pbrPolicy = pbrPolicy;
+  }
+
+  /** The route-map used for IPv6 policy-based routing. */
+  public @Nullable String getIpv6PbrPolicy() {
+    return _ipv6PbrPolicy;
+  }
+
+  public void setIpv6PbrPolicy(@Nullable String ipv6PbrPolicy) {
+    _ipv6PbrPolicy = ipv6PbrPolicy;
   }
 
   /** The set of secondary IPv4 addresses of the interface. */

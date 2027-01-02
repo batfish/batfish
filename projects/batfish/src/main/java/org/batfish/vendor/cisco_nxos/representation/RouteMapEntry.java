@@ -31,6 +31,7 @@ public final class RouteMapEntry implements Serializable {
   private @Nullable RouteMapSetCommListDelete _setCommListDelete;
   private @Nullable RouteMapSetCommunity _setCommunity;
   private @Nullable RouteMapSetIpNextHop _setIpNextHop;
+  private @Nullable RouteMapSetIpv6NextHop _setIpv6NextHop;
   private @Nullable RouteMapSetLocalPreference _setLocalPreference;
   private @Nullable RouteMapSetMetric _setMetric;
   private @Nullable RouteMapSetMetricEigrp _setMetricEigrp;
@@ -144,6 +145,11 @@ public final class RouteMapEntry implements Serializable {
 
   public @Nullable RouteMapSetIpNextHop getSetIpNextHop() {
     return _setIpNextHop;
+  }
+
+  /** Not among {@link #getSets()}: conversion does not use it. */
+  public @Nullable RouteMapSetIpv6NextHop getSetIpv6NextHop() {
+    return _setIpv6NextHop;
   }
 
   public @Nullable RouteMapSetLocalPreference getSetLocalPreference() {
@@ -272,6 +278,10 @@ public final class RouteMapEntry implements Serializable {
 
   public void setSetIpNextHop(@Nullable RouteMapSetIpNextHop setIpNextHop) {
     _setIpNextHop = setIpNextHop;
+  }
+
+  public void setSetIpv6NextHop(@Nullable RouteMapSetIpv6NextHop setIpv6NextHop) {
+    _setIpv6NextHop = setIpv6NextHop;
   }
 
   public void setSetLocalPreference(@Nullable RouteMapSetLocalPreference setLocalPreference) {
