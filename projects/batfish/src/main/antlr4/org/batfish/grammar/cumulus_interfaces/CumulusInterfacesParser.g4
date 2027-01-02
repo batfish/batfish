@@ -29,6 +29,7 @@ s_iface
   (IFACE | INTERFACE) interface_name
   (
     si_inet
+    | si_inet6
     | si_no_inet
   )
 ;
@@ -40,6 +41,16 @@ si_inet
     LOOPBACK NEWLINE i_property*
     | DHCP NEWLINE i_property*
     | MANUAL NEWLINE i_property*
+    | STATIC NEWLINE i_property*
+  )
+;
+
+si_inet6
+:
+  INET6
+  (
+    LOOPBACK NEWLINE i_property*
+    | DHCP NEWLINE i_property*
     | STATIC NEWLINE i_property*
   )
 ;
