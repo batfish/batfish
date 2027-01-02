@@ -559,6 +559,8 @@ AUTO_UPGRADE: 'auto-upgrade';
 
 AUTOCLASSIFY: 'autoclassify';
 
+AUTOCONFIG: 'autoconfig';
+
 AUTOHANGUP: 'autohangup';
 
 AUTONOMOUS_SYSTEM: 'autonomous-system';
@@ -1893,6 +1895,8 @@ EVENT_THRESHOLDS_PROFILE: 'event-thresholds-profile';
 
 EVENTS: 'events';
 
+EUI_64: 'eui-64';
+
 EVPN: 'evpn';
 
 EXACT: 'exact';
@@ -3014,6 +3018,8 @@ LINK_BANDWIDTH: 'link-bandwidth';
 LINK_FAIL: 'link-fail';
 
 LINK_FAULT_SIGNALING: 'link-fault-signaling';
+
+LINK_LOCAL: 'link-local';
 
 LINK_TYPE: 'link-type';
 
@@ -8197,7 +8203,11 @@ M_Interface_DASH
 
 M_Interface_NEWLINE
 :
-   F_Newline -> type ( NEWLINE ) , popMode
+   F_Newline
+   // The 'interface' keyword turns off IPv6 addresses for the interface name.
+   { _enableIpv6Address = true; }
+
+   -> type ( NEWLINE ) , popMode
 ;
 
 M_Interface_NUMBER
