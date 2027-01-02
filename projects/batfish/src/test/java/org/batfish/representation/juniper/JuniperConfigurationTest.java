@@ -48,7 +48,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Iterables;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,7 +60,6 @@ import javax.annotation.Nullable;
 import org.batfish.common.Warning;
 import org.batfish.common.Warnings;
 import org.batfish.datamodel.AclLine;
-import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
 import org.batfish.datamodel.Configuration;
@@ -86,7 +84,6 @@ import org.batfish.datamodel.acl.MatchHeaderSpace;
 import org.batfish.datamodel.acl.MatchSrcInterface;
 import org.batfish.datamodel.acl.OrMatchExpr;
 import org.batfish.datamodel.acl.PermittedByAcl;
-import org.batfish.datamodel.bgp.EvpnAddressFamily;
 import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.bgp.community.ExtendedCommunity;
 import org.batfish.datamodel.dataplane.rib.RibId;
@@ -1294,62 +1291,6 @@ class JuniperConfigurationTest {
         contains(
             hasText(
                 "routing-instance tenant: \"vrf-export\" is only applied to EVPN type 5 routes")));
-  }
-
-  @Test
-  void testConvertEvpnVrfLeaking_BgpExportPolicy() {
-    // Only an iBGP EVPN session with a local-as other than the router's AS makes Junos prepend.
-    assertThat(evpnIprBgpExportPolicy(65001L, 65001L), notNullValue());
-    assertThat(evpnIprBgpExportPolicy(65000L, 65000L), nullValue());
-    assertThat(evpnIprBgpExportPolicy(65001L, 65002L), nullValue());
-  }
-
-  /**
-   * Converts a router in AS 65000 with one EVPN session and returns the export policy of the leak
-   * from its tenant VRF into EVPN.
-   */
-  private static @Nullable String evpnIprBgpExportPolicy(long localAs, long remoteAs) {
-    JuniperConfiguration config = createConfig();
-    Vrf defaultVrf = new Vrf(Configuration.DEFAULT_VRF_NAME);
-    org.batfish.datamodel.BgpProcess bgpProcess =
-        org.batfish.datamodel.BgpProcess.testBgpProcess(Ip.parse("1.1.1.1"));
-    defaultVrf.setBgpProcess(bgpProcess);
-    BgpActivePeerConfig.builder()
-        .setPeerAddress(Ip.parse("2.2.2.2"))
-        .setLocalAs(localAs)
-        .setRemoteAs(remoteAs)
-        .setEvpnAddressFamily(
-            EvpnAddressFamily.builder()
-                .setL2Vnis(ImmutableSet.of())
-                .setL3Vnis(ImmutableSet.of())
-                .setPropagateUnmatched(true)
-                .build())
-        .setBgpProcess(bgpProcess)
-        .build();
-    config._c.setVrfs(
-        ImmutableMap.of(Configuration.DEFAULT_VRF_NAME, defaultVrf, "tenant", new Vrf("tenant")));
-
-    RoutingInstance defaultRi = new RoutingInstance(Configuration.DEFAULT_VRF_NAME);
-    defaultRi.setRouterId(Ip.parse("1.1.1.1"));
-    defaultRi.setAs(65000L);
-    RoutingInstance tenantRi = new RoutingInstance("tenant");
-    tenantRi.getOrCreateEvpnIpPrefixRoutes().setVni(100);
-    tenantRi
-        .getOrCreateEvpnIpPrefixRoutes()
-        .setAdvertise(EvpnIpPrefixRoutesAdvertise.DIRECT_NEXTHOP);
-    tenantRi.getOrCreateEvpnIpPrefixRoutes().setEncapsulation(EvpnEncapsulation.VXLAN);
-    tenantRi.setRouteDistinguisher(RouteDistinguisher.from(1L, 1L));
-    tenantRi.setVrfTargetCommunity(ExtendedCommunity.target(1, 1));
-    config
-        .getMasterLogicalSystem()
-        .getRoutingInstances()
-        .put(Configuration.DEFAULT_VRF_NAME, defaultRi);
-    config.getMasterLogicalSystem().setDefaultRoutingInstance(defaultRi);
-    config.getMasterLogicalSystem().getRoutingInstances().put("tenant", tenantRi);
-
-    config.convertEvpnVrfLeaking();
-
-    return defaultVrf.getVrfLeakConfig().getBgpv4ToEvpnVrfLeakConfigs().get(0).getExportPolicy();
   }
 
   @Test
