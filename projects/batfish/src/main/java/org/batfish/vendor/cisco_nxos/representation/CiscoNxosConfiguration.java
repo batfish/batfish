@@ -466,6 +466,7 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
   private @Nullable String _ntpSourceInterface;
   private final @Nonnull Map<Integer, Nve> _nves;
   private final @Nonnull Map<String, ObjectGroup> _objectGroups;
+  private final @Nonnull Map<String, ObjectGroupIpv6Address> _ipv6ObjectGroups;
   private final @Nonnull Map<String, DefaultVrfOspfProcess> _ospfProcesses;
   private @Nonnull NexusPlatform _platform;
   private transient Multimap<String, String> _portChannelMembers;
@@ -503,6 +504,7 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
     _ntpServers = new HashMap<>();
     _nves = new HashMap<>();
     _objectGroups = new HashMap<>();
+    _ipv6ObjectGroups = new HashMap<>();
     _ospfProcesses = new HashMap<>();
     _platform = NexusPlatform.UNKNOWN;
     _reservedVlanRange = DEFAULT_RESERVED_VLAN_RANGE;
@@ -1990,6 +1992,11 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
 
   public @Nonnull Map<String, ObjectGroup> getObjectGroups() {
     return _objectGroups;
+  }
+
+  /** IPv6 address object-groups, kept apart from {@link #getObjectGroups()}. */
+  public @Nonnull Map<String, ObjectGroupIpv6Address> getIpv6ObjectGroups() {
+    return _ipv6ObjectGroups;
   }
 
   public @Nonnull Map<String, DefaultVrfOspfProcess> getOspfProcesses() {

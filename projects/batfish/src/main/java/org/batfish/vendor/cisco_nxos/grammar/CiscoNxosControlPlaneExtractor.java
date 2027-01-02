@@ -36,6 +36,7 @@ import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureTyp
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.IP_PREFIX_LIST;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.MAC_ACCESS_LIST;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.NVE;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IPV6_ADDRESS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IP_ADDRESS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IP_PORT;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.POLICY_MAP_CONTROL_PLANE;
@@ -240,6 +241,7 @@ import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.InterfaceAddress;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
+import org.batfish.datamodel.Ip6Wildcard;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.IsoAddress;
@@ -531,6 +533,8 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ogip_addressContext
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ogip_portContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ogipa_lineContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ogipp_lineContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ogipv6_addressContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ogipv6a_lineContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ospf_area_default_costContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ospf_area_idContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ospf_area_range_costContext;
@@ -877,6 +881,8 @@ import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpAddress;
 import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpAddressLine;
 import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpPort;
 import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpPortLine;
+import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpv6Address;
+import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpv6AddressLine;
 import org.batfish.vendor.cisco_nxos.representation.OspfArea;
 import org.batfish.vendor.cisco_nxos.representation.OspfAreaAuthentication;
 import org.batfish.vendor.cisco_nxos.representation.OspfAreaNssa;
@@ -1437,6 +1443,7 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   private List<NveVni> _currentNveVnis;
   private ObjectGroupIpAddress _currentObjectGroupIpAddress;
   private ObjectGroupIpPort _currentObjectGroupIpPort;
+  private ObjectGroupIpv6Address _currentObjectGroupIpv6Address;
   private OspfArea _currentOspfArea;
   private OspfProcess _currentOspfProcess;
   private RouteMapEntry _currentRouteMapEntry;
@@ -3714,6 +3721,64 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   @Override
   public void exitOgip_address(Ogip_addressContext ctx) {
     _currentObjectGroupIpAddress = null;
+  }
+
+  @Override
+  public void enterOgipv6_address(Ogipv6_addressContext ctx) {
+    // todo(ctx) would quote the whole block; quote the header line only.
+    _w.addWarning(
+        ctx,
+        "object-group ipv6 address " + ctx.name.getText(),
+        _parser,
+        "This feature is not currently supported");
+    Optional<String> nameOrErr = toString(ctx, ctx.name);
+    if (!nameOrErr.isPresent()) {
+      _currentObjectGroupIpv6Address = new ObjectGroupIpv6Address("dummy");
+      return;
+    }
+    String name = nameOrErr.get();
+    _currentObjectGroupIpv6Address =
+        _c.getIpv6ObjectGroups().computeIfAbsent(name, ObjectGroupIpv6Address::new);
+    _c.defineStructure(OBJECT_GROUP_IPV6_ADDRESS, name, ctx);
+  }
+
+  @Override
+  public void exitOgipv6_address(Ogipv6_addressContext ctx) {
+    _currentObjectGroupIpv6Address = null;
+  }
+
+  @Override
+  public void exitOgipv6a_line(Ogipv6a_lineContext ctx) {
+    todo(ctx);
+    long seq;
+    if (ctx.seq != null) {
+      Optional<Long> seqOrErr =
+          toLongInSpace(ctx, ctx.seq, OBJECT_GROUP_SEQUENCE_RANGE, "object-group sequence number");
+      if (!seqOrErr.isPresent()) {
+        return;
+      }
+      seq = seqOrErr.get();
+    } else if (_currentObjectGroupIpv6Address.getLines().isEmpty()) {
+      seq = 10L;
+    } else {
+      seq = _currentObjectGroupIpv6Address.getLines().lastKey() + 10L;
+    }
+    Ip6Wildcard ipWildcard;
+    if (ctx.address != null) {
+      Ip6 address = toIp6(ctx.address);
+      if (ctx.wildcard != null) {
+        ipWildcard = new Ip6Wildcard(address, toIp6(ctx.wildcard));
+      } else {
+        // host
+        ipWildcard = new Ip6Wildcard(address);
+      }
+    } else {
+      assert ctx.prefix != null;
+      ipWildcard = new Ip6Wildcard(toPrefix6(ctx.prefix));
+    }
+    _currentObjectGroupIpv6Address
+        .getLines()
+        .put(seq, new ObjectGroupIpv6AddressLine(seq, ipWildcard));
   }
 
   @Override

@@ -131,6 +131,7 @@ import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosConfiguratio
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosConfiguration.toJavaRegex;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.BGP_NEIGHBOR;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.IP_PREFIX_LIST;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IPV6_ADDRESS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IP_ADDRESS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTER_ISIS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTE_MAP;
@@ -164,6 +165,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
@@ -247,6 +249,7 @@ import org.batfish.datamodel.Interface.DependencyType;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
+import org.batfish.datamodel.Ip6Wildcard;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.IpWildcard;
@@ -406,6 +409,8 @@ import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpAddress;
 import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpAddressLine;
 import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpPort;
 import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpPortLine;
+import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpv6Address;
+import org.batfish.vendor.cisco_nxos.representation.ObjectGroupIpv6AddressLine;
 import org.batfish.vendor.cisco_nxos.representation.OspfArea;
 import org.batfish.vendor.cisco_nxos.representation.OspfAreaAuthentication;
 import org.batfish.vendor.cisco_nxos.representation.OspfAreaNssa;
@@ -6474,6 +6479,70 @@ final class CiscoNxosGrammarTest {
                       Prefix.parse("10.0.0.0/24").toIpSpace())
                   .accept(_srcIpBdd)));
     }
+  }
+
+  @Test
+  void testObjectGroupIpv6AddressExtraction() {
+    String hostname = "nxos_object_group_ipv6_address";
+    CiscoNxosConfiguration vc = parseVendorConfig(hostname);
+
+    // The IPv6 group does not replace or merge with the IPv4 group of the same name
+    assertThat(vc.getObjectGroups(), hasKeys("og_both"));
+    assertThat(
+        ((ObjectGroupIpAddress) vc.getObjectGroups().get("og_both")).getLines(), hasKeys(10L));
+    assertThat(vc.getIpv6ObjectGroups(), hasKeys("og_both", "og_indices", "og_syntax"));
+    {
+      ObjectGroupIpv6Address group = vc.getIpv6ObjectGroups().get("og_indices");
+      assertThat(group.getLines(), hasKeys(10L, 13L, 15L, 25L, 30L));
+      assertThat(
+          group.getLines().values().stream()
+              .map(ObjectGroupIpv6AddressLine::getLine)
+              .collect(ImmutableList.toImmutableList()),
+          contains(10L, 13L, 15L, 25L, 30L));
+    }
+    {
+      ObjectGroupIpv6Address group = vc.getIpv6ObjectGroups().get("og_syntax");
+      assertThat(group.getName(), equalTo("og_syntax"));
+      assertThat(
+          group.getLines().values().stream()
+              .map(ObjectGroupIpv6AddressLine::getIpWildcard)
+              .collect(ImmutableList.toImmutableList()),
+          contains(
+              new Ip6Wildcard(Ip6.parse("2001:db8::1")),
+              new Ip6Wildcard(Prefix6.parse("2001:db8:1::/64")),
+              new Ip6Wildcard(Ip6.parse("2001:db8:2::1"), Ip6.parse("0:0:0:ffff::ff")),
+              new Ip6Wildcard(Ip6.parse("2001:db8::4")),
+              new Ip6Wildcard(Prefix6.parse("2001:db8:5::/48")),
+              new Ip6Wildcard(Ip6.parse("2001:db8:6::"), Ip6.parse("::ffff"))));
+    }
+  }
+
+  @Test
+  void testObjectGroupIpv6AddressWarnings() throws IOException {
+    String hostname = "nxos_object_group_ipv6_address";
+    String filename = String.format("configs/%s", hostname);
+    Batfish bf = getBatfishForConfigurationNames(hostname);
+    ParseVendorConfigurationAnswerElement pvcae =
+        bf.loadParseVendorConfigurationAnswerElement(bf.getSnapshot());
+
+    // Nothing is converted, so the header and each line of an IPv6 group draw a warning
+    assertThat(
+        pvcae.getWarnings().get(filename).getParseWarnings().stream()
+            .map(ParseWarning::getText)
+            .collect(ImmutableList.toImmutableList()),
+        hasItems("object-group ipv6 address og_syntax", "60 2001:db8:6:: ::ffff"));
+    assertThat(pvcae.getWarnings().get(filename).getParseWarnings(), hasSize(16));
+  }
+
+  @Test
+  void testObjectGroupIpv6AddressDefinitions() throws IOException {
+    String hostname = "nxos_object_group_ipv6_address";
+    String filename = String.format("configs/%s", hostname);
+    Batfish bf = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ans =
+        bf.loadConvertConfigurationAnswerElementOrReparse(bf.getSnapshot());
+    assertThat(ans, hasDefinedStructure(filename, OBJECT_GROUP_IPV6_ADDRESS, "og_syntax"));
+    assertThat(ans, hasNumReferrers(filename, OBJECT_GROUP_IPV6_ADDRESS, "og_syntax", 0));
   }
 
   @Test
