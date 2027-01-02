@@ -1,0 +1,44 @@
+{
+  "ACL_RULE": {
+    "v4-acl|RULE_1": {
+      "PACKET_ACTION": "ACCEPT",
+      "PRIORITY": "10",
+      "SRC_IP": "10.1.4.0/22"
+    },
+    "v6-acl|RULE_1": {
+      "DST_IPV6": "2001:db8:2::/48",
+      "NEXT_HEADER": "17",
+      "PACKET_ACTION": "ACCEPT",
+      "PRIORITY": "20",
+      "SRC_IPV6": "2001:db8:1::/48"
+    },
+    "v6-acl|RULE_2": {
+      "PACKET_ACTION": "DROP",
+      "PRIORITY": "10"
+    }
+  },
+  "ACL_TABLE": {
+    "v4-acl": {
+      "ports": [
+        "Ethernet0"
+      ],
+      "stage": "ingress",
+      "type": "L3"
+    },
+    "v6-acl": {
+      "ports": [
+        "Ethernet0"
+      ],
+      "stage": "ingress",
+      "type": "L3V6"
+    }
+  },
+  "DEVICE_METADATA": {
+    "localhost": {
+      "hostname": "acl_ipv6"
+    }
+  },
+  "PORT": {
+    "Ethernet0": {}
+  }
+}

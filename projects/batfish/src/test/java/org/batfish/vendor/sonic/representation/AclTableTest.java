@@ -38,6 +38,13 @@ class AclTableTest {
   }
 
   @Test
+  void testJacksonDeserializationIpv6() throws JsonProcessingException {
+    assertEquals(
+        AclTable.builder().setType(Type.L3V6).build(),
+        BatfishObjectMapper.mapper().readValue("{\"type\": \"L3V6\"}", AclTable.class));
+  }
+
+  @Test
   void testJavaSerialization() {
     AclTable obj =
         AclTable.builder()

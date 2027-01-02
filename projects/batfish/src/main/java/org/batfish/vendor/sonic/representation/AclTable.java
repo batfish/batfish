@@ -24,6 +24,7 @@ public class AclTable implements Serializable {
     MIRROR,
     MIRRORV6,
     L3,
+    L3V6,
   }
 
   public enum Stage {

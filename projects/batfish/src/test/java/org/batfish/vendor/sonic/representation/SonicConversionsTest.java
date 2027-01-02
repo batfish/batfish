@@ -38,8 +38,10 @@ import static org.batfish.vendor.sonic.representation.SonicConversions.isSnmpTab
 import static org.batfish.vendor.sonic.representation.SonicConversions.setInterfaceAddresses;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.nullValue;
@@ -75,6 +77,7 @@ import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpSpace;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.datamodel.SnmpCommunity;
 import org.batfish.datamodel.SwitchportMode;
 import org.batfish.datamodel.TestInterface;
@@ -632,6 +635,74 @@ class SonicConversionsTest {
         snmpCommunity.getClientIps(),
         equalTo(
             AclIpSpace.builder().thenAction(LineAction.PERMIT, clientPrefix.toIpSpace()).build()));
+  }
+
+  /**
+   * Rules with an IPv6 match and the rules of L3V6 tables are left out of conversion. References to
+   * missing tables are still reported.
+   */
+  @Test
+  void testGetAclRulesByTableName_ipv6() {
+    Map<String, AclTable> aclTables =
+        ImmutableMap.of(
+            "cp",
+            AclTable.builder().setType(Type.CTRLPLANE).build(),
+            "v6",
+            AclTable.builder().setType(Type.L3V6).build());
+    AclRule.Builder rule = AclRule.builder().setPriority(100).setPacketAction(PacketAction.DROP);
+    AclRule v4Rule = rule.build();
+    AclRule v6Rule = rule.setEtherType(0x86DD).setSrcIpv6(Prefix6.parse("2001:db8::/32")).build();
+    Map<String, AclRule> aclRules =
+        ImmutableMap.of(
+            ruleKey("cp", "V4"),
+            v4Rule,
+            ruleKey("cp", "V6"),
+            v6Rule,
+            ruleKey("v6", "DEFAULT"),
+            v4Rule,
+            ruleKey("other", "V6"),
+            v6Rule);
+    Warnings warnings = new Warnings(true, true, true);
+
+    Map<String, SortedSet<AclRuleWithName>> aclRulesByName =
+        getAclRulesByTableName(aclTables, aclRules, warnings);
+
+    assertThat(
+        warnings.getRedFlagWarnings(),
+        contains(hasText("Ignored ACL_RULE other|V6: Missing ACL_TABLE 'other'")));
+    assertThat(aclRulesByName.keySet(), contains("cp"));
+    assertThat(
+        aclRulesByName.get("cp").stream()
+            .map(r -> r.compareTo(new AclRuleWithName("V4", v4Rule)))
+            .collect(ImmutableList.toImmutableList()),
+        contains(0));
+  }
+
+  /** L3V6 tables are not converted. */
+  @Test
+  void testConvertAcls_ipv6Table() {
+    Configuration c =
+        Configuration.builder().setHostname("host").setConfigurationFormat(SONIC).build();
+    TestInterface.builder()
+        .setOwner(c)
+        .setName("Ethernet0")
+        .setType(InterfaceType.PHYSICAL)
+        .build();
+    Map<String, AclTable> aclTables =
+        ImmutableMap.of(
+            "v6",
+            AclTable.builder()
+                .setPorts(ImmutableList.of("Ethernet0"))
+                .setStage(Stage.INGRESS)
+                .setType(Type.L3V6)
+                .build());
+    Warnings warnings = new Warnings(true, true, true);
+
+    convertAcls(c, aclTables, ImmutableMap.of(), warnings);
+
+    assertThat(c.getIpAccessLists(), anEmptyMap());
+    assertNull(c.getAllInterfaces().get("Ethernet0").getIncomingFilter());
+    assertThat(warnings.getRedFlagWarnings(), empty());
   }
 
   @Test
