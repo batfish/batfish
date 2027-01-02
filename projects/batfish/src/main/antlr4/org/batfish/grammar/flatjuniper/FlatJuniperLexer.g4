@@ -154,6 +154,8 @@ ADDRESS_PERSISTENT: 'address-persistent';
 
 ADDRESS_SET: 'address-set' -> pushMode(M_Name);
 
+ADDRESS_UNREACHABLE: 'address-unreachable';
+
 ADJUST_INTERVAL: 'adjust-interval';
 
 ADJUST_THRESHOLD: 'adjust-threshold';
@@ -169,6 +171,8 @@ ADJUST_THRESHOLD_UNDERFLOW_LIMIT: 'adjust-threshold-underflow-limit';
 ADMIN_GROUP: 'admin-group' -> pushMode(M_AdminGroup);
 
 ADMIN_GROUPS: 'admin-groups' -> pushMode(M_Name);
+
+ADMINISTRATIVELY_PROHIBITED: 'administratively-prohibited';
 
 ADVERTISE: 'advertise';
 ADVERTISE_EXTERNAL: 'advertise-external';
@@ -489,6 +493,10 @@ CATEGORIES: 'categories';
 CCC: 'ccc';
 
 CERTIFICATE: 'certificate';
+
+CERTIFICATE_PATH_ADVERTISEMENT: 'certificate-path-advertisement';
+
+CERTIFICATE_PATH_SOLICITATION: 'certificate-path-solicitation';
 
 CERTIFICATES: 'certificates';
 
@@ -1226,6 +1234,10 @@ HIP_HEADER: 'HIP-header';
 
 HOME_ADDRESS_OPTION: 'home-address-option';
 
+HOME_AGENT_ADDRESS_DISCOVERY_REPLY: 'home-agent-address-discovery-reply';
+
+HOME_AGENT_ADDRESS_DISCOVERY_REQUEST: 'home-agent-address-discovery-request';
+
 HOP_BY_HOP_HEADER: 'hop-by-hop-header';
 
 HOP_LIMIT: 'hop-limit' -> pushMode(M_SubRange);
@@ -1526,6 +1538,10 @@ INVERT_MATCH: 'invert-match';
 
 INVALID: 'invalid';
 
+INVERSE_NEIGHBOR_DISCOVERY_ADVERTISEMENT: 'inverse-neighbor-discovery-advertisement';
+
+INVERSE_NEIGHBOR_DISCOVERY_SOLICITATION: 'inverse-neighbor-discovery-solicitation';
+
 IP: 'ip';
 IP_ADDRESS_LITERAL: 'ip-address';
 
@@ -1544,6 +1560,8 @@ IP_PROTOCOL: 'ip-protocol';
 IP_SOURCE_ADDRESS: 'ip-source-address';
 
 IP_SWEEP: 'ip-sweep';
+
+IP6_HEADER_BAD: 'ip6-header-bad';
 
 IPIP: 'ipip';
 
@@ -2323,6 +2341,8 @@ MEMBERS
 
 MEMBERSHIP_REPORT: 'membership-report';
 
+MEMBERSHIP_TERMINATION: 'membership-termination';
+
 MEMBERSHIP_QUERY: 'membership-query';
 MEMORY: 'memory';
 
@@ -2378,9 +2398,15 @@ MKA: 'mka';
 
 MLD: 'mld';
 
+MOBILE_PREFIX_ADVERTISEMENT_REPLY: 'mobile-prefix-advertisement-reply';
+
+MOBILE_PREFIX_SOLICITATION: 'mobile-prefix-solicitation';
+
 MOBILEIP_AGENT: 'mobileip-agent';
 
 MOBILIP_MN: 'mobilip-mn';
+
+MOBILITY: 'mobility';
 
 MOBILITY_HEADER: 'mobility-header';
 
@@ -2478,6 +2504,8 @@ NEXT: 'next';
 
 NEXT_HEADER: 'next-header';
 
+NEXT_HEADER_EXCEPT: 'next-header-except';
+
 NEXT_HOP
 :
    'next-hop'
@@ -2573,6 +2601,8 @@ NO_RESOLVE: 'no-resolve';
 NO_RETAIN: 'no-retain';
 NO_RFC_1583: 'no-rfc-1583';
 NO_ROOT_PORT: 'no-root-port';
+
+NO_ROUTE_TO_DESTINATION: 'no-route-to-destination';
 NO_RSVP: 'no-rsvp';
 NO_RSVP_P2MP: 'no-rsvp-p2mp';
 NO_SCP_SERVER: 'no-scp-server';
@@ -2592,6 +2622,10 @@ NO_WORLD_READABLE: 'no-world-readable';
 NODE_DEVICE: 'node-device' -> pushMode(M_FabricDevice);
 
 NODE_GROUP: 'node-group' -> pushMode(M_Name);
+
+NODE_INFORMATION_REPLY: 'node-information-reply';
+
+NODE_INFORMATION_REQUEST: 'node-information-request';
 
 NODE_LINK_PROTECTION: 'node-link-protection';
 NONE: 'none';
@@ -2689,7 +2723,10 @@ PATH_MTU_DISCOVERY: 'path-mtu-discovery';
 
 PATH_SELECTION: 'path-selection';
 PATH_SELECTION_MODE: 'path-selection-mode';
-PAYLOAD_PROTOCOL: 'payload-protocol';
+// A protocol name or a range of numbers, as for icmp-type
+PAYLOAD_PROTOCOL: 'payload-protocol' -> pushMode(M_IcmpCodeOrType);
+
+PAYLOAD_PROTOCOL_EXCEPT: 'payload-protocol-except' -> pushMode(M_IcmpCodeOrType);
 PE_PE_CONNECTION: 'pe-pe-connection';
 PEER: 'peer';
 PEER_ADDRESS: 'peer-address';
@@ -2884,6 +2921,14 @@ PRIORITY: 'priority';
 PRIORITY_COST: 'priority-cost';
 
 PRIVATE: 'private';
+
+PRIVATE_EXPERIMENTATION_100: 'private-experimentation-100';
+
+PRIVATE_EXPERIMENTATION_101: 'private-experimentation-101';
+
+PRIVATE_EXPERIMENTATION_200: 'private-experimentation-200';
+
+PRIVATE_EXPERIMENTATION_201: 'private-experimentation-201';
 PRIVATE_VLAN: 'private-vlan';
 
 PROBE_IDLE_TUNNEL: 'probe-idle-tunnel';
@@ -3143,6 +3188,8 @@ ROUTER_ALERT_OPTION: 'router-alert-option';
 ROUTER_DISCOVERY: 'router-discovery';
 
 ROUTER_ID: 'router-id';
+
+ROUTER_RENUMBERING: 'router-renumbering';
 
 ROUTER_SOLICIT: 'router-solicit';
 
@@ -3605,7 +3652,18 @@ TRACEOPTIONS
 ;
 TRACEROUTE: 'traceroute';
 TRACK: 'track';
-TRAFFIC_CLASS: 'traffic-class';
+TRAFFIC_CLASS
+:
+  'traffic-class'
+  {
+    // "from traffic-class" takes a value in a firewall filter term.
+    if (lastTokenType() == FROM) {
+      pushMode(M_Name);
+    }
+  }
+;
+
+TRAFFIC_CLASS_EXCEPT: 'traffic-class-except' -> pushMode(M_Name);
 
 TRAFFIC_CONTROL_PROFILES: 'traffic-control-profiles' -> pushMode(M_Name);
 TRAFFIC_ENGINEERING: 'traffic-engineering';
@@ -3677,6 +3735,10 @@ UNKNOWN: 'unknown';
 UNKNOWN_PROTOCOL: 'unknown-protocol';
 
 UNREACHABLE: 'unreachable';
+
+UNRECOGNIZED_NEXT_HEADER: 'unrecognized-next-header';
+
+UNRECOGNIZED_OPTION: 'unrecognized-option';
 
 UNTRUST: 'untrust';
 

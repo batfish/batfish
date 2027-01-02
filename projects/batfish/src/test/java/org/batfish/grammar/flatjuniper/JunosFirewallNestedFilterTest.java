@@ -39,8 +39,7 @@ final class JunosFirewallNestedFilterTest {
         (ConcreteFirewallFilter)
             juniperConfiguration.getMasterLogicalSystem().getFirewallFilters().get("PARENT");
     ConcreteFirewallFilter parent6 =
-        (ConcreteFirewallFilter)
-            juniperConfiguration.getMasterLogicalSystem().getFirewallFilters().get("PARENT6");
+        juniperConfiguration.getMasterLogicalSystem().getFirewallFilters6().get("PARENT6");
 
     assertThat(parent.getTerms().get("NESTED").getFilter(), equalTo("CHILD"));
     assertThat(parent.getTerms().get("UNDEFINED").getFilter(), equalTo("UNKNOWN"));

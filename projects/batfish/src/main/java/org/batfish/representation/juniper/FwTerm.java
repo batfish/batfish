@@ -49,6 +49,8 @@ public final class FwTerm implements Serializable {
 
   private final List<FwFrom> _froms;
 
+  private final List<Fw6From> _from6s;
+
   private boolean _destinationAddressExcluded;
 
   private @Nullable String _filter;
@@ -73,6 +75,7 @@ public final class FwTerm implements Serializable {
 
   public FwTerm(String name) {
     _froms = new ArrayList<>();
+    _from6s = new ArrayList<>();
     _fromApplicationSetMembers = new ArrayList<>();
     _fromHostProtocols = new ArrayList<>();
     _fromHostServices = new ArrayList<>();
@@ -106,6 +109,11 @@ public final class FwTerm implements Serializable {
 
   public List<FwFrom> getFroms() {
     return _froms;
+  }
+
+  /** The IPv6-only matches of a term of a {@code family inet6} filter. */
+  public List<Fw6From> getFrom6s() {
+    return _from6s;
   }
 
   public @Nullable String getFilter() {

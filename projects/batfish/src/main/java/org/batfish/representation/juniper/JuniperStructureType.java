@@ -108,6 +108,7 @@ public enum JuniperStructureType implements StructureType {
           .put(CLASS_OF_SERVICE_CLASSIFIER, "default")
           .putAll(CLASS_OF_SERVICE_FORWARDING_CLASS, ForwardingClassUtil.builtinNames())
           .putAll(CLASS_OF_SERVICE_DSCP_CODE_POINT_ALIAS, DscpUtil.builtinNames())
+          .putAll(CLASS_OF_SERVICE_DSCP_IPV6_CODE_POINT_ALIAS, DscpUtil.builtinNames())
           .putAll(CLASS_OF_SERVICE_EXP_CODE_POINT_ALIAS, ExpUtil.builtinNames())
           .putAll(CLASS_OF_SERVICE_IEEE_802_1_CODE_POINT_ALIAS, Ieee8021pUtil.builtinNames())
           .putAll(

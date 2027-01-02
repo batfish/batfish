@@ -173,9 +173,11 @@ fft_from
       | fftf_learn_vlan_1p_priority
       | fftf_learn_vlan_id
       | fftf_next_header
+      | fftf_next_header_except
       | fftf_packet_length
       | fftf_packet_length_except
-      | fftf_payload_protocol_null
+      | fftf_payload_protocol
+      | fftf_payload_protocol_except
       | fftf_port
       | fftf_port_except
       | fftf_precedence
@@ -191,6 +193,8 @@ fft_from
       | fftf_tcp_established
       | fftf_tcp_flags
       | fftf_tcp_initial
+      | fftf_traffic_class
+      | fftf_traffic_class_except
       | fftf_ttl
       | fftf_ttl_except
       | fftf_vlan
@@ -206,6 +210,7 @@ fft_then
       | fftt_discard
       | fftt_loss_priority
       | fftt_next_ip
+      | fftt_next_ip6
       | fftt_next_term
       | fftt_nop
       | fftt_policer
@@ -227,8 +232,7 @@ fftf_address
    ADDRESS
    (
       fftfa_address_mask_prefix
-      | IPV6_ADDRESS
-      | IPV6_PREFIX
+      | prefix6 = ipv6_prefix_default_128 EXCEPT?
    )
 ;
 
@@ -237,8 +241,7 @@ fftf_destination_address
    (DESTINATION_ADDRESS | IP_DESTINATION_ADDRESS)
    (
       fftfa_address_mask_prefix
-      | IPV6_ADDRESS
-      | IPV6_PREFIX
+      | prefix6 = ipv6_prefix_default_128
    ) EXCEPT?
 ;
 
@@ -320,6 +323,7 @@ fftf_icmp_code
    ICMP_CODE
    (
       icmp_code
+      | icmp6_only_code
       | uint8_range
    )
 ;
@@ -329,6 +333,7 @@ fftf_icmp_code_except
    ICMP_CODE_EXCEPT
    (
       icmp_code
+      | icmp6_only_code
       | uint8_range
    )
 ;
@@ -339,6 +344,7 @@ fftf_icmp_type
    (
       icmp_type
       | icmp6_only_type
+      | icmp6_additional_type
       | uint8_range
    )
 ;
@@ -349,6 +355,7 @@ fftf_icmp_type_except
    (
       icmp_type
       | icmp6_only_type
+      | icmp6_additional_type
       | uint8_range
    )
 ;
@@ -407,16 +414,48 @@ fftf_learn_vlan_id
 
 fftf_next_header
 :
-   NEXT_HEADER (ip_protocol | DSTOPTS | FRAGMENT | ICMPV6 | ROUTING)
+   NEXT_HEADER fftf_ip6_protocol
+;
+
+fftf_next_header_except
+:
+   NEXT_HEADER_EXCEPT fftf_ip6_protocol
+;
+
+// A protocol of the IPv6 next-header and payload-protocol matches.
+fftf_ip6_protocol
+:
+   ip_protocol
+   | DSTOPTS
+   | FRAGMENT
+   | ICMPV6
+   | MOBILITY
+   | NO_NEXT_HEADER
+   | ROUTING
 ;
 
 fftf_ether_type_null
 :
    ETHER_TYPE null_filler
 ;
-fftf_payload_protocol_null
+// https://www.juniper.net/documentation/us/en/software/junos/routing-policy/topics/concept/firewall-filter-match-conditions-for-ipv6-traffic.html
+fftf_payload_protocol
 :
-   PAYLOAD_PROTOCOL null_filler
+   PAYLOAD_PROTOCOL
+   (
+      fftf_ip6_protocol
+      | uint8_range
+      | null_filler
+   )
+;
+
+fftf_payload_protocol_except
+:
+   PAYLOAD_PROTOCOL_EXCEPT
+   (
+      fftf_ip6_protocol
+      | uint8_range
+   )
 ;
 
 fftf_packet_length
@@ -456,8 +495,7 @@ fftf_source_address
    (SOURCE_ADDRESS | IP_SOURCE_ADDRESS)
    (
       fftfa_address_mask_prefix
-      | IPV6_ADDRESS
-      | IPV6_PREFIX
+      | prefix6 = ipv6_prefix_default_128
    ) EXCEPT?
 ;
 
@@ -495,6 +533,16 @@ fftf_tcp_flags
 fftf_tcp_initial
 :
    TCP_INITIAL
+;
+
+fftf_traffic_class
+:
+   TRAFFIC_CLASS name = junos_name
+;
+
+fftf_traffic_class_except
+:
+   TRAFFIC_CLASS_EXCEPT name = junos_name
 ;
 
 fftf_ttl
@@ -550,6 +598,11 @@ fftt_next_ip
    NEXT_IP prefix = ip_prefix_default_32
 ;
 
+fftt_next_ip6
+:
+   NEXT_IP6 (prefix = ipv6_prefix_default_128)? null_filler
+;
+
 fftt_next_term
 :
    NEXT TERM
@@ -562,7 +615,6 @@ fftt_nop
       | DSCP
       | FORWARDING_CLASS
       | LOG
-      | NEXT_IP6
       | SAMPLE
       | SYSLOG
    ) null_filler

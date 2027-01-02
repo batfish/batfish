@@ -95,6 +95,8 @@ public class LogicalSystem implements Serializable {
 
   private final Map<String, FirewallFilter> _filters;
 
+  private final Map<String, ConcreteFirewallFilter> _filters6;
+
   private final Map<String, Policer> _policers;
 
   private final Map<String, PkiCaProfile> _pkiCaProfiles;
@@ -216,6 +218,7 @@ public class LogicalSystem implements Serializable {
     _ieee8021pAliases = new TreeMap<>();
     _inetPrecedenceAliases = new TreeMap<>();
     _filters = new TreeMap<>();
+    _filters6 = new TreeMap<>();
     _policers = new TreeMap<>();
     _pkiCaProfiles = new TreeMap<>();
     _screens = new TreeMap<>();
@@ -441,6 +444,11 @@ public class LogicalSystem implements Serializable {
 
   public Map<String, FirewallFilter> getFirewallFilters() {
     return _filters;
+  }
+
+  /** {@code firewall family inet6} filters, whose names are apart from those of other filters. */
+  public Map<String, ConcreteFirewallFilter> getFirewallFilters6() {
+    return _filters6;
   }
 
   public Map<String, Policer> getPolicers() {
