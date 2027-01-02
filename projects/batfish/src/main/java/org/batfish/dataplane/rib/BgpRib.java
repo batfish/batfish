@@ -95,8 +95,9 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
   protected long _logicalClock;
 
   /**
-   * When each route was merged in, by {@link #_logicalClock}. One entry per route the RIB holds, so
-   * kept as a primitive-valued map rather than a boxed one.
+   * When each eBGP route was merged in, by {@link #_logicalClock}. {@link #bestPathComparator}
+   * compares arrival times only between two eBGP routes, so no other route is recorded. Kept as a
+   * primitive-valued map rather than a boxed one.
    */
   protected ObjectLongHashMap<R> _logicalArrivalTime;
 
@@ -269,7 +270,7 @@ public abstract class BgpRib<R extends BgpRoute<?, ?>> extends AbstractRib<R> {
         route.isTrackableLocalRoute() ? RibDelta.empty() : evictSamePrefixReceivedFromPathId(route);
 
     RibDelta<R> delta = actionRouteGetDelta(route, super::mergeRouteGetDelta);
-    if (_tieBreaker == BgpTieBreaker.ARRIVAL_ORDER) {
+    if (_tieBreaker == BgpTieBreaker.ARRIVAL_ORDER && route.getProtocol() == RoutingProtocol.BGP) {
       // One hash probe to look up and insert, like putIfAbsent.
       int index = _logicalArrivalTime.indexOf(route);
       if (!_logicalArrivalTime.indexExists(index)) {
