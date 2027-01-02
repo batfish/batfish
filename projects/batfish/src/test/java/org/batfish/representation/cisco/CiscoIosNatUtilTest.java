@@ -19,6 +19,7 @@ import com.google.common.collect.Iterables;
 import java.util.Optional;
 import java.util.Set;
 import org.batfish.common.Warnings;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.LineAction;
 import org.batfish.datamodel.acl.AclLineMatchExprs;
 import org.batfish.datamodel.acl.OrMatchExpr;
@@ -122,6 +123,17 @@ class CiscoIosNatUtilTest {
     assertFalse(clauseToMatchExpr(rmc, "rm", ImmutableSet.of(ACL), IFACE, w).isPresent());
     assertThat(
         Iterables.getOnlyElement(w.getRedFlagWarnings()).getText(), containsString("set line"));
+  }
+
+  /** IPv6 set lines are not converted, so they do not affect NAT. */
+  @Test
+  void testClauseToMatchExpr_ipv6SetClause() {
+    RouteMapClause rmc = rmc(MATCH_ACL);
+    rmc.addSetLine(new RouteMapSetIpv6NextHopLine(ImmutableList.of(Ip6.parse("2001:db8::1"))));
+    rmc.addSetLine(new RouteMapSetIpv6NextHopPeerAddress());
+    Warnings w = new Warnings(true, true, true);
+    assertTrue(clauseToMatchExpr(rmc, "rm", ImmutableSet.of(ACL), IFACE, w).isPresent());
+    assertThat(w.getRedFlagWarnings(), empty());
   }
 
   @Test
