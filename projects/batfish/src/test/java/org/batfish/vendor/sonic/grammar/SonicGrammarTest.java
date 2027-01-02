@@ -40,6 +40,7 @@ import org.batfish.common.bdd.IpAccessListToBdd;
 import org.batfish.datamodel.AclLine;
 import org.batfish.datamodel.BddTestbed;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ExprAclLine;
 import org.batfish.datamodel.InterfaceType;
@@ -147,6 +148,22 @@ class SonicGrammarTest {
   }
 
   /** Test that management interfaces are created and put in the right VRF. */
+  /** The MGMT_INTERFACE of the mgmt and mgmt-novrf snapshots. */
+  private static L3Interface expectedMgmtInterface() {
+    L3Interface eth0 =
+        new L3Interface(
+            ImmutableMap.of(
+                ConcreteInterfaceAddress.parse("1.1.1.1/24"),
+                InterfaceKeyProperties.builder().setGwAddr("10.11.0.1").build()));
+    eth0.addAddress6(
+        ConcreteInterfaceAddress6.parse("fc00:2::32/64"),
+        InterfaceKeyProperties.builder()
+            .setForcedMgmtRoutes(ImmutableList.of("10.0.0.100/31", "10.250.0.8", "10.255.0.0/28"))
+            .setGwAddr("fc00:2::1")
+            .build());
+    return eth0;
+  }
+
   @Test
   void testMgmt() throws IOException {
     String snapshotName = "mgmt";
@@ -161,13 +178,7 @@ class SonicGrammarTest {
         ImmutableMap.of("localhost", new DeviceMetadata("mgmt")),
         vc.getConfigDb().getDeviceMetadata());
     assertEquals(
-        ImmutableMap.of(
-            "eth0",
-            new L3Interface(
-                ImmutableMap.of(
-                    ConcreteInterfaceAddress.parse("1.1.1.1/24"),
-                    InterfaceKeyProperties.builder().setGwAddr("10.11.0.1").build()))),
-        vc.getConfigDb().getMgmtInterfaces());
+        ImmutableMap.of("eth0", expectedMgmtInterface()), vc.getConfigDb().getMgmtInterfaces());
     assertEquals(
         ImmutableMap.of("eth0", Port.builder().setAdminStatusUp(true).build()),
         vc.getConfigDb().getMgmtPorts());
@@ -199,13 +210,7 @@ class SonicGrammarTest {
         ImmutableMap.of("localhost", new DeviceMetadata("mgmt")),
         vc.getConfigDb().getDeviceMetadata());
     assertEquals(
-        ImmutableMap.of(
-            "eth0",
-            new L3Interface(
-                ImmutableMap.of(
-                    ConcreteInterfaceAddress.parse("1.1.1.1/24"),
-                    InterfaceKeyProperties.builder().setGwAddr("10.11.0.1").build()))),
-        vc.getConfigDb().getMgmtInterfaces());
+        ImmutableMap.of("eth0", expectedMgmtInterface()), vc.getConfigDb().getMgmtInterfaces());
     assertEquals(
         ImmutableMap.of("eth0", Port.builder().setAdminStatusUp(true).build()),
         vc.getConfigDb().getMgmtPorts());
