@@ -22,6 +22,8 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedMap;
+import com.google.common.collect.Interner;
+import com.google.common.collect.Interners;
 import com.google.common.collect.Multimaps;
 import com.google.common.collect.Ordering;
 import com.google.common.collect.SetMultimap;
@@ -328,7 +330,7 @@ public final class VirtualRouter {
     importRib(_mainRib, _connectedRib);
     importRib(_mainRib, _localRib);
     for (StaticRoute sr : _unconditionalStatics) {
-      _mainRib.mergeRoute(annotateRoute(sr));
+      _mainRib.mergeRoute(annotateStaticRoute(sr));
     }
 
     _ospfProcesses =
@@ -673,7 +675,8 @@ public final class VirtualRouter {
       if (shouldActivateConditionalStaticRoute(trackMethodEvaluator, sr, nextHopIpResolution)) {
         // Merging a route already present is a no-op; skip the work of finding that out.
         if (!_mainRib.containsRoute(route)) {
-          _mainRibRouteDeltaBuilder.from(_mainRib.mergeRouteGetDelta(route));
+          _mainRibRouteDeltaBuilder.from(
+              _mainRib.mergeRouteGetDelta(ANNOTATED_STATIC_ROUTES.intern(route)));
         }
       } else {
         // No effect if the route is not in the RIB or its backups.
@@ -1693,6 +1696,18 @@ public final class VirtualRouter {
           exportingVR._mainRibDeltaPrevRound.stream(),
           leakConfig.getImportPolicy());
     }
+  }
+
+  /**
+   * {@link StaticRoute} is interned, so a static route that many devices have is one object. This
+   * shares its annotation as well, among devices whose VRFs have the same name; otherwise each main
+   * RIB would hold its own.
+   */
+  private static final Interner<AnnotatedRoute<AbstractRoute>> ANNOTATED_STATIC_ROUTES =
+      Interners.newBuilder().weak().concurrencyLevel(64).build();
+
+  private AnnotatedRoute<AbstractRoute> annotateStaticRoute(StaticRoute route) {
+    return ANNOTATED_STATIC_ROUTES.intern(new AnnotatedRoute<>(route, _name));
   }
 
   @VisibleForTesting
