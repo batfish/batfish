@@ -133,10 +133,15 @@ import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureTyp
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.IP_PREFIX_LIST;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IPV6_ADDRESS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IP_ADDRESS;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.OBJECT_GROUP_IP_PORT;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTER_ISIS;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTE_MAP;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureType.ROUTE_MAP_ENTRY;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.BGP_NEXTHOP_ROUTE_MAP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ACCESS_LIST_DESTINATION_ADDRGROUP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ACCESS_LIST_DESTINATION_PORTGROUP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ACCESS_LIST_SOURCE_ADDRGROUP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.IPV6_ACCESS_LIST_SOURCE_PORTGROUP;
 import static org.batfish.vendor.cisco_nxos.representation.Conversions.generatedAttributeMapName;
 import static org.batfish.vendor.cisco_nxos.representation.Interface.defaultDelayTensOfMicroseconds;
 import static org.batfish.vendor.cisco_nxos.representation.Interface.getDefaultBandwidth;
@@ -344,7 +349,9 @@ import org.batfish.main.ParserBatfishException;
 import org.batfish.main.TestrigText;
 import org.batfish.vendor.VendorStructureId;
 import org.batfish.vendor.cisco_nxos.representation.ActionIpAccessListLine;
+import org.batfish.vendor.cisco_nxos.representation.ActionIpv6AccessListLine;
 import org.batfish.vendor.cisco_nxos.representation.AddrGroupIpAddressSpec;
+import org.batfish.vendor.cisco_nxos.representation.AddrGroupIpv6AddressSpec;
 import org.batfish.vendor.cisco_nxos.representation.AddressFamily;
 import org.batfish.vendor.cisco_nxos.representation.BgpGlobalConfiguration;
 import org.batfish.vendor.cisco_nxos.representation.BgpVrfAddressFamilyAggregateNetworkConfiguration;
@@ -388,6 +395,9 @@ import org.batfish.vendor.cisco_nxos.representation.IpCommunityListStandard;
 import org.batfish.vendor.cisco_nxos.representation.IpCommunityListStandardLine;
 import org.batfish.vendor.cisco_nxos.representation.IpPrefixList;
 import org.batfish.vendor.cisco_nxos.representation.IpPrefixListLine;
+import org.batfish.vendor.cisco_nxos.representation.Ipv6AccessList;
+import org.batfish.vendor.cisco_nxos.representation.Ipv6AccessListLine;
+import org.batfish.vendor.cisco_nxos.representation.Ipv6AddressSpec;
 import org.batfish.vendor.cisco_nxos.representation.Ipv6PrefixList;
 import org.batfish.vendor.cisco_nxos.representation.Ipv6PrefixListLine;
 import org.batfish.vendor.cisco_nxos.representation.IsisProcess;
@@ -395,6 +405,7 @@ import org.batfish.vendor.cisco_nxos.representation.IsisVrfConfiguration;
 import org.batfish.vendor.cisco_nxos.representation.Lacp;
 import org.batfish.vendor.cisco_nxos.representation.Layer3Options;
 import org.batfish.vendor.cisco_nxos.representation.LiteralIpAddressSpec;
+import org.batfish.vendor.cisco_nxos.representation.LiteralIpv6AddressSpec;
 import org.batfish.vendor.cisco_nxos.representation.LiteralPortSpec;
 import org.batfish.vendor.cisco_nxos.representation.LoggingLogfile;
 import org.batfish.vendor.cisco_nxos.representation.LoggingServer;
@@ -424,6 +435,7 @@ import org.batfish.vendor.cisco_nxos.representation.OspfSummaryAddress;
 import org.batfish.vendor.cisco_nxos.representation.PortGroupPortSpec;
 import org.batfish.vendor.cisco_nxos.representation.PortSpec;
 import org.batfish.vendor.cisco_nxos.representation.RedistributionPolicy;
+import org.batfish.vendor.cisco_nxos.representation.RemarkIpv6AccessListLine;
 import org.batfish.vendor.cisco_nxos.representation.RouteDistinguisherOrAuto;
 import org.batfish.vendor.cisco_nxos.representation.RouteMap;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapEntry;
@@ -457,6 +469,7 @@ import org.batfish.vendor.cisco_nxos.representation.RouteMapSetOrigin;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetTag;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetWeight;
 import org.batfish.vendor.cisco_nxos.representation.RoutingProtocolInstance;
+import org.batfish.vendor.cisco_nxos.representation.SctpOptions;
 import org.batfish.vendor.cisco_nxos.representation.SnmpCommunity;
 import org.batfish.vendor.cisco_nxos.representation.StaticRoute;
 import org.batfish.vendor.cisco_nxos.representation.StaticRoute.StaticRouteKey;
@@ -5890,6 +5903,289 @@ final class CiscoNxosGrammarTest {
 
     assertThat(vc.getIpv6AccessLists(), hasKeys("v6acl1"));
     // TODO: extract lines
+  }
+
+  private static @Nonnull ActionIpv6AccessListLine ipv6AclLine(
+      CiscoNxosConfiguration vc, String acl, long seq) {
+    return (ActionIpv6AccessListLine) vc.getIpv6AccessLists().get(acl).getLines().get(seq);
+  }
+
+  private static void assertIpv6Address(Ipv6AddressSpec spec, Ip6Wildcard wildcard) {
+    assertThat(((LiteralIpv6AddressSpec) spec).getIpWildcard(), equalTo(wildcard));
+  }
+
+  private static void assertIpv6AddrGroup(Ipv6AddressSpec spec, String name) {
+    assertThat(((AddrGroupIpv6AddressSpec) spec).getName(), equalTo(name));
+  }
+
+  private static void assertPorts(PortSpec spec, IntegerSpace ports) {
+    assertThat(((LiteralPortSpec) spec).getPorts(), equalTo(ports));
+  }
+
+  private static void assertPortGroup(PortSpec spec, String name) {
+    assertThat(((PortGroupPortSpec) spec).getName(), equalTo(name));
+  }
+
+  @Test
+  void testIpv6AccessListFragmentsExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_ipv6_access_list_lines");
+
+    assertThat(
+        vc.getIpv6AccessLists().get("fragments_deny").getFragmentsBehavior(),
+        equalTo(FragmentsBehavior.DENY_ALL));
+    assertThat(
+        vc.getIpv6AccessLists().get("fragments_permit").getFragmentsBehavior(),
+        equalTo(FragmentsBehavior.PERMIT_ALL));
+    assertThat(
+        vc.getIpv6AccessLists().get("addresses").getFragmentsBehavior(),
+        equalTo(FragmentsBehavior.DEFAULT));
+  }
+
+  @Test
+  void testIpv6AccessListAddressExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_ipv6_access_list_lines");
+    Ipv6AccessList acl = vc.getIpv6AccessLists().get("addresses");
+    assertThat(acl.getLines().keySet(), contains(5L, 15L, 25L, 30L, 40L, 50L, 60L));
+
+    Ipv6AccessListLine remark = acl.getLines().get(5L);
+    assertThat(remark, instanceOf(RemarkIpv6AccessListLine.class));
+    assertThat(remark.getText(), equalTo("some remark text"));
+
+    ActionIpv6AccessListLine line = ipv6AclLine(vc, "addresses", 15L);
+    assertThat(line.getText(), equalTo("permit ipv6 any any"));
+    assertThat(line.getAction(), equalTo(LineAction.PERMIT));
+    assertThat(line.getProtocol(), nullValue());
+    assertIpv6Address(line.getSrcAddressSpec(), Ip6Wildcard.ANY);
+    assertIpv6Address(line.getDstAddressSpec(), Ip6Wildcard.ANY);
+    assertThat(line.getDscp(), nullValue());
+    assertThat(line.getFlowLabel(), nullValue());
+    assertThat(line.getFragments(), equalTo(false));
+    assertThat(line.getLog(), equalTo(false));
+    assertThat(line.getL4Options(), nullValue());
+
+    line = ipv6AclLine(vc, "addresses", 25L);
+    assertThat(line.getAction(), equalTo(LineAction.DENY));
+    assertIpv6Address(line.getSrcAddressSpec(), new Ip6Wildcard(Ip6.parse("2001:db8::1")));
+    assertIpv6Address(line.getDstAddressSpec(), new Ip6Wildcard(Prefix6.parse("2001:db8:2::/48")));
+
+    line = ipv6AclLine(vc, "addresses", 30L);
+    assertIpv6Address(
+        line.getSrcAddressSpec(), new Ip6Wildcard(Ip6.parse("2001:db8:3::1"), Ip6.parse("::ffff")));
+    assertIpv6Address(
+        line.getDstAddressSpec(), new Ip6Wildcard(Ip6.parse("2001:db8:4::1"), Ip6.parse("::ff")));
+
+    assertIpv6AddrGroup(ipv6AclLine(vc, "addresses", 40L).getSrcAddressSpec(), "OG6");
+    assertIpv6AddrGroup(ipv6AclLine(vc, "addresses", 50L).getDstAddressSpec(), "OG6");
+  }
+
+  @Test
+  void testIpv6AccessListProtocolExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_ipv6_access_list_lines");
+
+    assertThat(ipv6AclLine(vc, "protocols", 10L).getProtocol(), equalTo(IpProtocol.OSPF));
+    assertThat(ipv6AclLine(vc, "protocols", 20L).getProtocol(), equalTo(IpProtocol.EIGRP));
+    assertThat(ipv6AclLine(vc, "protocols", 30L).getProtocol(), equalTo(IpProtocol.PIM));
+    assertThat(ipv6AclLine(vc, "protocols", 40L).getProtocol(), equalTo(IpProtocol.SCTP));
+    assertThat(ipv6AclLine(vc, "protocols", 50L).getProtocol(), equalTo(IpProtocol.TCP));
+    assertThat(ipv6AclLine(vc, "protocols", 60L).getProtocol(), equalTo(IpProtocol.UDP));
+    assertThat(ipv6AclLine(vc, "protocols", 70L).getProtocol(), equalTo(IpProtocol.IPV6_ICMP));
+  }
+
+  @Test
+  void testIpv6AccessListPortExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_ipv6_access_list_lines");
+
+    TcpOptions tcp = (TcpOptions) ipv6AclLine(vc, "ports", 10L).getL4Options();
+    assertPorts(tcp.getSrcPortSpec(), IntegerSpace.of(179));
+    assertPorts(tcp.getDstPortSpec(), IntegerSpace.of(Range.closed(1025, 65535)));
+
+    tcp = (TcpOptions) ipv6AclLine(vc, "ports", 20L).getL4Options();
+    assertPorts(tcp.getSrcPortSpec(), IntegerSpace.of(Range.closed(0, 9)));
+    assertPorts(
+        tcp.getDstPortSpec(),
+        IntegerSpace.of(Range.closed(0, 65535)).difference(IntegerSpace.of(80)));
+
+    tcp = (TcpOptions) ipv6AclLine(vc, "ports", 30L).getL4Options();
+    assertPorts(tcp.getSrcPortSpec(), IntegerSpace.of(Range.closed(20, 21)));
+    assertPortGroup(tcp.getDstPortSpec(), "PG");
+
+    tcp = (TcpOptions) ipv6AclLine(vc, "ports", 40L).getL4Options();
+    assertPortGroup(tcp.getSrcPortSpec(), "UNDEF_PG_SRC");
+    assertThat(tcp.getDstPortSpec(), nullValue());
+
+    UdpOptions udp = (UdpOptions) ipv6AclLine(vc, "ports", 50L).getL4Options();
+    assertPorts(udp.getSrcPortSpec(), IntegerSpace.of(546));
+    assertPorts(
+        udp.getDstPortSpec(),
+        IntegerSpace.of(Range.closed(0, 65535)).difference(IntegerSpace.of(547)));
+
+    udp = (UdpOptions) ipv6AclLine(vc, "ports", 60L).getL4Options();
+    assertPortGroup(udp.getSrcPortSpec(), "PG");
+    assertPortGroup(udp.getDstPortSpec(), "UNDEF_PG_DST");
+
+    SctpOptions sctp = (SctpOptions) ipv6AclLine(vc, "ports", 70L).getL4Options();
+    assertPorts(sctp.getSrcPortSpec(), IntegerSpace.of(2905));
+    assertPorts(sctp.getDstPortSpec(), IntegerSpace.of(Range.closed(3000, 3001)));
+
+    sctp = (SctpOptions) ipv6AclLine(vc, "ports", 80L).getL4Options();
+    assertPortGroup(sctp.getSrcPortSpec(), "PG");
+    assertPortGroup(sctp.getDstPortSpec(), "PG");
+  }
+
+  @Test
+  void testIpv6AccessListTcpFlagsExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_ipv6_access_list_lines");
+
+    TcpOptions tcp = (TcpOptions) ipv6AclLine(vc, "flags", 10L).getL4Options();
+    assertThat(tcp.getEstablished(), equalTo(true));
+    assertThat(tcp.getTcpFlags(), nullValue());
+
+    tcp = (TcpOptions) ipv6AclLine(vc, "flags", 20L).getL4Options();
+    assertThat(tcp.getEstablished(), equalTo(false));
+    assertThat(
+        tcp.getTcpFlags(),
+        equalTo(
+            TcpFlags.builder()
+                .setAck(true)
+                .setFin(true)
+                .setPsh(true)
+                .setRst(true)
+                .setSyn(true)
+                .setUrg(true)
+                .build()));
+  }
+
+  @Test
+  void testIpv6AccessListOptionExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_ipv6_access_list_lines");
+
+    ActionIpv6AccessListLine line = ipv6AclLine(vc, "options", 10L);
+    assertThat(line.getDscp(), equalTo(10));
+    assertThat(line.getFlowLabel(), equalTo(1048575));
+    assertThat(line.getLog(), equalTo(true));
+
+    assertThat(ipv6AclLine(vc, "options", 20L).getFragments(), equalTo(true));
+
+    line = ipv6AclLine(vc, "options", 30L);
+    assertThat(line.getDscp(), equalTo(63));
+    assertThat(line.getLog(), equalTo(true));
+    assertThat(((TcpOptions) line.getL4Options()).getEstablished(), equalTo(true));
+
+    line = ipv6AclLine(vc, "options", 40L);
+    assertThat(line.getFlowLabel(), equalTo(0));
+    assertThat(line.getFragments(), equalTo(true));
+  }
+
+  @Test
+  void testIpv6AccessListIcmpv6Extraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_ipv6_access_list_lines");
+    // sequence number, type, code
+    Integer[][] expected = {
+      {10, 143, null},
+      {20, 1, 2},
+      {30, 1, 3},
+      {40, 129, null},
+      {50, 128, null},
+      {60, 4, 0},
+      {70, 3, 0},
+      {80, 130, null},
+      {90, 132, null},
+      {100, 131, null},
+      {110, 136, null},
+      {120, 135, null},
+      {130, 4, 1},
+      {140, 1, 1},
+      {150, 1, 0},
+      {160, 2, null},
+      {170, 4, 2},
+      {180, 4, null},
+      {190, 1, 4},
+      {200, 3, 1},
+      {210, 137, null},
+      {220, 138, 0},
+      {230, 138, 1},
+      {240, 138, 255},
+      {250, 134, null},
+      {260, 138, null},
+      {270, 133, null},
+      {280, 3, null},
+      {290, 1, null},
+      {300, 128, null},
+    };
+    for (Integer[] e : expected) {
+      IcmpOptions icmp = (IcmpOptions) ipv6AclLine(vc, "icmpv6", e[0]).getL4Options();
+      assertThat("line " + e[0], icmp.getType(), equalTo(e[1]));
+      assertThat("line " + e[0], icmp.getCode(), equalTo(e[2]));
+    }
+    ActionIpv6AccessListLine line = ipv6AclLine(vc, "icmpv6", 300L);
+    assertThat(line.getDscp(), equalTo(48));
+    assertThat(line.getLog(), equalTo(true));
+  }
+
+  /** A line with an unknown form is kept, as a remark, and draws no warning. */
+  @Test
+  void testIpv6AccessListUnsupportedLineExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_ipv6_access_list_lines");
+    Ipv6AccessList acl = vc.getIpv6AccessLists().get("unsupported");
+
+    assertThat(acl.getLines().keySet(), contains(10L, 20L));
+    assertThat(acl.getLines().get(10L), instanceOf(RemarkIpv6AccessListLine.class));
+    assertThat(
+        acl.getLines().get(10L).getText(), equalTo("10 permit ipv6 any any packet-length eq 100"));
+    // Only the object group, which is not converted, draws warnings.
+    assertThat(
+        vc.getWarnings().getParseWarnings().stream()
+            .filter(w -> w.getText().contains("permit") && !w.getText().contains("flow-label"))
+            .collect(ImmutableList.toImmutableList()),
+        empty());
+  }
+
+  @Test
+  void testIpv6AccessListInvalidValueExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_ipv6_access_list_lines");
+
+    assertThat(
+        vc.getIpv6AccessLists().get("invalid").getLines().get(10L),
+        instanceOf(RemarkIpv6AccessListLine.class));
+    assertThat(
+        vc.getWarnings().getParseWarnings().stream()
+            .map(ParseWarning::getComment)
+            .collect(ImmutableList.toImmutableList()),
+        hasItem("Expected flow-label in range 0-1048575, but got '4294967295'"));
+  }
+
+  @Test
+  void testIpv6AccessListReferences() throws IOException {
+    String hostname = "nxos_ipv6_access_list_lines";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ans =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ans, hasNumReferrers(filename, OBJECT_GROUP_IPV6_ADDRESS, "OG6", 2));
+    assertThat(ans, hasNumReferrers(filename, OBJECT_GROUP_IP_PORT, "PG", 4));
+    assertThat(
+        ans,
+        hasUndefinedReference(
+            filename, OBJECT_GROUP_IPV6_ADDRESS, "UNDEF6_SRC", IPV6_ACCESS_LIST_SOURCE_ADDRGROUP));
+    assertThat(
+        ans,
+        hasUndefinedReference(
+            filename,
+            OBJECT_GROUP_IPV6_ADDRESS,
+            "UNDEF6_DST",
+            IPV6_ACCESS_LIST_DESTINATION_ADDRGROUP));
+    assertThat(
+        ans,
+        hasUndefinedReference(
+            filename, OBJECT_GROUP_IP_PORT, "UNDEF_PG_SRC", IPV6_ACCESS_LIST_SOURCE_PORTGROUP));
+    assertThat(
+        ans,
+        hasUndefinedReference(
+            filename,
+            OBJECT_GROUP_IP_PORT,
+            "UNDEF_PG_DST",
+            IPV6_ACCESS_LIST_DESTINATION_PORTGROUP));
   }
 
   @Test

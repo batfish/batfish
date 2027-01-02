@@ -2,7 +2,7 @@ package org.batfish.vendor.cisco_nxos.representation;
 
 import javax.annotation.Nullable;
 
-/** ICMP options for an {@link ActionIpAccessListLine}. */
+/** ICMP options for an {@link ActionIpAccessListLine} or {@link ActionIpv6AccessListLine}. */
 public final class IcmpOptions implements Layer4Options {
 
   private final @Nullable Integer _code;

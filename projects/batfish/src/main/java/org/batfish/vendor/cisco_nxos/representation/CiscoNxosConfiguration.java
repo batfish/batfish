@@ -2851,6 +2851,12 @@ public final class CiscoNxosConfiguration extends VendorConfiguration {
               }
 
               @Override
+              public AclLineMatchExpr visitSctpOptions(SctpOptions sctpOptions) {
+                // Only IPv6 ACL lines have SCTP options, and they are not converted.
+                throw new IllegalStateException("IPv4 ACL lines have no SCTP options");
+              }
+
+              @Override
               public AclLineMatchExpr visitTcpOptions(TcpOptions tcpOptions) {
                 ImmutableList.Builder<AclLineMatchExpr> conjuncts = ImmutableList.builder();
                 HeaderSpace.Builder hs = HeaderSpace.builder();
