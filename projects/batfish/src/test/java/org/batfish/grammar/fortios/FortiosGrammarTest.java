@@ -115,6 +115,7 @@ import org.batfish.datamodel.Interface.Dependency;
 import org.batfish.datamodel.Interface.DependencyType;
 import org.batfish.datamodel.InterfaceType;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.IpAccessList;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpRange;
@@ -131,6 +132,7 @@ import org.batfish.datamodel.Names;
 import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.OspfExternalRoute;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.datamodel.RouteFilterList;
 import org.batfish.datamodel.SubRange;
 import org.batfish.datamodel.UniverseIpSpace;
@@ -154,6 +156,7 @@ import org.batfish.main.BatfishTestUtils;
 import org.batfish.representation.fortios.AccessList;
 import org.batfish.representation.fortios.AccessListRule;
 import org.batfish.representation.fortios.Address;
+import org.batfish.representation.fortios.Address6;
 import org.batfish.representation.fortios.Addrgrp;
 import org.batfish.representation.fortios.BgpNeighbor;
 import org.batfish.representation.fortios.BgpNetwork;
@@ -321,6 +324,209 @@ final class FortiosGrammarTest {
                     "Expected internet-service-id in range 0-4294967295, but got '4294967296'"),
                 hasComment("Illegal value for internet-service-name name"),
                 hasComment("Internet-service-name edit block ignored: name is invalid"))));
+  }
+
+  @Test
+  void testAddress6Extraction() {
+    FortiosConfiguration vc = parseVendorConfig("address6");
+
+    Map<String, Address6> addresses = vc.getAddress6s();
+    assertThat(
+        addresses,
+        hasKeys(
+            "same-name",
+            "default",
+            "ipprefix",
+            "iprange",
+            "fqdn",
+            "geography",
+            "dynamic",
+            "template",
+            "mac",
+            "route-tag",
+            "blocks",
+            "new-name"));
+    // Apart from the IPv4 addresses and groups
+    assertThat(vc.getAddresses(), hasKeys("same-name"));
+    assertThat(vc.getAddrgrps(), anEmptyMap());
+
+    Address6 sameName = addresses.get("same-name");
+    assertThat(sameName.getType(), nullValue());
+    assertThat(sameName.getTypeEffective(), equalTo(Address6.Type.IPPREFIX));
+    assertThat(sameName.getIp6(), equalTo(Prefix6.parse("2001:db8:1::/64")));
+    assertThat(sameName.getComment(), equalTo("Hello world"));
+    assertThat(sameName.getFabricObject(), equalTo(true));
+
+    Address6 defaults = addresses.get("default");
+    assertThat(defaults.getIp6(), nullValue());
+    assertThat(defaults.getIp6Effective(), equalTo(Prefix6.parse("::/0")));
+    assertThat(defaults.getStartIp(), nullValue());
+    assertThat(defaults.getEndIp(), nullValue());
+
+    Address6 ipprefix = addresses.get("ipprefix");
+    assertThat(ipprefix.getType(), equalTo(Address6.Type.IPPREFIX));
+    assertThat(ipprefix.getIp6(), equalTo(Prefix6.parse("2001:db8:2::1/128")));
+
+    Address6 iprange = addresses.get("iprange");
+    assertThat(iprange.getType(), equalTo(Address6.Type.IPRANGE));
+    assertThat(iprange.getStartIp(), equalTo(Ip6.parse("2001:db8:3::1")));
+    assertThat(iprange.getEndIp(), equalTo(Ip6.parse("2001:db8:3::ff")));
+
+    assertThat(addresses.get("fqdn").getType(), equalTo(Address6.Type.FQDN));
+    assertThat(addresses.get("geography").getType(), equalTo(Address6.Type.GEOGRAPHY));
+    assertThat(addresses.get("dynamic").getType(), equalTo(Address6.Type.DYNAMIC));
+    assertThat(addresses.get("template").getType(), equalTo(Address6.Type.TEMPLATE));
+    assertThat(addresses.get("mac").getType(), equalTo(Address6.Type.MAC));
+    assertThat(addresses.get("route-tag").getType(), equalTo(Address6.Type.ROUTE_TAG));
+    assertThat(addresses.get("blocks").getIp6(), equalTo(Prefix6.parse("2001:db8:4::/48")));
+    assertThat(addresses.get("new-name").getIp6(), equalTo(Prefix6.parse("2001:db8:5::/64")));
+
+    Map<String, Addrgrp> addrgrps = vc.getAddrgrp6s();
+    assertThat(addrgrps, hasKeys("same-name", "exclude", "select", "new-group"));
+
+    Addrgrp group = addrgrps.get("same-name");
+    assertThat(group.getMember(), containsInAnyOrder("same-name", "new-name"));
+    assertThat(group.getComment(), equalTo("group comment"));
+    assertThat(group.getFabricObject(), equalTo(true));
+    assertThat(group.getExclude(), nullValue());
+    assertThat(group.getExcludeMember(), empty());
+
+    Addrgrp exclude = addrgrps.get("exclude");
+    assertThat(exclude.getMember(), containsInAnyOrder("same-name", "ipprefix", "iprange"));
+    assertThat(exclude.getExclude(), equalTo(true));
+    assertThat(exclude.getExcludeMember(), containsInAnyOrder("default", "new-name"));
+
+    Addrgrp select = addrgrps.get("select");
+    assertThat(select.getMember(), containsInAnyOrder("ipprefix", "exclude"));
+    assertThat(select.getExcludeMember(), contains("iprange"));
+
+    assertThat(addrgrps.get("new-group").getMember(), contains("default"));
+  }
+
+  @Test
+  void testAddress6Warnings() throws IOException {
+    String hostname = "address6";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Warnings warnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+
+    // Only what is left out of the stored objects
+    assertThat(
+        warnings.getParseWarnings().stream()
+            .map(ParseWarning::getComment)
+            .collect(ImmutableList.toImmutableList()),
+        containsInAnyOrder(
+            "set fqdn is not extracted",
+            "set cache-ttl is not extracted",
+            "set country is not extracted",
+            "set sdn is not extracted",
+            "set sdn-tag is not extracted",
+            "set tenant is not extracted",
+            "set epg-name is not extracted",
+            "set obj-id is not extracted",
+            "set template is not extracted",
+            "set host-type is not extracted",
+            "set host is not extracted",
+            "config subnet-segment is not extracted",
+            "set macaddr is not extracted",
+            "set route-tag is not extracted",
+            "config list is not extracted",
+            "config tagging is not extracted",
+            "config tagging is not extracted"));
+  }
+
+  @Test
+  void testAddress6InvalidWarnings() throws IOException {
+    String hostname = "address6_warnings";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    FortiosConfiguration vc =
+        (FortiosConfiguration)
+            batfish.loadVendorConfigurations(batfish.getSnapshot()).get(hostname);
+    Warnings warnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+
+    assertThat(vc.getAddress6s(), hasKeys("wrong-type", "addr1", "addr2"));
+    assertThat(vc.getAddress6s().get("wrong-type").getStartIp(), nullValue());
+    assertThat(vc.getAddress6s().get("wrong-type").getIp6(), nullValue());
+    assertThat(vc.getAddrgrp6s(), hasKeys("exclude-disabled", "g1", "g2"));
+    assertThat(vc.getAddrgrp6s().get("g1").getMember(), contains("addr1"));
+
+    assertThat(
+        warnings,
+        hasParseWarnings(
+            containsInAnyOrder(
+                hasComment("Illegal value for address name"),
+                hasComment("Address6 edit block ignored: name is invalid"),
+                hasComment("Cannot set start-ip for address6 type IPPREFIX"),
+                hasComment("Cannot set end-ip for address6 type IPPREFIX"),
+                hasComment("Cannot set ip6 for address6 type IPRANGE"),
+                hasComment("Address6 edit block ignored: end-ip cannot be ::"),
+                hasComment("Address6 edit block ignored: end-ip must be greater than start-ip"),
+                hasComment("Cannot rename non-existent address6 undefined"),
+                hasComment(
+                    "Renaming address6 addr1 conflicts with an existing object addr2, ignoring"
+                        + " this rename operation"),
+                hasComment("Addrgrp6 edit block ignored: addrgrp requires at least one member"),
+                hasComment("Address6 or addrgrp6 UNDEFINED is undefined and cannot be referenced"),
+                hasComment("Addrgrp6 edit block ignored: addrgrp requires at least one member"),
+                hasComment("Cannot set exclude-member when exclude is not enabled"),
+                hasComment("Cannot set exclude-member when exclude is not enabled"),
+                hasComment(
+                    "Addrgrp6 edit block ignored: addrgrp requires at least one exclude-member when"
+                        + " exclude is enabled"),
+                hasComment("Addrgrp6 g2 cannot be added to g1 as it would create a cycle"),
+                hasComment("Cannot rename non-existent addrgrp6 undefined"),
+                hasComment(
+                    "Renaming addrgrp6 g1 conflicts with an existing object addr1, ignoring this"
+                        + " rename operation"))));
+  }
+
+  @Test
+  void testAddress6DefinitionsAndReferences() throws IOException {
+    String hostname = "address6_defs_refs";
+    String filename = "configs/" + hostname;
+
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ADDRESS6, "a1", 2));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ADDRESS6, "a2", 1));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ADDRESS6, "unused", 0));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ADDRGRP6, "renamed", 1));
+    assertThat(ccae, hasNumReferrers(filename, FortiosStructureType.ADDRGRP6, "outer", 0));
+    assertThat(
+        ccae,
+        hasUndefinedReference(
+            filename,
+            FortiosStructureType.ADDRESS6_OR_ADDRGRP6,
+            "ipv4-only",
+            FortiosStructureUsage.ADDRGRP6_MEMBER));
+    assertThat(
+        ccae,
+        hasUndefinedReference(
+            filename,
+            FortiosStructureType.ADDRESS6,
+            "UNDEFINED",
+            FortiosStructureUsage.ADDRGRP6_EXCLUDE_MEMBER));
+  }
+
+  @Test
+  void testAddress6Vdom() {
+    FortiosConfiguration vc = parseVendorConfig("address6_vdom");
+
+    assertThat(vc.getAddress6s(), hasKeys("a1", "vd1~a1"));
+    assertThat(vc.getAddress6s().get("vd1~a1").getIp6(), equalTo(Prefix6.parse("2001:db8:2::/64")));
+    assertThat(vc.getAddrgrp6s(), hasKeys("vd1~g1"));
+    assertThat(vc.getAddrgrp6s().get("vd1~g1").getMember(), contains("vd1~a1"));
   }
 
   @Test

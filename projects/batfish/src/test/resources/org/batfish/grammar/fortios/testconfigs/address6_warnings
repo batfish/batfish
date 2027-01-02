@@ -1,0 +1,57 @@
+config system global
+    set hostname "address6_warnings"
+end
+config firewall address6
+    edit "abcdefghijklmnopqrstuvwxyz abcdefghijklmnopqrstuvwxyz abcdefghijklmnopqrstuvwxyz"
+        set ip6 2001:db8::/64
+    next
+    edit "wrong-type"
+        set start-ip 2001:db8::1
+        set end-ip 2001:db8::2
+        set type iprange
+        set ip6 2001:db8::/64
+        set end-ip 2001:db8::2
+    next
+    edit "no-end-ip"
+        set type iprange
+        set start-ip 2001:db8::1
+    next
+    edit "backwards"
+        set type iprange
+        set start-ip 2001:db8::2
+        set end-ip 2001:db8::1
+    next
+    edit "addr1"
+    next
+    edit "addr2"
+    next
+    rename "undefined" to "addr3"
+    rename "addr1" to "addr2"
+end
+config firewall addrgrp6
+    edit "empty"
+    next
+    edit "undefined-member"
+        set member "UNDEFINED"
+    next
+    edit "exclude-disabled"
+        set member "addr1"
+        set exclude-member "addr2"
+        append exclude-member "addr2"
+    next
+    edit "no-exclude-member"
+        set member "addr1"
+        set exclude enable
+    next
+    edit "g1"
+        set member "addr1"
+    next
+    edit "g2"
+        set member "g1"
+    next
+    edit "g1"
+        append member "g2"
+    next
+    rename "undefined" to "g3"
+    rename "g1" to "addr1"
+end

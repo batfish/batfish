@@ -3,7 +3,9 @@ parser grammar FortiosParser;
 import
   Fortios_access_list,
   Fortios_address,
+  Fortios_address6,
   Fortios_addrgrp,
+  Fortios_addrgrp6,
   Fortios_bgp,
   Fortios_common,
   Fortios_firewall,

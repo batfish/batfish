@@ -64,6 +64,8 @@ public class FortiosConfiguration extends VendorConfiguration {
     _accessLists = new HashMap<>();
     _addresses = new HashMap<>();
     _addrgrps = new HashMap<>();
+    _address6s = new HashMap<>();
+    _addrgrp6s = new HashMap<>();
     _vips = new HashMap<>();
     _interfaces = new HashMap<>();
     _internetServiceNames = new HashMap<>();
@@ -112,6 +114,16 @@ public class FortiosConfiguration extends VendorConfiguration {
   /** {@link #computeVdomObjectName name} -> addrgrp */
   public @Nonnull Map<String, Addrgrp> getAddrgrps() {
     return _addrgrps;
+  }
+
+  /** {@link #computeVdomObjectName name} -> address6 */
+  public @Nonnull Map<String, Address6> getAddress6s() {
+    return _address6s;
+  }
+
+  /** {@link #computeVdomObjectName name} -> addrgrp6 */
+  public @Nonnull Map<String, Addrgrp> getAddrgrp6s() {
+    return _addrgrp6s;
   }
 
   /** {@link #computeVdomObjectName name} -> virtual IP */
@@ -215,6 +227,8 @@ public class FortiosConfiguration extends VendorConfiguration {
   private final @Nonnull Map<String, AccessList> _accessLists;
   private final @Nonnull Map<String, Address> _addresses;
   private final @Nonnull Map<String, Addrgrp> _addrgrps;
+  private final @Nonnull Map<String, Address6> _address6s;
+  private final @Nonnull Map<String, Addrgrp> _addrgrp6s;
   private final @Nonnull Map<String, Vip> _vips;
   private final @Nonnull Map<String, Interface> _interfaces;
   private final @Nonnull Map<String, InternetServiceName> _internetServiceNames;
@@ -307,6 +321,8 @@ public class FortiosConfiguration extends VendorConfiguration {
     markConcreteStructure(FortiosStructureType.ROUTE_MAP);
     markConcreteStructure(FortiosStructureType.ADDRESS);
     markConcreteStructure(FortiosStructureType.ADDRGRP);
+    markConcreteStructure(FortiosStructureType.ADDRESS6);
+    markConcreteStructure(FortiosStructureType.ADDRGRP6);
     markConcreteStructure(FortiosStructureType.VIP);
     markConcreteStructure(FortiosStructureType.SERVICE_CUSTOM);
     markConcreteStructure(FortiosStructureType.SERVICE_GROUP);

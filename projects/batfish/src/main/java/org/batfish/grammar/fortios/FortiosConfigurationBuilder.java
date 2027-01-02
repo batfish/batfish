@@ -1,5 +1,6 @@
 package org.batfish.grammar.fortios;
 
+import static com.google.common.base.MoreObjects.firstNonNull;
 import static org.batfish.grammar.fortios.FortiosLexer.UNQUOTED_WORD_CHARS;
 import static org.batfish.representation.fortios.FortiosConfiguration.DEFAULT_VDOM;
 import static org.batfish.representation.fortios.FortiosConfiguration.computeVdomObjectName;
@@ -41,12 +42,14 @@ import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.IpsecEncapsulationMode;
 import org.batfish.datamodel.LongSpace;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.grammar.BatfishCombinedParser;
 import org.batfish.grammar.SilentSyntaxListener;
 import org.batfish.grammar.UnrecognizedLineToken;
 import org.batfish.grammar.fortios.FortiosParser.Access_list_nameContext;
 import org.batfish.grammar.fortios.FortiosParser.Access_list_or_prefix_list_nameContext;
 import org.batfish.grammar.fortios.FortiosParser.Acl_rule_numberContext;
+import org.batfish.grammar.fortios.FortiosParser.Address6_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.Address_nameContext;
 import org.batfish.grammar.fortios.FortiosParser.Address_namesContext;
 import org.batfish.grammar.fortios.FortiosParser.Address_typeContext;
@@ -56,6 +59,17 @@ import org.batfish.grammar.fortios.FortiosParser.Bgp_asContext;
 import org.batfish.grammar.fortios.FortiosParser.Bgp_neighbor_idContext;
 import org.batfish.grammar.fortios.FortiosParser.Bgp_network_idContext;
 import org.batfish.grammar.fortios.FortiosParser.Bgp_remote_asContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfa6_config_addressContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfa6_config_taggingContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfa6_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfa6_renameContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfa6_set_commentContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfa6_set_end_ipContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfa6_set_fabric_objectContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfa6_set_ip6Context;
+import org.batfish.grammar.fortios.FortiosParser.Cfa6_set_not_extractedContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfa6_set_start_ipContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfa6_set_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfa_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfa_renameContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfa_set_allow_routingContext;
@@ -68,6 +82,15 @@ import org.batfish.grammar.fortios.FortiosParser.Cfa_set_start_ipContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfa_set_subnetContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfa_set_typeContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfa_set_wildcardContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp6_append_exclude_memberContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp6_append_memberContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp6_editContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp6_renameContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp6_set_commentContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp6_set_excludeContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp6_set_exclude_memberContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp6_set_fabric_objectContext;
+import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp6_set_memberContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp_append_exclude_memberContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp_append_memberContext;
 import org.batfish.grammar.fortios.FortiosParser.Cfaddrgrp_editContext;
@@ -301,6 +324,7 @@ import org.batfish.grammar.silent_syntax.SilentSyntaxCollection;
 import org.batfish.representation.fortios.AccessList;
 import org.batfish.representation.fortios.AccessListRule;
 import org.batfish.representation.fortios.Address;
+import org.batfish.representation.fortios.Address6;
 import org.batfish.representation.fortios.Addrgrp;
 import org.batfish.representation.fortios.BatfishUUID;
 import org.batfish.representation.fortios.BgpNeighbor;
@@ -393,6 +417,11 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     }
 
     for (Addrgrp group : _c.getAddrgrps().values()) {
+      group.setExcludeMember(toNames(group.getExcludeMemberUUIDs()));
+      group.setMember(toNames(group.getMemberUUIDs()));
+    }
+
+    for (Addrgrp group : _c.getAddrgrp6s().values()) {
       group.setExcludeMember(toNames(group.getExcludeMemberUUIDs()));
       group.setMember(toNames(group.getMemberUUIDs()));
     }
@@ -830,6 +859,157 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
   }
 
   @Override
+  public void exitCfa6_rename(Cfa6_renameContext ctx) {
+    Optional<String> currentNameOpt = toString(ctx, ctx.current_name);
+    Optional<String> newNameOpt = toString(ctx, ctx.new_name);
+    if (!currentNameOpt.isPresent() || !newNameOpt.isPresent()) {
+      return;
+    }
+
+    String currentName = currentVdomObjectName(currentNameOpt.get());
+    String newName = currentVdomObjectName(newNameOpt.get());
+    if (!_c.getAddress6s().containsKey(currentName)) {
+      warnRenameNonExistent(ctx, currentName, FortiosStructureType.ADDRESS6);
+      return;
+    }
+    if (_c.getAddress6s().containsKey(newName) || _c.getAddrgrp6s().containsKey(newName)) {
+      warnRenameConflict(ctx, currentName, newName, FortiosStructureType.ADDRESS6);
+      return;
+    }
+    _c.renameStructure(
+        currentName,
+        newName,
+        FortiosStructureType.ADDRESS6,
+        ImmutableSet.of(FortiosStructureType.ADDRESS6, FortiosStructureType.ADDRGRP6));
+    Address6 current = _c.getAddress6s().remove(currentName);
+    current.setName(newName);
+    _c.getAddress6s().put(newName, current);
+    _c.defineStructure(FortiosStructureType.ADDRESS6, newName, ctx);
+  }
+
+  @Override
+  public void enterCfa6_edit(Cfa6_editContext ctx) {
+    Optional<String> name = toString(ctx, ctx.address_name()).map(this::currentVdomObjectName);
+    Address6 existing = name.map(_c.getAddress6s()::get).orElse(null);
+    if (existing != null) {
+      // Make a clone to edit
+      _currentAddress6 = SerializationUtils.clone(existing);
+    } else {
+      _currentAddress6 =
+          new Address6(currentVdomObjectName(toString(ctx.address_name().str())), getUUID());
+    }
+    _currentAddress6NameValid = name.isPresent();
+  }
+
+  @Override
+  public void exitCfa6_edit(Cfa6_editContext ctx) {
+    String invalidReason = address6Valid(_currentAddress6, _currentAddress6NameValid);
+    if (invalidReason == null) {
+      _c.defineStructure(FortiosStructureType.ADDRESS6, _currentAddress6.getName(), ctx);
+      _c.getAddress6s().put(_currentAddress6.getName(), _currentAddress6);
+      _c.getRenameableObjects().put(_currentAddress6.getBatfishUUID(), _currentAddress6);
+    } else {
+      warn(ctx, String.format("Address6 edit block ignored: %s", invalidReason));
+    }
+    _currentAddress6 = null;
+  }
+
+  /** Returns message indicating why address6 can't be committed in the CLI, or null if it can */
+  private static @Nullable String address6Valid(Address6 a, boolean nameValid) {
+    if (!nameValid) {
+      return "name is invalid";
+    }
+    if (a.getTypeEffective() == Address6.Type.IPRANGE) {
+      Ip6 endIp = firstNonNull(a.getEndIp(), Ip6.ZERO);
+      if (endIp.equals(Ip6.ZERO)) {
+        return "end-ip cannot be ::";
+      }
+      if (endIp.compareTo(firstNonNull(a.getStartIp(), Ip6.ZERO)) < 0) {
+        return "end-ip must be greater than start-ip";
+      }
+    }
+    return null;
+  }
+
+  @Override
+  public void exitCfa6_set_comment(Cfa6_set_commentContext ctx) {
+    _currentAddress6.setComment(toString(ctx.comment));
+  }
+
+  @Override
+  public void exitCfa6_set_fabric_object(Cfa6_set_fabric_objectContext ctx) {
+    _currentAddress6.setFabricObject(toBoolean(ctx.value));
+  }
+
+  @Override
+  public void exitCfa6_set_type(Cfa6_set_typeContext ctx) {
+    _currentAddress6.setType(toAddress6Type(ctx.type));
+  }
+
+  @Override
+  public void exitCfa6_set_ip6(Cfa6_set_ip6Context ctx) {
+    if (_currentAddress6.getTypeEffective() != Address6.Type.IPPREFIX) {
+      warn(ctx, "Cannot set ip6 for address6 type " + _currentAddress6.getTypeEffective());
+      return;
+    }
+    _currentAddress6.setIp6(Prefix6.parse(ctx.prefix.getText()));
+  }
+
+  @Override
+  public void exitCfa6_set_start_ip(Cfa6_set_start_ipContext ctx) {
+    if (_currentAddress6.getTypeEffective() != Address6.Type.IPRANGE) {
+      warn(ctx, "Cannot set start-ip for address6 type " + _currentAddress6.getTypeEffective());
+      return;
+    }
+    _currentAddress6.setStartIp(Ip6.parse(ctx.ip.getText()));
+  }
+
+  @Override
+  public void exitCfa6_set_end_ip(Cfa6_set_end_ipContext ctx) {
+    if (_currentAddress6.getTypeEffective() != Address6.Type.IPRANGE) {
+      warn(ctx, "Cannot set end-ip for address6 type " + _currentAddress6.getTypeEffective());
+      return;
+    }
+    _currentAddress6.setEndIp(Ip6.parse(ctx.ip.getText()));
+  }
+
+  @Override
+  public void exitCfa6_set_not_extracted(Cfa6_set_not_extractedContext ctx) {
+    warn(ctx, String.format("set %s is not extracted", ctx.getStart().getText()));
+  }
+
+  @Override
+  public void exitCfa6_config_address(Cfa6_config_addressContext ctx) {
+    warn(ctx, String.format("config %s is not extracted", ctx.getChild(1).getText()));
+  }
+
+  @Override
+  public void exitCfa6_config_tagging(Cfa6_config_taggingContext ctx) {
+    warn(ctx, "config tagging is not extracted");
+  }
+
+  private static @Nonnull Address6.Type toAddress6Type(Address6_typeContext ctx) {
+    if (ctx.DYNAMIC() != null) {
+      return Address6.Type.DYNAMIC;
+    } else if (ctx.FQDN() != null) {
+      return Address6.Type.FQDN;
+    } else if (ctx.GEOGRAPHY() != null) {
+      return Address6.Type.GEOGRAPHY;
+    } else if (ctx.IPPREFIX() != null) {
+      return Address6.Type.IPPREFIX;
+    } else if (ctx.IPRANGE() != null) {
+      return Address6.Type.IPRANGE;
+    } else if (ctx.MAC() != null) {
+      return Address6.Type.MAC;
+    } else if (ctx.ROUTE_TAG() != null) {
+      return Address6.Type.ROUTE_TAG;
+    } else {
+      assert ctx.TEMPLATE() != null;
+      return Address6.Type.TEMPLATE;
+    }
+  }
+
+  @Override
   public void enterCfv_edit(Cfv_editContext ctx) {
     Optional<String> name =
         toString(ctx, ctx.vip_name().str(), "vip name", ADDRESS_NAME_PATTERN)
@@ -1139,6 +1319,194 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     _c.getAddrgrps().put(newName, current);
     // Add the rename as part of the def
     _c.defineStructure(FortiosStructureType.ADDRGRP, newName, ctx);
+  }
+
+  @Override
+  public void enterCfaddrgrp6_edit(Cfaddrgrp6_editContext ctx) {
+    Optional<String> name = toString(ctx, ctx.address_name()).map(this::currentVdomObjectName);
+    Addrgrp existing = name.map(_c.getAddrgrp6s()::get).orElse(null);
+    if (existing != null) {
+      // Make a clone to edit
+      _currentAddrgrp6 = SerializationUtils.clone(existing);
+    } else {
+      _currentAddrgrp6 =
+          new Addrgrp(currentVdomObjectName(toString(ctx.address_name().str())), getUUID());
+    }
+    _currentAddrgrp6NameValid = name.isPresent();
+  }
+
+  @Override
+  public void exitCfaddrgrp6_edit(Cfaddrgrp6_editContext ctx) {
+    String invalidReason = addrgrpValid(_currentAddrgrp6, _currentAddrgrp6NameValid);
+    if (invalidReason == null) {
+      _c.defineStructure(FortiosStructureType.ADDRGRP6, _currentAddrgrp6.getName(), ctx);
+      _c.getAddrgrp6s().put(_currentAddrgrp6.getName(), _currentAddrgrp6);
+      _c.getRenameableObjects().put(_currentAddrgrp6.getBatfishUUID(), _currentAddrgrp6);
+    } else {
+      warn(ctx, String.format("Addrgrp6 edit block ignored: %s", invalidReason));
+    }
+    _currentAddrgrp6 = null;
+  }
+
+  @Override
+  public void exitCfaddrgrp6_set_comment(Cfaddrgrp6_set_commentContext ctx) {
+    _currentAddrgrp6.setComment(toString(ctx.comment));
+  }
+
+  @Override
+  public void exitCfaddrgrp6_set_exclude(Cfaddrgrp6_set_excludeContext ctx) {
+    _currentAddrgrp6.setExclude(toBoolean(ctx.exclude));
+  }
+
+  @Override
+  public void exitCfaddrgrp6_set_fabric_object(Cfaddrgrp6_set_fabric_objectContext ctx) {
+    _currentAddrgrp6.setFabricObject(toBoolean(ctx.value));
+  }
+
+  @Override
+  public void exitCfaddrgrp6_set_exclude_member(Cfaddrgrp6_set_exclude_memberContext ctx) {
+    addAddrgrp6ExcludeMembers(ctx, ctx.address_names(), true);
+  }
+
+  @Override
+  public void exitCfaddrgrp6_append_exclude_member(Cfaddrgrp6_append_exclude_memberContext ctx) {
+    addAddrgrp6ExcludeMembers(ctx, ctx.address_names(), false);
+  }
+
+  @Override
+  public void exitCfaddrgrp6_set_member(Cfaddrgrp6_set_memberContext ctx) {
+    addAddrgrp6Members(ctx, ctx.address_names(), true);
+  }
+
+  @Override
+  public void exitCfaddrgrp6_append_member(Cfaddrgrp6_append_memberContext ctx) {
+    addAddrgrp6Members(ctx, ctx.address_names(), false);
+  }
+
+  private void addAddrgrp6ExcludeMembers(
+      ParserRuleContext ctx, Address_namesContext names, boolean replace) {
+    if (!_currentAddrgrp6.getExcludeEffective()) {
+      warn(ctx, "Cannot set exclude-member when exclude is not enabled");
+      return;
+    }
+    toAddress6UUIDs(names)
+        .ifPresent(uuids -> {
+          Set<BatfishUUID> members = _currentAddrgrp6.getExcludeMemberUUIDs();
+          if (replace) {
+            members.clear();
+          }
+          members.addAll(uuids);
+        });
+  }
+
+  private void addAddrgrp6Members(
+      ParserRuleContext ctx, Address_namesContext names, boolean replace) {
+    toAddrgrp6MemberUUIDs(names)
+        .ifPresent(uuids -> {
+          Addrgrp parent =
+              getParentAddrgrp(
+                  _currentAddrgrp6.getBatfishUUID(), uuids, _c.getAddrgrp6s().values());
+          if (parent != null) {
+            warn(
+                ctx,
+                String.format(
+                    "Addrgrp6 %s cannot be added to %s as it would create a cycle",
+                    parent.getName(), _currentAddrgrp6.getName()));
+            return;
+          }
+          Set<BatfishUUID> members = _currentAddrgrp6.getMemberUUIDs();
+          if (replace) {
+            members.clear();
+          }
+          members.addAll(uuids);
+        });
+  }
+
+  @Override
+  public void exitCfaddrgrp6_rename(Cfaddrgrp6_renameContext ctx) {
+    Optional<String> currentNameOpt = toString(ctx, ctx.current_name);
+    Optional<String> newNameOpt = toString(ctx, ctx.new_name);
+    if (!currentNameOpt.isPresent() || !newNameOpt.isPresent()) {
+      return;
+    }
+
+    String currentName = currentVdomObjectName(currentNameOpt.get());
+    String newName = currentVdomObjectName(newNameOpt.get());
+    if (!_c.getAddrgrp6s().containsKey(currentName)) {
+      warnRenameNonExistent(ctx, currentName, FortiosStructureType.ADDRGRP6);
+      return;
+    }
+    if (_c.getAddress6s().containsKey(newName) || _c.getAddrgrp6s().containsKey(newName)) {
+      warnRenameConflict(ctx, currentName, newName, FortiosStructureType.ADDRGRP6);
+      return;
+    }
+    _c.renameStructure(
+        currentName,
+        newName,
+        FortiosStructureType.ADDRGRP6,
+        ImmutableSet.of(FortiosStructureType.ADDRESS6, FortiosStructureType.ADDRGRP6));
+    Addrgrp current = _c.getAddrgrp6s().remove(currentName);
+    current.setName(newName);
+    _c.getAddrgrp6s().put(newName, current);
+    _c.defineStructure(FortiosStructureType.ADDRGRP6, newName, ctx);
+  }
+
+  /**
+   * Generate the address6 UUIDs for the supplied Address_names context. Returns {@link
+   * Optional#empty()} if invalid.
+   */
+  private Optional<Set<BatfishUUID>> toAddress6UUIDs(Address_namesContext ctx) {
+    int line = ctx.start.getLine();
+    ImmutableSet.Builder<BatfishUUID> uuids = ImmutableSet.builder();
+    for (Address_nameContext nameCtx : ctx.address_name()) {
+      String configuredName = toString(nameCtx.str());
+      String name = currentVdomObjectName(configuredName);
+      Address6 address = _c.getAddress6s().get(name);
+      if (address == null) {
+        _c.undefined(
+            FortiosStructureType.ADDRESS6,
+            name,
+            FortiosStructureUsage.ADDRGRP6_EXCLUDE_MEMBER,
+            line);
+        warn(
+            ctx,
+            String.format("Address6 %s is undefined and cannot be referenced", configuredName));
+        return Optional.empty();
+      }
+      uuids.add(address.getBatfishUUID());
+      _c.referenceStructure(
+          FortiosStructureType.ADDRESS6, name, FortiosStructureUsage.ADDRGRP6_EXCLUDE_MEMBER, line);
+    }
+    return Optional.of(uuids.build());
+  }
+
+  /**
+   * Generate the addrgrp6 member UUIDs for the supplied Address_names context. Returns {@link
+   * Optional#empty()} if invalid.
+   */
+  private Optional<Set<BatfishUUID>> toAddrgrp6MemberUUIDs(Address_namesContext ctx) {
+    int line = ctx.start.getLine();
+    FortiosStructureUsage usage = FortiosStructureUsage.ADDRGRP6_MEMBER;
+    ImmutableSet.Builder<BatfishUUID> uuids = ImmutableSet.builder();
+    for (Address_nameContext nameCtx : ctx.address_name()) {
+      String configuredName = toString(nameCtx.str());
+      String name = currentVdomObjectName(configuredName);
+      if (_c.getAddress6s().containsKey(name)) {
+        uuids.add(_c.getAddress6s().get(name).getBatfishUUID());
+        _c.referenceStructure(FortiosStructureType.ADDRESS6, name, usage, line);
+      } else if (_c.getAddrgrp6s().containsKey(name)) {
+        uuids.add(_c.getAddrgrp6s().get(name).getBatfishUUID());
+        _c.referenceStructure(FortiosStructureType.ADDRGRP6, name, usage, line);
+      } else {
+        _c.undefined(FortiosStructureType.ADDRESS6_OR_ADDRGRP6, name, usage, line);
+        warn(
+            ctx,
+            String.format(
+                "Address6 or addrgrp6 %s is undefined and cannot be referenced", configuredName));
+        return Optional.empty();
+      }
+    }
+    return Optional.of(uuids.build());
   }
 
   @Override
@@ -4367,10 +4735,18 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
    */
   private boolean _currentAddressNameValid;
 
+  private Address6 _currentAddress6;
+
+  private boolean _currentAddress6NameValid;
+
   private Vip _currentVip;
   private boolean _currentVipNameValid;
   private Addrgrp _currentAddrgrp;
   private boolean _currentAddrgrpNameValid;
+
+  private Addrgrp _currentAddrgrp6;
+
+  private boolean _currentAddrgrp6NameValid;
   private BgpNeighbor _currentBgpNeighbor;
   private PrefixList _currentPrefixList;
   private boolean _currentPrefixListNameValid;

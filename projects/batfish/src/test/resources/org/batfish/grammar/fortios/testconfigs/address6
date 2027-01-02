@@ -1,0 +1,125 @@
+config system global
+    set hostname "address6"
+end
+config firewall address
+    edit "same-name"
+        set subnet 192.0.2.0 255.255.255.0
+    next
+end
+config firewall address6
+    edit "same-name"
+        set uuid aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+        set ip6 2001:db8:1::/64
+        set comment "Hello world"
+        set color 3
+        set fabric-object enable
+    next
+    edit "default"
+    next
+    edit "ipprefix"
+        set type ipprefix
+        set ip6 2001:db8:2::1/128
+    next
+    edit "iprange"
+        set type iprange
+        set start-ip 2001:db8:3::1
+        set end-ip 2001:db8:3::ff
+    next
+    edit "fqdn"
+        set type fqdn
+        set fqdn "example.com"
+        set cache-ttl 60
+    next
+    edit "geography"
+        set type geography
+        set country "AQ"
+    next
+    edit "dynamic"
+        set type dynamic
+        set sdn "foo"
+        set sdn-tag "tag"
+        set tenant "tenant"
+        set epg-name "epg"
+        set obj-id "obj"
+    next
+    edit "template"
+        set type template
+        set template "t1"
+        set host-type specific
+        set host 2001:db8::1
+        config subnet-segment
+            edit "segment1"
+                set type specific
+                set value "v1"
+            next
+        end
+    next
+    edit "mac"
+        set type mac
+        set macaddr 00:11:22:33:44:55-00:11:22:33:44:66 00:11:22:33:44:77
+    next
+    edit "route-tag"
+        set type route-tag
+        set route-tag 7
+    next
+    edit "blocks"
+        config list
+            edit "2001:db8::1/128"
+            next
+        end
+        config tagging
+            edit "tag1"
+                set category "c1"
+                set tags "a" "b"
+            next
+        end
+        set ip6 2001:db8:4::/48
+    next
+    edit "old-name"
+        set ip6 2001:db8:5::/64
+    next
+    rename "old-name" to "new-name"
+end
+config firewall address6-template
+    edit "t1"
+        set ip6 2001:db8::/32
+        config subnet-segment
+            edit 1
+                set name "s"
+                set bits 8
+            next
+        end
+    next
+end
+config firewall addrgrp6
+    edit "same-name"
+        set uuid aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+        set member "same-name" "new-name"
+        set comment "group comment"
+        set color 3
+        set fabric-object enable
+    next
+    edit "exclude"
+        set member "same-name"
+        append member "ipprefix" "iprange"
+        set exclude enable
+        set exclude-member "default"
+        append exclude-member "new-name"
+        config tagging
+            edit "tag1"
+                set category "c1"
+            next
+        end
+    next
+    edit "select"
+        set member "same-name" "default"
+        select member "ipprefix" "exclude"
+        set exclude enable
+        set exclude-member "default"
+        select exclude-member "iprange"
+    next
+    edit "old-group"
+        set member "default"
+    next
+    rename "old-group" to "new-group"
+end
