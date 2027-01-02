@@ -370,6 +370,7 @@ import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.OspfExternalType2Route;
 import org.batfish.datamodel.OspfIntraAreaRoute;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.Prefix6;
 import org.batfish.datamodel.PrefixRange;
 import org.batfish.datamodel.PrefixSpace;
 import org.batfish.datamodel.ReceivedFromIp;
@@ -475,6 +476,7 @@ import org.batfish.representation.cisco.HsrpTrackAction;
 import org.batfish.representation.cisco.HsrpVersion;
 import org.batfish.representation.cisco.IcmpEchoSla;
 import org.batfish.representation.cisco.IpSla;
+import org.batfish.representation.cisco.Ipv6StaticRoute;
 import org.batfish.representation.cisco.LdapServerGroup;
 import org.batfish.representation.cisco.Logging;
 import org.batfish.representation.cisco.LoggingHost;
@@ -2436,6 +2438,90 @@ final class CiscoGrammarTest {
       assertThat(i.getHsrpVersion(), equalTo(HsrpVersion.VERSION_2));
       assertThat(i.getHsrpGroups(), anEmptyMap());
     }
+  }
+
+  @Test
+  void testIosIpv6Route() {
+    CiscoConfiguration c = parseCiscoConfig("ios-ipv6-route", ConfigurationFormat.CISCO_IOS);
+    Ip6 nextHop = Ip6.parse("2001:db8::1");
+
+    assertThat(
+        c.getDefaultVrf().getIpv6StaticRoutes(),
+        containsInAnyOrder(
+            new Ipv6StaticRoute(Prefix6.parse("2001:db8:1::/64"), nextHop, null, 1, null, null),
+            new Ipv6StaticRoute(
+                Prefix6.parse("2001:db8:2::/64"), null, "GigabitEthernet0/0", 1, null, null),
+            new Ipv6StaticRoute(
+                Prefix6.parse("2001:db8:3::/64"),
+                Ip6.parse("fe80::1"),
+                "GigabitEthernet0/0",
+                1,
+                null,
+                null),
+            new Ipv6StaticRoute(Prefix6.parse("2001:db8:4::/64"), null, "Null0", 250, null, null),
+            new Ipv6StaticRoute(Prefix6.parse("2001:db8:5::/64"), nextHop, null, 1, 100L, null),
+            new Ipv6StaticRoute(
+                Prefix6.parse("2001:db8:6::/64"), nextHop, null, 1, null, "TO-CORE"),
+            new Ipv6StaticRoute(
+                Prefix6.parse("2001:db8:7::/64"),
+                Ip6.parse("fe80::2"),
+                "Tunnel1",
+                200,
+                4294967295L,
+                "ALL")));
+    assertThat(
+        c.getVrfs().get("V1").getIpv6StaticRoutes(),
+        containsInAnyOrder(
+            new Ipv6StaticRoute(
+                Prefix6.parse("::/0"), Ip6.parse("2001:db8::2"), null, 1, null, null),
+            new Ipv6StaticRoute(
+                Prefix6.parse("2001:db8:8::/48"), null, "Loopback0", 5, null, null)));
+    // IPv4 routes are stored apart.
+    assertThat(c.getDefaultVrf().getStaticRoutes(), hasSize(1));
+  }
+
+  @Test
+  void testIosIpv6RouteReferences() throws IOException {
+    String hostname = "ios-ipv6-route";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+    ConvertConfigurationAnswerElement ccae =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(pvcae.getWarnings(), anEmptyMap());
+    assertThat(ccae, hasNumReferrers(filename, INTERFACE, "GigabitEthernet0/0", 3));
+    assertThat(ccae, hasUndefinedReference(filename, INTERFACE, "Tunnel1"));
+  }
+
+  @Test
+  void testIosIpv6RouteWarnings() throws IOException {
+    String hostname = "ios-ipv6-route-warnings";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ParseVendorConfigurationAnswerElement pvcae =
+        batfish.loadParseVendorConfigurationAnswerElement(batfish.getSnapshot());
+
+    assertThat(
+        pvcae.getWarnings().get("configs/" + hostname).getParseWarnings(),
+        contains(
+            hasComment("unicast is not supported"),
+            hasComment("A multicast administrative distance is not supported"),
+            hasComment("A next-hop address after the administrative distance is not supported"),
+            hasComment("multicast routes are not supported: the route is not stored"),
+            hasComment("nexthop-vrf is not supported: the route is not stored"),
+            hasComment("nexthop-vrf is not supported: the route is not stored")));
+
+    CiscoConfiguration c = parseCiscoConfig(hostname, ConfigurationFormat.CISCO_IOS);
+    assertThat(
+        c.getDefaultVrf().getIpv6StaticRoutes().stream()
+            .map(Ipv6StaticRoute::getPrefix)
+            .collect(ImmutableList.toImmutableList()),
+        containsInAnyOrder(
+            Prefix6.parse("2001:db8:1::/64"),
+            Prefix6.parse("2001:db8:2::/64"),
+            Prefix6.parse("2001:db8:3::/64")));
+    assertThat(c.getVrfs(), not(hasKey("V1")));
   }
 
   @Test

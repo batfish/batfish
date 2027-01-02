@@ -15,6 +15,7 @@ public final class Vrf implements Serializable {
   private final @Nonnull Map<Long, EigrpProcess> _eigrpProcesses;
   private @Nullable BgpProcess _bgpProcess;
   private @Nullable String _description;
+  private final @Nonnull Set<Ipv6StaticRoute> _ipv6StaticRoutes;
   private @Nullable IsisProcess _isisProcess;
   private final @Nonnull String _name;
   private @Nonnull Map<String, OspfProcess> _ospfProcesses;
@@ -31,6 +32,7 @@ public final class Vrf implements Serializable {
   public Vrf(@Nonnull String name) {
     _addressFamilies = new EnumMap<>(AddressFamilyType.class);
     _genericAddressFamily = new VrfAddressFamily();
+    _ipv6StaticRoutes = new HashSet<>();
     _eigrpProcesses = new TreeMap<>();
     _name = name;
     // Ensure that processes are in insertion order.
@@ -48,6 +50,10 @@ public final class Vrf implements Serializable {
 
   public @Nonnull Map<Long, EigrpProcess> getEigrpProcesses() {
     return _eigrpProcesses;
+  }
+
+  public @Nonnull Set<Ipv6StaticRoute> getIpv6StaticRoutes() {
+    return _ipv6StaticRoutes;
   }
 
   public @Nullable IsisProcess getIsisProcess() {

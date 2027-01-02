@@ -17097,43 +17097,59 @@
             "          VARIABLE:'boppety'  <== mode:M_Name)",
             "        NEWLINE:'\\n')))",
             "  (stanza*",
-            "    (s_null*",
-            "      (null_single*",
-            "        IPV6:'ipv6'",
+            "    (s_ipv6*",
+            "      IPV6:'ipv6'",
+            "      (ipv6_route*",
             "        ROUTE:'route'",
-            "        IPV6_PREFIX:'::/0'",
-            "        LOOPBACK:'loopback'",
-            "        UINT8:'66'",
-            "        UINT8:'100'",
-            "        NEWLINE:'\\n')))",
+            "        (ipv6_route_static",
+            "          prefix = IPV6_PREFIX:'::/0'",
+            "          iface = (interface_name_unstructured*",
+            "            (variable_interface_name*",
+            "              LOOPBACK:'loopback')",
+            "            (dec*",
+            "              UINT8:'66'))",
+            "          distance = (dec*",
+            "            UINT8:'100')",
+            "          NEWLINE:'\\n'))))",
             "  (stanza*",
-            "    (s_null*",
-            "      (null_single*",
-            "        IPV6:'ipv6'",
+            "    (s_ipv6*",
+            "      IPV6:'ipv6'",
+            "      (ipv6_route*",
             "        ROUTE:'route'",
-            "        IPV6_PREFIX:'::/0'",
-            "        VARIABLE:'loopback99'",
-            "        UINT8:'150'",
-            "        NEWLINE:'\\n')))",
+            "        (ipv6_route_static",
+            "          prefix = IPV6_PREFIX:'::/0'",
+            "          iface = (interface_name_unstructured*",
+            "            VARIABLE:'loopback99')",
+            "          distance = (dec*",
+            "            UINT8:'150')",
+            "          NEWLINE:'\\n'))))",
             "  (stanza*",
-            "    (s_null*",
-            "      (null_single*",
-            "        IPV6:'ipv6'",
+            "    (s_ipv6*",
+            "      IPV6:'ipv6'",
+            "      (ipv6_route*",
             "        ROUTE:'route'",
-            "        IPV6_PREFIX:'::/0'",
-            "        DIALER:'dialer'",
-            "        UINT8:'1'",
-            "        UINT8:'250'",
-            "        NEWLINE:'\\n')))",
+            "        (ipv6_route_static",
+            "          prefix = IPV6_PREFIX:'::/0'",
+            "          iface = (interface_name_unstructured*",
+            "            (variable_interface_name*",
+            "              DIALER:'dialer')",
+            "            (dec*",
+            "              UINT8:'1'))",
+            "          distance = (dec*",
+            "            UINT8:'250')",
+            "          NEWLINE:'\\n'))))",
             "  (stanza*",
-            "    (s_null*",
-            "      (null_single*",
-            "        IPV6:'ipv6'",
+            "    (s_ipv6*",
+            "      IPV6:'ipv6'",
+            "      (ipv6_route*",
             "        ROUTE:'route'",
-            "        IPV6_PREFIX:'::/0'",
-            "        VARIABLE:'Dialer2'",
-            "        UINT8:'253'",
-            "        NEWLINE:'\\n')))",
+            "        (ipv6_route_static",
+            "          prefix = IPV6_PREFIX:'::/0'",
+            "          iface = (interface_name_unstructured*",
+            "            VARIABLE:'Dialer2')",
+            "          distance = (dec*",
+            "            UINT8:'253')",
+            "          NEWLINE:'\\n'))))",
             "  (stanza*",
             "    (s_null*",
             "      (null_single*",
@@ -80053,11 +80069,17 @@
             "Dialer1" : {
               "ip route next-hop interface" : [
                 14
+              ],
+              "ipv6 route next-hop interface" : [
+                23
               ]
             },
             "Dialer2" : {
               "ip route next-hop interface" : [
                 15
+              ],
+              "ipv6 route next-hop interface" : [
+                24
               ]
             },
             "GigabitEthernet3/0/0.212" : {
@@ -80068,11 +80090,17 @@
             "Loopback66" : {
               "ip route next-hop interface" : [
                 12
+              ],
+              "ipv6 route next-hop interface" : [
+                21
               ]
             },
             "Loopback99" : {
               "ip route next-hop interface" : [
                 13
+              ],
+              "ipv6 route next-hop interface" : [
+                22
               ]
             },
             "POS5/3:10" : {
@@ -86435,11 +86463,17 @@
             "Dialer1" : {
               "ip route next-hop interface" : [
                 14
+              ],
+              "ipv6 route next-hop interface" : [
+                23
               ]
             },
             "Dialer2" : {
               "ip route next-hop interface" : [
                 15
+              ],
+              "ipv6 route next-hop interface" : [
+                24
               ]
             },
             "GigabitEthernet3/0/0.212" : {
@@ -86450,11 +86484,17 @@
             "Loopback66" : {
               "ip route next-hop interface" : [
                 12
+              ],
+              "ipv6 route next-hop interface" : [
+                21
               ]
             },
             "Loopback99" : {
               "ip route next-hop interface" : [
                 13
+              ],
+              "ipv6 route next-hop interface" : [
+                22
               ]
             },
             "POS5/3:10" : {

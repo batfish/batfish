@@ -1,0 +1,22 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-ipv6-route
+!
+vrf definition V1
+ address-family ipv6
+ exit-address-family
+!
+interface GigabitEthernet0/0
+!
+ip route 192.0.2.0 255.255.255.0 198.51.100.1
+!
+ipv6 route 2001:DB8:1::/64 2001:DB8::1
+ipv6 route 2001:DB8:2::/64 GigabitEthernet0/0
+ipv6 route 2001:DB8:3::/64 GigabitEthernet0/0 FE80::1
+ipv6 route 2001:DB8:4::/64 Null0 250
+ipv6 route 2001:DB8:5::/64 2001:DB8::1 tag 100
+ipv6 route 2001:DB8:6::/64 2001:DB8::1 name TO-CORE
+ipv6 route 2001:DB8:7::/64 Tunnel1 FE80::2 200 tag 4294967295 name ALL
+ipv6 route vrf V1 ::/0 2001:DB8::2
+ipv6 route vrf V1 2001:DB8:8::/48 Loopback0 5
+!

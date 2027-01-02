@@ -130,6 +130,7 @@ public enum CiscoStructureUsage implements StructureUsage {
   INTERFACE_ZONE_MEMBER("interface zone-member security"),
   IP_DOMAIN_LOOKUP_INTERFACE("ip domain lookup interface"),
   IP_ROUTE_NHINT("ip route next-hop interface"),
+  IPV6_ROUTE_NHINT("ipv6 route next-hop interface"),
   IP_NAT_DESTINATION_ACCESS_LIST("ip nat destination acl"),
   IP_NAT_DESTINATION_POOL("ip nat destination pool"),
   IP_NAT_INSIDE_SOURCE("ip nat inside source"),

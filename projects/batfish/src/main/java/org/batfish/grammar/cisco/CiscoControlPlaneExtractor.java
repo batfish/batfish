@@ -211,6 +211,7 @@ import static org.batfish.representation.cisco.CiscoStructureUsage.IPSEC_PROFILE
 import static org.batfish.representation.cisco.CiscoStructureUsage.IPV4_ACCESS_LIST_EXTENDED_LINE_SELF_REF;
 import static org.batfish.representation.cisco.CiscoStructureUsage.IPV4_ACCESS_LIST_STANDARD_LINE_SELF_REF;
 import static org.batfish.representation.cisco.CiscoStructureUsage.IPV6_LOCAL_POLICY_ROUTE_MAP;
+import static org.batfish.representation.cisco.CiscoStructureUsage.IPV6_ROUTE_NHINT;
 import static org.batfish.representation.cisco.CiscoStructureUsage.IP_DOMAIN_LOOKUP_INTERFACE;
 import static org.batfish.representation.cisco.CiscoStructureUsage.IP_LOCAL_POLICY_ROUTE_MAP;
 import static org.batfish.representation.cisco.CiscoStructureUsage.IP_NAT_DESTINATION_ACCESS_LIST;
@@ -752,6 +753,7 @@ import org.batfish.grammar.cisco.CiscoParser.Ipsec_authenticationContext;
 import org.batfish.grammar.cisco.CiscoParser.Ipsec_encryptionContext;
 import org.batfish.grammar.cisco.CiscoParser.Ipv6_prefix_list_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Ipv6_prefix_list_tailContext;
+import org.batfish.grammar.cisco.CiscoParser.Ipv6_route_staticContext;
 import org.batfish.grammar.cisco.CiscoParser.Ipv6l_policyContext;
 import org.batfish.grammar.cisco.CiscoParser.Is_stanzaContext;
 import org.batfish.grammar.cisco.CiscoParser.Is_type_is_stanzaContext;
@@ -1208,6 +1210,7 @@ import org.batfish.representation.cisco.IpSla;
 import org.batfish.representation.cisco.IpsecProfile;
 import org.batfish.representation.cisco.IpsecTransformSet;
 import org.batfish.representation.cisco.Ipv6BgpPeerGroup;
+import org.batfish.representation.cisco.Ipv6StaticRoute;
 import org.batfish.representation.cisco.IsakmpKey;
 import org.batfish.representation.cisco.IsakmpPolicy;
 import org.batfish.representation.cisco.IsakmpProfile;
@@ -7077,6 +7080,43 @@ public class CiscoControlPlaneExtractor extends CiscoParserBaseListener
     StaticRoute route =
         new StaticRoute(prefix, nextHopIp, nextHopInterface, distance, tag, track, permanent);
     currentVrf().getStaticRoutes().add(route);
+  }
+
+  @Override
+  public void exitIpv6_route_static(Ipv6_route_staticContext ctx) {
+    if (ctx.NEXTHOP_VRF() != null) {
+      warn(ctx, "nexthop-vrf is not supported: the route is not stored");
+      return;
+    }
+    if (ctx.multicast != null) {
+      warn(ctx, "multicast routes are not supported: the route is not stored");
+      return;
+    }
+    if (ctx.unicast != null) {
+      warn(ctx, "unicast is not supported");
+    }
+    if (ctx.multicast_distance != null) {
+      warn(ctx, "A multicast administrative distance is not supported");
+    }
+    if (ctx.second_nexthop != null) {
+      warn(ctx, "A next-hop address after the administrative distance is not supported");
+    }
+    String nextHopInterface = null;
+    if (ctx.iface != null) {
+      nextHopInterface = getCanonicalInterfaceName(ctx.iface.getText());
+      _configuration.referenceStructure(
+          INTERFACE, nextHopInterface, IPV6_ROUTE_NHINT, ctx.iface.getStart().getLine());
+    }
+    Ipv6StaticRoute route =
+        new Ipv6StaticRoute(
+            Prefix6.parse(ctx.prefix.getText()),
+            ctx.nexthop != null ? toIp6(ctx.nexthop) : null,
+            nextHopInterface,
+            ctx.distance != null ? toInteger(ctx.distance) : DEFAULT_STATIC_ROUTE_DISTANCE,
+            ctx.tag != null ? toLong(ctx.tag) : null,
+            ctx.name != null ? ctx.name.getText() : null);
+    String vrf = ctx.vrf != null ? ctx.vrf.getText() : Configuration.DEFAULT_VRF_NAME;
+    initVrf(vrf).getIpv6StaticRoutes().add(route);
   }
 
   private static int toInteger(Track_numberContext ctx) {

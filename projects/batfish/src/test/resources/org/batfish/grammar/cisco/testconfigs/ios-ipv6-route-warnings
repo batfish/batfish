@@ -1,0 +1,17 @@
+!RANCID-CONTENT-TYPE: cisco
+!
+hostname ios-ipv6-route-warnings
+!
+ipv6 route 2001:DB8:1::/64 2001:DB8::1 unicast
+ipv6 route 2001:DB8:2::/64 2001:DB8::1 100 200
+ipv6 route 2001:DB8:3::/64 GigabitEthernet0/0 100 2001:DB8::1
+ipv6 route 2001:DB8:4::/64 2001:DB8::1 multicast
+ipv6 route 2001:DB8:5::/64 2001:DB8::1 nexthop-vrf V2
+ipv6 route vrf V1 2001:DB8:6::/64 GigabitEthernet0/0 FE80::1 nexthop-vrf default
+!
+! ignored without warning
+no ipv6 route 2001:DB8:7::/64 2001:DB8::1
+ipv6 route static resolve default
+ipv6 route priority high
+ipv6 route outside ::/0 2001:DB8::1 1
+!
