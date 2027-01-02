@@ -674,6 +674,7 @@ ifi6_address
    )
    (
       ifi6a_destination
+      | ifi6a_eui_64
       | ifi6a_ndp
       | ifi6a_preferred
       | ifi6a_primary
@@ -761,18 +762,25 @@ ifi6a_destination
    DESTINATION address = ipv6_address
 ;
 
+// https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/eui-64-edit-interfaces.html
+ifi6a_eui_64: EUI_64;
+
 // Static NDP entry: ndp <ip> (mac | multicast-mac) <mac> [publish]. Mirrors v4 static arp.
 // https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/dynamic-profiles-interfaces-unit-family-inet6-address-ndp.html
 ifi6a_ndp
 :
    NDP ip = ipv6_address
    (
-      L2_INTERFACE interface_id
-   )?
-   (
-      MAC
-      | MULTICAST_MAC
-   ) MAC_ADDRESS PUBLISH?
+      (
+         L2_INTERFACE interface_id
+      )?
+      (
+         MAC
+         | MULTICAST_MAC
+      ) MAC_ADDRESS PUBLISH?
+      // `publish` is also a line of its own, without the MAC address.
+      | PUBLISH
+   )
 ;
 
 ifi6a_preferred: PREFERRED;

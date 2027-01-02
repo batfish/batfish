@@ -582,6 +582,7 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Id_underlying_interface
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ieee_802_1_code_pointContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.If_bridgeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.If_ethernet_switchingContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.If_inet6Context;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.If_primaryContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifbr_interface_modeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifbr_vlan_idContext;
@@ -596,6 +597,7 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifi6_destination_udp_po
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifi6_filterContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifi6_rpf_checkContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifi6a_destinationContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifi6a_eui_64Context;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifi6a_ndpContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifi6a_preferredContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Ifi6a_primaryContext;
@@ -7109,6 +7111,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitIt_destination(It_destinationContext ctx) {
     if (ctx.ip_address() == null) {
+      _currentInterfaceOrRange.setTunnelDestination6(toIp6(ctx.ipv6_address()));
       todo(ctx);
       return;
     }
@@ -7123,6 +7126,7 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   @Override
   public void exitIt_source(It_sourceContext ctx) {
     if (ctx.ip_address() == null) {
+      _currentInterfaceOrRange.setTunnelSource6(toIp6(ctx.ipv6_address()));
       todo(ctx);
       return;
     }
@@ -7439,6 +7443,11 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   }
 
   @Override
+  public void enterIf_inet6(If_inet6Context ctx) {
+    _currentInterfaceOrRange.setFamilyInet6(true);
+  }
+
+  @Override
   public void enterIfi6_address(Ifi6_addressContext ctx) {
     Set<ConcreteInterfaceAddress6> allAddresses6 = _currentInterfaceOrRange.getAllAddresses6();
     ConcreteInterfaceAddress6 address;
@@ -7469,7 +7478,16 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   }
 
   @Override
+  public void exitIfi6a_eui_64(Ifi6a_eui_64Context ctx) {
+    _currentInterfaceOrRange.getEui64Addresses6().add(_currentInterfaceAddress6);
+  }
+
+  @Override
   public void exitIfi6a_ndp(Ifi6a_ndpContext ctx) {
+    // As for IPv4 arp, only a published entry makes the device answer for the address.
+    if (ctx.PUBLISH() != null) {
+      _currentInterfaceOrRange.getAdditionalNdpIps().add(toIp6(ctx.ip));
+    }
     if (ctx.interface_id() != null) {
       _configuration.referenceStructure(
           INTERFACE,

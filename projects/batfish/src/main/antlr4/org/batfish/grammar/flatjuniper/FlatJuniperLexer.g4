@@ -983,6 +983,8 @@ EVENT_OPTIONS: 'event-options';
 
 EVENTS: 'events';
 
+EUI_64: 'eui-64';
+
 EVPN: 'evpn';
 EVPN_VXLAN: 'evpn-vxlan';
 

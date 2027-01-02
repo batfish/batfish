@@ -1,0 +1,21 @@
+#
+# IPv6 settings of an interface unit that are extracted but not converted.
+#
+set system host-name interfaces-inet6-enabling
+
+set interfaces ge-0/0/0 unit 0 family inet6
+set interfaces ge-0/0/1 unit 0 family inet6 mtu 1500
+set interfaces ge-0/0/2 unit 0 family inet address 192.0.2.1/24
+
+set interfaces ge-0/0/3 unit 0 family inet6 address 2001:db8:3::/64 eui-64
+set interfaces ge-0/0/3 unit 0 family inet6 address 2001:db8:3::/64 primary
+set interfaces ge-0/0/3 unit 0 family inet6 address 2001:db8:4::1/64
+
+set interfaces ge-0/0/4 unit 0 family inet6 address 2001:db8:5::1/64 ndp 2001:db8:5::2 mac 00:00:5e:00:53:02
+set interfaces ge-0/0/4 unit 0 family inet6 address 2001:db8:5::1/64 ndp 2001:db8:5::2 publish
+set interfaces ge-0/0/4 unit 0 family inet6 address 2001:db8:5::1/64 ndp 2001:db8:5::3 multicast-mac 01:00:5e:00:53:03 publish
+set interfaces ge-0/0/4 unit 0 family inet6 address 2001:db8:5::1/64 ndp 2001:db8:5::4 mac 00:00:5e:00:53:04
+
+set interfaces gr-0/0/0 unit 0 tunnel source 2001:db8:6::1
+set interfaces gr-0/0/0 unit 0 tunnel destination 2001:db8:6::2
+set interfaces gr-0/0/0 unit 0 family inet6
