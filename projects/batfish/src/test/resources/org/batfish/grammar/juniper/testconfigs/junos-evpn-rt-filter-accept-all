@@ -1,0 +1,30 @@
+#
+set system host-name junos-evpn-rt-filter-accept-all
+set interfaces lo0 unit 0 family inet address 192.0.2.1/32
+set routing-options router-id 192.0.2.1
+set routing-options autonomous-system 65000
+set protocols bgp group overlay type internal
+set protocols bgp group overlay local-address 192.0.2.1
+set protocols bgp group overlay family evpn signaling
+set protocols bgp group overlay neighbor 192.0.2.2
+set policy-options policy-statement IMPORT term a from community RT2
+set policy-options policy-statement IMPORT term a then local-preference 200
+set policy-options policy-statement IMPORT term a then accept
+set policy-options policy-statement IMPORT term rest then reject
+set policy-options policy-statement IMPORT2 term a from community RT3
+set policy-options policy-statement IMPORT2 term a then accept
+set policy-options community RT2 members target:65000:2
+set policy-options community RT3 members target:65000:3
+set routing-instances TARGET instance-type vrf
+set routing-instances TARGET route-distinguisher 192.0.2.1:1
+set routing-instances TARGET vrf-target target:65000:1
+set routing-instances POLICY instance-type vrf
+set routing-instances POLICY route-distinguisher 192.0.2.1:2
+set routing-instances POLICY vrf-import IMPORT
+set routing-instances POLICY vrf-import IMPORT2
+set switch-options route-distinguisher 192.0.2.1:100
+set switch-options vrf-target target:65000:100
+set protocols evpn vni-options vni 10004 vrf-target target:65000:4
+set policy-options policy-statement ALL term a then accept
+set routing-instances ANY instance-type vrf
+set routing-instances ANY vrf-import ALL

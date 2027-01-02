@@ -8,6 +8,7 @@ set protocols bgp group overlay type internal
 set protocols bgp group overlay local-address 10.255.0.2
 set protocols bgp group overlay family evpn signaling
 set protocols bgp group overlay neighbor 10.255.0.1
+set protocols bgp group overlay keep all
 set switch-options vtep-source-interface lo0.0
 set switch-options route-distinguisher 10.255.0.2:100
 set switch-options vrf-target target:65000:100
