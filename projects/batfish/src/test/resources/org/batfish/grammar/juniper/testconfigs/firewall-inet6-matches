@@ -1,0 +1,121 @@
+#
+set system host-name firewall-inet6-matches
+set firewall family inet filter SAME term V4 from source-address 10.0.0.0/8
+set firewall family inet filter SAME term V4 then accept
+set firewall family inet6 filter SAME term V6 then accept
+set firewall family inet6 filter V6-FIRST term V6 then discard
+set firewall family inet filter V6-FIRST term V4 then accept
+set firewall family inet6 filter MATCH term ADDRESS from address 2001:db8:1::/48
+set firewall family inet6 filter MATCH term ADDRESS from address 2001:db8:2::1
+set firewall family inet6 filter MATCH term ADDRESS from address 2001:db8:3::/64 except
+set firewall family inet6 filter MATCH term SOURCE from source-address 2001:db8:4::/64
+set firewall family inet6 filter MATCH term SOURCE from source-address 2001:db8:4::1 except
+set firewall family inet6 filter MATCH term DESTINATION from destination-address 2001:db8::1/32
+set firewall family inet6 filter MATCH term DESTINATION from destination-address 2001:db8:5::1 except
+set firewall family inet6 filter MATCH term NEXT-HEADER from next-header tcp
+set firewall family inet6 filter MATCH term NEXT-HEADER from next-header 17
+set firewall family inet6 filter MATCH term NEXT-HEADER from next-header-except icmp6
+set firewall family inet6 filter MATCH term PAYLOAD from payload-protocol udp
+set firewall family inet6 filter MATCH term PAYLOAD from payload-protocol 50-51
+set firewall family inet6 filter MATCH term PAYLOAD from payload-protocol-except tcp
+set firewall family inet6 filter MATCH term TRAFFIC-CLASS from traffic-class af11
+set firewall family inet6 filter MATCH term TRAFFIC-CLASS from traffic-class MY-ALIAS
+set firewall family inet6 filter MATCH term TRAFFIC-CLASS from traffic-class 0x2e
+set firewall family inet6 filter MATCH term TRAFFIC-CLASS from traffic-class-except b101110
+set firewall family inet6 filter MATCH term TRAFFIC-CLASS from traffic-class-except UNDEFINED-ALIAS
+set firewall family inet6 filter MATCH term ICMP from icmp-type echo-request
+set firewall family inet6 filter MATCH term ICMP from icmp-type 1-2
+set firewall family inet6 filter MATCH term ICMP from icmp-type-except neighbor-solicit
+set firewall family inet6 filter MATCH term ICMP from icmp-type-except router-renumbering
+set firewall family inet6 filter MATCH term ICMP from icmp-code 5
+set firewall family inet6 filter MATCH term ICMP from icmp-code 0-1
+set firewall family inet6 filter MATCH term ICMP from icmp-code-except port-unreachable
+set firewall family inet6 filter MATCH term ICMP from icmp-code-except unrecognized-option
+set firewall family inet6 filter MATCH term NEXT-IP6-PREFIX then next-ip6 2001:db8::1/32
+set firewall family inet6 filter MATCH term NEXT-IP6-ADDRESS then next-ip6 2001:db8::2
+set firewall family inet6 filter TYPES term certificate-path-advertisement from icmp-type certificate-path-advertisement
+set firewall family inet6 filter TYPES term certificate-path-solicitation from icmp-type certificate-path-solicitation
+set firewall family inet6 filter TYPES term destination-unreachable from icmp-type destination-unreachable
+set firewall family inet6 filter TYPES term echo-reply from icmp-type echo-reply
+set firewall family inet6 filter TYPES term echo-request from icmp-type echo-request
+set firewall family inet6 filter TYPES term home-agent-address-discovery-reply from icmp-type home-agent-address-discovery-reply
+set firewall family inet6 filter TYPES term home-agent-address-discovery-request from icmp-type home-agent-address-discovery-request
+set firewall family inet6 filter TYPES term inverse-neighbor-discovery-advertisement from icmp-type inverse-neighbor-discovery-advertisement
+set firewall family inet6 filter TYPES term inverse-neighbor-discovery-solicitation from icmp-type inverse-neighbor-discovery-solicitation
+set firewall family inet6 filter TYPES term membership-query from icmp-type membership-query
+set firewall family inet6 filter TYPES term membership-report from icmp-type membership-report
+set firewall family inet6 filter TYPES term membership-termination from icmp-type membership-termination
+set firewall family inet6 filter TYPES term mobile-prefix-advertisement-reply from icmp-type mobile-prefix-advertisement-reply
+set firewall family inet6 filter TYPES term mobile-prefix-solicitation from icmp-type mobile-prefix-solicitation
+set firewall family inet6 filter TYPES term neighbor-advertisement from icmp-type neighbor-advertisement
+set firewall family inet6 filter TYPES term neighbor-solicit from icmp-type neighbor-solicit
+set firewall family inet6 filter TYPES term node-information-reply from icmp-type node-information-reply
+set firewall family inet6 filter TYPES term node-information-request from icmp-type node-information-request
+set firewall family inet6 filter TYPES term packet-too-big from icmp-type packet-too-big
+set firewall family inet6 filter TYPES term parameter-problem from icmp-type parameter-problem
+set firewall family inet6 filter TYPES term private-experimentation-100 from icmp-type private-experimentation-100
+set firewall family inet6 filter TYPES term private-experimentation-101 from icmp-type private-experimentation-101
+set firewall family inet6 filter TYPES term private-experimentation-200 from icmp-type private-experimentation-200
+set firewall family inet6 filter TYPES term private-experimentation-201 from icmp-type private-experimentation-201
+set firewall family inet6 filter TYPES term redirect from icmp-type redirect
+set firewall family inet6 filter TYPES term router-advertisement from icmp-type router-advertisement
+set firewall family inet6 filter TYPES term router-renumbering from icmp-type router-renumbering
+set firewall family inet6 filter TYPES term router-solicit from icmp-type router-solicit
+set firewall family inet6 filter TYPES term time-exceeded from icmp-type time-exceeded
+set firewall family inet6 filter CODES term ip6-header-bad from icmp-code ip6-header-bad
+set firewall family inet6 filter CODES term unrecognized-next-header from icmp-code unrecognized-next-header
+set firewall family inet6 filter CODES term unrecognized-option from icmp-code unrecognized-option
+set firewall family inet6 filter CODES term ttl-eq-zero-during-reassembly from icmp-code ttl-eq-zero-during-reassembly
+set firewall family inet6 filter CODES term ttl-eq-zero-during-transit from icmp-code ttl-eq-zero-during-transit
+set firewall family inet6 filter CODES term administratively-prohibited from icmp-code administratively-prohibited
+set firewall family inet6 filter CODES term address-unreachable from icmp-code address-unreachable
+set firewall family inet6 filter CODES term no-route-to-destination from icmp-code no-route-to-destination
+set firewall family inet6 filter CODES term port-unreachable from icmp-code port-unreachable
+set firewall family inet6 filter NEXT-HEADERS term ah from next-header ah
+set firewall family inet6 filter NEXT-HEADERS term dstopts from next-header dstopts
+set firewall family inet6 filter NEXT-HEADERS term egp from next-header egp
+set firewall family inet6 filter NEXT-HEADERS term esp from next-header esp
+set firewall family inet6 filter NEXT-HEADERS term fragment from next-header fragment
+set firewall family inet6 filter NEXT-HEADERS term gre from next-header gre
+set firewall family inet6 filter NEXT-HEADERS term hop-by-hop from next-header hop-by-hop
+set firewall family inet6 filter NEXT-HEADERS term icmp from next-header icmp
+set firewall family inet6 filter NEXT-HEADERS term icmp6 from next-header icmp6
+set firewall family inet6 filter NEXT-HEADERS term icmpv6 from next-header icmpv6
+set firewall family inet6 filter NEXT-HEADERS term igmp from next-header igmp
+set firewall family inet6 filter NEXT-HEADERS term ipip from next-header ipip
+set firewall family inet6 filter NEXT-HEADERS term ipv6 from next-header ipv6
+set firewall family inet6 filter NEXT-HEADERS term mobility from next-header mobility
+set firewall family inet6 filter NEXT-HEADERS term no-next-header from next-header no-next-header
+set firewall family inet6 filter NEXT-HEADERS term ospf from next-header ospf
+set firewall family inet6 filter NEXT-HEADERS term pim from next-header pim
+set firewall family inet6 filter NEXT-HEADERS term routing from next-header routing
+set firewall family inet6 filter NEXT-HEADERS term rsvp from next-header rsvp
+set firewall family inet6 filter NEXT-HEADERS term sctp from next-header sctp
+set firewall family inet6 filter NEXT-HEADERS term tcp from next-header tcp
+set firewall family inet6 filter NEXT-HEADERS term udp from next-header udp
+set firewall family inet6 filter NEXT-HEADERS term vrrp from next-header vrrp
+set firewall family inet6 filter PAYLOADS term ah from payload-protocol ah
+set firewall family inet6 filter PAYLOADS term dstopts from payload-protocol dstopts
+set firewall family inet6 filter PAYLOADS term egp from payload-protocol egp
+set firewall family inet6 filter PAYLOADS term esp from payload-protocol esp
+set firewall family inet6 filter PAYLOADS term fragment from payload-protocol fragment
+set firewall family inet6 filter PAYLOADS term gre from payload-protocol gre
+set firewall family inet6 filter PAYLOADS term hop-by-hop from payload-protocol hop-by-hop
+set firewall family inet6 filter PAYLOADS term icmp from payload-protocol icmp
+set firewall family inet6 filter PAYLOADS term icmp6 from payload-protocol icmp6
+set firewall family inet6 filter PAYLOADS term icmpv6 from payload-protocol icmpv6
+set firewall family inet6 filter PAYLOADS term igmp from payload-protocol igmp
+set firewall family inet6 filter PAYLOADS term ipip from payload-protocol ipip
+set firewall family inet6 filter PAYLOADS term ipv6 from payload-protocol ipv6
+set firewall family inet6 filter PAYLOADS term mobility from payload-protocol mobility
+set firewall family inet6 filter PAYLOADS term no-next-header from payload-protocol no-next-header
+set firewall family inet6 filter PAYLOADS term ospf from payload-protocol ospf
+set firewall family inet6 filter PAYLOADS term pim from payload-protocol pim
+set firewall family inet6 filter PAYLOADS term routing from payload-protocol routing
+set firewall family inet6 filter PAYLOADS term rsvp from payload-protocol rsvp
+set firewall family inet6 filter PAYLOADS term sctp from payload-protocol sctp
+set firewall family inet6 filter PAYLOADS term tcp from payload-protocol tcp
+set firewall family inet6 filter PAYLOADS term udp from payload-protocol udp
+set firewall family inet6 filter PAYLOADS term vrrp from payload-protocol vrrp
+set class-of-service code-point-aliases dscp-ipv6 MY-ALIAS 001010
+set logical-systems LS firewall family inet6 filter LS-FILTER term T from next-header tcp

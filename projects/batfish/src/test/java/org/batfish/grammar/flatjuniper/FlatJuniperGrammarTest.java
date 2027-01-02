@@ -12432,10 +12432,10 @@ final class FlatJuniperGrammarTest {
   void testFirewallFilterHopLimit() {
     String hostname = "firewall-filter-hop-limit";
     JuniperConfiguration vc = parseJuniperConfig(hostname);
-    Map<String, FirewallFilter> filters = vc.getMasterLogicalSystem().getFirewallFilters();
+    Map<String, ConcreteFirewallFilter> filters = vc.getMasterLogicalSystem().getFirewallFilters6();
 
     assertThat(filters, hasKey("FILTER"));
-    ConcreteFirewallFilter filter = (ConcreteFirewallFilter) filters.get("FILTER");
+    ConcreteFirewallFilter filter = filters.get("FILTER");
     assertThat(
         filter.getTerms().keySet(),
         containsInAnyOrder("SINGLE", "RANGE", "EXCEPT", "EXCEPT_RANGE"));
@@ -12616,8 +12616,8 @@ final class FlatJuniperGrammarTest {
     assertThat(fromSourceClassUndef.getName(), equalTo("SOURCE-CLASS-UNDEFINED"));
 
     // Test IPv6 filter with source-class
-    assertThat(filters, hasEntry(equalTo("METERING-V6"), instanceOf(ConcreteFirewallFilter.class)));
-    ConcreteFirewallFilter meteringV6Filter = (ConcreteFirewallFilter) filters.get("METERING-V6");
+    ConcreteFirewallFilter meteringV6Filter =
+        c.getMasterLogicalSystem().getFirewallFilters6().get("METERING-V6");
     assertThat(meteringV6Filter.getTerms(), hasKeys("METER-A", "ACCEPT"));
 
     FwTerm fwTermV6 = meteringV6Filter.getTerms().get("METER-A");
@@ -12697,8 +12697,8 @@ final class FlatJuniperGrammarTest {
     assertThat(((FwFromDestinationClass) fromUndef).getName(), equalTo("DEST-CLASS-UNDEFINED"));
 
     // Test IPv6 filter with destination-class
-    assertThat(filters, hasEntry(equalTo("METERING-V6"), instanceOf(ConcreteFirewallFilter.class)));
-    ConcreteFirewallFilter meteringV6Filter = (ConcreteFirewallFilter) filters.get("METERING-V6");
+    ConcreteFirewallFilter meteringV6Filter =
+        c.getMasterLogicalSystem().getFirewallFilters6().get("METERING-V6");
     assertThat(meteringV6Filter.getTerms(), hasKeys("METER-A", "ACCEPT"));
 
     FwTerm fwTermV6 = meteringV6Filter.getTerms().get("METER-A");

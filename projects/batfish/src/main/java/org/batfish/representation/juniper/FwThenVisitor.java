@@ -15,6 +15,8 @@ public interface FwThenVisitor<T> {
 
   T visitFwThenNextIp(FwThenNextIp nextIp);
 
+  T visitFwThenNextIp6(FwThenNextIp6 nextIp6);
+
   T visitFwThenNextTerm(FwThenNextTerm accept);
 
   T visitFwThenNop(FwThenNop nop);

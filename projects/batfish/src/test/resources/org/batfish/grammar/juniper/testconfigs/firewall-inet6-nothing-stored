@@ -1,0 +1,16 @@
+#
+set system host-name firewall-inet6-nothing-stored
+set firewall family inet6 filter F term ICMP4-NAMES from icmp-type source-quench
+set firewall family inet6 filter F term ICMP4-NAMES from icmp-code host-unreachable
+set firewall family inet6 filter F term PROTOCOL from next-header 300
+set firewall family inet6 filter F term IPV4 from address 10.0.0.0/8
+set firewall family inet6 filter F term NEXT-IP6 then next-ip6
+set firewall family inet filter G term T from address 2001:db8::/32
+set firewall family inet filter G term T from source-address 2001:db8::/32
+set firewall family inet filter G term T from destination-address 2001:db8::1
+set firewall family inet filter G term T from next-header tcp
+set firewall family inet filter G term T from payload-protocol tcp
+set firewall family inet filter G term T from traffic-class af11
+set firewall family inet filter G term T from icmp-type router-renumbering
+set firewall family inet filter G term T from icmp-code address-unreachable
+set firewall family inet filter G term T then next-ip6 2001:db8::1

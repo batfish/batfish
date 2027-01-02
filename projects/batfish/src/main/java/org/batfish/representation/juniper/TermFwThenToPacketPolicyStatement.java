@@ -49,6 +49,11 @@ public final class TermFwThenToPacketPolicyStatement implements FwThenVisitor<St
   }
 
   @Override
+  public @Nullable Statement visitFwThenNextIp6(FwThenNextIp6 nextIp6) {
+    return null;
+  }
+
+  @Override
   public @Nullable Statement visitFwThenNextTerm(FwThenNextTerm accept) {
     _skipRest = true;
     return null;

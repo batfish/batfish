@@ -171,6 +171,7 @@ import static org.batfish.representation.juniper.JuniperStructureUsage.FIREWALL_
 import static org.batfish.representation.juniper.JuniperStructureUsage.FIREWALL_FILTER_TERM_FROM_INTERFACE_SET;
 import static org.batfish.representation.juniper.JuniperStructureUsage.FIREWALL_FILTER_THEN_POLICER;
 import static org.batfish.representation.juniper.JuniperStructureUsage.FIREWALL_FILTER_THEN_ROUTING_INSTANCE;
+import static org.batfish.representation.juniper.JuniperStructureUsage.FIREWALL_FILTER_TRAFFIC_CLASS;
 import static org.batfish.representation.juniper.JuniperStructureUsage.FIREWALL_INTERFACE_SET_MEMBER;
 import static org.batfish.representation.juniper.JuniperStructureUsage.FORWARDING_OPTIONS_DHCP_RELAY_GROUP_INTERFACE;
 import static org.batfish.representation.juniper.JuniperStructureUsage.FORWARDING_TABLE_EXPORT_POLICY;
@@ -286,6 +287,7 @@ import static org.batfish.representation.juniper.Nat.Type.SOURCE;
 import static org.batfish.representation.juniper.RoutingInformationBase.RIB_IPV4_UNICAST;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSortedSet;
 import com.google.common.collect.Range;
@@ -329,6 +331,7 @@ import org.batfish.datamodel.IkeHashingAlgorithm;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
+import org.batfish.datamodel.Ip6Wildcard;
 import org.batfish.datamodel.IpProtocol;
 import org.batfish.datamodel.IpRange;
 import org.batfish.datamodel.IpWildcard;
@@ -502,12 +505,17 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_icmp_codeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_icmp_code_exceptContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_icmp_typeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_icmp_type_exceptContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_ip6_protocolContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_ip_optionsContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_ip_protocolContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_is_fragmentContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_learn_vlan_idContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_next_headerContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_next_header_exceptContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_packet_lengthContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_packet_length_exceptContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_payload_protocolContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_payload_protocol_exceptContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_portContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_port_exceptContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_prefix_listContext;
@@ -520,12 +528,15 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_source_prefix_list
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_tcp_establishedContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_tcp_flagsContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_tcp_initialContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_traffic_classContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_traffic_class_exceptContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_ttlContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftf_ttl_exceptContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftfa_address_mask_prefixContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftt_acceptContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftt_decapsulateContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftt_discardContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftt_next_ip6Context;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftt_next_ipContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftt_next_termContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Fftt_nopContext;
@@ -576,6 +587,9 @@ import org.batfish.grammar.flatjuniper.FlatJuniperParser.I_virtual_gateway_v4_ma
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.I_vlan_idContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.I_vlan_taggingContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.I_vlan_tagsContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Icmp6_additional_typeContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Icmp6_only_codeContext;
+import org.batfish.grammar.flatjuniper.FlatJuniperParser.Icmp6_only_typeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Icmp_codeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Icmp_typeContext;
 import org.batfish.grammar.flatjuniper.FlatJuniperParser.Id_underlying_interfaceContext;
@@ -1413,6 +1427,14 @@ import org.batfish.representation.juniper.ExtendedCommunityOrAuto;
 import org.batfish.representation.juniper.Family;
 import org.batfish.representation.juniper.FirewallFilter;
 import org.batfish.representation.juniper.ForwardingClassSet;
+import org.batfish.representation.juniper.Fw6FromAddress;
+import org.batfish.representation.juniper.Fw6FromDestinationAddress;
+import org.batfish.representation.juniper.Fw6FromIcmpCode;
+import org.batfish.representation.juniper.Fw6FromIcmpType;
+import org.batfish.representation.juniper.Fw6FromNextHeader;
+import org.batfish.representation.juniper.Fw6FromPayloadProtocol;
+import org.batfish.representation.juniper.Fw6FromSourceAddress;
+import org.batfish.representation.juniper.Fw6FromTrafficClass;
 import org.batfish.representation.juniper.FwFrom;
 import org.batfish.representation.juniper.FwFromAddress;
 import org.batfish.representation.juniper.FwFromApplicationOrApplicationSet;
@@ -1459,6 +1481,7 @@ import org.batfish.representation.juniper.FwThenDecapsulate;
 import org.batfish.representation.juniper.FwThenDecapsulate.Type;
 import org.batfish.representation.juniper.FwThenDiscard;
 import org.batfish.representation.juniper.FwThenNextIp;
+import org.batfish.representation.juniper.FwThenNextIp6;
 import org.batfish.representation.juniper.FwThenNextTerm;
 import org.batfish.representation.juniper.FwThenNop;
 import org.batfish.representation.juniper.FwThenPolicer;
@@ -1682,6 +1705,60 @@ import org.batfish.representation.juniper.Zone;
 
 public class ConfigurationBuilder extends FlatJuniperParserBaseListener
     implements SilentSyntaxListener {
+
+  /**
+   * ICMPv6 types by the names that a firewall filter has for them.
+   *
+   * @see <a
+   *     href="https://www.juniper.net/documentation/us/en/software/junos/routing-policy/topics/concept/firewall-filter-match-conditions-for-ipv6-traffic.html">IPv6
+   *     match conditions</a>
+   */
+  private static final Map<String, Integer> ICMP6_TYPES =
+      ImmutableMap.<String, Integer>builder()
+          .put("certificate-path-advertisement", 149)
+          .put("certificate-path-solicitation", 148)
+          .put("destination-unreachable", 1)
+          .put("echo-reply", 129)
+          .put("echo-request", 128)
+          .put("home-agent-address-discovery-reply", 145)
+          .put("home-agent-address-discovery-request", 144)
+          .put("inverse-neighbor-discovery-advertisement", 142)
+          .put("inverse-neighbor-discovery-solicitation", 141)
+          .put("membership-query", 130)
+          .put("membership-report", 131)
+          .put("membership-termination", 132)
+          .put("mobile-prefix-advertisement-reply", 147)
+          .put("mobile-prefix-solicitation", 146)
+          .put("neighbor-advertisement", 136)
+          .put("neighbor-solicit", 135)
+          .put("node-information-reply", 140)
+          .put("node-information-request", 139)
+          .put("packet-too-big", 2)
+          .put("parameter-problem", 4)
+          .put("private-experimentation-100", 100)
+          .put("private-experimentation-101", 101)
+          .put("private-experimentation-200", 200)
+          .put("private-experimentation-201", 201)
+          .put("redirect", 137)
+          .put("router-advertisement", 134)
+          .put("router-renumbering", 138)
+          .put("router-solicit", 133)
+          .put("time-exceeded", 3)
+          .build();
+
+  /** ICMPv6 codes by the names that a firewall filter has for them. */
+  private static final Map<String, Integer> ICMP6_CODES =
+      ImmutableMap.<String, Integer>builder()
+          .put("administratively-prohibited", 1)
+          .put("address-unreachable", 3)
+          .put("ip6-header-bad", 0)
+          .put("no-route-to-destination", 0)
+          .put("port-unreachable", 4)
+          .put("ttl-eq-zero-during-reassembly", 1)
+          .put("ttl-eq-zero-during-transit", 0)
+          .put("unrecognized-next-header", 1)
+          .put("unrecognized-option", 2)
+          .build();
 
   private static final boolean DEFAULT_VRRP_PREEMPT = true;
 
@@ -3576,11 +3653,18 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
       _currentFirewallFamily = Family.INET;
     }
     String name = toString(ctx.name);
-    Map<String, FirewallFilter> filters = _currentLogicalSystem.getFirewallFilters();
-    _currentFilter = (ConcreteFirewallFilter) filters.get(name);
-    if (_currentFilter == null) {
-      _currentFilter = new ConcreteFirewallFilter(name, _currentFirewallFamily);
-      filters.put(name, _currentFilter);
+    if (_currentFirewallFamily == Family.INET6) {
+      _currentFilter =
+          _currentLogicalSystem
+              .getFirewallFilters6()
+              .computeIfAbsent(name, n -> new ConcreteFirewallFilter(n, Family.INET6));
+    } else {
+      Map<String, FirewallFilter> filters = _currentLogicalSystem.getFirewallFilters();
+      _currentFilter = (ConcreteFirewallFilter) filters.get(name);
+      if (_currentFilter == null) {
+        _currentFilter = new ConcreteFirewallFilter(name, _currentFirewallFamily);
+        filters.put(name, _currentFilter);
+      }
     }
     JuniperStructureType filterType =
         _currentFirewallFamily == Family.INET6 ? FIREWALL_INET6_FILTER : FIREWALL_FILTER;
@@ -6485,6 +6569,17 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitFftf_address(Fftf_addressContext ctx) {
+    if (ctx.EXCEPT() != null) {
+      todo(ctx);
+    }
+    if (ctx.prefix6 != null) {
+      if (_currentFirewallFamily == Family.INET6) {
+        _currentFwTerm
+            .getFrom6s()
+            .add(new Fw6FromAddress(toIp6Wildcard(ctx.prefix6), ctx.EXCEPT() != null));
+      }
+      return;
+    }
     FwFrom from;
     IpWildcard ipWildcard = formIpWildCard(ctx.fftfa_address_mask_prefix());
     if (ipWildcard != null) {
@@ -6496,6 +6591,14 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitFftf_destination_address(Fftf_destination_addressContext ctx) {
+    if (ctx.prefix6 != null) {
+      if (_currentFirewallFamily == Family.INET6) {
+        _currentFwTerm
+            .getFrom6s()
+            .add(new Fw6FromDestinationAddress(toIp6Wildcard(ctx.prefix6), ctx.EXCEPT() != null));
+      }
+      return;
+    }
     FwFrom from;
     IpWildcard ipWildcard = formIpWildCard(ctx.fftfa_address_mask_prefix());
     if (ipWildcard != null) {
@@ -6664,8 +6767,16 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitFftf_icmp_code(Fftf_icmp_codeContext ctx) {
+    if (ctx.icmp6_only_code() != null) {
+      // No ICMPv4 code has this name.
+      todo(ctx);
+    }
     if (_currentFirewallFamily == Family.INET6) {
-      // TODO: support icmpv6
+      toIcmp6Codes(ctx.icmp_code(), ctx.icmp6_only_code(), ctx.uint8_range())
+          .ifPresent(codes -> _currentFwTerm.getFrom6s().add(new Fw6FromIcmpCode(codes, false)));
+      return;
+    }
+    if (ctx.icmp6_only_code() != null) {
       return;
     }
     SubRange icmpCodeRange;
@@ -6694,8 +6805,16 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitFftf_icmp_code_except(Fftf_icmp_code_exceptContext ctx) {
+    if (ctx.icmp6_only_code() != null) {
+      // No ICMPv4 code has this name.
+      todo(ctx);
+    }
     if (_currentFirewallFamily == Family.INET6) {
-      // TODO: support icmpv6
+      toIcmp6Codes(ctx.icmp_code(), ctx.icmp6_only_code(), ctx.uint8_range())
+          .ifPresent(codes -> _currentFwTerm.getFrom6s().add(new Fw6FromIcmpCode(codes, true)));
+      return;
+    }
+    if (ctx.icmp6_only_code() != null) {
       return;
     }
     SubRange icmpCodeRange;
@@ -6715,8 +6834,20 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitFftf_icmp_type(Fftf_icmp_typeContext ctx) {
+    if (ctx.icmp6_additional_type() != null) {
+      // No ICMPv4 type has this name.
+      todo(ctx);
+    }
     if (_currentFirewallFamily == Family.INET6) {
-      // TODO: support icmpv6
+      toIcmp6Types(
+              ctx.icmp_type(),
+              ctx.icmp6_only_type(),
+              ctx.icmp6_additional_type(),
+              ctx.uint8_range())
+          .ifPresent(types -> _currentFwTerm.getFrom6s().add(new Fw6FromIcmpType(types, false)));
+      return;
+    }
+    if (ctx.icmp6_additional_type() != null) {
       return;
     }
     SubRange icmpTypeRange;
@@ -6738,8 +6869,20 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitFftf_icmp_type_except(Fftf_icmp_type_exceptContext ctx) {
+    if (ctx.icmp6_additional_type() != null) {
+      // No ICMPv4 type has this name.
+      todo(ctx);
+    }
     if (_currentFirewallFamily == Family.INET6) {
-      // TODO: support icmpv6
+      toIcmp6Types(
+              ctx.icmp_type(),
+              ctx.icmp6_only_type(),
+              ctx.icmp6_additional_type(),
+              ctx.uint8_range())
+          .ifPresent(types -> _currentFwTerm.getFrom6s().add(new Fw6FromIcmpType(types, true)));
+      return;
+    }
+    if (ctx.icmp6_additional_type() != null) {
       return;
     }
     SubRange icmpTypeRange;
@@ -6817,6 +6960,154 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
   }
 
   @Override
+  public void exitFftf_next_header(Fftf_next_headerContext ctx) {
+    // Before this match was extracted, these two values were not recognized.
+    if (ctx.fftf_ip6_protocol().MOBILITY() != null
+        || ctx.fftf_ip6_protocol().NO_NEXT_HEADER() != null) {
+      todo(ctx);
+    }
+    addNextHeader(ctx, ctx.fftf_ip6_protocol(), false);
+  }
+
+  @Override
+  public void exitFftf_next_header_except(Fftf_next_header_exceptContext ctx) {
+    todo(ctx);
+    addNextHeader(ctx, ctx.fftf_ip6_protocol(), true);
+  }
+
+  private void addNextHeader(
+      ParserRuleContext messageCtx, Fftf_ip6_protocolContext ctx, boolean except) {
+    if (_currentFirewallFamily == Family.INET6) {
+      toIp6Protocol(messageCtx, ctx)
+          .ifPresent(
+              protocol -> _currentFwTerm.getFrom6s().add(new Fw6FromNextHeader(protocol, except)));
+    }
+  }
+
+  @Override
+  public void exitFftf_payload_protocol(Fftf_payload_protocolContext ctx) {
+    addPayloadProtocols(ctx, ctx.fftf_ip6_protocol(), ctx.uint8_range(), false);
+  }
+
+  @Override
+  public void exitFftf_payload_protocol_except(Fftf_payload_protocol_exceptContext ctx) {
+    todo(ctx);
+    addPayloadProtocols(ctx, ctx.fftf_ip6_protocol(), ctx.uint8_range(), true);
+  }
+
+  private void addPayloadProtocols(
+      ParserRuleContext messageCtx,
+      @Nullable Fftf_ip6_protocolContext protocolCtx,
+      @Nullable Uint8_rangeContext rangeCtx,
+      boolean except) {
+    if (_currentFirewallFamily != Family.INET6) {
+      return;
+    }
+    if (protocolCtx != null) {
+      toIp6Protocol(messageCtx, protocolCtx)
+          .ifPresent(protocol ->
+              _currentFwTerm.getFrom6s().add(new Fw6FromPayloadProtocol(protocol, except)));
+    } else if (rangeCtx != null) {
+      SubRange range = toSubRange(rangeCtx);
+      for (int number = range.getStart(); number <= range.getEnd(); number++) {
+        _currentFwTerm
+            .getFrom6s()
+            .add(new Fw6FromPayloadProtocol(IpProtocol.fromNumber(number), except));
+      }
+    }
+  }
+
+  private @Nonnull Optional<IpProtocol> toIp6Protocol(
+      ParserRuleContext messageCtx, Fftf_ip6_protocolContext ctx) {
+    if (ctx.ip_protocol() != null) {
+      if (ctx.ip_protocol().dec() != null && toInt(ctx.ip_protocol().dec()) > 255) {
+        warn(messageCtx, "Protocol number must be between 0 and 255");
+        return Optional.empty();
+      }
+      return Optional.of(toIpProtocol(ctx.ip_protocol()));
+    } else if (ctx.DSTOPTS() != null) {
+      return Optional.of(IpProtocol.UNNAMED_60);
+    } else if (ctx.FRAGMENT() != null) {
+      return Optional.of(IpProtocol.UNNAMED_44);
+    } else if (ctx.ICMPV6() != null) {
+      return Optional.of(IpProtocol.IPV6_ICMP);
+    } else if (ctx.MOBILITY() != null) {
+      return Optional.of(IpProtocol.MOBILITY);
+    } else if (ctx.NO_NEXT_HEADER() != null) {
+      return Optional.of(IpProtocol.UNNAMED_59);
+    } else {
+      assert ctx.ROUTING() != null;
+      return Optional.of(IpProtocol.UNNAMED_43);
+    }
+  }
+
+  @Override
+  public void exitFftf_traffic_class(Fftf_traffic_classContext ctx) {
+    todo(ctx);
+    addTrafficClass(ctx.name, false);
+  }
+
+  @Override
+  public void exitFftf_traffic_class_except(Fftf_traffic_class_exceptContext ctx) {
+    todo(ctx);
+    addTrafficClass(ctx.name, true);
+  }
+
+  private void addTrafficClass(Junos_nameContext name, boolean except) {
+    if (_currentFirewallFamily != Family.INET6) {
+      return;
+    }
+    String spec = toString(name);
+    if (DscpUtil.parseNumericSpec(spec).isEmpty()) {
+      referenceBuiltIn(
+          name, CLASS_OF_SERVICE_DSCP_IPV6_CODE_POINT_ALIAS, FIREWALL_FILTER_TRAFFIC_CLASS);
+    }
+    _currentFwTerm.getFrom6s().add(new Fw6FromTrafficClass(spec, except));
+  }
+
+  private static @Nonnull Ip6Wildcard toIp6Wildcard(Ipv6_prefix_default_128Context ctx) {
+    return new Ip6Wildcard(toPrefix6(ctx));
+  }
+
+  /**
+   * The ICMPv6 types of a firewall filter's {@code icmp-type}. Empty for a name that only ICMPv4
+   * has.
+   */
+  private @Nonnull Optional<SubRange> toIcmp6Types(
+      @Nullable Icmp_typeContext type,
+      @Nullable Icmp6_only_typeContext only,
+      @Nullable Icmp6_additional_typeContext additional,
+      @Nullable Uint8_rangeContext range) {
+    if (range != null) {
+      return Optional.of(toSubRange(range));
+    }
+    if (type != null && type.uint8() != null) {
+      return Optional.of(SubRange.singleton(toInteger(type.uint8())));
+    }
+    ParserRuleContext name =
+        type != null ? type.named_icmp_type() : only != null ? only : additional;
+    return Optional.ofNullable(ICMP6_TYPES.get(name.getText())).map(SubRange::singleton);
+  }
+
+  /**
+   * The ICMPv6 codes of a firewall filter's {@code icmp-code}. Empty for a name that only ICMPv4
+   * has.
+   */
+  private @Nonnull Optional<SubRange> toIcmp6Codes(
+      @Nullable Icmp_codeContext code,
+      @Nullable Icmp6_only_codeContext only,
+      @Nullable Uint8_rangeContext range) {
+    if (range != null) {
+      return Optional.of(toSubRange(range));
+    }
+    if (code != null && code.uint8() != null) {
+      return Optional.of(SubRange.singleton(toInteger(code.uint8())));
+    }
+    ParserRuleContext name = code != null ? code.named_icmp_code() : only;
+    return Optional.ofNullable(ICMP6_CODES.get(name.getText())).map(SubRange::singleton);
+  }
+
+  @Override
   public void exitFftf_port(Fftf_portContext ctx) {
     SubRange ports = toSubRange(ctx.port_range());
     FwFrom from = new FwFromPort(ports);
@@ -6846,6 +7137,14 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
 
   @Override
   public void exitFftf_source_address(Fftf_source_addressContext ctx) {
+    if (ctx.prefix6 != null) {
+      if (_currentFirewallFamily == Family.INET6) {
+        _currentFwTerm
+            .getFrom6s()
+            .add(new Fw6FromSourceAddress(toIp6Wildcard(ctx.prefix6), ctx.EXCEPT() != null));
+      }
+      return;
+    }
     FwFrom from;
     IpWildcard ipWildcard = formIpWildCard(ctx.fftfa_address_mask_prefix());
     if (ipWildcard != null) {
@@ -6943,6 +7242,17 @@ public class ConfigurationBuilder extends FlatJuniperParserBaseListener
     _currentFwTerm.getThens().add(FwThenAccept.INSTANCE);
     _currentFilter.setUsedForFBF(true);
     warn(ctx, "Filter-based forwarding with next-hop-ip is not currently supported");
+  }
+
+  @Override
+  public void exitFftt_next_ip6(Fftt_next_ip6Context ctx) {
+    if (_currentFirewallFamily != Family.INET6 || ctx.prefix == null) {
+      _currentFwTerm.getThens().add(FwThenNop.INSTANCE);
+      return;
+    }
+    _currentFwTerm.getThens().add(new FwThenNextIp6(toPrefix6(ctx.prefix)));
+    _currentFwTerm.getThens().add(FwThenAccept.INSTANCE);
+    _currentFilter.setUsedForFBF(true);
   }
 
   @Override

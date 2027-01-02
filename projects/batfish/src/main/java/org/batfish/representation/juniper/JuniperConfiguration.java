@@ -4018,6 +4018,7 @@ public final class JuniperConfiguration extends VendorConfiguration {
     _masterLogicalSystem.getDnsProxyInterfaces().clear();
     _masterLogicalSystem.getDnsProxyInterfaces().addAll(ls.getDnsProxyInterfaces());
     _masterLogicalSystem.getFirewallFilters().putAll(ls.getFirewallFilters());
+    _masterLogicalSystem.getFirewallFilters6().putAll(ls.getFirewallFilters6());
     _masterLogicalSystem.getSecurityPolicies().putAll(ls.getSecurityPolicies());
     _masterLogicalSystem.getAddressBooks().putAll(ls.getAddressBooks());
     _masterLogicalSystem.getIkeGateways().clear();

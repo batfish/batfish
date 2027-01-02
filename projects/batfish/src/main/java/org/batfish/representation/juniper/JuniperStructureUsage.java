@@ -128,6 +128,7 @@ public enum JuniperStructureUsage implements StructureUsage {
   DYNAMIC_TUNNELS_INET_IMPORT_POLICY("dynamic-tunnels inet-import policy-statement"),
   FIREWALL_FILTER_DESTINATION_PREFIX_LIST("firewall filter destination prefix-list"),
   FIREWALL_FILTER_DSCP("firewall filter dscp"),
+  FIREWALL_FILTER_TRAFFIC_CLASS("firewall family inet6 filter traffic-class"),
   FIREWALL_FILTER_FROM_DESTINATION_CLASS("firewall filter from destination-class"),
   FIREWALL_FILTER_FROM_SOURCE_CLASS("firewall filter from source-class"),
   FIREWALL_FILTER_PREFIX_LIST("firewall filter prefix-list"),

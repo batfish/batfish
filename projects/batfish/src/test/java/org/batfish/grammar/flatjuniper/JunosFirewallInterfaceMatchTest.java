@@ -92,8 +92,7 @@ final class JunosFirewallInterfaceMatchTest {
         contains("ge-0/0/0.0", "ge-0/0/1.0"));
 
     ConcreteFirewallFilter filter6 =
-        (ConcreteFirewallFilter)
-            config.getMasterLogicalSystem().getFirewallFilters().get("FILTER6");
+        config.getMasterLogicalSystem().getFirewallFilters6().get("FILTER6");
     FwFromInterfaceGroup except =
         (FwFromInterfaceGroup) filter6.getTerms().get("EXCEPT").getFroms().get(0);
     assertThat(except.getGroup(), equalTo(new SubRange(30, 33)));
