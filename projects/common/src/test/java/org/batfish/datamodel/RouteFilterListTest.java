@@ -75,4 +75,41 @@ class RouteFilterListTest {
     assertThat(_rfPrefixExact, permits(acceptedPrefix1));
     assertThat(_rfPrefixExact, rejects(deniedPrefix1));
   }
+
+  /**
+   * A list that denies 10.1.0.0/16 and longer, then permits the rest of 10.0.0.0/8, after {@code
+   * padding} lines that match neither.
+   */
+  private static RouteFilterList paddedList(int padding) {
+    ImmutableList.Builder<RouteFilterLine> lines = ImmutableList.builder();
+    for (int i = 0; i < padding; i++) {
+      lines.add(
+          new RouteFilterLine(
+              LineAction.PERMIT,
+              IpWildcard.create(Prefix.create(Ip.create(0xC0A80000L + (i << 8)), 24)),
+              SubRange.singleton(24)));
+    }
+    lines.add(
+        new RouteFilterLine(
+            LineAction.DENY, IpWildcard.create(Prefix.parse("10.1.0.0/16")), new SubRange(16, 32)));
+    lines.add(
+        new RouteFilterLine(
+            LineAction.PERMIT, IpWildcard.create(Prefix.parse("10.0.0.0/8")), new SubRange(8, 32)));
+    return new RouteFilterList("padded", lines.build());
+  }
+
+  /** A short list is scanned on every call and a long one remembers its answers. */
+  @Test
+  void testPermitsShortAndLongLists() {
+    for (int padding : new int[] {0, 20}) {
+      RouteFilterList list = paddedList(padding);
+      for (int i = 0; i < 2; i++) {
+        assertThat(list, permits(Prefix.parse("10.2.0.0/16")));
+        // The first matching line denies
+        assertThat(list, rejects(Prefix.parse("10.1.2.0/24")));
+        // No line matches
+        assertThat(list, rejects(Prefix.parse("11.0.0.0/8")));
+      }
+    }
+  }
 }
