@@ -74,6 +74,8 @@ ip_slash_prefix: IP_SLASH_PREFIX;
 
 ipv6_address: IPV6_ADDRESS;
 
+ipv6_prefix: IPV6_SLASH_PREFIX;
+
 subnet_mask: SUBNET_MASK;
 
 null_rest_of_line: ~NEWLINE* NEWLINE;

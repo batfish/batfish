@@ -49,6 +49,7 @@ import org.antlr.v4.runtime.tree.TerminalNode;
 import org.batfish.common.Warnings;
 import org.batfish.common.Warnings.ParseWarning;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
@@ -131,6 +132,7 @@ import org.batfish.vendor.a10.representation.FloatingIp;
 import org.batfish.vendor.a10.representation.Ha;
 import org.batfish.vendor.a10.representation.Interface;
 import org.batfish.vendor.a10.representation.Interface.Type;
+import org.batfish.vendor.a10.representation.InterfaceIpv6Address;
 import org.batfish.vendor.a10.representation.InterfaceLldp;
 import org.batfish.vendor.a10.representation.InterfaceReference;
 import org.batfish.vendor.a10.representation.NatPool;
@@ -502,6 +504,32 @@ public final class A10ConfigurationBuilder extends A10ParserBaseListener
       return;
     }
     _currentInterface.setIpAddress(toInterfaceAddress(ctx.ip_prefix()));
+  }
+
+  @Override
+  public void exitSidi6_address(A10Parser.Sidi6_addressContext ctx) {
+    if (_currentInterface.getTrunkGroup() != null) {
+      warn(ctx, "Cannot configure an IP address on a trunk-group member");
+      return;
+    }
+    Optional<ConcreteInterfaceAddress6> address =
+        ConcreteInterfaceAddress6.tryParse(ctx.address.getText());
+    if (!address.isPresent()) {
+      warn(ctx, "Invalid IPv6 interface address");
+      return;
+    }
+    InterfaceIpv6Address ipv6Address =
+        new InterfaceIpv6Address(address.get(), ctx.ANYCAST() != null);
+    if (ctx.LINK_LOCAL() != null) {
+      _currentInterface.setIpv6LinkLocalAddress(ipv6Address);
+    } else {
+      _currentInterface.addIpv6Address(ipv6Address);
+    }
+  }
+
+  @Override
+  public void exitSidi6_enable(A10Parser.Sidi6_enableContext ctx) {
+    _currentInterface.setIpv6Enable(true);
   }
 
   @Override

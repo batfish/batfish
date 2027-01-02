@@ -80,6 +80,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.iterableWithSize;
 import static org.hamcrest.Matchers.not;
@@ -115,6 +116,7 @@ import org.batfish.common.runtime.SnapshotRuntimeData;
 import org.batfish.config.Settings;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRouteMetadata;
 import org.batfish.datamodel.Flow;
@@ -175,6 +177,7 @@ import org.batfish.vendor.a10.representation.Ha;
 import org.batfish.vendor.a10.representation.HaGroup;
 import org.batfish.vendor.a10.representation.Interface;
 import org.batfish.vendor.a10.representation.Interface.Type;
+import org.batfish.vendor.a10.representation.InterfaceIpv6Address;
 import org.batfish.vendor.a10.representation.InterfaceLldp;
 import org.batfish.vendor.a10.representation.InterfaceReference;
 import org.batfish.vendor.a10.representation.NatPool;
@@ -1114,6 +1117,77 @@ class A10GrammarTest {
                 hasComment("This interface is already a member of trunk-group 3"),
                 hasComment("Cannot add an interface with a configured IP address to a trunk-group"),
                 hasComment("Cannot configure an IP address on a trunk-group member"))));
+  }
+
+  @Test
+  void testInterfaceIpv6Extraction() {
+    A10Configuration c = parseVendorConfig("interface_ipv6");
+    {
+      Interface eth1 = c.getInterfacesEthernet().get(1);
+      assertThat(eth1.getIpAddress(), equalTo(ConcreteInterfaceAddress.parse("10.0.1.1/24")));
+      assertThat(
+          eth1.getIpv6Addresses().keySet(),
+          contains(
+              ConcreteInterfaceAddress6.parse("2001:db8:1::1/64"),
+              ConcreteInterfaceAddress6.parse("2001:db8:2::1/128")));
+      assertFalse(
+          eth1.getIpv6Addresses()
+              .get(ConcreteInterfaceAddress6.parse("2001:db8:1::1/64"))
+              .getAnycast());
+      assertTrue(
+          eth1.getIpv6Addresses()
+              .get(ConcreteInterfaceAddress6.parse("2001:db8:2::1/128"))
+              .getAnycast());
+      InterfaceIpv6Address linkLocal = eth1.getIpv6LinkLocalAddress();
+      assertThat(linkLocal.getAddress(), equalTo(ConcreteInterfaceAddress6.parse("fe80::1/64")));
+      assertFalse(linkLocal.getAnycast());
+      assertTrue(eth1.getIpv6Enable());
+    }
+    {
+      // The last configuration of an address wins
+      Interface eth3 = c.getInterfacesEthernet().get(3);
+      assertFalse(
+          eth3.getIpv6Addresses()
+              .get(ConcreteInterfaceAddress6.parse("2001:db8:3::1/64"))
+              .getAnycast());
+      InterfaceIpv6Address linkLocal = eth3.getIpv6LinkLocalAddress();
+      assertThat(linkLocal.getAddress(), equalTo(ConcreteInterfaceAddress6.parse("fe80::3/64")));
+      assertTrue(linkLocal.getAnycast());
+      assertFalse(eth3.getIpv6Enable());
+    }
+    for (Interface iface :
+        ImmutableList.of(
+            c.getInterfacesLoopback().get(0),
+            c.getInterfacesTrunk().get(1),
+            c.getInterfacesVe().get(2))) {
+      assertThat(iface.getIpv6Addresses().keySet(), hasSize(1));
+      assertThat(
+          iface.getIpv6LinkLocalAddress().getAddress(),
+          equalTo(ConcreteInterfaceAddress6.parse("fe80::1/64")));
+      assertTrue(iface.getIpv6Enable());
+    }
+  }
+
+  @Test
+  void testInterfaceIpv6Warn() throws IOException {
+    String hostname = "interface_ipv6_warn";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    Warnings warnings =
+        getOnlyElement(
+            batfish
+                .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+                .getWarnings()
+                .values());
+    assertThat(
+        warnings,
+        hasParseWarnings(
+            containsInAnyOrder(
+                hasComment("Cannot configure an IP address on a trunk-group member"),
+                hasComment("Invalid IPv6 interface address"))));
+
+    A10Configuration c = parseVendorConfig(hostname);
+    assertThat(c.getInterfacesEthernet().get(1).getIpv6Addresses(), anEmptyMap());
+    assertThat(c.getInterfacesEthernet().get(2).getIpv6Addresses(), anEmptyMap());
   }
 
   @Test

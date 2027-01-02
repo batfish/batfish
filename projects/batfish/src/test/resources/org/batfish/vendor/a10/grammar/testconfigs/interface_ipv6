@@ -1,0 +1,35 @@
+!BATFISH_FORMAT: a10_acos
+hostname interface_ipv6
+!
+vlan 2
+  tagged ethernet 2
+  router-interface ve 2
+!
+interface ethernet 1
+  ip address 10.0.1.1 /24
+  ipv6 address 2001:db8:1::1/64
+  ipv6 address 2001:DB8:2::1/128 anycast
+  ipv6 address fe80::1/64 link-local
+  ipv6 enable
+!
+interface ethernet 3
+  ipv6 address 2001:db8:3::1/64 anycast
+  ipv6 address 2001:db8:3::1/64
+  ipv6 address fe80::2/64 link-local
+  ipv6 address fe80::3/64 link-local anycast
+!
+interface loopback 0
+  ipv6 address 2001:db8::1/128
+  ipv6 address fe80::1/64 link-local
+  ipv6 enable
+!
+interface trunk 1
+  ipv6 address 2001:db8:4::1/64
+  ipv6 address fe80::1/64 link-local
+  ipv6 enable
+!
+interface ve 2
+  ipv6 address 2001:db8:5::1/64
+  ipv6 address fe80::1/64 link-local
+  ipv6 enable
+!

@@ -27,6 +27,7 @@ ACTIVE: 'active';
 ADDRESS: 'address';
 AFLEX: 'aflex' -> pushMode(M_Word);
 ANY: 'any';
+ANYCAST: 'anycast';
 ARP_RETRY: 'arp-retry';
 AUTO: 'auto';
 BFD: 'bfd';
@@ -141,6 +142,7 @@ IP: 'ip';
 IP_NAT: 'ip-nat';
 IP_RR: 'ip-rr';
 IPG_BIT_TIME: 'ipg-bit-time';
+IPV6: 'ipv6';
 INBOUND: 'inbound';
 INTERFACE: 'interface';
 KERBEROS_KDC: 'kerberos-kdc';
@@ -158,6 +160,7 @@ LDAP
 ;
 LEAST_CONNECTION: 'least-connection';
 LEAST_REQUEST: 'least-request';
+LINK_LOCAL: 'link-local';
 LLDP: 'lldp';
 LOAD_INTERVAL: 'load-interval';
 LOCAL_PREFERENCE: 'local-preference';
@@ -342,6 +345,8 @@ IP_SLASH_PREFIX: F_IpSlashPrefix;
 
 IPV6_ADDRESS: F_Ipv6Address;
 
+IPV6_SLASH_PREFIX: F_Ipv6Address F_Ipv6SlashLength;
+
 NEWLINE: F_Newline;
 
 UINT8: F_Uint8;
@@ -518,6 +523,15 @@ F_IpPrefixLength
     F_Digit
     | [12] F_Digit
     | [3] [012]
+;
+
+fragment
+F_Ipv6SlashLength
+:
+  '/' F_Digit
+  | '/' F_PositiveDigit F_Digit
+  | '/1' [01] F_Digit
+  | '/12' [0-8]
 ;
 
 fragment

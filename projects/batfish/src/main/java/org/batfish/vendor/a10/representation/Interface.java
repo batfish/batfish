@@ -1,9 +1,12 @@
 package org.batfish.vendor.a10.representation;
 
 import java.io.Serializable;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 
 /** Datamodel class representing a configured A10 interface. */
 public class Interface implements Serializable {
@@ -26,6 +29,21 @@ public class Interface implements Serializable {
 
   public @Nullable ConcreteInterfaceAddress getIpAddress() {
     return _ipAddress;
+  }
+
+  /** The configured global IPv6 addresses, keyed by address. */
+  public @Nonnull SortedMap<ConcreteInterfaceAddress6, InterfaceIpv6Address> getIpv6Addresses() {
+    return _ipv6Addresses;
+  }
+
+  /** Whether {@code ipv6 enable} is configured. */
+  public boolean getIpv6Enable() {
+    return _ipv6Enable;
+  }
+
+  /** The configured link-local IPv6 address. */
+  public @Nullable InterfaceIpv6Address getIpv6LinkLocalAddress() {
+    return _ipv6LinkLocalAddress;
   }
 
   public @Nullable Integer getMtu() {
@@ -60,6 +78,19 @@ public class Interface implements Serializable {
     _ipAddress = ipAddress;
   }
 
+  /** Adds a global IPv6 address, replacing any earlier configuration of the same address. */
+  public void addIpv6Address(InterfaceIpv6Address address) {
+    _ipv6Addresses.put(address.getAddress(), address);
+  }
+
+  public void setIpv6Enable(boolean ipv6Enable) {
+    _ipv6Enable = ipv6Enable;
+  }
+
+  public void setIpv6LinkLocalAddress(InterfaceIpv6Address ipv6LinkLocalAddress) {
+    _ipv6LinkLocalAddress = ipv6LinkLocalAddress;
+  }
+
   public void setMtu(Integer mtu) {
     _mtu = mtu;
   }
@@ -85,6 +116,7 @@ public class Interface implements Serializable {
   }
 
   public Interface(Type type, int number) {
+    _ipv6Addresses = new TreeMap<>();
     _number = number;
     _type = type;
   }
@@ -93,6 +125,9 @@ public class Interface implements Serializable {
   private @Nullable Boolean _enabled;
   private final @Nonnull Type _type;
   private @Nullable ConcreteInterfaceAddress _ipAddress;
+  private final @Nonnull SortedMap<ConcreteInterfaceAddress6, InterfaceIpv6Address> _ipv6Addresses;
+  private boolean _ipv6Enable;
+  private @Nullable InterfaceIpv6Address _ipv6LinkLocalAddress;
   private @Nullable InterfaceLldp _lldp;
   private @Nullable Integer _mtu;
   private @Nullable String _name;
