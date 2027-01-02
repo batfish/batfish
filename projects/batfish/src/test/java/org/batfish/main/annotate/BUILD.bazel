@@ -15,8 +15,14 @@ junit_tests(
         "//projects/batfish/src/test/resources/org/batfish/main/annotate/testconfigs",
     ],
     tags = ["cpu:4"],
+    runtime_deps = [
+        "//projects/batfish/src/main/java/org/batfish/grammar/flatjuniper",
+        "//projects/batfish/src/main/java/org/batfish/grammar/fortios",
+        "//projects/batfish/src/main/java/org/batfish/vendor/fastpath/grammar",
+        "//projects/batfish/src/main/java/org/batfish/vendor/sros/grammar",
+    ],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/common",
         "@maven//:com_google_code_findbugs_jsr305",
         "@maven//:com_google_guava_guava",

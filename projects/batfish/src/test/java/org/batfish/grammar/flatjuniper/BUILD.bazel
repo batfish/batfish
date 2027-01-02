@@ -30,11 +30,12 @@ junit_tests(
     tags = ["cpu:4"],
     deps = [
         ":testlib",
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/batfish/src/main/antlr4/org/batfish/grammar/flatjuniper",
         "//projects/batfish/src/main/java/org/batfish/grammar/flatjuniper",
         "//projects/batfish/src/main/java/org/batfish/representation/juniper",
+        "//projects/batfish/src/test/java:junos_grammar_testlib",
         "//projects/common",
         "//projects/common/src/test/java/org/batfish/common/matchers",
         "//projects/common/src/test/java/org/batfish/datamodel/matchers",

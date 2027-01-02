@@ -11,7 +11,6 @@ java_library(
         "//:auto_service_plugin",
     ],
     deps = [
-        "//projects/batfish/src/main/java/org/batfish/vendor/a10/representation",
         "//projects/bdd",
         "//projects/common",
         "@maven//:com_fasterxml_jackson_core_jackson_annotations",

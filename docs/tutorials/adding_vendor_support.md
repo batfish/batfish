@@ -184,10 +184,21 @@ private @Nullable ConfigurationFormat checkAcme() {
 > `VendorConfigurationFormatDetectorTest` is where you lock this ordering down with a
 > test.
 
-**Wire the parse job.** In `ParseVendorConfigurationJob.java`, add a `case ACME:`. Until
-your parser exists, route the format through `UNIMPLEMENTED_FORMATS` so it is detected
-deterministically (status UNSUPPORTED, no crash) rather than misclassified; remove it from
-that set once Step 4 lands.
+**Register the parser.** The Batfish core does not depend on any vendor. It finds parsers at
+runtime through `VendorParsers`, so a vendor needs:
+
+- An `AcmeVendorParser` in the vendor's grammar package that implements `VendorParser`, is
+  annotated `@AutoService(VendorParser.class)`, and returns `ACME` from `getFormats()`. Copy
+  `CiscoNxosVendorParser`.
+- In the grammar library's `BUILD.bazel`, `plugins = ["//:auto_service_plugin"]` and the dep
+  `@maven//:com_google_auto_service_auto_service_annotations`.
+- The grammar library in `VENDOR_PARSERS` in
+  `projects/batfish/src/main/java/org/batfish/BUILD.bazel`, and `ACME` in the expected set of
+  `AllVendorParsersTest`.
+
+Until your parser exists, route the format through `UNIMPLEMENTED_FORMATS` in
+`ParseVendorConfigurationJob.java` so it is detected deterministically (status UNSUPPORTED, no
+crash) rather than misclassified; remove it from that set once Step 4 lands.
 
 Test detection now in `VendorConfigurationFormatDetectorTest` — assert it classifies a
 real captured config (and the flat form, and any RANCID alias) as your format before
@@ -654,7 +665,8 @@ projects/batfish/src/main/
     │   ├── AcmeBaseLexer.java
     │   ├── AcmeCombinedParser.java
     │   ├── AcmeControlPlaneExtractor.java
-    │   └── AcmeConfigurationBuilder.java   # the BatfishListener
+    │   ├── AcmeConfigurationBuilder.java   # the BatfishListener
+    │   └── AcmeVendorParser.java           # registers the parser for ACME
     └── representation/
         ├── AcmeConfiguration.java          # vendor model + toVendorIndependent...()
         ├── AcmeInterface.java, AcmeBgp*.java, ...
@@ -664,7 +676,7 @@ projects/batfish/src/test/java/org/batfish/vendor/acme/grammar/
 ```
 
 Plus, outside the vendor package: `ConfigurationFormat.ACME`, a `checkAcme` in
-`VendorConfigurationFormatDetector`, a `case ACME` in `ParseVendorConfigurationJob`, and a
+`VendorConfigurationFormatDetector`, the grammar library in `VENDOR_PARSERS`, and a
 `DeviceModel.ACME_UNSPECIFIED`.
 
 ### The stages, one line each

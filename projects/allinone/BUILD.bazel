@@ -2,6 +2,7 @@ load("@batfish//skylark:thin_jar.bzl", "thin_jar")
 load("@batfish_version//:version.bzl", "BATFISH_VERSION")
 load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
 load("@rules_java//java:defs.bzl", "java_binary")
+load("@rules_java//java:java_library.bzl", "java_library")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -16,7 +17,17 @@ java_binary(
     ],
     main_class = "org.batfish.allinone.Main",
     runtime_deps = [
-        "//projects/allinone/src/main/java/org/batfish/allinone",
+        ":allinone_main_core",
+        "//projects/batfish",
+    ],
+)
+
+# What allinone_main runs, without the vendor parsers. A ref test that parses few formats runs this
+# with the parsers of those formats, so that a change to another vendor does not rerun it.
+java_library(
+    name = "allinone_main_core",
+    runtime_deps = [
+        "//projects/allinone/src/main/java/org/batfish/allinone:allinone_core",
         "//projects/minesweeper",
         "//projects/question/src/main/java/org/batfish/question",
         "@maven//:org_apache_logging_log4j_log4j_core",

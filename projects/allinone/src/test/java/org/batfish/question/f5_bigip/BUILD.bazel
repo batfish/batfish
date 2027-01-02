@@ -5,8 +5,9 @@ junit_tests(
     size = "small",
     srcs = ["F5BigipVipConfigurationTest.java"],
     resources = ["//projects/allinone/src/test/resources/org/batfish/allinone/testconfigs"],
+    runtime_deps = ["//projects/batfish/src/main/java/org/batfish/grammar/f5_bigip_structured"],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/common",
         "//projects/common/src/test/java/org/batfish/datamodel/matchers",

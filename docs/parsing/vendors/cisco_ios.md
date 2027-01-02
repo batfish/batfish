@@ -4,8 +4,8 @@
 
 Batfish once maintained the `cisco` grammar as a single "Frankenparser" spanning every vendor whose
 CLI resembles IOS. That proved a maintenance and correctness burden, and we are unwinding it by
-making this vendor specific to Cisco IOS(-XE). `ParseVendorConfigurationJob` still routes ARUBAOS,
-CADANT, FORCE10, and FOUNDRY configs through this parser, but where they work it is largely by
+making this vendor specific to Cisco IOS(-XE). `CiscoVendorParser` still registers this parser for ARUBAOS,
+CADANT, FORCE10, and FOUNDRY configs, but where they work it is largely by
 accident, and that is expected to get worse over time. A few rules exist only to serve them: the
 `FACILITY` clause of `logging_host` was added for Cadant and is not documented for IOS.
 

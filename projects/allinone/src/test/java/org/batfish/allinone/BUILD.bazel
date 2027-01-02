@@ -1,0 +1,15 @@
+load("@batfish//skylark:junit.bzl", "junit_tests")
+
+# Runs after a change to any vendor, so keep it small.
+junit_tests(
+    name = "AllVendorParsersTest",
+    size = "small",
+    srcs = ["AllVendorParsersTest.java"],
+    runtime_deps = ["//projects/batfish"],
+    deps = [
+        "//projects/common",
+        "@maven//:com_google_guava_guava",
+        "@maven//:org_hamcrest_hamcrest",
+        "@maven//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)

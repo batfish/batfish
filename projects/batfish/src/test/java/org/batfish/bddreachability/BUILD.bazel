@@ -13,7 +13,7 @@ java_library(
         exclude = ["**/*Test.java"],
     ),
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/bdd",
         "//projects/common",
@@ -39,9 +39,10 @@ junit_tests(
     resources = [
         "//projects/batfish/src/test/resources",
     ],
+    runtime_deps = ["//projects/batfish/src/main/java/org/batfish/grammar/cumulus_concatenated"],
     deps = [
         ":testlib",
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/bdd",
         "//projects/common",

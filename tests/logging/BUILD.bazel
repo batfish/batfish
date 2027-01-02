@@ -7,4 +7,5 @@ ref_tests(
         "*.ref",
         "networks/**",
     ]),
+    vendor_parsers = ["//projects/batfish/src/main/java/org/batfish/grammar/cisco"],
 )

@@ -13,8 +13,9 @@ junit_tests(
     resources = [
         "//projects/allinone/src/test/resources/org/batfish/allinone/testrigs/bgpv4-routes/configs",
     ],
+    runtime_deps = ["//projects/batfish/src/main/java/org/batfish/grammar/cisco"],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/common",
         "//projects/common/src/test:common_testlib",

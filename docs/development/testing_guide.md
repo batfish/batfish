@@ -114,6 +114,12 @@ Each test directory typically contains:
 - A `networks` directory: Contains input network configurations
 - A `BUILD.bazel` file: Defines the tests using the `ref_tests` rule
 
+`ref_tests(vendor_parsers = [...])` runs the commands on Batfish with only the listed vendor
+grammar libraries, so the test reruns only after a change to one of those vendors. List the
+library of every format in the test's networks: a missing one fails the test with `No parser for
+file format X is on the classpath` in its output. Without `vendor_parsers` the test runs the
+`allinone_main` binary and reruns after a change to any vendor.
+
 ### Running Reference Tests
 
 To run a specific reference test:
@@ -195,6 +201,41 @@ save. A target that spends most of its time in long-running computation can rest
 `jvm_flags = ["-XX:TieredStopAtLevel=4"]`, which follows the macro's flags on the command line;
 `--jvmopt` precedes them and has no effect. Measure the target both ways with
 `bazel test --cache_test_results=no` before keeping an override.
+
+#### Vendor parsers in test targets
+
+A test target depends on `//projects/batfish:batfish_core` and `//projects/batfish:batfish_testlib`,
+which contain no vendor parser, plus the grammar library of each vendor whose configurations it
+parses. A change to one vendor then reruns only the targets that list it. List a grammar library
+in `deps` if the test uses its classes, and in `runtime_deps` otherwise:
+
+```python
+junit_tests(
+    name = "tests",
+    srcs = glob(["*Test.java"]),
+    runtime_deps = ["//projects/batfish/src/main/java/org/batfish/grammar/cisco"],
+    deps = [
+        "//projects/batfish:batfish_core",
+        "//projects/batfish:batfish_testlib",
+        ...
+    ],
+)
+```
+
+A test that parses a format whose grammar library it does not list fails with `No parser for file
+format X is on the classpath`. `//projects/batfish` has every vendor parser. Do not depend on it
+from a test: the target would rerun after a change to any vendor.
+
+To see which test targets rerun after a change to a library, ask Bazel which tests depend on it:
+
+```bash
+bazel query "kind('_test rule', rdeps(//..., //projects/batfish/src/main/java/org/batfish/representation/fortios))"
+```
+
+For a vendor's grammar or representation library, the answer is the tests of that vendor, the tests
+that list its parser, and the few that use `//projects/batfish`. If nearly every target is listed, a
+library that every test uses has gained a dependency on the vendor, and
+`bazel query "somepath(//projects/batfish:batfish_core, <library>)"` prints the path.
 
 #### Parallel test targets
 

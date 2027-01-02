@@ -20,10 +20,12 @@ java_library(
         ["*.java"],
         exclude = ["A10BaseLexer.java"],
     ),
+    plugins = ["//:auto_service_plugin"],
     deps = [
         "//projects/batfish/src/main/antlr4/org/batfish/vendor/a10/grammar",
         "//projects/batfish/src/main/java/org/batfish/vendor/a10/representation",
         "//projects/common",
+        "@maven//:com_google_auto_service_auto_service_annotations",
         "@maven//:com_google_code_findbugs_jsr305",
         "@maven//:com_google_guava_guava",
         "@maven//:org_antlr_antlr4_runtime",

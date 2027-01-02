@@ -5,8 +5,9 @@ junit_tests(
     size = "small",
     srcs = glob(["**/*Test.java"]),
     resources = ["//projects/allinone/src/test/resources/org/batfish/allinone/testrigs/specifiers-reachability"],
+    runtime_deps = ["//projects/batfish/src/main/java/org/batfish/grammar/cisco"],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/common",
         "//projects/common:common_testlib",

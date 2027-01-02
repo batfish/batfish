@@ -11,8 +11,9 @@ junit_tests(
     resources = [
         "//projects/allinone/src/test/resources/org/batfish/e2e/bgp/forwardingcontext",
     ],
+    runtime_deps = ["//projects/batfish/src/main/java/org/batfish/grammar/flatjuniper"],
     deps = [
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/common",
         "//projects/common/src/test/java/org/batfish/datamodel/matchers",

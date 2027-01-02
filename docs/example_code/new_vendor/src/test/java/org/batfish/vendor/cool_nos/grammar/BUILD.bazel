@@ -22,7 +22,7 @@ junit_tests(
     deps = [
         "//docs/example_code/new_vendor/src/main/java/org/batfish/vendor/cool_nos/grammar",
         "//docs/example_code/new_vendor/src/main/java/org/batfish/vendor/cool_nos/representation",
-        "//projects/batfish",
+        "//projects/batfish:batfish_core",
         "//projects/batfish:batfish_testlib",
         "//projects/common",
         "//projects/common/src/test/java/org/batfish/common/matchers",

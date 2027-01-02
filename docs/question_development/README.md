@@ -10,6 +10,13 @@ See existing questions (e.g., [CompareFilters](https://github.com/batfish/batfis
 
 NB: the `getName()` method in your subclass of Question must return a String that is unique across all questions.
 
+A question that reads one vendor's representation, as `a10VirtualServerConfiguration` does, goes in
+its own package with its own `BUILD.bazel` (copy
+`projects/question/src/main/java/org/batfish/question/a10/BUILD.bazel`), listed in
+`VENDOR_QUESTIONS` in `projects/batfish/src/main/java/org/batfish/BUILD.bazel`. Do not add a vendor
+dependency to `//projects/question`: `//projects/batfish:batfish_core` has that library at runtime,
+so every test that depends on the core would rerun after a change to that vendor.
+
 ### Adding a new template
 
 See existing templates [here](https://github.com/batfish/batfish/tree/master/questions/stable) and [here](https://github.com/batfish/batfish/tree/master/questions/experimental). You can place your template in either folder or create a new folder. Batfish reads all sub-folders of the [questions folder](https://github.com/batfish/batfish/tree/master/questions/) when loading templates.
