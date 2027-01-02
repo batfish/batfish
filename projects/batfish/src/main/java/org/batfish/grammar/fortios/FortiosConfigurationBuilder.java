@@ -33,8 +33,10 @@ import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.Warnings;
 import org.batfish.common.Warnings.ParseWarning;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Ip6;
 import org.batfish.datamodel.IpWildcard;
 import org.batfish.datamodel.IpsecEncapsulationMode;
 import org.batfish.datamodel.LongSpace;
@@ -210,6 +212,11 @@ import org.batfish.grammar.fortios.FortiosParser.Csi_unset_vlanidContext;
 import org.batfish.grammar.fortios.FortiosParser.Csi_unset_vrfContext;
 import org.batfish.grammar.fortios.FortiosParser.Csiecsip_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Csiecsipe_set_ipContext;
+import org.batfish.grammar.fortios.FortiosParser.Csiecv6_set_ip6_addressContext;
+import org.batfish.grammar.fortios.FortiosParser.Csiecv6_set_ip6_link_localContext;
+import org.batfish.grammar.fortios.FortiosParser.Csiecv6_unset_ip6_addressContext;
+import org.batfish.grammar.fortios.FortiosParser.Csiecv6_unset_ip6_link_localContext;
+import org.batfish.grammar.fortios.FortiosParser.Csiecv6ce_editContext;
 import org.batfish.grammar.fortios.FortiosParser.Csr_set_bufferContext;
 import org.batfish.grammar.fortios.FortiosParser.Csr_unset_bufferContext;
 import org.batfish.grammar.fortios.FortiosParser.Csz_append_interfaceContext;
@@ -254,6 +261,7 @@ import org.batfish.grammar.fortios.FortiosParser.Ip_address_with_mask_or_prefix_
 import org.batfish.grammar.fortios.FortiosParser.Ip_prefixContext;
 import org.batfish.grammar.fortios.FortiosParser.Ip_protocol_numberContext;
 import org.batfish.grammar.fortios.FortiosParser.Ip_wildcardContext;
+import org.batfish.grammar.fortios.FortiosParser.Ipv6_prefixContext;
 import org.batfish.grammar.fortios.FortiosParser.MtuContext;
 import org.batfish.grammar.fortios.FortiosParser.Permit_or_denyContext;
 import org.batfish.grammar.fortios.FortiosParser.Policy_actionContext;
@@ -1202,6 +1210,40 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
     }
 
     _currentSecondaryip.setIp(sip);
+  }
+
+  @Override
+  public void exitCsiecv6ce_edit(Csiecv6ce_editContext ctx) {
+    toInterfaceAddress6(ctx, ctx.ipv6_prefix())
+        .ifPresent(_currentInterface.getIp6ExtraAddresses()::add);
+  }
+
+  @Override
+  public void exitCsiecv6_set_ip6_address(Csiecv6_set_ip6_addressContext ctx) {
+    if (isDefaultIp6Address(ctx.ipv6_prefix())) {
+      _currentInterface.setIp6Address(null);
+      return;
+    }
+    toInterfaceAddress6(ctx, ctx.ipv6_prefix()).ifPresent(_currentInterface::setIp6Address);
+  }
+
+  @Override
+  public void exitCsiecv6_set_ip6_link_local(Csiecv6_set_ip6_link_localContext ctx) {
+    if (isDefaultIp6Address(ctx.ipv6_prefix())) {
+      _currentInterface.setIp6LinkLocal(null);
+      return;
+    }
+    toInterfaceAddress6(ctx, ctx.ipv6_prefix()).ifPresent(_currentInterface::setIp6LinkLocal);
+  }
+
+  @Override
+  public void exitCsiecv6_unset_ip6_address(Csiecv6_unset_ip6_addressContext ctx) {
+    _currentInterface.setIp6Address(null);
+  }
+
+  @Override
+  public void exitCsiecv6_unset_ip6_link_local(Csiecv6_unset_ip6_link_localContext ctx) {
+    _currentInterface.setIp6LinkLocal(null);
   }
 
   @Override
@@ -3676,6 +3718,23 @@ public final class FortiosConfigurationBuilder extends FortiosParserBaseListener
       assert ctx.ip_address() != null && ctx.subnet_mask() != null;
       return ConcreteInterfaceAddress.create(toIp(ctx.ip_address()), toIp(ctx.subnet_mask()));
     }
+  }
+
+  /** Whether this is {@code ::/0}, the default value, which means there is no address. */
+  private static boolean isDefaultIp6Address(Ipv6_prefixContext ctx) {
+    String[] parts = ctx.getText().split("/");
+    return Ip6.parse(parts[0]).equals(Ip6.ZERO) && Integer.parseInt(parts[1]) == 0;
+  }
+
+  private @Nonnull Optional<ConcreteInterfaceAddress6> toInterfaceAddress6(
+      ParserRuleContext messageCtx, Ipv6_prefixContext ctx) {
+    String[] parts = ctx.getText().split("/");
+    int length = Integer.parseInt(parts[1]);
+    if (length == 0) {
+      warn(messageCtx, "Ignoring IPv6 address with prefix length 0");
+      return Optional.empty();
+    }
+    return Optional.of(ConcreteInterfaceAddress6.create(Ip6.parse(parts[0]), length));
   }
 
   private @Nonnull Prefix toPrefix(Ip_address_with_mask_or_prefixContext ctx) {

@@ -80,6 +80,7 @@ import org.apache.commons.lang3.SerializationUtils;
 import org.batfish.common.BatfishLogger;
 import org.batfish.common.Warning;
 import org.batfish.common.Warnings;
+import org.batfish.common.Warnings.ParseWarning;
 import org.batfish.common.bdd.BDDPacket;
 import org.batfish.common.bdd.BDDSourceManager;
 import org.batfish.common.bdd.IpAccessListToBdd;
@@ -97,6 +98,7 @@ import org.batfish.datamodel.BddTestbed;
 import org.batfish.datamodel.BgpActivePeerConfig;
 import org.batfish.datamodel.Bgpv4Route;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.ConnectedRoute;
 import org.batfish.datamodel.DiffieHellmanGroup;
@@ -1368,7 +1370,7 @@ final class FortiosGrammarTest {
     String hostname = "iface_ipv6";
     FortiosConfiguration vc = parseVendorConfig(hostname);
 
-    // The ipv6 block is ignored, and the rest of the interface config is kept.
+    // The ipv6 block does not disturb the rest of the interface config.
     Map<String, Interface> ifaces = vc.getInterfaces();
     assertThat(ifaces, hasKeys("port1", "port2"));
     assertThat(
@@ -1637,6 +1639,89 @@ final class FortiosGrammarTest {
                 allOf(hasComment("This syntax is unrecognized"), hasText("unset src-check")))));
     assertThat(vc.getInterfaces().keySet(), containsInAnyOrder("port1", "port2"));
     assertThat(vc.getInterfaces().get("port1").getAlias(), equalTo("after_unset"));
+  }
+
+  private @Nonnull List<ParseWarning> getParseWarnings(String hostname) throws IOException {
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    batfish.getSettings().setDisableUnrecognized(false);
+    Warnings warnings =
+        batfish
+            .loadParseVendorConfigurationAnswerElement(batfish.getSnapshot())
+            .getWarnings()
+            .get("configs/" + hostname);
+    return warnings == null ? ImmutableList.of() : warnings.getParseWarnings();
+  }
+
+  @Test
+  void testInterfaceIpv6AddressExtraction() throws IOException {
+    FortiosConfiguration vc = parseVendorConfig("iface_ipv6_address");
+    assertThat(getParseWarnings("iface_ipv6_address"), empty());
+
+    Map<String, Interface> ifaces = vc.getInterfaces();
+    assertThat(ifaces.keySet(), containsInAnyOrder("port1", "port2", "port3", "port4", "port5"));
+
+    Interface port1 = ifaces.get("port1");
+    assertThat(port1.getIp(), equalTo(ConcreteInterfaceAddress.parse("192.168.122.2/24")));
+    assertThat(port1.getIp6Address(), equalTo(ConcreteInterfaceAddress6.parse("2001:db8:1::1/64")));
+    assertThat(
+        port1.getIp6ExtraAddresses(),
+        contains(
+            ConcreteInterfaceAddress6.parse("2001:db8:2::1/64"),
+            ConcreteInterfaceAddress6.parse("2001:db8:3::1/128")));
+    assertThat(port1.getIp6LinkLocal(), equalTo(ConcreteInterfaceAddress6.parse("fe80::1/64")));
+    assertThat(port1.getAlias(), equalTo("after ipv6"));
+
+    Interface port2 = ifaces.get("port2");
+    assertThat(port2.getIp6Address(), equalTo(ConcreteInterfaceAddress6.parse("2001:db8:6::1/64")));
+    assertThat(port2.getIp6ExtraAddresses(), empty());
+    assertThat(port2.getIp6LinkLocal(), equalTo(ConcreteInterfaceAddress6.parse("fe80::2/64")));
+
+    // unset, ::/0, and an empty block all leave no address
+    for (String name : ImmutableList.of("port3", "port4", "port5")) {
+      Interface iface = ifaces.get(name);
+      assertNull(iface.getIp6Address());
+      assertNull(iface.getIp6LinkLocal());
+      assertThat(iface.getIp6ExtraAddresses(), empty());
+    }
+  }
+
+  @Test
+  void testInterfaceIpv6Warnings() throws IOException {
+    String hostname = "iface_ipv6_warn";
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    batfish.getSettings().setDisableUnrecognized(false);
+    FortiosConfiguration vc =
+        (FortiosConfiguration)
+            batfish.loadVendorConfigurations(batfish.getSnapshot()).get(hostname);
+    assertThat(
+        getParseWarnings(hostname),
+        containsInAnyOrder(
+            allOf(
+                hasComment("Ignoring IPv6 address with prefix length 0"),
+                hasText("ip6-address 2001:db8::1/0")),
+            allOf(
+                hasComment("This syntax is unrecognized"),
+                hasText(containsString("set ip6-address 2001:db8::1"))),
+            allOf(
+                hasComment("Ignoring IPv6 address with prefix length 0"),
+                hasText(containsString("edit ::/0")))));
+
+    Interface port1 = vc.getInterfaces().get("port1");
+    assertNull(port1.getIp6Address());
+    assertThat(port1.getIp6ExtraAddresses(), empty());
+    assertThat(port1.getAlias(), equalTo("after ipv6"));
+  }
+
+  @Test
+  void testInterfaceIpv6InVdomWrapper() throws IOException {
+    FortiosConfiguration vc = parseVendorConfig("vdom_iface_ipv6");
+    assertThat(getParseWarnings("vdom_iface_ipv6"), empty());
+    Interface port1 = vc.getInterfaces().get("port1");
+    assertThat(port1.getIp6Address(), equalTo(ConcreteInterfaceAddress6.parse("2001:db8::1/64")));
+    assertThat(
+        port1.getIp6ExtraAddresses(),
+        contains(ConcreteInterfaceAddress6.parse("2001:db8:1::1/64")));
+    assertThat(vc.getZones(), hasKey("z1"));
   }
 
   @Test

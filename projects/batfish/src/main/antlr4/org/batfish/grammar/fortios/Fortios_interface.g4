@@ -19,9 +19,40 @@ csie
     | csie_unset
 ;
 
-csie_config: CONFIG (csiec_secondaryip | csiec_ignored);
+csie_config: CONFIG (csiec_ipv6 | csiec_secondaryip | csiec_ignored);
 
 csiec_ignored: IGNORED_CONFIG_BLOCK END newline;
+
+csiec_ipv6: IPV6 newline csiecv6* END newline;
+
+csiecv6
+:
+    csiecv6_config
+    | csiecv6_null
+    | csiecv6_set
+    | csiecv6_unset
+;
+
+csiecv6_config: CONFIG (csiecv6c_extra_addr | csiec_ignored);
+
+csiecv6c_extra_addr: IP6_EXTRA_ADDR newline csiecv6ce_edit* END newline;
+
+csiecv6ce_edit: EDIT ipv6_prefix newline NEXT newline;
+
+csiecv6_set: SET (csiecv6_set_ip6_address | csiecv6_set_ip6_link_local);
+
+csiecv6_set_ip6_address: IP6_ADDRESS ipv6_prefix newline;
+
+csiecv6_set_ip6_link_local: IP6_LINK_LOCAL ipv6_prefix newline;
+
+csiecv6_unset: UNSET (csiecv6_unset_ip6_address | csiecv6_unset_ip6_link_local);
+
+csiecv6_unset_ip6_address: IP6_ADDRESS newline;
+
+csiecv6_unset_ip6_link_local: IP6_LINK_LOCAL newline;
+
+// Attributes that are not modeled.
+csiecv6_null: (APPEND | CLEAR | SELECT | SET | UNSELECT | UNSET) IGNORED_ATTRIBUTE newline;
 
 csiec_secondaryip: SECONDARYIP newline csiecsip_edit* END newline;
 

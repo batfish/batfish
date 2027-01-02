@@ -1,0 +1,17 @@
+config system global
+    set hostname "iface_ipv6_warn"
+end
+config system interface
+    edit "port1"
+        set type physical
+        config ipv6
+            set ip6-address 2001:db8::1/0
+            set ip6-address 2001:db8::1
+            config ip6-extra-addr
+                edit ::/0
+                next
+            end
+        end
+        set alias "after ipv6"
+    next
+end
