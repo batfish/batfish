@@ -12,12 +12,14 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Table;
 import java.io.File;
@@ -25,6 +27,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.annotation.Nullable;
 import org.batfish.common.NetworkSnapshot;
 import org.batfish.common.plugin.TracerouteEngine;
 import org.batfish.config.Settings;
@@ -33,11 +36,20 @@ import org.batfish.datamodel.AnnotatedRoute;
 import org.batfish.datamodel.AsPath;
 import org.batfish.datamodel.Configuration;
 import org.batfish.datamodel.EvpnRoute;
+import org.batfish.datamodel.EvpnType5Route;
 import org.batfish.datamodel.Flow;
 import org.batfish.datamodel.GenericRib;
 import org.batfish.datamodel.Ip;
+import org.batfish.datamodel.Names;
+import org.batfish.datamodel.OriginMechanism;
+import org.batfish.datamodel.OriginType;
 import org.batfish.datamodel.Prefix;
+import org.batfish.datamodel.ReceivedFromSelf;
+import org.batfish.datamodel.RoutingProtocol;
+import org.batfish.datamodel.bgp.RouteDistinguisher;
 import org.batfish.datamodel.flow.Trace;
+import org.batfish.datamodel.route.nh.NextHopDiscard;
+import org.batfish.datamodel.routing_policy.Environment.Direction;
 import org.batfish.dataplane.ibdp.IncrementalDataPlane;
 import org.batfish.main.Batfish;
 import org.batfish.main.BatfishTestUtils;
@@ -181,6 +193,14 @@ class EvpnType5JuniperTest {
             isEvpnType5RouteThat(
                 allOf(
                     hasPrefix(Prefix.parse("10.99.0.0/31")), hasAsPath(equalTo(AsPath.empty()))))));
+    // router1's own EVPN RIB holds the route without its AS, which is added only on advertisement.
+    assertThat(
+        dp.getEvpnRoutes().get("router1", Configuration.DEFAULT_VRF_NAME),
+        hasItem(
+            isEvpnType5RouteThat(
+                allOf(
+                    hasPrefix(Prefix.parse("192.168.99.0/24")),
+                    hasAsPath(equalTo(AsPath.ofSingletonAsSets(65200L)))))));
     // router1's own BGP route is unchanged.
     assertThat(
         dp.getBgpRoutes().get("router1", "TENANT-A"),
@@ -188,6 +208,92 @@ class EvpnType5JuniperTest {
             allOf(
                 hasPrefix(Prefix.parse("192.168.99.0/24")),
                 hasAsPath(equalTo(AsPath.ofSingletonAsSets(65200L))))));
+  }
+
+  @Test
+  void testEvpnPeerExportPolicy() throws IOException {
+    // Only an iBGP EVPN session with a local-as other than the router's AS makes Junos prepend.
+    assertThat(evpnExport(65100, RoutingProtocol.BGP, RoutingProtocol.BGP, 65200), nullValue());
+    AsPath learned = AsPath.ofSingletonAsSets(65200L);
+    assertThat(
+        evpnExport(65000, RoutingProtocol.BGP, RoutingProtocol.BGP, 65200),
+        equalTo(AsPath.ofSingletonAsSets(65100L, 65200L)));
+    // Routes redistributed or learned over iBGP are not prepended.
+    assertThat(
+        evpnExport(65000, RoutingProtocol.BGP, RoutingProtocol.CONNECTED, 65200), equalTo(learned));
+    assertThat(
+        evpnExport(65000, RoutingProtocol.IBGP, RoutingProtocol.BGP, 65200), equalTo(learned));
+    // Nor are routes from the eBGP EVPN neighbor in AS 65002.
+    assertThat(
+        evpnExport(65000, RoutingProtocol.BGP, RoutingProtocol.BGP, 65002),
+        equalTo(AsPath.ofSingletonAsSets(65002L)));
+  }
+
+  /**
+   * Converts a router in AS 65100 with an iBGP EVPN session using {@code localAs} and an eBGP EVPN
+   * session to AS 65002. If the iBGP session's EVPN address family has an export policy of its own,
+   * returns the AS path that the policy gives a type 5 route with AS path {@code firstAs}.
+   * Otherwise returns {@code null}.
+   */
+  private @Nullable AsPath evpnExport(
+      long localAs, RoutingProtocol protocol, RoutingProtocol srcProtocol, long firstAs)
+      throws IOException {
+    String config =
+        String.join(
+            "\n",
+            "set system host-name r1",
+            "set interfaces lo0 unit 0 family inet address 10.0.0.1/32",
+            "set routing-options router-id 10.0.0.1",
+            "set routing-options autonomous-system 65100",
+            "set protocols bgp group overlay type internal",
+            "set protocols bgp group overlay local-address 10.0.0.1",
+            // With a local-as equal to the router's AS, the group needs no local-as statement.
+            localAs == 65100 ? "" : "set protocols bgp group overlay local-as " + localAs,
+            "set protocols bgp group overlay family evpn signaling",
+            "set protocols bgp group overlay neighbor 10.0.0.2",
+            "set protocols bgp group dci type external",
+            "set protocols bgp group dci local-address 10.0.0.1",
+            "set protocols bgp group dci family evpn signaling",
+            "set protocols bgp group dci neighbor 10.0.0.3 peer-as 65002",
+            "set routing-instances T instance-type vrf",
+            "set routing-instances T protocols evpn ip-prefix-routes vni 10",
+            "");
+    Batfish batfish =
+        BatfishTestUtils.getBatfishFromTestrigText(
+            TestrigText.builder().setConfigurationText(ImmutableMap.of("r1", config)).build(),
+            _folder);
+    Configuration c = batfish.loadConfigurations(batfish.getSnapshot()).get("r1");
+    String policy =
+        c.getDefaultVrf()
+            .getBgpProcess()
+            .getActiveNeighbors()
+            .get(Ip.parse("10.0.0.2"))
+            .getEvpnAddressFamily()
+            .getExportPolicy();
+    if (!policy.equals(
+        Names.generatedBgpPeerEvpnExportPolicyName(
+            Configuration.DEFAULT_VRF_NAME, "10.0.0.2/32"))) {
+      return null;
+    }
+    EvpnType5Route route =
+        EvpnType5Route.builder()
+            .setNetwork(Prefix.parse("192.168.99.0/24"))
+            .setAsPath(AsPath.ofSingletonAsSets(firstAs))
+            .setNextHop(NextHopDiscard.instance())
+            .setOriginatorIp(Ip.parse("10.0.0.1"))
+            .setOriginMechanism(OriginMechanism.LEARNED)
+            .setOriginType(OriginType.IGP)
+            .setProtocol(protocol)
+            .setReceivedFrom(ReceivedFromSelf.instance())
+            .setRouteDistinguisher(RouteDistinguisher.from(1L, 1L))
+            .setSrcProtocol(srcProtocol)
+            .setVni(10)
+            .build();
+    // As on export in the data plane, the next hop is not yet set.
+    EvpnType5Route.Builder out = route.toBuilder();
+    out.clearNextHop();
+    c.getRoutingPolicies().get(policy).processBgpRoute(route, out, null, Direction.OUT, null);
+    return out.setNextHop(NextHopDiscard.instance()).build().getAsPath();
   }
 
   @Test

@@ -6,6 +6,7 @@ import static org.batfish.datamodel.BgpPeerConfig.ALL_AS_NUMBERS;
 import static org.batfish.datamodel.BumTransportMethod.UNICAST_FLOOD_GROUP;
 import static org.batfish.datamodel.Configuration.DEFAULT_VRF_NAME;
 import static org.batfish.datamodel.Names.escapeNameIfNeeded;
+import static org.batfish.datamodel.Names.generatedBgpPeerEvpnExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerExportPolicyName;
 import static org.batfish.datamodel.Names.generatedBgpPeerImportPolicyName;
 import static org.batfish.datamodel.Names.generatedFibExportPolicyName;
@@ -44,7 +45,6 @@ import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Ordering;
 import com.google.common.collect.Range;
-import com.google.common.collect.Streams;
 import java.io.Serializable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -172,6 +172,9 @@ import org.batfish.datamodel.route.nh.NextHopInterface;
 import org.batfish.datamodel.route.nh.NextHopIp;
 import org.batfish.datamodel.route.nh.NextHopVrf;
 import org.batfish.datamodel.routing_policy.RoutingPolicy;
+import org.batfish.datamodel.routing_policy.as_path.AsPathMatchRegex;
+import org.batfish.datamodel.routing_policy.as_path.InputAsPath;
+import org.batfish.datamodel.routing_policy.as_path.MatchAsPath;
 import org.batfish.datamodel.routing_policy.communities.CommunityIs;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchAny;
 import org.batfish.datamodel.routing_policy.communities.CommunityMatchExpr;
@@ -203,6 +206,7 @@ import org.batfish.datamodel.routing_policy.expr.MatchPrefixSet;
 import org.batfish.datamodel.routing_policy.expr.MatchProtocol;
 import org.batfish.datamodel.routing_policy.expr.MatchSourceProtocol;
 import org.batfish.datamodel.routing_policy.expr.NamedPrefixSet;
+import org.batfish.datamodel.routing_policy.expr.Not;
 import org.batfish.datamodel.routing_policy.expr.TrackSucceeded;
 import org.batfish.datamodel.routing_policy.statement.Comment;
 import org.batfish.datamodel.routing_policy.statement.If;
@@ -1020,7 +1024,8 @@ public final class JuniperConfiguration extends VendorConfiguration {
                         .build())
                 .setL2Vnis(convertL2VniConfigs(routingInstance))
                 .setL3Vnis(convertL3VniConfigs())
-                .setExportPolicy(peerExportPolicyName)
+                .setExportPolicy(
+                    evpnPeerExportPolicy(routingInstance, ig, ibgp, peerExportPolicyName))
                 .setRouteReflectorClient(
                     firstNonNull(ig.getClusterId(), routingInstance.getRouterId()) != null
                         && ig.getClusterId() != null);
@@ -4580,8 +4585,6 @@ public final class JuniperConfiguration extends VendorConfiguration {
       }
     }
 
-    Long prependAs = getEvpnIprPrependAs(defaultVrf, defaultRi.getAs());
-
     for (Entry<String, RoutingInstance> e : _masterLogicalSystem.getRoutingInstances().entrySet()) {
       String riName = e.getKey();
       RoutingInstance ri = e.getValue();
@@ -4676,9 +4679,9 @@ public final class JuniperConfiguration extends VendorConfiguration {
         _w.pedantic("IP-VRF missing vrf-target or vrf-target export in routing-instance " + riName);
       } else {
         String bgpExportPolicyName = null;
-        if (vrfExportPolicyName != null || prependAs != null) {
+        if (vrfExportPolicyName != null) {
           bgpExportPolicyName = generatedEvpnIprBgpExportPolicyName(riName);
-          buildEvpnIprBgpExportPolicy(bgpExportPolicyName, vrfExportPolicyName, prependAs);
+          buildEvpnIprBgpExportPolicy(bgpExportPolicyName, vrfExportPolicyName);
         }
         // Create Bgpv4ToEvpnVrfLeakConfig on default VRF
         getOrInitVrfLeakConfig(defaultVrf)
@@ -4797,25 +4800,6 @@ public final class JuniperConfiguration extends VendorConfiguration {
   }
 
   /**
-   * Returns the AS that Junos prepends when it advertises a route learned from a VRF's eBGP
-   * neighbor as an EVPN type 5 route, or {@code null} if it prepends none. Junos prepends the
-   * router's AS when an iBGP EVPN session uses a different {@code local-as}.
-   */
-  private static @Nullable Long getEvpnIprPrependAs(Vrf defaultVrf, @Nullable Long routerAs) {
-    if (routerAs == null || defaultVrf.getBgpProcess() == null) {
-      return null;
-    }
-    boolean overlayUsesOtherAs =
-        Streams.stream(defaultVrf.getBgpProcess().getAllPeerConfigs())
-            .anyMatch(peer ->
-                peer.getEvpnAddressFamily() != null
-                    && peer.getLocalAs() != null
-                    && !peer.getLocalAs().equals(routerAs)
-                    && peer.getRemoteAsns().equals(LongSpace.of(peer.getLocalAs())));
-    return overlayUsesOtherAs ? routerAs : null;
-  }
-
-  /**
    * Builds the policy that applies the routing instance's {@code vrf-export} chain, which rejects a
    * route that no policy accepts. Returns its name, or {@code null} if no policy in the chain is
    * defined.
@@ -4845,30 +4829,21 @@ public final class JuniperConfiguration extends VendorConfiguration {
   }
 
   /** Builds the policy applied to routes leaked from a tenant VRF's BGP RIB into EVPN type 5. */
-  private void buildEvpnIprBgpExportPolicy(
-      String name, @Nullable String vrfExportPolicyName, @Nullable Long prependAs) {
-    RoutingPolicy.Builder policy = RoutingPolicy.builder().setOwner(_c).setName(name);
-    if (vrfExportPolicyName != null) {
-      // Redistributed routes have already passed vrf-export; see the redistribution policy.
-      policy.addStatement(
-          new If(
-              new MatchSourceProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP),
-              ImmutableList.of(
-                  new If(
-                      new CallExpr(vrfExportPolicyName),
-                      ImmutableList.of(),
-                      ImmutableList.of(Statements.ReturnFalse.toStaticStatement())))));
-    }
-    if (prependAs != null) {
-      policy.addStatement(
-          new If(
-              // Only routes learned from eBGP neighbors have source protocol BGP.
-              new MatchSourceProtocol(RoutingProtocol.BGP),
-              ImmutableList.of(
-                  new PrependAsPath(
-                      new LiteralAsList(ImmutableList.of(new ExplicitAs(prependAs)))))));
-    }
-    policy.addStatement(Statements.ReturnTrue.toStaticStatement()).build();
+  private void buildEvpnIprBgpExportPolicy(String name, String vrfExportPolicyName) {
+    RoutingPolicy.builder()
+        .setOwner(_c)
+        .setName(name)
+        // Redistributed routes have already passed vrf-export; see the redistribution policy.
+        .addStatement(
+            new If(
+                new MatchSourceProtocol(RoutingProtocol.BGP, RoutingProtocol.IBGP),
+                ImmutableList.of(
+                    new If(
+                        new CallExpr(vrfExportPolicyName),
+                        ImmutableList.of(),
+                        ImmutableList.of(Statements.ReturnFalse.toStaticStatement())))))
+        .addStatement(Statements.ReturnTrue.toStaticStatement())
+        .build();
   }
 
   private static String generatedEvpnIprVrfExportPolicyName(String vrfName) {
@@ -4885,6 +4860,65 @@ public final class JuniperConfiguration extends VendorConfiguration {
 
   private static String generatedEvpnToBgpv4VrfLeakPolicyName(String vrfName) {
     return "~EVPN_TO_BGPV4_VRF_LEAK_POLICY:" + vrfName + "~";
+  }
+
+  /**
+   * Returns the name of the export policy of a peer's EVPN address family, given the policy that
+   * the peer otherwise exports with.
+   *
+   * <p>Junos prepends the router's AS when it advertises a route learned from a VRF's eBGP neighbor
+   * as an EVPN type 5 route on an iBGP session with a different {@code local-as}. Its own EVPN RIB
+   * holds the route without that AS.
+   */
+  private String evpnPeerExportPolicy(
+      RoutingInstance routingInstance, IpBgpGroup ig, boolean ibgp, String peerExportPolicyName) {
+    Long routerAs = _masterLogicalSystem.getDefaultRoutingInstance().getAs();
+    if (!routingInstance.getName().equals(Configuration.DEFAULT_VRF_NAME)
+        || !ibgp
+        || routerAs == null
+        || routerAs.equals(ig.getLocalAs())
+        || _masterLogicalSystem.getRoutingInstances().values().stream()
+            .allMatch(ri -> ri.getEvpnIpPrefixRoutes() == null)) {
+      return peerExportPolicyName;
+    }
+    String name =
+        generatedBgpPeerEvpnExportPolicyName(
+            routingInstance.getName(), ig.getRemoteAddress().toString());
+    // Routes the router learned over eBGP, whether in a VRF or from an EVPN neighbor.
+    ImmutableList.Builder<BooleanExpr> learnedOverEbgp = ImmutableList.builder();
+    learnedOverEbgp.add(
+        new MatchProtocol(RoutingProtocol.BGP), new MatchSourceProtocol(RoutingProtocol.BGP));
+    // Exclude those from eBGP EVPN neighbors, recognized by the first AS of the path.
+    String evpnEbgpAses =
+        routingInstance.getIpBgpGroups().values().stream()
+            .filter(g -> Boolean.TRUE.equals(g.getEvpnAf()) && g.getPeerAs() != null)
+            .filter(g -> !g.getPeerAs().equals(g.getLocalAs()))
+            .map(g -> g.getPeerAs().toString())
+            .distinct()
+            .sorted()
+            .collect(Collectors.joining("|"));
+    if (!evpnEbgpAses.isEmpty()) {
+      learnedOverEbgp.add(
+          new Not(
+              MatchAsPath.of(
+                  InputAsPath.instance(), AsPathMatchRegex.of("^(" + evpnEbgpAses + ")($| )"))));
+    }
+    RoutingPolicy.builder()
+        .setOwner(_c)
+        .setName(name)
+        .addStatement(
+            new If(
+                new Conjunction(learnedOverEbgp.build()),
+                ImmutableList.of(
+                    new PrependAsPath(
+                        new LiteralAsList(ImmutableList.of(new ExplicitAs(routerAs)))))))
+        .addStatement(
+            new If(
+                new CallExpr(peerExportPolicyName),
+                ImmutableList.of(Statements.ReturnTrue.toStaticStatement()),
+                ImmutableList.of(Statements.ReturnFalse.toStaticStatement())))
+        .build();
+    return name;
   }
 
   /** Build L3 VNI configs for the EVPN address family on BGP peers. */
