@@ -106,6 +106,7 @@ import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsa
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.FLOW_MONITOR_EXPORTER;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.FLOW_MONITOR_RECORD;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_CHANNEL_GROUP;
+import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_IPV6_POLICY;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_IPV6_TRAFFIC_FILTER_IN;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_IPV6_TRAFFIC_FILTER_OUT;
 import static org.batfish.vendor.cisco_nxos.representation.CiscoNxosStructureUsage.INTERFACE_IP_ACCESS_GROUP_IN;
@@ -426,6 +427,7 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ihg_timersContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ihg_trackContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ihgam_key_chainContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6_link_localContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6_policyContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6_traffic_filterContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6r_isisContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Iip6r_ospfv3Context;
@@ -709,6 +711,8 @@ import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rms_tagContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rms_weightContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rmsapp_last_asContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rmsapp_literalContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rmsip6nh_literalContext;
+import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rmsip6nh_unchangedContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rmsipnh_literalContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Rmsipnh_unchangedContext;
 import org.batfish.vendor.cisco_nxos.grammar.CiscoNxosParser.Ro3_af6_a_filter_listContext;
@@ -950,6 +954,9 @@ import org.batfish.vendor.cisco_nxos.representation.RouteMapSetCommunity;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetIpNextHop;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetIpNextHopLiteral;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetIpNextHopUnchanged;
+import org.batfish.vendor.cisco_nxos.representation.RouteMapSetIpv6NextHop;
+import org.batfish.vendor.cisco_nxos.representation.RouteMapSetIpv6NextHopLiteral;
+import org.batfish.vendor.cisco_nxos.representation.RouteMapSetIpv6NextHopUnchanged;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetLocalPreference;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetMetric;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetMetricEigrp;
@@ -6670,6 +6677,16 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
   }
 
   @Override
+  public void exitIip6_policy(Iip6_policyContext ctx) {
+    toString(ctx, ctx.name)
+        .ifPresent(pbrPolicyName -> {
+          _currentInterfaces.forEach(iface -> iface.setIpv6PbrPolicy(pbrPolicyName));
+          _c.referenceStructure(
+              ROUTE_MAP, pbrPolicyName, INTERFACE_IPV6_POLICY, ctx.getStart().getLine());
+        });
+  }
+
+  @Override
   public void exitI_mtu(I_mtuContext ctx) {
     Optional<Integer> mtu = toInteger(ctx, ctx.interface_mtu());
     if (!mtu.isPresent()) {
@@ -7178,7 +7195,10 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
       int eq = eqOption.get();
       low = eq;
       high = eq;
-    } else if (ctx.ge != null || ctx.le != null) {
+    } else if (ctx.ge == null && ctx.le == null) {
+      low = prefixLength;
+      high = prefixLength;
+    } else {
       if (ctx.ge != null) {
         Optional<Integer> geOption = toInteger(ctx, ctx.ge);
         if (!geOption.isPresent()) {
@@ -7199,9 +7219,6 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
       } else {
         high = Prefix6.MAX_PREFIX_LENGTH;
       }
-    } else {
-      low = prefixLength;
-      high = Prefix6.MAX_PREFIX_LENGTH;
     }
     Ipv6PrefixListLine pll =
         new Ipv6PrefixListLine(toLineAction(ctx.action), num, prefix6, new SubRange(low, high));
@@ -7574,6 +7591,36 @@ public final class CiscoNxosControlPlaneExtractor extends CiscoNxosParserBaseLis
       warn(ctx, "Cannot mix unchanged with literal next-hop IP(s) nor peer-address");
     }
     _currentRouteMapEntry.setSetIpNextHop(RouteMapSetIpNextHopUnchanged.INSTANCE);
+  }
+
+  @Override
+  public void exitRmsip6nh_literal(Rmsip6nh_literalContext ctx) {
+    if (ctx.load_share != null) {
+      warn(ctx, "set ipv6 next-hop load-share is not supported");
+    }
+    if (ctx.drop_on_fail != null) {
+      warn(ctx, "set ipv6 next-hop drop-on-fail is not supported");
+    }
+    ImmutableList.Builder<Ip6> nextHops = ImmutableList.builder();
+    RouteMapSetIpv6NextHop old = _currentRouteMapEntry.getSetIpv6NextHop();
+    if (old != null) {
+      if (!(old instanceof RouteMapSetIpv6NextHopLiteral literal)) {
+        warn(ctx, "Cannot mix literal next-hop IP(s) with unchanged");
+        return;
+      }
+      nextHops.addAll(literal.getNextHops());
+    }
+    ctx.next_hops.stream().map(CiscoNxosControlPlaneExtractor::toIp6).forEach(nextHops::add);
+    _currentRouteMapEntry.setSetIpv6NextHop(new RouteMapSetIpv6NextHopLiteral(nextHops.build()));
+  }
+
+  @Override
+  public void exitRmsip6nh_unchanged(Rmsip6nh_unchangedContext ctx) {
+    RouteMapSetIpv6NextHop old = _currentRouteMapEntry.getSetIpv6NextHop();
+    if (old != null && !(old instanceof RouteMapSetIpv6NextHopUnchanged)) {
+      warn(ctx, "Cannot mix unchanged with literal next-hop IP(s)");
+    }
+    _currentRouteMapEntry.setSetIpv6NextHop(RouteMapSetIpv6NextHopUnchanged.INSTANCE);
   }
 
   @Override

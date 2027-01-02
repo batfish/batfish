@@ -1,0 +1,19 @@
+!RANCID-CONTENT-TYPE: cisco-nx
+!
+hostname nxos_interface_ipv6_policy
+!
+
+feature pbr
+
+route-map PBR6 permit 10
+  set ipv6 next-hop 2001:db8::1
+
+route-map PBR_UNUSED permit 10
+
+interface Ethernet1/1
+  no switchport
+  ipv6 policy route-map PBR6
+
+interface Ethernet1/2
+  no switchport
+  ipv6 policy route-map PBR_UNDEFINED

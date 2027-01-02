@@ -463,6 +463,8 @@ import org.batfish.vendor.cisco_nxos.representation.RouteMapSetCommListDelete;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetCommunity;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetIpNextHopLiteral;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetIpNextHopUnchanged;
+import org.batfish.vendor.cisco_nxos.representation.RouteMapSetIpv6NextHopLiteral;
+import org.batfish.vendor.cisco_nxos.representation.RouteMapSetIpv6NextHopUnchanged;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetLocalPreference;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetMetric;
 import org.batfish.vendor.cisco_nxos.representation.RouteMapSetMetricEigrp;
@@ -3241,6 +3243,85 @@ final class CiscoNxosGrammarTest {
   void testInterfacePbrExtraction() {
     CiscoNxosConfiguration c = parseVendorConfig("nxos_interface_ip_policy");
     assertThat(c.getInterfaces().get("Ethernet1/1").getPbrPolicy(), equalTo("PBR_POLICY"));
+  }
+
+  @Test
+  void testRouteMapSetIpv6NextHopExtraction() {
+    CiscoNxosConfiguration vc = parseVendorConfig("nxos_ipv6_route_map_next_hop");
+    Map<String, RouteMapEntry> entries =
+        vc.getRouteMaps().entrySet().stream()
+            .collect(
+                ImmutableMap.toImmutableMap(
+                    Map.Entry::getKey, e -> getOnlyElement(e.getValue().getEntries().values())));
+
+    assertThat(
+        ((RouteMapSetIpv6NextHopLiteral) entries.get("literal").getSetIpv6NextHop()).getNextHops(),
+        contains(Ip6.parse("2001:db8::1")));
+    assertThat(
+        ((RouteMapSetIpv6NextHopLiteral) entries.get("literals").getSetIpv6NextHop()).getNextHops(),
+        contains(Ip6.parse("2001:db8::1"), Ip6.parse("2001:db8::2"), Ip6.parse("2001:db8::3")));
+    assertThat(
+        entries.get("unchanged").getSetIpv6NextHop(),
+        instanceOf(RouteMapSetIpv6NextHopUnchanged.class));
+
+    RouteMapEntry both = entries.get("both_families");
+    assertThat(
+        ((RouteMapSetIpNextHopLiteral) both.getSetIpNextHop()).getNextHops(),
+        contains(Ip.parse("192.0.2.1")));
+    assertThat(
+        ((RouteMapSetIpv6NextHopLiteral) both.getSetIpv6NextHop()).getNextHops(),
+        contains(Ip6.parse("2001:db8::1")));
+
+    for (String name : ImmutableList.of("load_share", "drop_on_fail")) {
+      assertThat(
+          ((RouteMapSetIpv6NextHopLiteral) entries.get(name).getSetIpv6NextHop()).getNextHops(),
+          contains(Ip6.parse("2001:db8::1")));
+    }
+    assertThat(
+        entries.get("literal_then_unchanged").getSetIpv6NextHop(),
+        instanceOf(RouteMapSetIpv6NextHopUnchanged.class));
+    assertThat(
+        entries.get("unchanged_then_literal").getSetIpv6NextHop(),
+        instanceOf(RouteMapSetIpv6NextHopUnchanged.class));
+    assertThat(entries.get("peer_address").getSetIpv6NextHop(), nullValue());
+
+    assertThat(
+        vc.getWarnings().getParseWarnings().stream()
+            .map(ParseWarning::getComment)
+            .collect(ImmutableList.toImmutableList()),
+        contains(
+            "set ipv6 next-hop load-share is not supported",
+            "set ipv6 next-hop drop-on-fail is not supported",
+            "Cannot mix unchanged with literal next-hop IP(s)",
+            "Cannot mix literal next-hop IP(s) with unchanged"));
+  }
+
+  @Test
+  void testInterfaceIpv6PbrExtraction() {
+    CiscoNxosConfiguration c = parseVendorConfig("nxos_interface_ipv6_policy");
+    Interface iface = c.getInterfaces().get("Ethernet1/1");
+    assertThat(iface.getIpv6PbrPolicy(), equalTo("PBR6"));
+    assertThat(iface.getPbrPolicy(), nullValue());
+    assertThat(c.getWarnings().getParseWarnings(), empty());
+  }
+
+  @Test
+  void testInterfaceIpv6PbrReferences() throws IOException {
+    String hostname = "nxos_interface_ipv6_policy";
+    String filename = "configs/" + hostname;
+    Batfish batfish = getBatfishForConfigurationNames(hostname);
+    ConvertConfigurationAnswerElement ans =
+        batfish.loadConvertConfigurationAnswerElementOrReparse(batfish.getSnapshot());
+
+    assertThat(ans, hasNumReferrers(filename, CiscoNxosStructureType.ROUTE_MAP, "PBR6", 1));
+    assertThat(ans, hasNumReferrers(filename, CiscoNxosStructureType.ROUTE_MAP, "PBR_UNUSED", 0));
+    assertThat(
+        ans,
+        hasUndefinedReference(
+            filename,
+            CiscoNxosStructureType.ROUTE_MAP,
+            "PBR_UNDEFINED",
+            CiscoNxosStructureUsage.INTERFACE_IPV6_POLICY));
   }
 
   @Test
@@ -6328,7 +6409,7 @@ final class CiscoNxosGrammarTest {
 
       line = lines.next();
       assertThat(line.getAction(), equalTo(LineAction.PERMIT));
-      assertThat(line.getLengthRange(), equalTo(new SubRange(112, Prefix6.MAX_PREFIX_LENGTH)));
+      assertThat(line.getLengthRange(), equalTo(SubRange.singleton(112)));
       assertThat(line.getLine(), equalTo(5L));
       assertThat(line.getPrefix6(), equalTo(Prefix6.parse("10:10::/112")));
 

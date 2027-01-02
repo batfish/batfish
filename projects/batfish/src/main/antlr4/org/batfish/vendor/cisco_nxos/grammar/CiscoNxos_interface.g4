@@ -958,6 +958,7 @@ i_ipv6
     | iip6_mld_null
     | iip6_nd_null
     | iip6_pim_null
+    | iip6_policy
     | iip6_redirects_null
     | iip6_router
     | iip6_traffic_filter
@@ -1020,6 +1021,12 @@ iip6_pim_null
 :
    PIM null_rest_of_line
 ;
+
+iip6_policy
+:
+  POLICY ROUTE_MAP name = route_map_name NEWLINE
+;
+
 iip6_redirects_null
 :
    REDIRECTS null_rest_of_line
