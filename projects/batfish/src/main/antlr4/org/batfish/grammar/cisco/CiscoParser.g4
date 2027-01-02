@@ -2339,12 +2339,50 @@ s_ipc
 s_ipv6
 :
   IPV6
-  ipv6_local
+  (
+    ipv6_local
+    | ipv6_route
+  )
 ;
 
 ipv6_local
 :
   LOCAL ipv6l_policy
+;
+
+ipv6_route
+:
+  ROUTE
+  (
+    ipv6_route_static
+    | ipv6_route_null
+  )
+;
+
+// The ASA form, which starts with an interface name, and the global settings of static routes.
+ipv6_route_null
+:
+  ~(IPV6_PREFIX | NEWLINE | VRF) null_rest_of_line
+;
+
+ipv6_route_static
+:
+  (VRF vrf = variable)? prefix = IPV6_PREFIX
+  (
+    nexthop = IPV6_ADDRESS
+    | iface = interface_name_unstructured nexthop = IPV6_ADDRESS?
+  )
+  (NEXTHOP_VRF nexthop_vrf = variable?)?
+  distance = dec?
+  (
+    multicast_distance = dec
+    | unicast = UNICAST
+    | multicast = MULTICAST
+  )?
+  second_nexthop = IPV6_ADDRESS?
+  (TAG tag = dec)?
+  (NAME name = variable)?
+  NEWLINE
 ;
 
 ipv6l_policy

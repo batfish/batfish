@@ -3546,6 +3546,7 @@ public final class CiscoConfiguration extends VendorConfiguration {
         CiscoStructureUsage.IP_NAT_INSIDE_SOURCE,
         CiscoStructureUsage.IP_DOMAIN_LOOKUP_INTERFACE,
         CiscoStructureUsage.IP_ROUTE_NHINT,
+        CiscoStructureUsage.IPV6_ROUTE_NHINT,
         CiscoStructureUsage.IP_TACACS_SOURCE_INTERFACE,
         CiscoStructureUsage.NTP_SOURCE_INTERFACE,
         CiscoStructureUsage.OBJECT_NAT_MAPPED_INTERFACE,

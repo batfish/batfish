@@ -3772,6 +3772,8 @@ NEXTHOP_ATTRIBUTE: 'nexthop-attribute';
 
 NEXTHOP_LIST: 'nexthop-list';
 
+NEXTHOP_VRF: 'nexthop-vrf';
+
 NFS: 'nfs';
 
 NHOP_ONLY: 'nhop-only';
@@ -6346,8 +6348,14 @@ VPNV6: 'vpnv6';
 VRF
 :
    'vrf'
-   {_enableIpv6Address = false;}
-
+   {
+     if (secondToLastTokenType() == IPV6 && lastTokenType() == ROUTE) {
+       // The name is followed by an IPv6 prefix on the same line.
+       pushMode(M_Name);
+     } else {
+       _enableIpv6Address = false;
+     }
+   }
 ;
 
 VRF_ALSO: 'vrf-also';

@@ -734,7 +734,6 @@ null_single
             )
             | PD_ROUTE_INJECTION
             | PIM
-            | ROUTE
             | SOURCE_ROUTE
             | UNICAST_ROUTING
          )
@@ -976,9 +975,15 @@ null_no
    NEWLINE
 ;
 
+null_no_ipv6_route
+:
+   NO IPV6 ROUTE null_rest_of_line
+;
+
 s_null
 :
    null_block
    | null_single
    | null_no
+   | null_no_ipv6_route
 ;
