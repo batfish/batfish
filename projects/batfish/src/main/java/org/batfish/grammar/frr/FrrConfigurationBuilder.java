@@ -65,6 +65,7 @@ import org.batfish.common.BatfishException;
 import org.batfish.common.Warnings;
 import org.batfish.common.Warnings.ParseWarning;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 import org.batfish.datamodel.IntegerSpace;
 import org.batfish.datamodel.Ip;
 import org.batfish.datamodel.Ip6;
@@ -217,6 +218,7 @@ import org.batfish.grammar.frr.FrrParser.Siip_addressContext;
 import org.batfish.grammar.frr.FrrParser.Siipo_areaContext;
 import org.batfish.grammar.frr.FrrParser.Siipo_costContext;
 import org.batfish.grammar.frr.FrrParser.Siipo_network_p2pContext;
+import org.batfish.grammar.frr.FrrParser.Siipv6_addressContext;
 import org.batfish.grammar.frr.FrrParser.Snoip_forwardingContext;
 import org.batfish.grammar.frr.FrrParser.Standard_communityContext;
 import org.batfish.grammar.frr.FrrParser.Sv_routeContext;
@@ -1036,6 +1038,17 @@ public class FrrConfigurationBuilder extends FrrParserBaseListener implements Si
     }
 
     _currentInterface.getIpAddresses().add(ConcreteInterfaceAddress.parse(ctx.ip_prefix.getText()));
+  }
+
+  @Override
+  public void exitSiipv6_address(Siipv6_addressContext ctx) {
+    Optional<ConcreteInterfaceAddress6> address =
+        ConcreteInterfaceAddress6.tryParse(ctx.ip_prefix.getText());
+    if (!address.isPresent()) {
+      warn(ctx, "Invalid IPv6 interface address: " + ctx.ip_prefix.getText());
+      return;
+    }
+    _currentInterface.getIpv6Addresses().add(address.get());
   }
 
   @Override

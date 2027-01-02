@@ -7,6 +7,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 
 /** Represents an interface defined/extended in FRR file. */
 @ParametersAreNonnullByDefault
@@ -14,6 +15,7 @@ public class FrrInterface implements Serializable {
 
   private @Nullable String _alias;
   private final @Nonnull List<ConcreteInterfaceAddress> _ipAddresses;
+  private final @Nonnull List<ConcreteInterfaceAddress6> _ipv6Addresses;
   private final @Nonnull String _name;
   private final @Nullable String _vrfName;
   private boolean _shutdown = false;
@@ -28,6 +30,7 @@ public class FrrInterface implements Serializable {
     _name = name;
     _vrfName = vrfName;
     _ipAddresses = new LinkedList<>();
+    _ipv6Addresses = new LinkedList<>();
   }
 
   /** Interface alias (description) */
@@ -37,6 +40,11 @@ public class FrrInterface implements Serializable {
 
   public @Nonnull List<ConcreteInterfaceAddress> getIpAddresses() {
     return _ipAddresses;
+  }
+
+  /** Global and link-local IPv6 addresses. */
+  public @Nonnull List<ConcreteInterfaceAddress6> getIpv6Addresses() {
+    return _ipv6Addresses;
   }
 
   public @Nonnull String getName() {

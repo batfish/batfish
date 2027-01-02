@@ -40,7 +40,21 @@ siip_address
 
 si_ipv6
 :
-   IPV6 null_rest_of_line
+  IPV6
+  (
+    siipv6_address
+    | siipv6_null
+  )
+;
+
+siipv6_address
+:
+  ADDRESS ip_prefix = prefix6 NEWLINE
+;
+
+siipv6_null
+:
+  ~(ADDRESS | NEWLINE) null_rest_of_line
 ;
 
 si_no
