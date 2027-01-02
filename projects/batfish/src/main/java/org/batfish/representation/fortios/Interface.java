@@ -8,9 +8,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.batfish.datamodel.ConcreteInterfaceAddress;
+import org.batfish.datamodel.ConcreteInterfaceAddress6;
 
 /** FortiOS datamodel component containing interface configuration */
 public final class Interface implements InterfaceOrZone, Serializable {
@@ -72,6 +75,21 @@ public final class Interface implements InterfaceOrZone, Serializable {
 
   public @Nullable ConcreteInterfaceAddress getIp() {
     return _ip;
+  }
+
+  /** The primary IPv6 address, {@code set ip6-address} in {@code config ipv6}. */
+  public @Nullable ConcreteInterfaceAddress6 getIp6Address() {
+    return _ip6Address;
+  }
+
+  /** The addresses of {@code config ip6-extra-addr}. */
+  public @Nonnull SortedSet<ConcreteInterfaceAddress6> getIp6ExtraAddresses() {
+    return _ip6ExtraAddresses;
+  }
+
+  /** The configured IPv6 link-local address, {@code set ip6-link-local}. */
+  public @Nullable ConcreteInterfaceAddress6 getIp6LinkLocal() {
+    return _ip6LinkLocal;
   }
 
   public @Nullable Type getType() {
@@ -176,6 +194,14 @@ public final class Interface implements InterfaceOrZone, Serializable {
     _ip = ip;
   }
 
+  public void setIp6Address(@Nullable ConcreteInterfaceAddress6 ip6Address) {
+    _ip6Address = ip6Address;
+  }
+
+  public void setIp6LinkLocal(@Nullable ConcreteInterfaceAddress6 ip6LinkLocal) {
+    _ip6LinkLocal = ip6LinkLocal;
+  }
+
   public void setType(@Nullable Type type) {
     _type = type;
   }
@@ -220,6 +246,7 @@ public final class Interface implements InterfaceOrZone, Serializable {
     _name = name;
     _status = Status.UNKNOWN;
 
+    _ip6ExtraAddresses = new TreeSet<>();
     _secondaryip = new HashMap<>();
     _members = new HashSet<>();
   }
@@ -228,6 +255,9 @@ public final class Interface implements InterfaceOrZone, Serializable {
   private @Nullable String _alias;
   private @Nullable String _vdom;
   private @Nullable ConcreteInterfaceAddress _ip;
+  private @Nullable ConcreteInterfaceAddress6 _ip6Address;
+  private final @Nonnull SortedSet<ConcreteInterfaceAddress6> _ip6ExtraAddresses;
+  private @Nullable ConcreteInterfaceAddress6 _ip6LinkLocal;
   private @Nullable Type _type;
   private @Nonnull Status _status;
   private @Nullable Boolean _mtuOverride;

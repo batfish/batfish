@@ -6,7 +6,11 @@ options {
 
 tokens {
   GLOBAL_WRAPPER,
+  IGNORED_ATTRIBUTE,
   IGNORED_CONFIG_BLOCK,
+  IP6_ADDRESS,
+  IP6_EXTRA_ADDR,
+  IP6_LINK_LOCAL,
   QUOTED_TEXT,
   STR_SEPARATOR,
   UNIMPLEMENTED_PLACEHOLDER,
@@ -251,7 +255,15 @@ HEALTH_CHECK: 'health-check' {
     pushMode(M_IgnoredConfigBlock);
   }
 };
-INTERFACE: 'interface' -> pushMode(M_Str);
+INTERFACE:
+  'interface'
+  {
+    if (lastTokenType() == SYSTEM && secondToLastTokenType() == CONFIG) {
+      systemInterfaceOpened();
+    }
+  }
+  -> pushMode(M_Str)
+;
 INTERFACE_SUBNET: 'interface-subnet';
 INTERNET_SERVICE_ID: 'internet-service-id' -> pushMode(M_Str);
 INTERNET_SERVICE_NAME: 'internet-service-name';
@@ -260,10 +272,15 @@ IP: 'ip';
 IPMASK: 'ipmask';
 IPRANGE: 'iprange';
 IPV6: 'ipv6' {
-  // ignore config ipv6 inside config system interface edit blocks
   if (lastTokenType() == CONFIG) {
-    setType(IGNORED_CONFIG_BLOCK);
-    pushMode(M_IgnoredConfigBlock);
+    if (inSystemInterface()) {
+      // config ipv6 inside config system interface edit blocks
+      pushMode(M_InterfaceIpv6);
+    } else {
+      // ignore other config ipv6 blocks
+      setType(IGNORED_CONFIG_BLOCK);
+      pushMode(M_IgnoredConfigBlock);
+    }
   }
 };
 IP_UPPER: 'IP';
@@ -1051,3 +1068,88 @@ M_IgnoredInteriorConfigBlockInner_SINGLE_LINE: ('set' | 'unset') F_NonNewline* F
 M_IgnoredInteriorConfigBlockInner_END: 'end' F_Whitespace* F_Newline -> more, popMode;
 
 M_IgnoredInteriorConfigBlockInner_WS: F_Whitespace+ -> more;
+
+//////////////////////////////////////////////////
+/// config ipv6 inside config system interface ///
+//////////////////////////////////////////////////
+
+// Only the addresses are extracted. Every other attribute and block is lexed so that it can be
+// ignored, whatever its value is.
+
+// The start of a line in config ipv6 or in config ip6-extra-addr. Each config pushes a mode and each
+// end pops one.
+mode M_InterfaceIpv6;
+
+M_InterfaceIpv6_APPEND: 'append' -> type(APPEND), pushMode(M_InterfaceIpv6Attribute);
+
+M_InterfaceIpv6_CLEAR: 'clear' -> type(CLEAR), pushMode(M_InterfaceIpv6Attribute);
+
+M_InterfaceIpv6_CONFIG: 'config' { configOpened(); } -> type(CONFIG), pushMode(M_InterfaceIpv6Config);
+
+M_InterfaceIpv6_EDIT: 'edit' -> type(EDIT), pushMode(M_InterfaceIpv6Value);
+
+M_InterfaceIpv6_END: 'end' { configClosed(); } -> type(END), popMode;
+
+M_InterfaceIpv6_NEWLINE: F_Newline -> type(NEWLINE);
+
+M_InterfaceIpv6_NEXT: 'next' -> type(NEXT);
+
+M_InterfaceIpv6_SELECT: 'select' -> type(SELECT), pushMode(M_InterfaceIpv6Attribute);
+
+M_InterfaceIpv6_SET: 'set' -> type(SET), pushMode(M_InterfaceIpv6Attribute);
+
+M_InterfaceIpv6_UNSELECT: 'unselect' -> type(UNSELECT), pushMode(M_InterfaceIpv6Attribute);
+
+M_InterfaceIpv6_UNSET: 'unset' -> type(UNSET), pushMode(M_InterfaceIpv6Attribute);
+
+M_InterfaceIpv6_WS: F_Whitespace+ -> skip;
+
+// The attribute name of a set, unset, etc.
+mode M_InterfaceIpv6Attribute;
+
+M_InterfaceIpv6Attribute_IP6_ADDRESS: 'ip6-address' -> type(IP6_ADDRESS), mode(M_InterfaceIpv6Value);
+
+M_InterfaceIpv6Attribute_IP6_LINK_LOCAL: 'ip6-link-local' -> type(IP6_LINK_LOCAL), mode(M_InterfaceIpv6Value);
+
+M_InterfaceIpv6Attribute_IGNORED_ATTRIBUTE: F_WordChar+ -> type(IGNORED_ATTRIBUTE), mode(M_InterfaceIpv6IgnoredValue);
+
+M_InterfaceIpv6Attribute_NEWLINE: F_Newline -> type(NEWLINE), popMode;
+
+M_InterfaceIpv6Attribute_WS: F_Whitespace+ -> skip;
+
+// The name of a config block inside config ipv6
+mode M_InterfaceIpv6Config;
+
+M_InterfaceIpv6Config_IP6_EXTRA_ADDR: 'ip6-extra-addr' -> type(IP6_EXTRA_ADDR), mode(M_InterfaceIpv6);
+
+M_InterfaceIpv6Config_IGNORED_CONFIG_BLOCK: F_WordChar+ -> type(IGNORED_CONFIG_BLOCK), mode(M_IgnoredConfigBlock);
+
+M_InterfaceIpv6Config_NEWLINE: F_Newline -> type(NEWLINE), popMode;
+
+M_InterfaceIpv6Config_WS: F_Whitespace+ -> skip;
+
+// The value of an extracted attribute, or the name of an edit
+mode M_InterfaceIpv6Value;
+
+M_InterfaceIpv6Value_IPV6_PREFIX: F_Ipv6Prefix -> type(IPV6_PREFIX);
+
+M_InterfaceIpv6Value_UNQUOTED_WORD_CHARS: F_WordChar+ -> type(UNQUOTED_WORD_CHARS);
+
+M_InterfaceIpv6Value_NEWLINE: F_Newline -> type(NEWLINE), popMode;
+
+M_InterfaceIpv6Value_WS: F_Whitespace+ -> skip;
+
+// The value of an ignored attribute. A quoted string can span lines.
+mode M_InterfaceIpv6IgnoredValue;
+
+M_InterfaceIpv6IgnoredValue_VALUE
+:
+  (
+    ~["'\\\r\n]
+    | F_UnquotedEscapedChar
+    | '"' (F_QuotedEscapedChar | ~["\\])* '"'
+    | ['] ~[']* [']
+  )+ -> skip
+;
+
+M_InterfaceIpv6IgnoredValue_NEWLINE: F_Newline -> type(NEWLINE), popMode;
